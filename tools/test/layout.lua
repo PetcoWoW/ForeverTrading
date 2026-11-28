@@ -229,7 +229,8 @@ function M.Ink(f)
         -- (v0.52) more lines than it may show ends in "...": cut too
         return { box[1], box[2], box[3], box[3] - lines * lh }, f.__maxLines ~= nil and need > f.__maxLines
     end
-    return { l, l + w, mid + lh / 2, mid - lh / 2 }, tw > bw + 1 and bw > 0
+    -- (v0.63) a name that ends in "..." on purpose (UI.Ellipsis): not cut
+    return { l, l + w, mid + lh / 2, mid - lh / 2 }, tw > bw + 1 and bw > 0 and not f.ellipsis
 end
 
 -- every text drawn in a window (shown, with letters), its ink and whether it's cut

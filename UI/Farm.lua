@@ -34,7 +34,7 @@ local function LowLevel(lv) return tonumber((lv or ""):match("^(%d+)")) end
 
 local function Model(id)
     local Dr, Wh = FT.Drops, FT.Where
-    local level = FT.Me and FT.Me.Level() or 60
+    local level = FT.Me and FT.Me.MainLevel() or 60
     local g = Wh.Get(id)
     local unit = Dr.Worth(id)
     local cands = {}
@@ -592,8 +592,14 @@ function FT.ShowDungeon(info, mode)
     c.meta:SetText(string.format(solo and L["~%s an hour"] or L["~%s an hour each"], FT.Money(math.floor(info.hour), "gold"))
         .. FT.C("dim", "  ·  " .. (runs >= 1 and string.format(L["%d runs an hour"], math.min(runs, 5)) or string.format(L["one run in %d min"], info.min))))
     local note = nil
-    if solo then
+    local how = FT.DUNGEON_FARMS and FT.DUNGEON_FARMS[info.name]
+    if solo and how then
+        -- (v0.63) the farm study: who solos it, and how it's farmed
+        note = string.format(L["Solo: %s. %s."], how.solo, (how.how:gsub("^%l", string.upper)))
+            .. (info.hardSolo and (" " .. L["Hard solo: under 8 levels below you, its elites hit back. Smaller pulls, and slower."]) or "")
+    elseif solo then
         note = info.hardSolo and L["Hard solo: under 8 levels below you, its elites hit back. Smaller pulls, and slower."]
+            or (info.soloFrom and not FT.Me.FarmLevel() and string.format(L["Solo from level %d, for a geared class that holds big pulls (warrior, paladin, druid, warlock, mage)."], info.soloFrom))
             or L["Solo: for a geared class that holds big pulls (warrior, paladin, druid, warlock, mage)."]
     end
     c.note:SetShown(note ~= nil)

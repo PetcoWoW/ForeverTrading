@@ -1110,12 +1110,26 @@ step("layout", function()
     { "craft again", "craft", function() FT.Tabs.craft.SetView("recipes") end },
     { "make: raids", "radar", function() FT.ShowSub("make", "raid") end },
     { "make: pvp", "pvp", function() FT.ShowSub("make", "pvp") end },
-    { "money: farm next week", "signals", function()
+    { "money: farm spots", "signals", function()
       FT.ShowSub("make", "farm")
-      FT.Ahead.Lists()
-      mock.run(20, 0.05)
       local f = FT.Tabs.signals
-      for _, b in ipairs(f.farmKindBar and f.farmKindBar.buttons or {}) do if b.value == "next" then b.onClick() end end
+      for _, b in ipairs(f.farmKindBar and f.farmKindBar.buttons or {}) do if b.value == "spots" then b.onClick() end end
+      local rows = f.SpotRows()
+      assert(rows and #rows >= 20, "spots listed: " .. tostring(rows and #rows))
+      for i = 1, 6 do
+        local x = rows[i]
+        print("spot: " .. (x.title or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " = " .. math.floor(FT.Spots.Hour(x.spotInfo) / 10000) .. "g/h | "
+          .. (x.reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+      end
+      -- (v0.63) For: a level-1 bank alt picked sees nothing to farm; all characters sees every farm and dungeon
+      local key = "Bankalt - Test"
+      FT.db.chars[key] = { name = "Bankalt", level = 1, side = FT.sideKey }
+      FT.Me.SetFarmFor(key)
+      assert(#f.SpotRows() == 0, "a level 1 sees no spots")
+      FT.Me.SetFarmFor(nil)
+      FT.db.chars[key] = nil
+      assert(#f.SpotRows() == #rows, "all again")
+      assert(#f.DungeonRows() >= 20, "all characters: every dungeon")
     end },
     { "money: farm drops", "signals", function()
       local f = FT.Tabs.signals
@@ -1184,7 +1198,11 @@ step("layout", function()
       local hard = 0
       for _, r in ipairs(rows) do if r.dungeonInfo.hardSolo then hard = hard + 1 end end
       print(string.format("solo dungeons: %d (%d hard), best %s %dg a run, ~%d min", #rows, hard, d.name, math.floor(d.each / 10000), d.min))
-      assert(view.hint.__text and view.hint.__text:find("hard", 1, true), "the caveat: it's hard")
+      assert(view.hint.__text and view.hint.__text:find("who solos it", 1, true), "the caveat: who solos it")
+      local study = 0
+      for _, r in ipairs(rows) do if FT.DUNGEON_FARMS[r.dungeonInfo.name] then study = study + 1 end end
+      assert(study >= 5, "the study's solo farms: " .. study)
+      print("solo row: " .. (rows[1].reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
       -- (v0.61) a solo card, with its caveat inside
       for _, r in ipairs(rows) do
         if r.dungeonInfo.hardSolo then
@@ -1686,9 +1704,10 @@ step("v0.43", function()
   bags[id] = bags[id] - 10
   FT.Fire("FT_INVENTORY_CHANGED")
   P.Snapshot()
-  -- the worth line on the first days: 14 days of what you hold
+  -- (v0.63) the day's change, split: the prices and you
+  local pr, you = FT.Tabs.today.Split()
   print("today worth: " .. tostring(FT.Tabs.today.worth.__text) .. " | " .. tostring(FT.Tabs.today.update.__text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    .. " | " .. since:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " | " .. tostring(FT.Tabs.today.span.__text))
+    .. " | " .. since:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " | split " .. tostring(pr) .. " / " .. tostring(you) .. " | " .. tostring(FT.Tabs.today.splitText.__text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
   -- a recipe: from a trainer, from a merchant someone in the guild saw, on the auction house
   local r
   for _, x in ipairs(FT.Craft.AllRecipes()) do if x.name then r = x break end end

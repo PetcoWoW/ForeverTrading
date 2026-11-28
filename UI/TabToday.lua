@@ -88,6 +88,11 @@ local function ItemList(box, bags, wide)
             row.mid = UI.Text(row, 12, "muted", "RIGHT")
             row.mid:SetPoint("RIGHT", row.right, "LEFT", -8, 0)
             row.mid:SetWidth(UI.RowH(70) + 4 * (tonumber(FT.S.textSize) or 0))
+            -- (v0.63) your movers: a bar behind the row, as long as its gold move is next to the biggest
+            row.heat = UI.Tex(row, "BACKGROUND", "up", 0.10)
+            row.heat:SetPoint("TOPLEFT", 0, -1)
+            row.heat:SetPoint("BOTTOMLEFT", 0, 1)
+            row.heat:Hide()
             if bags then
                 row.badge = UI.Badge(row, 60, 18)
                 row.badge:SetPoint("LEFT", 4, 0)
@@ -98,22 +103,29 @@ local function ItemList(box, bags, wide)
             row.name:SetPoint("RIGHT", bags and row.right or row.mid, "LEFT", -6, 0)
         end,
         update = function(row, x)
+            -- (v0.63) every name the same size: a long one ends in "..." (the count first, so it stays)
+            local name = (x.qty and FT.C("dim", FT.Num(x.qty) .. "× ") or "") .. FT.ItemText(x.id)
+            row.heat:SetShown(x.heat ~= nil)
+            if x.heat then
+                UI.SetTexColor(row.heat, x.gold >= 0 and "up" or "down", 0.10)
+                row.heat:SetWidth(math.max(2, (row:GetWidth() or 200) * x.heat))
+            end
             if bags then
                 row.badge:Set(x.signal or "NODATA", nil, x.strength)
-                UI.FitSize(row.name, FT.ItemText(x.id) .. FT.C("dim", " ×" .. FT.Num(x.qty)), 13, 3)
+                UI.Ellipsis(row.name, name, 13)
                 row.right:SetText(FT.Money(x.value, "gold"))
             elseif x.gold then
                 -- (v0.52) your movers: today's move, and what it did to what you hold
-                UI.FitSize(row.name, FT.ItemText(x.id) .. FT.C("dim", " ×" .. FT.Num(x.qty)), 13, 3)
+                UI.Ellipsis(row.name, name, 13)
                 row.mid:SetText(FT.C(x.ch1 >= 0 and "up" or "down", FT.An.Pc(x.ch1)))
                 row.right:SetText(FT.C(x.gold >= 0 and "up" or "down", (x.gold >= 0 and "+" or "-") .. FT.Money(math.abs(math.floor(x.gold)), "gold")))
             elseif x.what then
-                -- (v0.52) while you were away: sold, came back, bought
-                UI.FitSize(row.name, FT.ItemText(x.id) .. FT.C("dim", " ×" .. FT.Num(x.qty)), 13, 3)
+                -- (v0.52) while you were away: sold, came back, bought; (v0.63) your auctions, what you picked up
+                UI.Ellipsis(row.name, name, 13)
                 row.mid:SetText(x.what)
                 row.right:SetText(x.value or "")
             else
-                UI.FitSize(row.name, FT.ItemText(x.id), 13, 3)
+                UI.Ellipsis(row.name, FT.ItemText(x.id), 13)
                 row.mid:SetText(FT.Money(x.price, "short"))
                 row.right:SetText(FT.C((x.ch1 or 0) >= 0 and "up" or "down", FT.An.Pc(x.ch1 or 0)))
             end
@@ -348,9 +360,9 @@ function T.FillComing()
         c.list:SetEmptyText(L["Nothing on the calendar that day."])
     else
         local l = FT.Ahead.Lists(function() if T.coming and T.coming:IsVisible() then T.FillComing() end end)
-        -- (v0.52) the top three: the whole list is Farm it's Next week
+        -- (v0.52) the top three (v0.63: Next week left Farm it; Coming up keeps the calls)
         for i, r in ipairs(l and l.farms or {}) do if i <= 3 then rows[#rows + 1] = r end end
-        c.hint:SetText(L["top farms next week (all: Farm it) · click a day for its events"])
+        c.hint:SetText(L["top farms next week · click a day for its events"])
         c.list:SetEmptyText(l and L["No call sure enough yet: new prices come every hour."] or L["Working out next week's calls..."])
     end
     c.list:SetItems(rows)
@@ -517,14 +529,15 @@ function T.Build(p)
     T.update:SetPoint("BOTTOMLEFT", T.worth, "RIGHT", 14, 1)
     T.since = UI.Text(own, 11, "muted")
     T.since:SetPoint("TOPLEFT", T.worth, "RIGHT", 14, -2)
-    local span = UI.Text(own, 10, "dim", "RIGHT")
-    span:SetPoint("RIGHT", -14, 0)
-    span:SetText(L["last 24 updates"])
-    T.span = span
-    T.spark = UI.Sparkline(own, 240, 32)
-    T.spark:SetPoint("RIGHT", span, "LEFT", -10, 0)
-    T.update:SetPoint("RIGHT", T.spark, "LEFT", -12, 0)
-    T.since:SetPoint("RIGHT", T.spark, "LEFT", -12, 0)
+    -- (v0.63) where the last day's change came from, in one bar: the prices, and you (what you picked up, made,
+    -- bought or spent) - in place of the line of the last updates
+    T.split = UI.SplitBar(own, 240, 8)
+    T.split:SetPoint("TOPRIGHT", -14, -17)
+    T.splitText = UI.Text(own, 11, "muted", "RIGHT")
+    T.splitText:SetPoint("TOPRIGHT", T.split, "BOTTOMRIGHT", 0, -6)
+    T.splitText:SetWidth(UI.RowH(300))
+    T.update:SetPoint("RIGHT", T.split, "LEFT", -16, 0)
+    T.since:SetPoint("RIGHT", T.split, "LEFT", -16, 0)
     own:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["Everything you own"], 1, 1, 1)
@@ -587,8 +600,11 @@ function T.Build(p)
     -- (v0.52) Today is about you: what you own that moved, and what happened while you were away (the market's
     -- gainers and losers are the Market page's)
     T.down = Box(bottom, L["Your movers"])
+    T.moversTotal = UI.Text(T.down, 13, "text", "RIGHT")
+    T.moversTotal:SetPoint("TOPRIGHT", -12, -10)
     T.down.list = ItemList(T.down, false, true)
     T.down.list:SetEmptyText(L["Nothing you own moved much with the last prices."])
+    -- (v0.63) the third box fits how you make gold: your auctions if you sell, what you picked up if you gather
     T.up = Box(bottom, L["While you were away"])
     T.awayTotal = UI.Text(T.up, 13, "text", "RIGHT")
     T.awayTotal:SetPoint("TOPRIGHT", -12, -10)
@@ -610,7 +626,18 @@ function T.YourMovers()
     end
     table.sort(out, function(a, b) return math.abs(a.gold) > math.abs(b.gold) end)
     while #out > 40 do table.remove(out) end
-    return out
+    -- (v0.63) each one's bar (against the biggest), what's special about its move, and the day's sum for the title
+    local big, up, down = out[1] and math.abs(out[1].gold) or 1, 0, 0
+    for _, x in ipairs(out) do
+        x.heat = math.abs(x.gold) / big
+        if x.gold >= 0 then up = up + x.gold else down = down + x.gold end
+        local st = FT.An.Stats(x.id)
+        local bits = { string.format(L["%s today on the %s you hold"], FT.An.Pc(x.ch1), FT.Num(x.qty)) }
+        if st and st.price and st.lo30 and st.price <= st.lo30 * 1.01 then bits[#bits + 1] = L["Its lowest in 30 days."] end
+        if st and st.ch7 and math.abs(st.ch7) >= 0.1 then bits[#bits + 1] = string.format(L["%s this week."], FT.An.Pc(st.ch7)) end
+        x.reason = table.concat(bits, " ")
+    end
+    return out, up, down
 end
 
 -- (v0.52) while you were away: what your auction mail said since you last played (sold, came back, bought);
@@ -646,6 +673,65 @@ function T.Away()
     return out, sold
 end
 
+-- (v0.63) what you picked up the last 24 hours (your loot, from the game's loot lines): each with its worth now
+-- and today's move
+local function PickedUp()
+    local got = FT.Eye and FT.Eye.Looted24 and FT.Eye.Looted24() or {}
+    local out, total = {}, 0
+    for id, n in pairs(got) do
+        local v = FT.Worth(id)
+        if v and v * n >= 1 and not FT.IsGray(id) then
+            local st = FT.An.Stats(id)
+            local ch = st and st.ch1
+            out[#out + 1] = { id = id, qty = n, sort = v * n,
+                what = ch and math.abs(ch) >= 0.01 and FT.C(ch >= 0 and "up" or "down", FT.An.Pc(ch)) or FT.C("dim", L["steady"]),
+                value = FT.Money(math.floor(v * n), "gold") }
+            total = total + v * n
+        end
+    end
+    table.sort(out, function(a, b) return a.sort > b.sort end)
+    while #out > 40 do table.remove(out) end
+    return out, total
+end
+
+-- (v0.63) your auctions up now (the last visit's list): undercut ones first
+local function Auctions()
+    local list = FT.Owned and FT.Owned.List and (FT.Owned.List()) or {}
+    local out, total = {}, 0
+    for _, a in ipairs(list) do
+        if a.itemID and not a.sold then
+            local under = FT.Owned.Undercut and FT.Owned.Undercut(a)
+            local v = (a.unit or 0) * (a.qty or 1)
+            out[#out + 1] = { id = a.itemID, qty = a.qty or 1, sort = (under and 1e12 or 0) + v,
+                what = under and FT.C("down", L["undercut"]) or FT.C("up", L["lowest"]),
+                value = v > 0 and FT.Money(math.floor(v), "gold") or "" }
+            total = total + v
+        end
+    end
+    table.sort(out, function(a, b) return a.sort > b.sort end)
+    return out, total
+end
+
+-- (v0.63) the third box, by how you make gold: a seller (auctions up, or sales since you left) sees what sold
+-- and their auctions; a gatherer what they picked up (24h); else what happened while you were away
+function T.Third()
+    local away, sold = T.Away()
+    local ups, upTotal = Auctions()
+    if #ups > 0 or sold > 0 then
+        local rows = {}
+        for _, x in ipairs(away) do rows[#rows + 1] = x end
+        for _, x in ipairs(ups) do rows[#rows + 1] = x end
+        return rows, L["Your auctions"], sold > 0 and FT.C("up", "+" .. FT.Money(math.floor(sold), "gold") .. " " .. L["sold"])
+            or (upTotal > 0 and FT.Money(math.floor(upTotal), "gold") .. FT.C("dim", " " .. L["up"]) or ""),
+            L["Nothing up right now. Sales show once you open your mail."]
+    end
+    local got, worth = PickedUp()
+    if #got > 0 then
+        return got, L["Picked up (24h)"], FT.Money(math.floor(worth), "gold"), L["Nothing picked up today."]
+    end
+    return away, L["While you were away"], "", L["Nothing sold or came back since you last played. Sales show once you open your mail."]
+end
+
 -- what this character carries, priced, the most valuable first, with what to do with each
 local function BagRows()
     local out, total = {}, 0
@@ -665,32 +751,32 @@ local function BagRows()
     return out, total
 end
 
--- the line: the worth at each of the last 24 updates; the first days (fewer than 6 of them), what you hold now was
--- worth on each of the last 14 days
-local function WorthLine()
+-- (v0.63) the last day's change, split: what the prices did (each update's move) and what you did (the rest: what
+-- you picked up, made, bought, spent). nil until there are two readings.
+local function Split()
     local list = FT.Port.Snaps()
-    local vals = {}
-    if #list >= 6 then
-        for i = math.max(1, #list - 23), #list do vals[#vals + 1] = list[i].v end
-        return vals, L["last 24 updates"], nil
+    local n = #list
+    local played = FT.Port.Played()
+    -- (one reading so far: no price move yet, what you did today is all of it)
+    if n < 2 then if played ~= 0 then return 0, played end return nil end
+    local now, from = list[n], 1
+    for i = n - 1, 1, -1 do
+        from = i
+        if now.t - list[i].t >= 20 * 3600 then break end
     end
-    local hist = FT.Port.History(14)
-    for _, h in ipairs(hist) do vals[#vals + 1] = h.value end
-    if #vals < 2 then
-        vals = {}
-        for _, x in ipairs(list) do vals[#vals + 1] = x.v end
-        return vals, L["last 24 updates"], nil
-    end
-    return vals, L["14 days"], vals[#vals] - vals[#vals - 1]
+    local prices = 0
+    for i = from + 1, n do prices = prices + (list[i].move or 0) end
+    local you = (now.v - list[from].v) - prices
+    if prices == 0 and you == 0 then you = played end
+    return prices, you
 end
+T.Split = Split
 
 function T.FillWorth()
     if not built then return end
     T.worth:SetText(FT.Money(FT.Port.Worth(), "gold"))
     local lastMove, dayMove, now = FT.Port.WorthMoves()
-    local vals, span, histDay = WorthLine()
-    dayMove = dayMove or histDay
-    T.span:SetText(span)
+    local prices, you = Split()
     if lastMove == 0 then
         T.update:SetText(FT.C("muted", string.format(L["no change with the last prices (%s)"], FT.TimeOfDay(now.t))))
     elseif lastMove then
@@ -710,7 +796,15 @@ function T.FillWorth()
     end
     if dayMove and dayMove ~= 0 then parts[#parts + 1] = Signed(dayMove) .. " " .. L["since yesterday"] end
     UI.FitBits(T.since, table.concat(parts, FT.C("dim", "  ·  ")))
-    T.spark:SetValues(vals, (#vals < 2 or vals[#vals] >= vals[1]) and "up" or "down")
+    if prices and (prices ~= 0 or you ~= 0) then
+        T.split:Show()
+        T.split:Set({ { math.abs(prices), "blue" }, { math.abs(you), "accent" } })
+        UI.FitBits(T.splitText, FT.C("blue", L["prices"]) .. " " .. Signed(prices) .. FT.C("dim", "  ·  ")
+            .. FT.C("accent", (you >= 0 and L["you picked up"] or L["you spent"])) .. " " .. Signed(you))
+    else
+        T.split:Hide()
+        T.splitText:SetText(FT.C("dim", L["where it changed shows from the next prices"]))
+    end
 end
 
 function T.Refresh()
@@ -721,10 +815,14 @@ function T.Refresh()
     local bags, total = BagRows()
     T.bags.list:SetItems(bags, true)
     T.bagsTotal:SetText(total > 0 and FT.Money(total, "gold") or "")
-    T.down.list:SetItems(T.YourMovers(), true)
-    local away, sold = T.Away()
-    T.up.list:SetItems(away, true)
-    T.awayTotal:SetText(sold > 0 and FT.C("up", "+" .. FT.Money(math.floor(sold), "gold")) or "")
+    local movers, up, down = T.YourMovers()
+    T.down.list:SetItems(movers, true)
+    T.moversTotal:SetText(#movers > 0 and (FT.C("up", "+" .. FT.Money(math.floor(up), "gold")) .. FT.C("dim", "  ") .. FT.C("down", "-" .. FT.Money(math.floor(-down), "gold"))) or "")
+    local rows, title, right, empty = T.Third()
+    T.up.title:SetText(title)
+    T.up.list:SetEmptyText(empty)
+    T.up.list:SetItems(rows, true)
+    T.awayTotal:SetText(right)
 end
 
 T.OnShow = T.Refresh

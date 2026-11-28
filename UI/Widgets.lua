@@ -1174,6 +1174,34 @@ function UI.Sparkline(parent, w, h)
     return f
 end
 
+-- (v0.63) one bar split in parts, each as long as its share: { { amount, color }, ... }
+function UI.SplitBar(parent, w, h)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(w, h)
+    f.bg = UI.Tex(f, "BACKGROUND", "line", 0.6)
+    f.bg:SetAllPoints()
+    f.parts = {}
+    function f:Set(parts)
+        local total = 0
+        for _, p in ipairs(parts) do total = total + math.max(0, p[1] or 0) end
+        local x, W = 0, self:GetWidth()
+        for i, p in ipairs(parts) do
+            local t = self.parts[i] or UI.Tex(self, "ARTWORK", "text", 1)
+            self.parts[i] = t
+            local pw = total > 0 and math.floor(W * math.max(0, p[1] or 0) / total + 0.5) or 0
+            if i == #parts then pw = math.max(0, W - x) end
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", x, 0)
+            t:SetSize(math.max(pw, 0.01), self:GetHeight())
+            UI.SetTexColor(t, p[2], 0.9)
+            t:SetShown(pw >= 1)
+            x = x + pw
+        end
+        for i = #parts + 1, #self.parts do self.parts[i]:Hide() end
+    end
+    return f
+end
+
 -- a metric card: small title, big value, small line under it
 function UI.Stat(parent, title)
     local f = UI.Panel(parent, "bg1", "line")

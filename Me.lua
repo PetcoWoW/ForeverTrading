@@ -33,6 +33,38 @@ function M.Level()
     return (UnitLevel and UnitLevel("player")) or 60
 end
 
+-- (v0.63) Who the farms are for. All your characters by default (a bank alt at level 1 isn't who farms, and alts
+-- farm different spots): every farm shows, with its level. Farm it's "For" can pick one character: then only what
+-- that one's level can do. FT.db.farmFor: a character's key, or nil for all.
+FT.On("PLAYER_LEVEL_UP", function(lv) local c = FT.db and FT.charKey and FT.db.chars[FT.charKey]; if c then c.level = tonumber(lv) or UnitLevel("player") end end)
+function M.Chars()
+    local out = {}
+    for key, c in pairs(FT.db and FT.db.chars or {}) do
+        if c.side == FT.sideKey and c.name and c.level then out[#out + 1] = { key = key, name = c.name, level = c.level, class = c.classFile } end
+    end
+    table.sort(out, function(a, b) if a.level ~= b.level then return a.level > b.level end return a.name < b.name end)
+    return out
+end
+-- the level farms are filtered by: the picked character's, or nil (all)
+function M.FarmLevel()
+    local key = FT.db and FT.db.farmFor
+    local c = key and FT.db.chars[key]
+    if c and c.level then return c.level end
+    return nil
+end
+-- the level farms are measured against (the "best for you" answers): the picked one, else your highest
+function M.MainLevel()
+    local lv = M.FarmLevel()
+    if lv then return lv end
+    local best = 0
+    for _, c in ipairs(M.Chars()) do best = math.max(best, c.level) end
+    return best > 0 and best or M.Level()
+end
+function M.SetFarmFor(key)
+    FT.db.farmFor = key
+    FT.Fire("FT_FARM_FOR")
+end
+
 -- can you farm it? true, or false and why ("needs Skinning", "level 58 mobs"). Nothing known about you yet: yes.
 function M.CanFarm(id)
     if not (id and FT.Where) then return true end
@@ -41,7 +73,8 @@ function M.CanFarm(id)
         return false, string.format(L["needs %s"], L[need] or need)
     end
     local lv = FT.Where.DropLevel(id)
-    if lv and lv > M.Level() + 5 then
+    local mine = M.FarmLevel()
+    if lv and mine and lv > mine + 5 then
         return false, string.format(L["level %d mobs"], lv)
     end
     return true

@@ -1,5 +1,25 @@
 # Wolf
 
+## v0.63 - farms for every character, Spots, a Today that fits you
+
+- **Farms for all your characters:** Farm it shows every farm, each with its level - a level-1 bank alt no longer
+  empties Solo or Today's Coming up. **For** (Farm it, on the right) picks one character: then only what its level
+  can do.
+- **Spots** (in place of Next week, whose calls stay on Today's Coming up): the open-world farms, with and without
+  professions, by what an hour pays at today's prices - from the loot and spawn data first, then judged against the
+  guides. Each says what pays, what it needs, and where it came from: the guides' spots the numbers back, and
+  **Wolf's finds** the guides don't name (Desolace's Whirlwinds and Thousand Needles' Swirling Vortexes for
+  Elemental Air at 32-37, Westfall's Dust Devils for Magic Dust at 18, Silithus' air elementals and Eastern
+  Plaguelands' horrors for essences). Skinners see the skins counted in; others see "+12g with Skinning".
+- **Solo dungeons say who solos them and how:** ZF's graveyard for mages, DM East's lashers, Maraudon for hunters
+  and warlocks, the Ring of Law, DM North's mastiffs for skinners - your class in green.
+- **Grays out of Drops:** vendor trash never ranks as a drop; gray vendor farms are Spots.
+- **Flip it > Materials** shows all materials first; your professions' when you pick it.
+- **Today:** the line of the last updates is now one bar of where the day's change came from (the prices, or
+  you). Your movers: a bar behind each by its gold move, the day's ups and downs in the title. The third box fits
+  how you play: **Your auctions** if you sell, **Picked up (24h)** with each item's move if you gather. Item names
+  are one size everywhere: a long one ends in "...".
+
 ## v0.62 - what things really sell for, shopping verdicts, materials to buy
 
 - **What sells, not what's listed:** the prices are listings, and on a thin market a listing can sit at 30g for

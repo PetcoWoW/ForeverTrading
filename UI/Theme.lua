@@ -753,6 +753,18 @@ function UI.FitSize(fs, text, size, less)
     end
 end
 
+-- (v0.63) an item's name in a list: always the list's size, a long one ends in "..." (the game cuts a one-line text
+-- at its width) - no shrinking, so names line up
+function UI.Ellipsis(fs, text, size)
+    -- (the font set once: a list's rows are filled again on every scroll)
+    local px = UI.Size(size or 12)
+    if fs.ellipsis ~= px then
+        fs:SetFont(UI.FONT, px, "")
+        fs.ellipsis = px
+    end
+    fs:SetText(text or "")
+end
+
 -- a two-line row's height: a little more with the larger text sizes
 function UI.RowH(base)
     return base + 3 * (FT.S and tonumber(FT.S.textSize) or 0)

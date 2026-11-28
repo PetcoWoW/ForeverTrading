@@ -53,10 +53,27 @@ FT.On("CHAT_MSG_LOOT", function(msg)
     local key = tostring(today)
     log[key] = log[key] or {}
     log[key][id] = (log[key][id] or 0) + (n or 1)
+    -- (v0.63) and by the hour, a day kept: Today's Picked up (24h)
+    local hours, h = FT.db.lootHours, math.floor(time() / 3600)
+    if type(hours) ~= "table" then hours = {}; FT.db.lootHours = hours end
+    hours[h] = hours[h] or {}
+    hours[h][id] = (hours[h][id] or 0) + (n or 1)
+    for k in pairs(hours) do if type(k) ~= "number" or k <= h - 24 then hours[k] = nil end end
     for day in pairs(log) do
         if tonumber(day) and tonumber(day) < today - LOOT_DAYS then log[day] = nil end
     end
 end)
+
+-- (v0.63) what you looted the last 24 hours: { [itemID] = n }
+function E.Looted24()
+    local out, h = {}, math.floor(time() / 3600)
+    for k, items in pairs(type(FT.db.lootHours) == "table" and FT.db.lootHours or {}) do
+        if type(k) == "number" and k > h - 24 and type(items) == "table" then
+            for id, n in pairs(items) do out[id] = (out[id] or 0) + n end
+        end
+    end
+    return out
+end
 
 -- what you looted in the last `days` days: { [itemID] = n }
 function E.Looted(days)

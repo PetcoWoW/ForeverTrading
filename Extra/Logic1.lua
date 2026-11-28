@@ -1,4 +1,89 @@
--- Wolf: a spare file (v0.59). Listed in the TOC, so a future Wolf can put new code here and the prices companion's
--- update loads with a /reload (the game reads its list of files only at launch). Empty until it's used; when it is,
--- this line says what it holds.
+-- Wolf: the farm spots (v0.63) - Farm it > Spots. The open-world farms of the farm study (Data/Extra1.lua: the loot
+-- and spawn data, judged against the guides), each worth what it is today: kills an hour x what a kill drops, at what
+-- each sells for (FT.Worth, after the auction house's cut), never more of one item than its market takes in a day's
+-- share (the rest at a vendor). Cached until new prices.
 local _, FT = ...
+local L = FT.L
+local S = {}
+FT.Spots = S
+
+local CUT = 0.95
+local JACKPOT, JACKPOT_P = 20000, 0.05  -- a rare drop: under 1 in 20, 2g or more - shown apart, not counted
+
+local function Parse(s, scale)
+    local out = {}
+    for id, e in (s or ""):gmatch("(%d+):(%d+)") do out[#out + 1] = { tonumber(id), tonumber(e) / scale } end
+    return out
+end
+
+local function Each(id)
+    local v, via = FT.Worth(id)
+    if not v then return 0, false end
+    local vendor = FT.VendorSell(id) or 0
+    return via == "ah" and math.max(vendor, v * CUT) or v, via == "ah", vendor
+end
+
+-- what a list of { id, per hour } brings an hour: steady, rare, and its parts best first
+local function Sum(list, perHour, parts)
+    local steady, rare = 0, 0
+    for _, x in ipairs(list) do
+        local id, n = x[1], x[2] * perHour
+        local each, ah, vendor = Each(id)
+        if each > 0 and n > 0 then
+            if ah and each >= JACKPOT and x[2] < JACKPOT_P and perHour > 1 then  -- (a kill's odds: mobs only)
+                rare = rare + each * n
+            else
+                local sold, rest = n, 0
+                if ah then
+                    local rate = FT.Sales.Rate(id)
+                    if rate and rate.perDay then sold = math.min(n, math.max(0.5, rate.perDay * 0.25)) end
+                    rest = n - sold
+                end
+                local v = each * sold + (vendor or 0) * rest
+                steady = steady + v
+                parts[#parts + 1] = { id = id, n = n, v = v, capped = rest > 0.5 }
+            end
+        end
+    end
+    return steady, rare
+end
+
+local cache, cacheFor, cacheLv
+function S.List()
+    local rows, lv = FT.Market.Rows(), FT.Me.FarmLevel()
+    if cache and cacheFor == rows and cacheLv == (lv or "all") then return cache end
+    local out = {}
+    for _, sp in ipairs(FT.SPOTS or {}) do
+        local lo, hi = sp.lv:match("(%d+)%-(%d+)")
+        lo, hi = tonumber(lo), tonumber(hi)
+        if not lv or lo <= lv + 2 then
+            local parts, skinParts = {}, {}
+            local steady, rare, skin = 0, 0, 0
+            if sp.kind == "nodes" then
+                steady, rare = Sum(Parse(sp.items, 100), 1, parts)
+            else
+                steady, rare = Sum(Parse(sp.items, 10000), sp.kph, parts)
+                steady = steady + (sp.coin + sp.vend) * sp.kph
+                skin = Sum(Parse(sp.skin, 10000), sp.kph * 0.85, skinParts)
+            end
+            table.sort(parts, function(a, b) return a.v > b.v end)
+            table.sort(skinParts, function(a, b) return a.v > b.v end)
+            out[#out + 1] = { spot = sp, lo = lo, hi = hi, steady = steady, rare = rare, skin = skin,
+                parts = parts, skinParts = skinParts, coin = sp.kind == "mobs" and sp.coin * sp.kph or 0 }
+        end
+    end
+    cache, cacheFor, cacheLv = out, rows, lv or "all"
+    return out
+end
+FT.On("FT_PRICES_CHANGED", function() cache = nil end)
+FT.On("FT_FARM_FOR", function() cache = nil end)
+
+-- what it pays an hour for you: with the skins if you (or an alt) skin, else without; nodes need their profession
+function S.Hour(x)
+    local need = x.spot.needs and x.spot.needs:match("^(%a+)")
+    local known = next(FT.Me.Profs()) ~= nil
+    local skinner = FT.Me.Has("Skinning") or not known
+    if x.spot.kind == "nodes" then return x.steady, need and known and not FT.Me.Has(need) end
+    local h = x.steady + (skinner and x.skin or 0)
+    return h, need == "Skinning" and known and not skinner
+end

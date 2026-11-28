@@ -455,7 +455,24 @@ function FT.Worth(itemID)
 end
 FT.On("FT_PRICES_CHANGED", function() worthFor = nil end)
 
+-- (v0.63) a gray (poor quality) item: vendor trash, whatever it's listed at
+local GetQ = (C_Item and C_Item.GetItemQualityByID) or function(id) return select(3, GetItemInfo(id)) end
+function FT.IsGray(itemID)
+    local r = FT.Market.Row(itemID)
+    local q = r and r.q
+    if q == nil then
+        local ok, x = pcall(GetQ, itemID)
+        q = ok and x or nil
+        if r and type(q) == "number" then r.q = q end
+    end
+    return q == 0
+end
+
 function WorthNow(itemID)
+    if FT.IsGray(itemID) then
+        local v = FT.VendorSell(itemID)
+        return (v and v > 0) and v or nil, (v and v > 0) and "vendor" or nil, nil
+    end
     local listed, _, _, qty = FT.Price(itemID)
     local vendor = FT.VendorSell(itemID)
     if not listed or listed <= 0 then

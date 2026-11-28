@@ -22,14 +22,14 @@ WowUp); CurseForge gets a version when it's released there, after it's been play
 
 Restart the game fully the first time (new addon files load at launch, not on `/reload`), then type `/wolf`.
 
-## The window (v0.62)
+## The window (v0.63)
 
 Four tabs: **Today** (what you own and what the last prices did to it, a calendar of what's coming, your best moves,
-your bags, your movers, and what happened while you were away), **Market** (search any item: the verdict first, one chart, when it
+your bags, your movers, and your auctions or what you picked up), **Market** (search any item: the verdict first, one chart, when it
 sells, the market with a buy/sell calculator, what it makes or costs to make, where it comes from), **Make gold**
-(Flip it, Craft it, Farm it with Drops and Dungeons ranked by steady gold an hour, Raids, PvP), **You** (Holdings with your worth at a glance: what it is, where it is, how liquid, in gold and shares; Sessions, with farming tracked by itself,
+(Flip it, Craft it, Farm it with Drops, Dungeons and open-world Spots ranked by steady gold an hour, Raids, PvP), **You** (Holdings with your worth at a glance: what it is, where it is, how liquid, in gold and shares; Sessions, with farming tracked by itself,
 Characters, Journal) and **Calculator** (sums with a cheat sheet; the item box suggests as you type). Every call is one of six verdicts: BUY, SELL, HOLD, WAIT, CRAFT, FARM. The search box at the top
-works from any page. Today's calendar shows what's coming; Farm it's Next week, Raids and PvP say how sure Wolf is. **Craft it** has Level it up and Worth learning. Every item that trades says where it comes from (ForeverDB and
+works from any page. Today's calendar shows what's coming; its Coming up, Raids and PvP say how sure Wolf is. **Craft it** has Level it up and Worth learning. Every item that trades says where it comes from (ForeverDB and
 Wolf's notes on Forever's new items).
 
 **The Wolf network:** Wolf users in your guild and group share the prices that changed after a scan (no `/reload`),

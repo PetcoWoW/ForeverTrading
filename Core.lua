@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.62"
+local RELEASE = "v0.63"
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 FT.VERSION = (GetMeta and GetMeta(ADDON, "Version")) or RELEASE
 if FT.VERSION == "" or FT.VERSION:find("@", 1, true) then FT.VERSION = RELEASE end
@@ -782,6 +782,7 @@ FT.On("PLAYER_LOGIN", function()
     c.server = FT.ServerOf(c.realm)
     c.faction = UnitFactionGroup("player")
     c.classFile = select(2, UnitClass("player"))
+    c.level = UnitLevel("player")
     c.side = FT.sideKey
     FT.Fire("FT_LOGIN")
     -- the other addons finish their own start on PLAYER_LOGIN: hook them a moment later

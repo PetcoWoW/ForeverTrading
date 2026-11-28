@@ -460,7 +460,7 @@ local sellView, farmView, craftView -- the Sell yours, Farm Board and Craft for 
 -- paid on the item's page).
 ---------------------------------------------------------------------------
 T.flipMode = "deals"
-local matsShow = "yours"
+local matsShow = "all" -- (v0.63) all by default; what your professions use when you ask
 local MAT_SUBS = { [9] = true, [7] = true, [5] = true, [6] = true, [12] = true, [10] = true }
 
 local function YourProfs()
@@ -663,8 +663,9 @@ local FARM_KINDS = {
     { "all", "All materials" }, { "ore", "Ore & stone" }, { "herb", "Herbs" }, { "leather", "Leather" }, { "cloth", "Cloth" },
     { "elemental", "Elemental" }, { "gem", "Gems" },
 }
--- (v0.55) what Farm it shows: materials (their kind in a dropdown), Drops, Dungeons, Next week
-local FARM_MODES = { { "all", "Materials" }, { "drops", "Drops" }, { "dungeons", "Dungeons" }, { "next", "Next week" } }
+-- (v0.55) what Farm it shows: materials (their kind in a dropdown), Drops, Dungeons, Spots (v0.63: the open-world
+-- farms; Next week's calls stay on Today's Coming up)
+local FARM_MODES = { { "all", "Materials" }, { "drops", "Drops" }, { "dungeons", "Dungeons" }, { "spots", "Spots" } }
 local farmMode = "all"
 local dropSort, dropDungeon, dungeonMode = "price", nil, "full"
 local FARM_CLASS = FT.Farm.CLASS -- the item classes and subclasses of each (FT.Farm)
@@ -851,6 +852,8 @@ local function BuildSellView(p)
     return f
 end
 
+local SpotTip -- (v0.63, with Spots below)
+
 -- (v0.55) a dungeon's tooltip: what pays in it, the coin, the time
 local function DungeonTip(row, x)
     local d = x.dungeonInfo
@@ -879,6 +882,11 @@ local function DungeonTip(row, x)
             or L["About %d min a full clear of every wing: ~%s an hour each. Run it with the session tracker on and Wolf measures it."],
             d.min, FT.Money(math.floor(d.hour), "gold")), 0.6, 0.64, 0.7, true)
     end
+    local how = FT.DUNGEON_FARMS and FT.DUNGEON_FARMS[d.name]
+    if how then
+        GameTooltip:AddLine(L["How it's farmed"] .. ": " .. how.how, 0.85, 0.87, 0.9, true)
+        GameTooltip:AddLine(L["Who solos it"] .. ": " .. how.solo, 0.75, 0.78, 0.82, true)
+    end
     if d.hardSolo then
         GameTooltip:AddLine(L["Hard solo: under 8 levels below you, its elites hit back. Smaller pulls, and slower."], 1, 0.6, 0.18, true)
     end
@@ -894,11 +902,13 @@ local function BuildFarmView(p)
             FT.ShowDungeon(x.dungeonInfo, dungeonMode)
             return
         end
+        if not x.id then return end
         if button == "RightButton" then UI.WatchMenu(x.id) return end
         if UI.ItemClick(x.id) then return end
         FT.ShowFarm(x.id)
     end, function(row, x)
         if x.dungeonInfo then DungeonTip(row, x) return end
+        if x.spotInfo then SpotTip(row, x) return end
         UI.TipItem(row, x.id)
         GameTooltip:AddLine(" ")
         if x.call then
@@ -940,6 +950,22 @@ local function BuildFarmView(p)
         farmKind = v
         T.RefreshFarm()
     end)
+    -- (v0.63) who the farms are for: all your characters (each farm with its level), or one (only what its level
+    -- can do) - on the second row's right
+    f.forLabel = UI.Text(f, 12, "muted")
+    f.forPick = UI.Dropdown(f, 170, {}, function(v)
+        FT.Me.SetFarmFor(v ~= "all" and v or nil)
+        T.RefreshFarm()
+    end)
+    f.forPick:SetPoint("TOPRIGHT", 0, -34)
+    f.forLabel:SetPoint("RIGHT", f.forPick, "LEFT", -8, 0)
+    f.forLabel:SetText(L["For"])
+    function f.FillFor()
+        local opts = { { "all", L["All my characters"] } }
+        for _, c in ipairs(FT.Me.Chars()) do opts[#opts + 1] = { c.key, string.format("%s (%d)", c.name, c.level) } end
+        f.forPick:SetOptions(opts)
+        f.forPick:SetValue(FT.db.farmFor or "all")
+    end
     -- (v0.61) the mode's own choice on a second row, with its label: the sections stay alone on the first
     f.row2 = UI.Text(f, 12, "muted")
     f.row2:SetPoint("TOPLEFT", 2, -36)
@@ -1007,6 +1033,15 @@ local function DungeonRows()
             local names = {}
             for i = 1, math.min(3, #d.top) do names[#names + 1] = FT.Name(d.top[i].id) or "?" end
             local bits = { string.format(L["level %s"], d.lv), L[d.door] or d.door }
+            local how = FT.DUNGEON_FARMS and FT.DUNGEON_FARMS[d.name]
+            if d.solo and how then
+                -- (v0.63) who solos it (the farm study): yours first when your class is one of them
+                local _, cls = UnitClass("player")
+                local mine = cls and how.solo:lower():find(cls:lower(), 1, true)
+                bits[1] = FT.C(mine and "up" or "accent", L["solo"] .. ": " .. how.solo)
+            elseif d.solo and d.soloFrom then
+                bits[1] = FT.C("accent", string.format(L["solo from level %d"], d.soloFrom))
+            end
             if d.jackpotEach >= 10000 then bits[#bits + 1] = FT.C("accent", "+" .. FT.Money(math.floor(d.jackpotEach), "gold") .. " " .. L["in rare drops"]) end
             if #names > 0 then bits[#bits + 1] = table.concat(names, ", ") end
             out[#out + 1] = {
@@ -1036,21 +1071,74 @@ function T.RefreshSell()
     sellView.list:SetItems(list, true)
 end
 
--- (v0.51) Next week: the best farms for next week, each with how sure Wolf is (from Coming up, which came apart)
-local function NextWeekRows()
-    local l = FT.Ahead.Lists(function() if farmView and farmView:IsShown() and farmMode == "next" then T.RefreshFarm() end end)
-    if not l then return nil end
+-- (v0.63) Spots: the open-world farms (FT.Spots), with and without professions, by what they pay an hour today
+local KIND_LABEL = { Skinning = "SKINNING", Herbalism = "HERBS", Mining = "MINING" }
+local function SpotRows()
+    local q = (T.search or ""):lower()
     local out = {}
-    for _, r in ipairs(l.farms) do
-        local c = r.call
-        local bits = {}
-        if r.hour then bits[#bits + 1] = "~" .. FT.Money(math.floor(r.hour), "gold") .. " " .. L["an hour"] .. (r.where and (" " .. string.format(L["in %s"], r.where)) or "") end
-        bits[#bits + 1] = FT.C(c.move >= 0 and "up" or "down", (c.move >= 0 and "+" or "") .. FT.An.Pc(c.move)) .. FT.C("dim", " " .. L["next week"])
-        if c.why then bits[#bits + 1] = c.why end
-        out[#out + 1] = { id = r.id, reason = table.concat(bits, FT.C("dim", "  ·  ")), call = c,
-            value = FT.Ahead.SureText(c.sure), signal = "FARM", label = L["FARM"], strength = 2 }
+    for _, x in ipairs(FT.Spots.List()) do
+        local sp = x.spot
+        local hour, missing = FT.Spots.Hour(x)
+        local names = {}
+        for i = 1, math.min(3, #x.parts) do names[#names + 1] = FT.Name(x.parts[i].id) or "?" end
+        local hay = (sp.n .. " " .. sp.zone .. " " .. table.concat(names, " ")):lower()
+        if q == "" or hay:find(q, 1, true) then
+            local bits = { L[sp.zone] or sp.zone, string.format(L["level %s"], sp.lv) .. (sp.elite and (" " .. L["elite"]) or "") }
+            if #names > 0 then bits[#bits + 1] = table.concat(names, ", ") end
+            local need = sp.needs and sp.needs:match("^(%a+)")
+            if missing then
+                bits[#bits + 1] = FT.C("orange", string.format(L["needs %s"], L[need] or need))
+            elseif sp.kind == "mobs" and x.skin >= 5000 and not FT.Me.Has("Skinning") then
+                bits[#bits + 1] = FT.C("accent", "+" .. FT.Money(math.floor(x.skin), "gold") .. " " .. L["with Skinning"])
+            end
+            if sp.src == "data" then bits[#bits + 1] = FT.C("accent", L["Wolf's find"]) end
+            out[#out + 1] = {
+                id = x.parts[1] and x.parts[1].id or (x.skinParts[1] and x.skinParts[1].id), title = FT.C("text", L[sp.n] or sp.n),
+                spotInfo = x, fit = not missing, sortV = missing and hour * 0.01 or hour,
+                reason = table.concat(bits, FT.C("dim", "  ·  ")),
+                value = FT.C(missing and "dim" or "up", "~" .. FT.Money(math.floor(hour), "gold")) .. FT.C("dim", " " .. L["an hour"]),
+                signal = "FARM", label = L[KIND_LABEL[need or ""] or (sp.elite and "ELITE" or "SOLO")], strength = missing and 1 or 2,
+            }
+        end
     end
+    table.sort(out, function(a, b) return a.sortV > b.sortV end)
     return out
+end
+T.SpotRows = SpotRows
+
+-- (v0.63) a spot's tooltip: what an hour there is made of, and where the spot came from
+function SpotTip(row, x)
+    local s, sp = x.spotInfo, x.spotInfo.spot
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(L[sp.n] or sp.n, 1, 0.82, 0)
+    GameTooltip:AddLine(string.format(L["%s  ·  level %s"], L[sp.zone] or sp.zone, sp.lv) .. (sp.needs and ("  ·  " .. sp.needs) or ""), 0.85, 0.87, 0.9)
+    GameTooltip:AddLine(L[sp.note] or sp.note, 0.75, 0.78, 0.82, true)
+    GameTooltip:AddLine(" ")
+    local function Part(p)
+        local n = p.n >= 10 and FT.Num(math.floor(p.n + 0.5)) or string.format("%.1f", p.n)
+        GameTooltip:AddDoubleLine(FT.ItemText(p.id, 30) .. FT.C("dim", "  x" .. n .. (p.capped and ("  " .. L["more than sells"]) or "")),
+            FT.Money(math.floor(p.v), "short"), 1, 1, 1, 0.85, 0.87, 0.9)
+    end
+    for i = 1, math.min(6, #s.parts) do Part(s.parts[i]) end
+    if s.coin >= 100 then GameTooltip:AddDoubleLine(L["Coin"], FT.Money(math.floor(s.coin), "short"), 0.6, 0.64, 0.7, 0.85, 0.87, 0.9) end
+    if s.skin >= 100 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine(L["Skinning them, as well"], "+" .. FT.Money(math.floor(s.skin), "gold"), 0.85, 0.87, 0.9, 0.12, 1, 0.12)
+        for i = 1, math.min(3, #s.skinParts) do Part(s.skinParts[i]) end
+    end
+    if s.rare >= 10000 then
+        GameTooltip:AddDoubleLine(L["Rare drops, on average (not counted)"], "+" .. FT.Money(math.floor(s.rare), "gold"), 0.95, 0.75, 0.3, 0.95, 0.75, 0.3)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(sp.kind == "nodes" and string.format(L["About %d nodes an hour on a loop of the zone, at today's prices."], sp.kph)
+        or string.format(L["About %d kills an hour if you keep moving, at today's prices. Run it with the session tracker on and Wolf measures it."], sp.kph),
+        0.6, 0.64, 0.7, true)
+    local from = (sp.src == "data" and L["Wolf's find: the loot and spawn data rank it high, and the guides don't name it."])
+        or (sp.src == "guide" and L["From the guides: the data can't time it."])
+        or L["A guides' spot, and the numbers back it."]
+    GameTooltip:AddLine(from, 0.6, 0.64, 0.7, true)
+    if #s.parts > 0 then GameTooltip:AddLine(L["Click: where its best item drops || Right-click: watchlist"], 0.6, 0.64, 0.7) end
+    GameTooltip:Show()
 end
 
 function T.RefreshFarm()
@@ -1060,11 +1148,14 @@ function T.RefreshFarm()
     f.sort:SetShown(farmMode == "drops")
     f.trash:SetShown(farmMode == "dungeons")
     f.allDrops:SetShown(farmMode == "drops" and dropDungeon ~= nil)
-    -- (v0.61) two rows: the sections, then this mode's own choice (Next week has none: the list moves up)
-    local two = farmMode ~= "next"
-    f.row2:SetShown(two)
+    -- (v0.63) For: where a level matters (Dungeons, Spots)
+    local forOn = farmMode == "dungeons" or farmMode == "spots"
+    f.forPick:SetShown(forOn); f.forLabel:SetShown(forOn)
+    if forOn then f.FillFor() end
+    -- (v0.61) two rows: the sections, then this mode's own choice (Spots has only For, on the right)
+    f.row2:SetShown(farmMode ~= "spots")
     f.row2:SetText((farmMode == "all" and L["What you gather"]) or (farmMode == "drops" and L["Sort by"]) or L["How you run it"])
-    local top = two and 34 or 0
+    local top = 34
     f.hint:ClearAllPoints()
     f.hint:SetPoint("TOPLEFT", 0, -32 - top)
     f.hint:SetPoint("RIGHT", 0, 0)
@@ -1072,11 +1163,12 @@ function T.RefreshFarm()
     f.box:SetPoint("TOPLEFT", 0, -50 - top)
     f.box:SetPoint("BOTTOMRIGHT", 0, 0)
     f.count:SetText("")
-    if farmMode == "next" then
-        local rows = NextWeekRows()
-        f.hint:SetText(L["Next week's best farms, and how sure Wolf is: its record on each item's last 30 days. Under 40% isn't shown."])
-        f.list:SetEmptyText(rows and L["No call sure enough yet: new prices come every hour."] or L["Working out next week's calls..."])
-        f.list:SetItems(rows or {}, true)
+    if farmMode == "spots" then
+        local rows = SpotRows()
+        f.hint:SetText(L["Open-world farms, by what an hour pays today - with and without professions. Hover one: what it's made of."])
+        f.list:SetEmptyText(L["No spot for that level yet."])
+        f.count:SetText(string.format(L["%d spots"], #rows))
+        f.list:SetItems(rows, true)
         return
     end
     if farmMode == "drops" then
@@ -1092,10 +1184,7 @@ function T.RefreshFarm()
         local rows = DungeonRows()
         local hint
         if dungeonMode == "solo" then
-            local _, class = UnitClass and UnitClass("player")
-            local cls = class and FT.Drops.SOLO_CLASSES[class]
-            hint = L["Solo: all the loot is yours, but it's hard - for a geared class that holds big pulls (warrior, paladin, druid, warlock, mage)."]
-                .. (class and not cls and (" " .. L["Your class will find it slow."]) or "")
+            hint = L["Solo: all the loot is yours. Each says who solos it (green: your class); hover one for how it's farmed."]
         elseif dungeonMode == "trash" then
             hint = L["The trash only (no bosses): the steady gold of a run, split five ways."]
         else

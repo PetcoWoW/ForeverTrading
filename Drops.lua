@@ -117,7 +117,7 @@ end
 -- your level's best open-world farm: { who, steady, jackpot } (solo: no elites, rares or dungeons), cached
 local bestCache, bestFor, bestLevel
 function D.BestSpot(level)
-    level = level or (FT.Me and FT.Me.Level()) or 60
+    level = level or (FT.Me and FT.Me.MainLevel()) or 60
     local rows = FT.Market.Rows()
     if bestFor == rows and bestLevel == level then return bestCache end
     local best
@@ -157,6 +157,9 @@ local function Entry(r)
     if not best then return nil end
     -- a world drop is no farm, unless one mob gives it far more often (2%+)
     if D.World(r.id) and best.chance < 200 then return nil end
+    -- (v0.63) a gray is vendor trash, whatever someone lists it at (a Dull Kodo Tooth "listed at 250g"): not a drop
+    -- to farm - gray-vendor farms are Spots, where the vendor's gold is the point
+    if FT.IsGray(r.id) then return nil end
     local who = best.who
     local dng = DungeonOf(who.zones)
     -- (v0.62) what it really sells for, not its listing (a pattern listed at 30g that sells at 12g is 12g)
@@ -203,7 +206,8 @@ end
 -- the list as shown: sort "price" (priciest) or "hour" (this drop's gold an hour; unknown rates after), one
 -- dungeon run only (its mobs), mobs far above you sink
 function D.Shown(list, sort, dungeon, matches)
-    local me = FT.Me and FT.Me.Level() or 60
+    -- (v0.63) for all your characters (nil): nothing sinks; for one: what's far over it does
+    local me = FT.Me and FT.Me.FarmLevel()
     local _, mobsOf = Dungeons()
     local only = dungeon and mobsOf[dungeon]
     local out = {}
@@ -212,7 +216,7 @@ function D.Shown(list, sort, dungeon, matches)
     end
     local function key(e)
         local v = (sort == "hour" or sort == "kill") and (e.perHour and (1e9 + e.perHour) or e.price / 1e6) or e.price
-        if e.lv and e.lv > me + 3 then v = v / 1e3 end
+        if me and e.lv and e.lv > me + 3 then v = v / 1e3 end
         return v
     end
     table.sort(out, function(a, b) return key(a) > key(b) end)
@@ -256,7 +260,7 @@ function D.Dungeons(mode)
     -- ~30 ms: not on every refresh)
     local rows = FT.Market.Rows()
     if dngFor ~= rows then dngCache, dngFor = {}, rows end
-    local ck = mode .. "|" .. (FT.Me and FT.Me.Level() or 60)
+    local ck = mode .. "|" .. tostring(FT.Me and FT.Me.FarmLevel() or "all")
     if dngCache[ck] then return dngCache[ck] end
     local result = D.DungeonsNow(mode)
     dngCache[ck] = result
@@ -267,7 +271,8 @@ end
 local function OneDungeon(d, mode, me, out)
     local trashOnly, solo = mode == "trash", mode == "solo"
       local hi = HighLevel(d.lv)
-      local gap = hi and (me - hi) or 0
+      -- (v0.63) me nil: for all your characters - every dungeon, solo from 8 levels over its highest mobs
+      local gap = (me and hi) and (me - hi) or SOLO_EASY
       if not solo or gap >= SOLO_HARD then
         local key = d.n .. (trashOnly and "|t" or "")
         parsed[key] = parsed[key] or Parse(trashOnly and d.trash or d.items)
@@ -318,7 +323,8 @@ local function OneDungeon(d, mode, me, out)
             name = d.n, base = d.b or d.n, door = d.door, lv = d.lv, min = min, mobs = d.mobs, bosses = d.bosses,
             coin = coin, vendor = vendorPart, trade = tradePart, steady = steady, jackpot = jackpot, value = steady, each = each, hour = each * runs,
             jackpotEach = jackpot / split, measured = measured, top = top, solo = solo, hardSolo = hard,
-            unknown = d.u ~= "" and d.u or nil, high = (low and low > me + 3) or hard,
+            unknown = d.u ~= "" and d.u or nil, high = (me and low and low > me + 3) or hard,
+            soloFrom = hi and (hi + SOLO_EASY) or nil,
         }
       end
 end
@@ -332,7 +338,7 @@ local function SortDungeons(out)
 end
 
 function D.DungeonsNow(mode)
-    local me = FT.Me and FT.Me.Level() or 60
+    local me = FT.Me and FT.Me.FarmLevel()
     local out = {}
     for _, d in ipairs(FT.DNG or {}) do OneDungeon(d, mode, me, out) end
     return SortDungeons(out)
@@ -342,11 +348,11 @@ end
 -- Dungeons doesn't wait for it
 function D.WarmDungeons()
     local rows = FT.Market.Rows()
-    local me = FT.Me and FT.Me.Level() or 60
+    local me = FT.Me and FT.Me.FarmLevel()
     local out, list = {}, FT.DNG or {}
     FT.Job("dungeons", #list, function(k) OneDungeon(list[k], "full", me, out) end, function()
         if dngFor ~= rows then dngCache, dngFor = {}, rows end
-        dngCache["full|" .. me] = SortDungeons(out)
+        dngCache["full|" .. tostring(me or "all")] = SortDungeons(out)
     end)
 end
 FT.On("FT_MARKET_READY", function() FT.Debounce("warmDungeons", 6, D.WarmDungeons) end)
