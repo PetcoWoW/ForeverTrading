@@ -61,12 +61,58 @@ function O.Busy()
     return cancelling ~= nil
 end
 
+-- (v0.66) away from the auction house, the last visit's list without what has surely ended since: its time ran out
+-- (the seconds the server said, or the longest of its band), or the auction house's letter about it was read
+-- (sold, expired, cancelled: O.Ended). Before, an auction long gone could still say "undercut".
+local BAND_MOST = { [0] = 1800, [1] = 7200, [2] = 43200, [3] = 172800 }
+local function Live(a, readT, now)
+    if a.ended then return false end
+    local from = a.at or readT or now
+    if a.seconds and a.seconds > 0 then return now - from < a.seconds end
+    local most = a.timeLeft ~= nil and BAND_MOST[a.timeLeft]
+    if most then return now - from < most end
+    return now - from < 172800
+end
+
 -- the list and when it was read (from the last visit when away from the auction house)
 function O.List()
-    if list and FT.ahOpen then return list, readAt, true end
+    if list and FT.ahOpen then
+        local out = {}
+        for _, a in ipairs(list) do if not a.ended then out[#out + 1] = a end end
+        return out, readAt, true
+    end
     local s = MyKey() and Saved()[MyKey()]
-    if s then return s.list or {}, s.t, false end
+    if s then
+        local now, out = time(), {}
+        for _, a in ipairs(s.list or {}) do
+            if Live(a, s.t, now) then out[#out + 1] = a end
+        end
+        return out, s.t, false
+    end
     return {}, nil, false
+end
+
+-- (v0.66) the auction house's letter about one of yours was read (sold, expired or cancelled): that auction ended.
+-- The one of that item - sold ones first, then the one of that count - is marked so, here and in the kept list.
+function O.Ended(itemID, qty)
+    if not itemID then return end
+    local s = MyKey() and Saved()[MyKey()]
+    local best, bestScore
+    for _, l in ipairs({ s and s.list or {}, list or {} }) do
+        for _, a in ipairs(l) do
+            if a.itemID == itemID and not a.ended then
+                local score = (a.sold and 2 or 0) + ((qty and a.qty == qty) and 1 or 0)
+                if not best or score > bestScore then best, bestScore = a, score end
+            end
+        end
+    end
+    if not best then return end
+    best.ended = true
+    -- the same auction in the other list (the live one and the kept one share auction IDs)
+    for _, l in ipairs({ s and s.list or {}, list or {} }) do
+        for _, a in ipairs(l) do if a.auctionID and a.auctionID == best.auctionID then a.ended = true end end
+    end
+    FT.Fire("FT_OWNED_CHANGED")
 end
 
 -- At once, before the server's list comes: an auction cancelled goes, one posted comes (the list read after

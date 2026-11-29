@@ -1,5 +1,19 @@
 # Wolf
 
+## v0.66 - the right read at the auction house, mail to your alts
+
+- **BUY NOW / FAIR / WAIT only on the auction house's own listings** (the game's window, Auctionator's tabs, Wolf's
+  panel). Your bags read as a seller's while the auction house is open too - with any bag addon - so a price 57% over
+  its usual says sell, not wait.
+- **Your auctions away from the auction house** drop the ones that have surely ended: their time ran out, or the
+  auction house's letter about them (sold, expired, cancelled) was read. No more "undercut" on an auction long gone,
+  and Today's third box shows what you picked up when nothing of yours is up.
+- **Your buys and sales on the price chart** are a green **B** under the line and a red **S** over it, like a trading
+  chart's signals, each pinned to its exact point; the letters of one buy (several sellers) are one mark. The old dots
+  could show twice.
+- **Gold and items mailed to your own characters stay in what you own on the way**, now read while you fill in the
+  letter: the game could clear it before Wolf looked, and the gold dropped until the alt opened its mailbox.
+
 ## v0.65 - a calmer reload signal
 
 - **The minimap button:** what's waiting is now a thin ring around the wolf, inside the button's own circle (green:

@@ -293,11 +293,16 @@ step("chart marks and listings", function()
   local p = FT.Price(id)
   FT.Journal.Add("B", id, 80, 80 * math.floor(p * 0.8), 0, time() - 3 * 86400)
   FT.Journal.Add("S", id, 20, 20 * math.floor(p * 1.1), 0, time() - 86400)
+  -- (v0.66) a second letter of the same buy (two sellers): one mark for both
+  FT.Journal.Add("B", id, 20, 20 * math.floor(p * 0.8), 0, time() - 3 * 86400 + 60)
   FT.OpenItem(id)
   local ch = FT.Tabs.market.ItemChart()
   assert(ch and ch.tradeAt and #ch.tradeAt == 2, "a buy and a sale on the chart: " .. tostring(ch and ch.tradeAt and #ch.tradeAt))
+  local shown = 0
+  for _, m in ipairs(ch.trademarks.items) do if m:IsShown() then shown = shown + 1 end end
+  assert(shown == 2, "one B and one S: " .. shown)
   ch:UpdateLegend(ch.tradeAt[1].i)
-  assert((ch.legendMA:GetText() or ""):find("bought 80", 1, true), "under the mouse: you bought 80")
+  assert((ch.legendMA:GetText() or ""):find("bought 100", 1, true), "under the mouse: you bought 100 (both letters)")
   -- a listing of yours, someone under it
   local saved = FT.db.owned
   FT.db.owned = { [FT.charKey] = { t = time(), list = { { auctionID = 991, itemID = id, qty = 5, unit = p * 1.3 } } } }
@@ -314,7 +319,7 @@ step("chart marks and listings", function()
   print("chart marks: 2; your listing undercut by " .. (math.ceil(p * 1.3) - m.low) .. "c; Holdings badge shown")
   -- (v0.62) what you paid: the buy above (80 from the mail), then typed in; on the item's page
   local paid = FT.Paid(id)
-  assert(paid and paid.qty == 80 and not paid.manual, "what you paid: from the mail")
+  assert(paid and paid.qty == 100 and not paid.manual, "what you paid: from the mail (both letters)")
   FT.SetPaid(id, 12345)
   assert(FT.Paid(id).manual and FT.PaidText(id):find("you paid", 1, true), "what you paid: typed in")
   FT.OpenItem(id)
@@ -519,6 +524,24 @@ step("futures", function()
   me.profs = nil
   FT.Fire("FT_INVENTORY_CHANGED")
 end)
+-- (v0.66) your auctions away from the auction house: the ones surely ended are gone (time ran out, or their letter)
+step("auctions that ended", function()
+  local key = FT.charKey
+  FT.db.owned = FT.db.owned or {}
+  local keep = FT.db.owned[key]
+  local now = time()
+  FT.db.owned[key] = { t = now - 3 * 3600, list = {
+    { auctionID = 901, itemID = 12360, qty = 1, unit = 900000, seconds = 7200 },        -- ran out an hour ago
+    { auctionID = 902, itemID = 12360, qty = 1, unit = 900000, timeLeft = 1 },          -- "under 2 hours", 3 ago
+    { auctionID = 903, itemID = 12360, qty = 2, unit = 900000, seconds = 86400 },       -- still up
+    { auctionID = 904, itemID = 7078, qty = 5, unit = 20000, seconds = 86400 },         -- up, then its letter came
+  } }
+  local function ids() local o = {} for _, a in ipairs((FT.Owned.List())) do o[#o + 1] = a.auctionID end return table.concat(o, ",") end
+  assert(ids() == "903,904", "ran out: gone - " .. ids())
+  FT.Owned.Ended(7078, 5)
+  assert(ids() == "903", "its letter read: gone - " .. ids())
+  FT.db.owned[key] = keep
+end)
 step("mail to a bank alt", function()
   -- a bank alt on this side; 200 Thorium Ore and 50g mailed to it
   local altGuid = "Player-1-BANKALT"
@@ -531,9 +554,15 @@ step("mail to a bank alt", function()
   FT.Fire("FT_INVENTORY_CHANGED")
   assert(FT.Port.Count(10620) == before + 200, "mailed ore still counted: " .. FT.Port.Count(10620) .. " before " .. before .. " transit " .. #FT.db.transit)
   assert(FT.Port.Gold() == goldBefore + 500000, "mailed gold still counted")
+  -- (v0.66) the client had already cleared the letter when the hook read it: what was on it still counts
+  mock.run(2) -- (a later frame: another letter)
+  mock.sendItems = { { 10620, 10 } }; mock.fire("MAIL_SEND_INFO_UPDATE"); SetSendMailMoney(100000)
+  mock.sendItems, mock.sendMoney = {}, 0
+  SendMail("Bankalt", "more", ""); mock.fire("MAIL_SEND_SUCCESS"); FT.Fire("FT_INVENTORY_CHANGED")
+  assert(FT.Port.Count(10620) == before + 210 and FT.Port.Gold() == goldBefore + 600000, "a cleared letter still counted")
   -- someone else: leaves
   SendMail("Stranger", "sold", ""); mock.fire("MAIL_SEND_SUCCESS")
-  assert(#FT.db.transit == 1, "mail to a stranger isn't on the way")
+  assert(#FT.db.transit == 2, "mail to a stranger isn't on the way")
   -- the alt opens its mailbox: the letter is there, its own reading counts it, the on-the-way entry goes
   local me = FT.charKey
   FT.charKey = altGuid
@@ -613,6 +642,12 @@ step("ah visit", function()
   assert(d and d.n == 17, "17 under usual -15%: " .. tostring(d and d.n))
   FT.ahOpen = true
   FT.Fire("FT_LIVE_UPDATED", 12360)
+  -- (v0.66) the buyer's read only inside the auction house: a bag addon's button is a seller's
+  local ah = _G.AuctionFrame or CreateFrame("Frame", "AuctionFrame", UIParent)
+  local inAH = CreateFrame("Button", nil, CreateFrame("Frame", nil, ah))
+  local inBags = CreateFrame("Button", "BaganatorItemButton1", CreateFrame("Frame", nil, UIParent))
+  assert(FT.BuyerView({ GetOwner = function() return inAH end }), "a listing: the buyer's read")
+  assert(not FT.BuyerView({ GetOwner = function() return inBags end }), "your bags (any addon's): the seller's")
   FT.ahOpen = false
   mock.fire("AUCTION_HOUSE_CLOSED")
   assert(#FT.AHVisit.Past() >= 1, "the visit kept")

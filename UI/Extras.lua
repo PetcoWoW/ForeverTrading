@@ -402,11 +402,25 @@ FT.On("FT_LEARNED", function() wipe(tipCache) end)
 -- (v0.62) Shopping: at the auction house, hovering a listing (not something in your bags) reads as a buyer would
 -- - BUY NOW (under its usual by your Buy-below setting), FAIR, or WAIT (over it) - for that listing's own price when
 -- the game's auction list says it (Blizzard's window), or today's lowest
+-- (v0.66) only what's inside the auction house's own windows (the game's, Auctionator's tabs in it, Wolf's panel):
+-- the thing hovered, or one of its parents, is one of them. Your bags - any bag addon's - read as a seller's, as
+-- always (CASH OUT / HODL)
+local function InAuctionHouse(frame)
+    for _ = 1, 25 do
+        if not frame then return false end
+        if frame == AuctionFrame or frame == AuctionHouseFrame then return true end
+        local name = frame.GetName and frame:GetName()
+        if name and (name:find("^Auctionator") or name == "WolfOfBootyBaySnipe") then return true end
+        frame = frame.GetParent and frame:GetParent()
+    end
+    return false
+end
+
 local function BuyerView(tt)
     if not FT.ahOpen then return nil end
     local owner = tt.GetOwner and tt:GetOwner()
+    if not InAuctionHouse(owner) then return nil end
     local name = owner and owner.GetName and owner:GetName() or ""
-    if name:find("Container") or name:find("Bank") or name:find("Bag") or name:find("Character") or name:find("Trade") or name:find("Mail") then return nil end
     local unit
     local n = name:match("^BrowseButton(%d+)Item$") or name:match("^BrowseButton(%d+)$")
     if n and GetAuctionItemInfo then
@@ -443,7 +457,7 @@ local function BuyerLines(itemID, view)
     return out
 end
 
-FT.BuyerTip = BuyerLines -- (for the tests)
+FT.BuyerTip, FT.BuyerView = BuyerLines, BuyerView -- (for the tests)
 
 local function TipLines(itemID, detail)
     local s = FT.An.Stats(itemID)

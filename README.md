@@ -22,7 +22,7 @@ WowUp); CurseForge gets a version when it's released there, after it's been play
 
 Restart the game fully the first time (new addon files load at launch, not on `/reload`), then type `/wolf`.
 
-## The window (v0.65)
+## The window (v0.66)
 
 Four tabs: **Today** (what you own and what the last prices did to it, a calendar of what's coming, your best moves,
 your bags, your movers, and your auctions or what you picked up), **Market** (search any item: the verdict first, one chart, when it

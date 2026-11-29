@@ -387,6 +387,7 @@ function GetSendMailItem(i) local it = mock.sendItems[i]; if it then return "x",
 function GetSendMailMoney() return mock.sendMoney end
 function GetSendMailCOD() return 0 end
 function SendMail() end
+function SetSendMailMoney(m) end
 function GetMerchantNumItems() return 0 end
 
 -- the modern auction house: answers nothing unless told

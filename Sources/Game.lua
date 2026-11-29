@@ -475,11 +475,10 @@ end
 G.OwnChar = OwnChar
 
 local sending
-local function ReadSend(to)
-    sending = nil
-    local guid, c = OwnChar(to)
-    if not guid then return end
-    if GetSendMailCOD and (GetSendMailCOD() or 0) > 0 then return end -- cash on delivery: a sale, not a move
+-- (v0.66) what's on the letter, read while you fill it in - by the time the game's SendMail returns (and our hook
+-- runs) the client may already have cleared its money and attachments, and the letter then looked empty
+local onLetter = { items = {}, gold = 0 }
+local function Attachments()
     local items, any = {}, false
     for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
         local id, count
@@ -493,18 +492,39 @@ local function ReadSend(to)
             any = true
         end
     end
+    return items, any
+end
+FT.On("MAIL_SEND_INFO_UPDATE", function() onLetter.items = (Attachments()) end)
+if hooksecurefunc then
+    pcall(hooksecurefunc, "SetSendMailMoney", function(m) onLetter.gold = tonumber(m) or 0 end)
+end
+
+local function ReadSend(to)
+    sending = nil
+    local guid, c = OwnChar(to)
+    if not guid then return end
+    if GetSendMailCOD and (GetSendMailCOD() or 0) > 0 then return end -- cash on delivery: a sale, not a move
+    local items, any = Attachments()
+    if not any then
+        items = onLetter.items
+        any = next(items) ~= nil
+    end
     local gold = GetSendMailMoney and GetSendMailMoney() or 0
+    if gold <= 0 then gold = onLetter.gold or 0 end
     if not any and gold <= 0 then return end
     local me = FT.db.chars[FT.charKey] or {}
     sending = { to = guid, toName = c.name, from = FT.charKey, fromName = me.name, side = FT.sideKey,
-        items = items, gold = gold, t = time() }
+        items = items, gold = gold, t = time(), gt = GetTime and GetTime() or nil }
 end
 if hooksecurefunc then pcall(hooksecurefunc, "SendMail", function(to) pcall(ReadSend, to) end) end
 FT.On("MAIL_SEND_SUCCESS", function()
+    onLetter = { items = {}, gold = 0 }
     if not sending then return end
     FT.db.transit = FT.db.transit or {}
+    -- (v0.66) every letter, even several in one second (a mail addon's); the same letter twice only in the same
+    -- frame (GetTime to the millisecond)
     local last = FT.db.transit[#FT.db.transit]
-    if not (last and last.t == sending.t and last.to == sending.to and last.from == sending.from) then -- one letter once
+    if not (last and sending.gt and last.gt == sending.gt and last.to == sending.to and last.from == sending.from) then
         table.insert(FT.db.transit, sending)
     end
     sending = nil
@@ -526,7 +546,7 @@ function G.Arrived(from)
 end
 
 FT.On("MAIL_SHOW", function() mailOpen = true end)
-FT.On("MAIL_CLOSED", function() mailOpen = false end)
+FT.On("MAIL_CLOSED", function() mailOpen = false; onLetter = { items = {}, gold = 0 } end)
 FT.On("MAIL_INBOX_UPDATE", function() FT.Debounce("mailScan", 0.5, G.ScanMail) end)
 
 local function SaveMoney()

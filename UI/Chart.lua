@@ -2,6 +2,8 @@
 -- (listed quantity or profit), a dashed last-price line with its tag on the axis, a crosshair with an
 -- OHLC legend, mouse-wheel zoom and drag to look back in time.
 local ADDON, FT = ...
+-- (v0.66) your buys and sales on the chart: easy to read on every look's dark plot
+local TRADE_BUY, TRADE_SELL = { 0.20, 0.82, 0.38 }, { 0.92, 0.27, 0.27 }
 local UI = FT.UI
 local C = UI.C
 local L = FT.L
@@ -57,6 +59,25 @@ function UI.Chart(parent)
         m.bg:SetAllPoints()
         m.text = Crisp(UI.Text(m, 11, "text", "CENTER"))
         m.text:SetPoint("CENTER", 0, 0)
+        return m
+    end)
+
+    -- (v0.66) your buys and sales: a "B" (green) under the line, an "S" (red) over it, like a trading chart's
+    -- signals - each tied to its exact point by a small dot
+    ch.trademarks = UI.Pool(ch, function(o)
+        local m = CreateFrame("Frame", nil, o)
+        m:SetFrameLevel(ch.mouse:GetFrameLevel() - 1)
+        m:SetSize(17, 17)
+        m.bg = m:CreateTexture(nil, "ARTWORK")
+        m.bg:SetAllPoints()
+        m.bg:SetTexture("Interface\\AddOns\\WolfOfBootyBay\\media\\round.tga")
+        m.text = Crisp(UI.Text(m, 10, "text", "CENTER"))
+        m.text:SetPoint("CENTER", 0, 0)
+        m.pin = m:CreateTexture(nil, "OVERLAY")
+        m.pin:SetTexture("Interface\\AddOns\\WolfOfBootyBay\\media\\round.tga")
+        m.pin:SetSize(6, 6)
+        m.stem = m:CreateTexture(nil, "BORDER")
+        m.stem:SetWidth(1)
         return m
     end)
 
@@ -154,7 +175,7 @@ function UI.Chart(parent)
 
     function ch:Render()
         self.grid:Reset(); self.fills:Reset(); self.rects:Reset(); self.lines:Reset(); self.dashes:Reset()
-        self.bars:Reset(); self.lgrid:Reset(); self.ylabels:Reset(); self.tlabels:Reset(); self.marks:Reset()
+        self.bars:Reset(); self.lgrid:Reset(); self.ylabels:Reset(); self.tlabels:Reset(); self.marks:Reset(); self.trademarks:Reset()
         local d = self.data
         local candles = d and d.candles or {}
         local n = #candles
@@ -169,7 +190,7 @@ function UI.Chart(parent)
             self.lowerText:SetText("")
             self.tag:Hide()
             self.grid:HideRest(); self.fills:HideRest(); self.rects:HideRest(); self.lines:HideRest()
-            self.dashes:HideRest(); self.bars:HideRest(); self.lgrid:HideRest(); self.ylabels:HideRest(); self.marks:HideRest()
+            self.dashes:HideRest(); self.bars:HideRest(); self.lgrid:HideRest(); self.ylabels:HideRest(); self.marks:HideRest(); self.trademarks:HideRest()
             self.tlabels:HideRest()
             return
         end
@@ -201,13 +222,23 @@ function UI.Chart(parent)
             end
         end
         -- (v0.61) your buys and sales in view: their prices in the range too
-        local tradeAt = {}
+        -- (v0.66) the buys of one point are one mark (their count, their average price); the sales too
+        local tradeAt, merged = {}, {}
         if d.trades and #d.trades > 0 then
             for _, tr in ipairs(d.trades) do
                 local idx
                 for i = first, last do if candles[i].t <= tr.t then idx = i else break end end
                 if idx and (idx < last or tr.t - candles[last].t < 2 * 86400) then
-                    tradeAt[#tradeAt + 1] = { tr = tr, i = idx }
+                    local key = idx .. (tr.buy and "b" or "s")
+                    local m = merged[key]
+                    if m then
+                        m.tr.unit = (m.tr.unit * m.tr.q + tr.unit * tr.q) / (m.tr.q + tr.q)
+                        m.tr.q = m.tr.q + tr.q
+                    else
+                        m = { tr = { t = tr.t, unit = tr.unit, q = tr.q, buy = tr.buy }, i = idx }
+                        merged[key] = m
+                        tradeAt[#tradeAt + 1] = m
+                    end
                     if tr.unit < lo then lo = tr.unit end
                     if tr.unit > hi then hi = tr.unit end
                 end
@@ -324,6 +355,7 @@ function UI.Chart(parent)
                 local v = candles[first].c
                 local t = self.rects:Get()
                 local col = v >= 0 and C.up or C.down
+                t:SetVertexColor(1, 1, 1, 1)
                 t:SetColorTexture(col[1], col[2], col[3], 1)
                 t:ClearAllPoints()
                 t:SetPoint("CENTER", self.plot, "BOTTOMLEFT", X(first), Y(v))
@@ -371,6 +403,7 @@ function UI.Chart(parent)
             local color = Col(d.lineColor or ((candles[last].c >= candles[first].c) and "up" or "down"))
             if count == 1 then
                 local t = self.rects:Get()
+                t:SetVertexColor(1, 1, 1, 1)
                 t:SetColorTexture(color[1], color[2], color[3], 1)
                 t:ClearAllPoints()
                 t:SetPoint("CENTER", self.plot, "BOTTOMLEFT", X(first), Y(candles[first].c))
@@ -435,6 +468,7 @@ function UI.Chart(parent)
                 local col = (c.c >= c.o) and C.up or C.down
                 local x = X(i)
                 local wick = self.rects:Get()
+                wick:SetVertexColor(1, 1, 1, 1)
                 wick:SetColorTexture(col[1], col[2], col[3], 1)
                 wick:ClearAllPoints()
                 wick:SetPoint("BOTTOMLEFT", self.plot, "BOTTOMLEFT", math.floor(x), Y(c.l))
@@ -442,6 +476,7 @@ function UI.Chart(parent)
                 wick:Show()
                 local top, bottom = Y(math.max(c.o, c.c)), Y(math.min(c.o, c.c))
                 local body = self.rects:Get()
+                body:SetVertexColor(1, 1, 1, 1) -- (v0.66) a pooled texture may have been a tinted dot
                 body:SetColorTexture(col[1], col[2], col[3], 1)
                 body:ClearAllPoints()
                 body:SetPoint("BOTTOMLEFT", self.plot, "BOTTOMLEFT", math.floor(x) - (bw - 1) / 2, bottom)
@@ -461,28 +496,30 @@ function UI.Chart(parent)
             end
         end
 
-        -- (v0.61) your buys (green) and sales (gold): a dot each where and at what price, ringed so the line
-        -- never hides it
+        -- (v0.66) your buys and sales: a green B under the point, a red S over it (where there's no room, the other
+        -- side), a dot on the exact point and a hairline between - bright on the dark chart in every look
         for _, x in ipairs(tradeAt) do
             local i, tr = x.i, x.tr
             local nx = candles[i + 1]
             local frac = (nx and nx.t > candles[i].t) and math.min(1, (tr.t - candles[i].t) / (nx.t - candles[i].t)) or 0
             local px, py = X(i) + frac * slot, Y(tr.unit)
-            local ring = self.rects:Get()
-            ring:SetTexture("Interface\\AddOns\\WolfOfBootyBay\\media\\round.tga")
-            ring:SetVertexColor(C.bg0[1], C.bg0[2], C.bg0[3], 1)
-            ring:ClearAllPoints()
-            ring:SetPoint("CENTER", self.plot, "BOTTOMLEFT", px, py)
-            ring:SetSize(12, 12)
-            ring:Show()
-            local col = tr.buy and C.up or C.accent
-            local dot = self.rects:Get()
-            dot:SetTexture("Interface\\AddOns\\WolfOfBootyBay\\media\\round.tga")
-            dot:SetVertexColor(col[1], col[2], col[3], 1)
-            dot:ClearAllPoints()
-            dot:SetPoint("CENTER", self.plot, "BOTTOMLEFT", px, py)
-            dot:SetSize(8, 8)
-            dot:Show()
+            local col = tr.buy and TRADE_BUY or TRADE_SELL
+            local side = tr.buy and -1 or 1
+            if side < 0 and py < 30 then side = 1 elseif side > 0 and py > H - 30 then side = -1 end
+            local m = self.trademarks:Get()
+            m.bg:SetVertexColor(col[1], col[2], col[3], 1)
+            m.pin:SetVertexColor(col[1], col[2], col[3], 1)
+            m.stem:SetColorTexture(col[1], col[2], col[3], 0.8)
+            m.text:SetText("|cffffffff" .. (tr.buy and "B" or "S") .. "|r")
+            local mx = math.max(10, math.min(W - 10, px))
+            m:ClearAllPoints()
+            m:SetPoint("CENTER", self.plot, "BOTTOMLEFT", mx, py + side * 18)
+            m.pin:ClearAllPoints()
+            m.pin:SetPoint("CENTER", self.plot, "BOTTOMLEFT", px, py)
+            m.stem:ClearAllPoints()
+            m.stem:SetPoint(side > 0 and "BOTTOM" or "TOP", self.plot, "BOTTOMLEFT", px, py + side * 3)
+            m.stem:SetHeight(9)
+            m:Show()
         end
 
         -- a reference line (zero profit, break-even...)
@@ -579,7 +616,7 @@ function UI.Chart(parent)
         end
 
         self.grid:HideRest(); self.fills:HideRest(); self.rects:HideRest(); self.lines:HideRest()
-        self.dashes:HideRest(); self.bars:HideRest(); self.lgrid:HideRest(); self.ylabels:HideRest(); self.marks:HideRest()
+        self.dashes:HideRest(); self.bars:HideRest(); self.lgrid:HideRest(); self.ylabels:HideRest(); self.marks:HideRest(); self.trademarks:HideRest()
         self.tlabels:HideRest()
         self:UpdateLegend(self.hoverIndex or last)
     end
@@ -614,7 +651,7 @@ function UI.Chart(parent)
         -- (v0.61) your buys and sales on that day, under the mouse
         for _, x in ipairs(self.tradeAt or {}) do
             if x.i == i then
-                parts[#parts + 1] = FT.C(x.tr.buy and "up" or "accent", string.format(x.tr.buy and L["you bought %s at %s"] or L["you sold %s at %s"],
+                parts[#parts + 1] = FT.C(x.tr.buy and "up" or "down", string.format(x.tr.buy and L["you bought %s at %s"] or L["you sold %s at %s"],
                     FT.Num(x.tr.q), FT.Money(math.floor(x.tr.unit), "short")))
             end
         end

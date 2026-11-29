@@ -166,6 +166,7 @@ local function ReadMail()
                     if bid and type(cut) == "number" and bid >= 1000 and not (seenCut and (seenCut.at or 0) > at) then
                         FT.db[field] = { rate = cut / bid, at = at }
                     end
+                    if FT.Owned and FT.Owned.Ended then FT.Owned.Ended(id, (type(count) == "number" and count > 0) and count or nil) end
                     if invType and bid then
                         -- how many: the letter's count when it says one (Forever's say 0 for an item sold whole)
                         J.Add("S", id, (type(count) == "number" and count > 0) and count or 1, bid, cut, at)
@@ -183,6 +184,7 @@ local function ReadMail()
                     end
                 else
                     local itemID, qty = ItemOf(i, name)
+                    if FT.Owned and FT.Owned.Ended then FT.Owned.Ended(itemID or id, qty) end
                     J.Add(kind == "expired" and "X" or "C", itemID or id, qty or 1, 0, 0, at)
                     added = added + 1
                 end
