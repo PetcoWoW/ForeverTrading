@@ -1,5 +1,32 @@
 # Wolf
 
+## Update 69 - honest numbers, Holdings, leveling to 300
+
+- **Honest prices:** an item's price is what the cheapest 5% of what's listed goes for, so one cheap stack (Frilled
+  Lichen at 1s20 instead of ~34s) or one odd listing doesn't set it. Values everywhere (Drops, Spots, Dungeons, Craft
+  it, Today, the session tracker) come from what really sold; a listing counts only when that market is real, else
+  a vendor's price. Gear and patterns: this week's sale, else the month's, else what they disenchant into. Grays are
+  always vendor trash. Under a day of watching, sales say "sold 5 in the last 2h" instead of a made-up day.
+- **Prices for every realm type:** the price robot follows all twelve auction houses (Normal Horde and PvP Alliance
+  ship); a house new to it starts from a similar one's sales, marked "est.". Checked before every release.
+- **The "?" realm** some log-ins showed is fixed: your prices move to the right realm.
+- **Drops:** steady drops apart from jackpots, each capped by what the market really takes, with why on every row.
+  Mobs with one spawn sink; rates from a handful of kills say so. **Dips** (Flip it): the best five, a gold or more
+  each after the cut. **PvP** marks the kit you craft.
+- **Level it up:** the route from your skill to 300 for every crafting profession, Cooking and First Aid, at today's
+  prices - the path most players follow (wow-professions.com), a cheaper step on the days there is one (Wowhead's
+  Forever guides), the total and one shopping list. **Leveling mats** (Flip it > Materials): BUY THE DIP / FAIR /
+  WAIT / SELL INTO THE RUSH on what the guides use.
+- **Holdings** (was You): by item or by character, your listings and undercuts on each row, and on hover what it
+  cost you, what it's gained since, days of demand you hold and how to sell out. A chat line when raids are a week or
+  two out and you hold what their consumables are made of. **Trades** (was Journal): made from sales, on paper, your
+  best trade; what you gathered is in too.
+- **Market:** what you hold and what you craft are marked on every row (Owned, My recipes, Rising and Falling
+  folded away; Market mood has the movers). The Calculator is **Sell math** on an item's page.
+- **Wolf opens where you left off.** The window is made in the background, so the first open is instant.
+- Smaller: the double "+" on Coming up; reading a full mailbox no longer makes the game say "too fast"; a weekly
+  recap line; guild page counts with no names (Settings > Exchange, /wolf usage); /wolf errors.
+
 ## v0.68 - Normal Horde's prices, spots that learn from you, today's move
 
 - **Normal (PvE) Horde's prices** come with every update now, beside PvP Alliance's: each character uses its own

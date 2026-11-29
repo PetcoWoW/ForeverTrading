@@ -2238,6 +2238,7 @@ step("honest numbers", function()
 end)
 -- (Update 69) Level it up: the route to 300 from your skill, priced, the cheaper steps, the shopping list
 step("level up route", function()
+  if FT.LITE then assert(not FT.Level.HasRoute("Tailoring"), "Lite: no routes") return end
   local c = FT.db.chars[FT.charKey]
   local saved = c.profs
   c.profs = { Tailoring = 150, ["First Aid"] = 1 }
