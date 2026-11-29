@@ -61,3 +61,6 @@ BLIZZARD_CLIENT_ID=... BLIZZARD_CLIENT_SECRET=... node tools/feed/build.mjs
 `{ seen: [unix days scanned whole], items: { itemID: { unixDay: low } } }`. Every run fills the days the robot has
 no price of its own for (inside the 90-day window, never today). `110-auctionator.json.gz` came from your
 Auctionator price history (21 days, Nov 4 - 24 2026, PvP Alliance).
+`114-auctionator.json.gz` came from a friend's (19 days, Nov 9 - 28 2026, Normal Horde). Make one from any
+Auctionator.lua with `python3 tools/feed/atr2backfill.py <Auctionator.lua> "PvE Horde" backfill/114-auctionator.json.gz`
+(only its prices are read).
