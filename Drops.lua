@@ -147,6 +147,7 @@ end
 -- (Update 69) what one player can sell: a fifth of a day's sales (more crashes the price), farming a spot ~2 hours
 -- a day; the rest of what drops goes to a vendor. Sales not watched yet: half a day's sale, said so.
 local SELL_SHARE, FARM_HOURS, UNSEEN_DAY = 0.2, 2, 0.5
+local SLOW_KILLS = 3
 -- a creature new in Forever with few kills recorded (Data/Sources.lua FT.SRC_FEW): its drop rates are a guess
 local function FewKills(who) return who and FT.SRC_FEW and FT.SRC_FEW[who.id] ~= nil end
 D.FewKills = FewKills
@@ -182,7 +183,7 @@ local function Entry(r)
     local chance = (best.chance > 0 and not guess) and best.chance or nil
     local e = {
         id = r.id, price = worth, listed = r.price, note = FT.WorthNote(r.id), ch7 = r.ch7, who = who, chance = best.chance,
-        guess = guess or nil, dungeon = dng, rare = Rare(who), group = dng ~= nil or who.rank == "1", lv = LowLevel(who.lv),
+        guess = guess or nil, kills = kills, dungeon = dng, rare = Rare(who), group = dng ~= nil or who.rank == "1", lv = LowLevel(who.lv),
         others = #g.drops - 1,
     }
     if chance then
@@ -269,6 +270,9 @@ function D.Shown(list, sort, dungeon, matches)
         local v = (sort == "hour" or sort == "kill")
             and (e.perHour and ((e.jackpot and 1e8 or 1e9) + e.perHour) or e.price / 1e6) or e.price
         if me and e.lv and e.lv > me + 3 then v = v / 1e3 end
+        -- (Update 69) a mob that gives under 3 kills an hour (one spawn) isn't a farm: below the real ones, unless
+        -- its drop is a jackpot
+        if not e.jackpot and (e.kills or 99) < SLOW_KILLS then v = v / 1e3 end
         return v
     end
     table.sort(out, function(a, b) return key(a) > key(b) end)

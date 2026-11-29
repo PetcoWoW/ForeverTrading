@@ -445,6 +445,9 @@ local function NameCell(row)
     f.text = UI.Text(f, 12, "text")
     f.text:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
     f.text:SetPoint("RIGHT", 0, 0)
+    -- (Update 69) on every row: how many you have, and that you craft it (no Owned / My recipes lists any more)
+    f.mark = UI.Text(f, 10, "dim", "RIGHT")
+    f.mark:SetPoint("RIGHT", 0, 0)
     return f
 end
 
@@ -496,15 +499,18 @@ local function BuildList(parent)
         chips[#chips + 1] = c
         return c
     end
-    local row1 = { Chip("all", L["All"]), Chip("fav", L["Watchlist"]), Chip("mine", L["My recipes"]),
-        Chip("bags", L["Owned"]) }
+    -- (Update 69) All and Watchlist: what you own and what you craft are marked on every row instead, and what's
+    -- rising or falling is Market mood's movers
+    local row1 = { Chip("all", L["All"]), Chip("fav", L["Watchlist"]) }
+    if state.filter ~= "all" and state.filter ~= "fav" then state.filter = "all" end
     -- another page asks for a list: the Watchlist, say
     function T.SetFilter(key)
+        if key ~= "all" and key ~= "fav" then key = "all" end
         state.filter = key
         for _, ch in ipairs(chips) do ch:SetOn(ch.key == key) end
         T.RefreshList()
     end
-    local row2 = { Chip("up", L["Rising"]), Chip("down", L["Falling"]) }
+    local row2 = {}
     local Y1, Y2 = -42, -42 - RH - GAP
     for i, c in ipairs(row1) do
         local x, w = Cell(i, 1)
@@ -524,8 +530,8 @@ local function BuildList(parent)
     -- what's chosen in the Filter popup (category, subcategory, a filter on): chips under the Rising / Falling
     -- ones, each × clears it
     T.activeRow = CreateFrame("Frame", nil, panel)
-    T.activeRow:SetPoint("TOPLEFT", select(1, Cell(3, 1)), Y2)
-    T.activeRow:SetSize(select(2, Cell(3, 2)), RH)
+    T.activeRow:SetPoint("TOPLEFT", select(1, Cell(1, 1)), Y2)
+    T.activeRow:SetSize(select(2, Cell(1, 4)), RH)
     countText = UI.Text(panel, 11, "dim", "RIGHT")
     countText:SetPoint("BOTTOMRIGHT", -12, 6)
 
@@ -562,6 +568,7 @@ local function BuildList(parent)
                 cell.chev:SetDir(closed and "right" or "down", "accent")
                 cell.icon:Hide()
                 cell.star:SetText("")
+                cell.mark:SetText("")
                 cell.text:ClearAllPoints()
                 cell.text:SetPoint("LEFT", cell, "LEFT", 16, 0)
                 cell.text:SetPoint("RIGHT", cell, "RIGHT", 0, 0)
@@ -594,11 +601,24 @@ local function BuildList(parent)
             cell.star:SetText(watched and "*" or "")
             cell.text:ClearAllPoints()
             cell.text:SetPoint("LEFT", cell.icon, "RIGHT", watched and 14 or 6, 0)
-            cell.text:SetPoint("RIGHT", cell, "RIGHT", 0, 0)
+            -- (Update 69) "x40 · craft": what you hold (every character), and a recipe of yours makes it
+            local h = not r.child and FT.Port and FT.Port.Holdings()[r.id]
+            local crafts = not r.child and FT.Craft.ByOutput(r.id)
+            local known = false
+            for _, rc in ipairs(crafts or {}) do if next(rc.knownBy or {}) then known = true break end end
+            local mark = {}
+            if h and (h.total or 0) > 0 then mark[#mark + 1] = FT.C("accent", "x" .. FT.Num(h.total)) end
+            if known then mark[#mark + 1] = FT.C("up", L["craft"]) end
+            cell.mark:SetText(table.concat(mark, FT.C("dim", " · ")))
+            if #mark > 0 then
+                cell.text:SetPoint("RIGHT", cell.mark, "LEFT", -6, 0)
+            else
+                cell.text:SetPoint("RIGHT", cell, "RIGHT", 0, 0)
+            end
             if r.child then
                 cell.text:SetText(FT.ItemText(r.id) .. FT.C("dim", " x" .. r.qty))
             else
-                cell.text:SetText(FT.ItemText(r.id))
+                UI.Ellipsis(cell.text, FT.ItemText(r.id), 12)
             end
             row.cells.price:SetText(FT.Money(r.price, "short"))
             row.cells.ch1:SetText(FT.Pct(r.ch1))

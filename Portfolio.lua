@@ -517,18 +517,34 @@ function WorthNow(itemID)
         local r = FT.Market.Row(itemID)
         local cls = r and r.cls
         local thin = not rate or (rate.perDay or 0) < 1
-        -- gear, patterns and anything green or better: one listing is how those are sold - a careful share of it;
-        -- a trade good or consumable with one lone listing and no sale: the vendor's price is the honest one
+        -- (Update 69) gear, patterns and anything green or better sell one at a time, and anyone can list one at any
+        -- price: a sale is the evidence, a listing never is. One sale seen: that. None: what it surely brings -
+        -- what it disenchants into (its dust and essences at what they go for), else what a vendor pays.
         local q = r and r.q
         if q == nil then
             local ok, x = pcall(GetQ, itemID)
             q = ok and x or nil
         end
         local oneOff = cls == 9 or cls == 2 or cls == 4 or (type(q) == "number" and q >= 2)
-        if not real and not oneOff then
+        local once = oneOff and rate and (rate.sold or 0) >= 1 and rate.avgPrice or nil
+        -- (none this week: the month's, from the price robot)
+        if oneOff and not once and FT.Feed and FT.Feed.Month then once = FT.Feed.Month(itemID) end
+        if once and usual and once > usual * TOO_HIGH then once = usual end
+        if once then
+            v, info = math.min(listed, once), { listed = listed, sold = once }
+        elseif oneOff then
+            local de = FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(itemID)
+            if de and de > 0 and (not hasV or de > vendor) then
+                -- (its materials' price after the AH's cut: said as a price before the cut, like every "ah" worth)
+                return de / math.max(1 - FT.Cut(), 0.5), "ah", { listed = listed, unproven = true, de = true }
+            end
+            if hasV then return vendor, "vendor", { listed = listed, unproven = true } end
+            return nil, nil, { listed = listed, unproven = true }
+        elseif not real then
+            -- a trade good or consumable with a lone listing and no sale: the vendor's price is the honest one
             if hasV then return vendor, "vendor", { listed = listed, unproven = true } end
             v, info = listed * UNPROVEN, { listed = listed, unproven = true }
-        elseif thin and (oneOff or (qty or 0) <= 2) then
+        elseif thin and (qty or 0) <= 2 then
             v, info = listed * UNPROVEN, { listed = listed, unproven = true }
         else
             v = listed
@@ -543,6 +559,7 @@ end
 function FT.WorthNote(itemID)
     local v, _, info = FT.Worth(itemID)
     if not (info and info.listed) then return nil end
+    if info.de then return string.format(FT.L["listed %s, no sale seen: valued at what it disenchants into"], FT.Money(info.listed, "short")) end
     if info.unproven then return string.format(FT.L["listed %s, no sale seen yet"], FT.Money(info.listed, "short")) end
     if info.sold and info.sold < info.listed * 0.8 then
         return string.format(FT.L["listed %s · sells ~%s"], FT.Money(info.listed, "short"), FT.Money(math.floor(v), "short"))

@@ -817,6 +817,11 @@ local function PlanView(p, key, cols, update, onEnter, empty)
     f.list = UI.List(f, {
         rowHeight = 28, cols = cols, update = update,
         onClick = function(x)
+            if key == "route" then
+                local id = x.st.output and x.st.output > 0 and x.st.output or (x.st.mats[1] and x.st.mats[1].id)
+                if id and not UI.ItemClick(id) then FT.OpenItem(id) end
+                return
+            end
             if UI.ItemClick(x.r.output) then return end
             if key == "level" then
                 T.SetView("recipes")
@@ -874,6 +879,61 @@ local function BuildPlans(p)
         GameTooltip:Show()
     end, L["Open your profession window once: Wolf reads there which recipes still give a point."])
 
+    -- (Update 69) the route to 300 for one profession (FT.Level, Extra/Logic4.lua)
+    local rf = PlanView(p, "route", {
+        { key = "skill", title = L["Skill"], width = 74 },
+        { key = "name", title = L["Recipe"], width = "fill", make = NameCell, cellHeight = 26 },
+        { key = "crafts", title = L["Crafts"], width = 56, justify = "RIGHT" },
+        { key = "cost", title = L["Costs today"], width = 90, justify = "RIGHT",
+            tip = L["Its materials at this realm's prices now (the auction house, a vendor, or made on the way)."] },
+        { key = "today", title = L["Cheaper today"], width = 220 + 20 * (tonumber(FT.S and FT.S.textSize) or 0) },
+    }, function(row, x)
+        local st = x.st
+        row.cells.skill:SetText(string.format("%d-%d", x.from, st.to))
+        local c = row.cells.name
+        c.icon:SetItem(st.output and st.output > 0 and st.output or (st.mats[1] and st.mats[1].id))
+        UI.FitBits(c.text, (st.output and st.output > 0 and FT.ItemText(st.output, 32) or L[st.name] or st.name)
+            .. (st.how ~= "trainer" and st.how ~= "known" and FT.C("dim", "  ·  " .. st.how) or ""))
+        row.cells.crafts:SetText(FT.Num(x.crafts))
+        row.cells.cost:SetText(x.complete and FT.Money(math.floor(x.cost + 0.5), "short") or FT.C("dim", L["no price yet"]))
+        local b = x.better
+        UI.FitBits(row.cells.today, b and (FT.C("up", string.format(L["%s saves %s"], L[b.st.name] or b.st.name,
+            FT.Money(math.floor(b.saves + 0.5), "short"))) .. FT.C("dim", string.format("  ·  %d-%d", b.from, b.to))) or "")
+    end, function(row, x)
+        local st = x.st
+        if st.output and st.output > 0 then UI.TipItem(row, st.output) else
+            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(L[st.name] or st.name, 1, 1, 1)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(string.format(L["%d-%d: %d crafts. Learned from: %s"], x.from, st.to, x.crafts, st.how), 0.85, 0.87, 0.9, true)
+        local span = math.max(st.to - st.from, 1)
+        local frac = st.to - st.from <= 1 and 1 or (st.to - x.from) / span
+        for _, m in ipairs(st.mats) do
+            GameTooltip:AddDoubleLine(FT.ItemText(m.id, 30), FT.Num(math.ceil(m.n * frac)), 0.85, 0.87, 0.9, 1, 1, 1)
+        end
+        local b = x.better
+        if b then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(string.format(L["Cheaper today, %d-%d: %s x%d (%s) - %s instead of %s. Learned from: %s"], b.from, b.to,
+                L[b.st.name] or b.st.name, b.crafts, b.st.src == "wh" and "Wowhead" or "wow-professions.com",
+                FT.Money(math.floor(b.cost), "short"), FT.Money(math.floor(b.cost + b.saves), "short"), b.st.how), 0.4, 0.9, 0.4, true)
+        end
+        GameTooltip:Show()
+    end, L["No route for this profession."])
+    rf.shop = UI.Button(p, L["Shopping list"], 10, 22, "default", function()
+        local plan = T.routePlan
+        local list = FT.Level and FT.Level.Shopping(plan) or {}
+        FT.ToAuctionator(L["Wolf: Level it up"], list)
+    end)
+    rf.shop:FitText(22)
+    rf.shop:SetPoint("BOTTOMRIGHT", -10, 8)
+    rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, as an Auctionator shopping list: how many, and the most to pay (30% over today's price). Vendor materials aren't on it."])
+    rf.shop:Hide()
+    rf.foot:ClearAllPoints()
+    rf.foot:SetPoint("BOTTOMLEFT", 12, 12)
+    rf.foot:SetPoint("RIGHT", rf.shop, "LEFT", -12, 0)
+
     PlanView(p, "learn", {
         { key = "name", title = L["Recipe"], width = "fill", make = NameCell, cellHeight = 26 },
         { key = "profit", title = L["Profit"], width = 86, justify = "RIGHT" },
@@ -903,8 +963,35 @@ end
 function T.RefreshPlan()
     local v = state.view
     local f = planViews[v]
-    if not (f and f:IsShown()) then return end
+    local routeShown = v == "level" and planViews.route and planViews.route:IsShown()
+    if not (f and (f:IsShown() or routeShown)) then return end
     if v == "level" then
+        local prof = state.prof
+        if prof == "all" and FT.Level then
+            local best
+            for k, n in pairs(FT.Me and FT.Me.MyProfs() or {}) do
+                if n < 300 and FT.Level.HasRoute(k) and (not best or n < best[2]) then best = { k, n } end
+            end
+            prof = best and best[1]
+        end
+        local route = planViews.route
+        if prof and FT.Level and FT.Level.HasRoute(prof) then
+            -- (Update 69) the route to 300 from your skill
+            f:Hide(); f.foot:Hide()
+            route:Show(); route.foot:Show(); route.shop:Show()
+            local plan = FT.Level.Plan(prof)
+            T.routePlan = plan
+            route.list:SetItems(plan and plan.steps or {}, true)
+            local skill = plan and plan.skill or 1
+            UI.FitBits(summary, string.format(L["%s %d to 300: ~%s"], ProfName(prof), skill, FT.Money(math.floor((plan and plan.total or 0) + 0.5), "gold"))
+                .. ((plan and plan.best < plan.total - 1) and FT.C("up", "  ·  " .. string.format(L["~%s with today's cheaper steps"],
+                FT.Money(math.floor(plan.best + 0.5), "gold"))) or ""))
+            route.foot:SetText(L["Its materials at this realm's prices today; what the crafts sell for isn't taken off. "] .. L[FT.Level.CREDIT])
+            return
+        end
+        if route then route:Hide(); route.foot:Hide(); route.shop:Hide() end
+        f = planViews.level
+        f:Show()
         local rows = FT.Craft.LevelUp(state.prof)
         f.list:SetItems(rows or {}, true)
         local bits = {}
@@ -932,6 +1019,7 @@ function T.SetView(view)
     for k, f in pairs(planViews) do
         f:SetShown(k == view)
         f.foot:SetShown(k == view)
+        if f.shop then f.shop:SetShown(false) end
     end
     if T.bar then T.bar:SetShown(not q) end
     for _, x in ipairs(T.bar2Filters or {}) do x:SetShown(view == "recipes") end

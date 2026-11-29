@@ -479,7 +479,31 @@ local function YourProfs()
     return out
 end
 
+-- (Update 69) Leveling mats: what the leveling routes eat (FT.Level.Mats), and when to buy or sell it
+local LVL_SIGNAL = { BUY = { "BUY", 3 }, SELL = { "SELL", 3 }, WAIT = { "WAIT", 2 }, FAIR = { "HOLD", 1 } }
+local function LevelMatRows()
+    local match = FT.NameMatcher(T.search)
+    local out = {}
+    for _, x in ipairs(FT.Level and FT.Level.Mats() or {}) do
+        if not match or match(x.id) then
+            local bits = { string.format(L["%s, usually ~%s"], FT.Pct(x.dev), FT.Money(math.floor(x.usual), "short")) }
+            if x.climbing then bits[#bits + 1] = FT.C("up", L["demand climbing"]) end
+            local steps = {}
+            for i = 1, math.min(3, #x.steps) do steps[#steps + 1] = x.steps[i] end
+            bits[#bits + 1] = FT.C("dim", table.concat(steps, ", ") .. (#x.steps > 3 and string.format(L[" +%d more"], #x.steps - 3) or ""))
+            local sg = LVL_SIGNAL[x.call]
+            out[#out + 1] = {
+                id = x.id, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")),
+                value = FT.C(x.call == "BUY" and "up" or (x.call == "SELL" and "accent" or "text"), FT.Money(x.price, "short")) .. FT.C("dim", " " .. L["now"]),
+                signal = sg[1], label = L[FT.Level.CALL_LABEL[x.call]], strength = sg[2],
+            }
+        end
+    end
+    return out
+end
+
 local function MatRows()
+    if matsShow == "level" then return LevelMatRows() end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
     local match = FT.NameMatcher(T.search)
@@ -523,6 +547,13 @@ local function MatRows()
 end
 T.MatRows = MatRows
 
+-- (Update 69) Materials' Show: "yours", "all" or "level" (Leveling mats)
+function T.SetMatsShow(v)
+    matsShow = v
+    if T.matsView and T.matsView.show then T.matsView.show:SetValue(v) end
+    T.RefreshMats()
+end
+
 function T.SetFlipMode(v)
     T.flipMode = v
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
@@ -537,9 +568,13 @@ function T.RefreshMats()
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
     f.list:SetEmptyText(matsShow == "yours" and L["None your professions use that trade enough yet. Show: All."] or L["No materials with prices yet."])
+    if f.hint then
+        f.hint:SetText(matsShow == "level" and L["What the leveling guides use. Everyone follows the same route, so these rise when people level: buy the dips, sell into the rush."]
+            or L["Buy below its line and it's cheap for that item: under its usual by your Buy-below setting. Click one: its page."])
+    end
     f.list:SetItems(rows, true)
     local now = 0
-    for _, x in ipairs(rows) do if x.rank == 0 then now = now + 1 end end
+    for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
     f.count:SetText(now > 0 and FT.C("up", string.format(L["%d under their buy-below now"], now)) or "")
 end
 
@@ -1300,7 +1335,10 @@ function T.Build(p)
         f.row2 = UI.Text(f, 12, "muted")
         f.row2:SetPoint("TOPLEFT", 2, -40)
         f.row2:SetText(L["Show"])
-        f.show = UI.Segmented(f, { { "yours", L["What your professions use"] }, { "all", L["All"] } }, function(v)
+        local shows = { { "yours", L["What your professions use"] }, { "all", L["All"] } }
+        -- (Update 69) what the leveling guides eat (full Wolf)
+        if not FT.LITE then shows[#shows + 1] = { "level", L["Leveling mats"] } end
+        f.show = UI.Segmented(f, shows, function(v)
             matsShow = v
             T.RefreshMats()
         end, 22)

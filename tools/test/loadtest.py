@@ -1156,6 +1156,16 @@ step("layout", function()
       c.profs = c.profs or { Alchemy = 280, Tailoring = 250, Engineering = 260, Blacksmithing = 270, Leatherworking = 260 }
       FT.Tabs.craft.SetView("learn")
     end },
+    -- (Update 69) the route to 300, and Flip it's Leveling mats
+    { "craft: level it up route", "craft", function()
+      local c = FT.db.chars[FT.charKey]
+      c.profs = c.profs or { Alchemy = 280, Tailoring = 250, Engineering = 260, Blacksmithing = 270, Leatherworking = 260 }
+      FT.Tabs.craft.SetView("level")
+    end },
+    { "make: leveling mats", "signals", function()
+      FT.Tabs.signals.SetView("make"); FT.Tabs.signals.SetFlipMode("mats"); FT.Tabs.signals.SetMatsShow("level")
+    end },
+    { "make: dips again", "signals", function() FT.Tabs.signals.SetMatsShow("all"); FT.Tabs.signals.SetFlipMode("deals") end },
     { "craft again", "craft", function() FT.Tabs.craft.SetView("recipes") end },
     { "make: raids", "radar", function() FT.ShowSub("make", "raid") end },
     { "make: pvp", "pvp", function() FT.ShowSub("make", "pvp") end },
@@ -2221,6 +2231,37 @@ step("honest numbers", function()
   FT.db.realms[realSide] = savedReal
   FT.sideKey, FT.houseKey, GetRealmName = realSide, realHouse, realName
   FT.Fire("FT_HOUSE_CHANGED", FT.house)
+end)
+-- (Update 69) Level it up: the route to 300 from your skill, priced, the cheaper steps, the shopping list
+step("level up route", function()
+  local c = FT.db.chars[FT.charKey]
+  local saved = c.profs
+  c.profs = { Tailoring = 150, ["First Aid"] = 1 }
+  local plan = FT.Level.Plan("Tailoring")
+  assert(plan and #plan.steps > 0 and plan.steps[1].from >= 150, "the route starts at your skill")
+  for _, r in ipairs(plan.steps) do assert(r.st.to > 150, "no step you're past: " .. r.st.name) end
+  assert(plan.total > 0 and plan.best <= plan.total, "priced: " .. tostring(plan.total))
+  local full = FT.Level.Plan("Tailoring", 1)
+  assert(#full.steps > #plan.steps, "from 1: every step")
+  local shop = FT.Level.Shopping(plan)
+  for _, x in ipairs(shop) do assert(x.qty > 0 and x.id, "a shopping row") end
+  print("level up: Tailoring 150 to 300 ~" .. math.floor(plan.total / 10000) .. "g, " .. #plan.steps .. " steps, " .. #shop .. " to buy")
+  for prof in pairs(FT.LEVEL_ROUTES) do assert(FT.Level.Plan(prof, 1), "a route for " .. prof) end
+  -- the page: Craft it > Level it up on Tailoring
+  FT.SelectTab("craft")
+  local T = FT.Tabs.craft
+  T.SetView("level")
+  mock.run(2)
+  local mats = FT.Level.Mats()
+  print("leveling mats: " .. #mats .. ", first " .. tostring(mats[1] and mats[1].call))
+  FT.ShowSub("make", "make")
+  FT.Tabs.signals.SetFlipMode("mats")
+  FT.Tabs.signals.SetMatsShow("level")
+  mock.run(2)
+  FT.Tabs.signals.SetMatsShow("all")
+  FT.Tabs.signals.SetFlipMode("deals")
+  c.profs = saved
+  T.SetView("recipes")
 end)
 step("logout", function() mock.fire("PLAYER_LOGOUT") end)
 '''

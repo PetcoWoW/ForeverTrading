@@ -164,9 +164,9 @@ F.Decode = Decode
 -- Reading a house's feed: one pass over its text keeps each item's part (h.raw). That pass is ~15 ms for 7,000+
 -- items - done in the background a little each frame right after login (Warm), so nothing waits for it in one
 -- frame; whatever asks before it's done finishes the rest at once.
-local FIELDS = { "data", "sold", "hourly" }
+local FIELDS = { "data", "sold", "hourly", "month" }
 local function NewRead(h)
-    return { h = h, field = 1, pos = 1, n = 0, raw = {}, sold = {}, hourly = {} }
+    return { h = h, field = 1, pos = 1, n = 0, raw = {}, sold = {}, hourly = {}, month = {} }
 end
 
 -- read on until done (true) or the clock passes stopAt (false)
@@ -214,7 +214,7 @@ local function Finish(st)
     -- what sold each day (the Radar) and hour by hour (the item page's timeline): kept as text, an item read
     -- when asked for (F.SoldDays, F.Hourly)
     return { t = h.t, firstDay = h.firstDay, items = items, raw = raw, count = st.n, seen = seen, est = h.est, own = h.own,
-        soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst }
+        soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst, monthRaw = st.month }
 end
 
 local function Parse(h, st)
@@ -404,6 +404,18 @@ function F.Rate(itemID, house)
         hours = e.hours, relisted = 0, expired = e.expired, added = 0, feed = true,
         short = e.hours < 24, est = (h.est or 0) > 0 or nil,
     }
+end
+
+-- (Update 69) an item with no sale this week but some this month (gear, patterns): what they sold for on
+-- average, and how many. nil: none this month either (or an older feed)
+function F.Month(itemID, house)
+    local h = F.House(house)
+    local rest = h and h.monthRaw and h.monthRaw[itemID]
+    if not rest then return nil end
+    local a, n = rest:match("^([^,]*),([^,]*)$")
+    a, n = Dec(a), Dec(n)
+    if not (a and n and n > 0) then return nil end
+    return a, n
 end
 
 ---------------------------------------------------------------------------

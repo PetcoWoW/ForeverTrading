@@ -329,7 +329,7 @@ function encodeHouse(res, est) {
   const seen = days.filter((d) => h.seen && h.seen[d]);
   let watchedSec = 0;
   for (const d of days.slice(-SALES_DAYS)) watchedSec += h.watched[d] || 0;
-  const parts = [], soldParts = [], hourParts = [];
+  const parts = [], soldParts = [], hourParts = [], monthParts = [];
   const salesDays = days.slice(-DAILY_SALES);
   const ids = Object.keys(h.items).map(Number).sort((x, y) => x - y);
   for (const item of ids) {
@@ -339,6 +339,17 @@ function encodeHouse(res, est) {
     for (const d of days.slice(-SALES_DAYS)) {
       const s = r.s[d];
       if (s) { sold += s[0]; value += s[1]; expired += s[2]; }
+    }
+    // (Update 69) gear and patterns sell once in a while: no sale this week, but some in the month - their
+    // average price and how many ("id=avg,n;"), so a lone listing of an epic is judged by what it sold for, not
+    // by what someone asks
+    if (sold === 0) {
+      let ms = 0, mv = 0;
+      for (const d of days) {
+        const s = r.s[d];
+        if (s) { ms += s[0]; mv += s[1]; }
+      }
+      if (ms > 0) monthParts.push(`${item}=${b36(mv / ms)},${b36(ms)};`);
     }
     // (Update 69) a house new to the robot: the hours it hasn't watched yet, at the reference house's speed
     if (est) {
@@ -388,7 +399,7 @@ function encodeHouse(res, est) {
   }
   return { text: parts.join(""), firstDay: days[0], seen, items: ids.length, listed: now.size,
     est: est ? Math.round(est.missing) : 0, ownHours: Math.round(watchedSec / 3600),
-    sold: soldParts.join(""), soldFirst: salesDays[0], hourly: hourParts.join(""), hourFirst: hour - HOURLY_SHIP + 1 };
+    sold: soldParts.join(""), soldFirst: salesDays[0], month: monthParts.join(""), hourly: hourParts.join(""), hourFirst: hour - HOURLY_SHIP + 1 };
 }
 
 function luaString(s) {
@@ -473,7 +484,7 @@ function writeLua(results) {
     lines.push(`            name = "${region}",`);
     lines.push("            houses = {");
     for (const [houseId, enc] of Object.entries(houses)) {
-      lines.push(`                [${houseId}] = { t = ${enc.t}, firstDay = ${enc.firstDay}, seen = "${enc.seen.join(",")}", data = ${luaString(enc.text)}, soldFirst = ${enc.soldFirst}, sold = ${luaString(enc.sold)}, hourFirst = ${enc.hourFirst}, hourly = ${luaString(enc.hourly)}, est = ${enc.est}, own = ${enc.ownHours} },`);
+      lines.push(`                [${houseId}] = { t = ${enc.t}, firstDay = ${enc.firstDay}, seen = "${enc.seen.join(",")}", data = ${luaString(enc.text)}, soldFirst = ${enc.soldFirst}, sold = ${luaString(enc.sold)}, hourFirst = ${enc.hourFirst}, hourly = ${luaString(enc.hourly)}, month = ${luaString(enc.month)}, est = ${enc.est}, own = ${enc.ownHours} },`);
     }
     lines.push("            },");
     lines.push("        },");
