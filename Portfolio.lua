@@ -517,11 +517,18 @@ function WorthNow(itemID)
         local r = FT.Market.Row(itemID)
         local cls = r and r.cls
         local thin = not rate or (rate.perDay or 0) < 1
-        if not real then
-            -- one or two listed, no sale, nothing to compare: a vendor's price is the honest one
+        -- gear, patterns and anything green or better: one listing is how those are sold - a careful share of it;
+        -- a trade good or consumable with one lone listing and no sale: the vendor's price is the honest one
+        local q = r and r.q
+        if q == nil then
+            local ok, x = pcall(GetQ, itemID)
+            q = ok and x or nil
+        end
+        local oneOff = cls == 9 or cls == 2 or cls == 4 or (type(q) == "number" and q >= 2)
+        if not real and not oneOff then
             if hasV then return vendor, "vendor", { listed = listed, unproven = true } end
             v, info = listed * UNPROVEN, { listed = listed, unproven = true }
-        elseif thin and (cls == 9 or cls == 2 or cls == 4 or (qty or 0) <= 2) then
+        elseif thin and (oneOff or (qty or 0) <= 2) then
             v, info = listed * UNPROVEN, { listed = listed, unproven = true }
         else
             v = listed

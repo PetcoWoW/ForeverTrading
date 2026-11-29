@@ -200,9 +200,10 @@ local function Entry(r)
         e.perHour = sellHour * net + (dropsHour - sellHour) * vendor
         e.dropsHour, e.sellHour, e.capped = dropsHour, sellHour, sellHour < dropsHour * 0.95 or nil
         -- the row's why, in a few words
-        local why = { string.format(L["~%s kills an hour"], FT.Num(math.floor(kills + 0.5))) }
+        local why = { kills >= 1.5 and string.format(L["~%s kills an hour"], FT.Num(math.floor(kills + 0.5)))
+            or L["one spawn: a kill now and then"] }
         if e.capped then
-            why[#why + 1] = string.format(L["%s drop an hour, the market takes ~%s"], D.Count(dropsHour), D.Count(sellHour))
+            why[#why + 1] = string.format(L["drops %s, the market takes %s"], D.Count(dropsHour), D.Count(sellHour))
         elseif unseen then
             why[#why + 1] = L["sales not seen yet"]
         end
@@ -214,12 +215,14 @@ local function Entry(r)
     return e
 end
 
--- how many, said simply: "~3", "~0.4", "1 every ~5 hours"
+-- how many an hour, said simply: "~3 an hour", "~0.4 an hour", "1 every ~5 hours"
 function D.Count(n)
-    if n >= 10 then return "~" .. FT.Num(math.floor(n + 0.5)) end
-    if n >= 0.95 then return "~" .. string.format("%.0f", n) end
-    if n >= 0.2 then return "~" .. string.format("%.1f", n) end
-    return string.format(L["1 every ~%s hours"], FT.Num(math.floor(1 / math.max(n, 0.001) + 0.5)))
+    local x
+    if n >= 10 then x = "~" .. FT.Num(math.floor(n + 0.5))
+    elseif n >= 0.95 then x = "~" .. string.format("%.0f", n)
+    elseif n >= 0.2 then x = "~" .. string.format("%.1f", n)
+    else return string.format(L["1 every ~%s hours"], FT.Num(math.floor(1 / math.max(n, 0.001) + 0.5))) end
+    return string.format(L["%s an hour"], x)
 end
 
 -- the list, worked out in the background a few ms a frame; nil while it's being made (onReady when it's done)
