@@ -363,6 +363,17 @@ step("share and auctionator", function()
     ConvertToSearchString = function(_, t) return '"' .. t.searchString .. '"' end, DeleteShoppingList = function() end } }
   FT.ToAuctionator("Wolf: test", { 10620, 12363, 12363 })
   print("auctionator list:", mock.list and mock.list[1], mock.list and mock.list[2])
+  -- (v0.68) how many and the most to pay go along
+  local asked
+  Auctionator.API.v1.ConvertToSearchString = function(_, t) asked = t; return '"' .. t.searchString .. '"' end
+  FT.ToAuctionator("Wolf: test", { { id = 10620, qty = 40, max = 12345.6 } })
+  assert(asked and asked.quantity == 40 and asked.maxPrice == 12345, "quantity and max price passed on")
+  -- (v0.68) today's best move in chat, once a day
+  FT.db.moveSaid = nil
+  local said = #mock.prints
+  FT.Tabs.today.SayTodaysMove(); FT.Tabs.today.SayTodaysMove()
+  print("today's move lines: " .. (#mock.prints - said) .. (mock.prints[#mock.prints] and (" | " .. mock.prints[#mock.prints]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or ""))
+  assert(#mock.prints - said <= 1, "once a day")
 end)
 step("score", function()
   print("score logged:", pcall(FT.An.ScoreDay))
@@ -1156,6 +1167,16 @@ step("layout", function()
         print("spot: " .. (x.title or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " = " .. math.floor(FT.Spots.Hour(x.spotInfo) / 10000) .. "g/h | "
           .. (x.reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
       end
+      -- (v0.68) your own sessions in a zone: on its spots, and an hour of them ranks them
+      local keepS = FT.db.sessions
+      FT.db.sessions = { { zone = "Tanaris", kind = "skinning", secs = 7200, worth = 1000000, stop = time() - 3600 } }
+      local yours
+      for _, x in ipairs(f.SpotRows()) do
+        if x.spotInfo.spot.n == "Steeljaw Snappers" then yours = x end
+      end
+      assert(yours and yours.reason:find("you: 50", 1, true), "your sessions on the spot: " .. tostring(yours and yours.reason))
+      print("spot yours: " .. yours.reason:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+      FT.db.sessions = keepS
       -- (v0.63) For: a level-1 bank alt picked sees nothing to farm; all characters sees every farm and dungeon
       local key = "Bankalt - Test"
       FT.db.chars[key] = { name = "Bankalt", level = 1, side = FT.sideKey }

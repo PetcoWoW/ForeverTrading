@@ -623,6 +623,19 @@ end
 
 -- (v0.57) a farming session's name: where, and what it was mostly (herbs, mining, skinning, cloth, or mobs)
 local AUTO_KIND = { herb = "herbs", ore = "mining", leather = "skinning", cloth = "cloth" }
+local function KindOf(s)
+    local by = {}
+    for id, qty in pairs(s.items or {}) do
+        local k = FT.Farm and FT.Farm.KindOf(id)
+        k = k and AUTO_KIND[k] or "mobs"
+        by[k] = (by[k] or 0) + qty
+    end
+    local best, n = "mobs", 0
+    for k, q in pairs(by) do if q > n then best, n = k, q end end
+    return best
+end
+Ses.KindOf = KindOf
+
 local function AutoName(s)
     local by, total = {}, 0
     for id, qty in pairs(s.items or {}) do
@@ -678,6 +691,22 @@ function Ses.Stop()
     s.secs = Ses.Elapsed(s)
     s.stop = time()
     s.worth = math.floor(sum.worth)
+    s.kind = KindOf(s) -- (v0.68) for Spots: what you farmed there (herbs, mining, skinning, cloth, mobs)
+    -- (v0.68) your best this week: the best gold an hour of your sessions of the last 7 days (20 minutes or more)
+    local bestWeek = true
+    if sum.perHour and s.secs >= 1200 then
+        local n = 0
+        for _, x in ipairs(FT.db.sessions or {}) do
+            if (x.stop or 0) > time() - 7 * 86400 and (x.secs or 0) >= 1200 then
+                n = n + 1
+                if (x.worth or 0) / x.secs * 3600 >= sum.perHour then bestWeek = false end
+            end
+        end
+        bestWeek = bestWeek and n >= 2
+    else
+        bestWeek = false
+    end
+    local best = bestWeek and ("  " .. FT.C("up", L["your best spot this week"])) or ""
     s.name = s.name or string.format("%s, %d min", s.zone or "?", math.floor(s.secs / 60 + 0.5))
     FT.db.sessions = FT.db.sessions or {}
     table.insert(FT.db.sessions, 1, s)
@@ -685,11 +714,11 @@ function Ses.Stop()
     FT.db.session = nil
     if s.auto then
         FT.Print(string.format(L["Farming session saved: %s, %s an hour (You > Sessions)."], s.name,
-            sum.perHour and FT.Money(math.floor(sum.perHour), "short") or FT.Money(s.worth, "short")))
+            sum.perHour and FT.Money(math.floor(sum.perHour), "short") or FT.Money(s.worth, "short")) .. best)
     else
         FT.Print(string.format(L["Session done: %s in %s, %s an hour."], FT.Money(s.worth, "short"),
             FT.Duration and FT.Duration(s.secs) or (math.floor(s.secs / 60) .. " min"),
-            sum.perHour and FT.Money(math.floor(sum.perHour), "short") or "?"))
+            sum.perHour and FT.Money(math.floor(sum.perHour), "short") or "?") .. best)
     end
     FT.Fire("FT_SESSION_CHANGED")
 end
@@ -707,6 +736,20 @@ function Ses.Delete(s)
         if x == s then table.remove(FT.db.sessions, i) break end
     end
     FT.Fire("FT_SESSION_CHANGED")
+end
+
+-- (v0.68) your own gold an hour in a zone, from your sessions there of the last 30 days (kinds: which of herbs,
+-- mining, skinning, cloth, mobs count; nil all): { perHour, secs, n } - nil under 20 minutes in all
+function Ses.ZoneRate(zone, kinds)
+    if not zone then return nil end
+    local worth, secs, n, since = 0, 0, 0, time() - 30 * 86400
+    for _, s in ipairs(Ses.List()) do
+        if s.zone == zone and (s.stop or 0) > since and (not kinds or kinds[s.kind or KindOf(s)]) then
+            worth, secs, n = worth + (s.worth or 0), secs + (s.secs or 0), n + 1
+        end
+    end
+    if secs < 1200 then return nil end
+    return { perHour = worth / secs * 3600, secs = secs, n = n }
 end
 
 -- your gold an hour over your saved sessions (nil: none of an hour or more in all)
@@ -919,11 +962,18 @@ end
 -- Auctionator shopping lists: a list of ours (deals to buy, a craft's materials) as one of Auctionator's, so
 -- buying is a click away in its Shopping tab (Auctionator.API.v1; without it: the names in chat)
 ---------------------------------------------------------------------------
+-- (v0.68) each entry an itemID, or { id, qty (how many to buy), max (the most to pay a unit, copper) }: the list
+-- then stops at your price and counts down to your number, in Auctionator
 function FT.ToAuctionator(listName, ids)
-    local names, seen = {}, {}
-    for _, id in ipairs(ids or {}) do
-        local name = FT.Item(id)
-        if name and not seen[name] then seen[name] = true; names[#names + 1] = name end
+    local names, seen, opts = {}, {}, {}
+    for _, x in ipairs(ids or {}) do
+        local id = type(x) == "table" and x.id or x
+        local name = id and FT.Item(id)
+        if name and not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+            if type(x) == "table" then opts[name] = x end
+        end
     end
     if #names == 0 then
         FT.Print(L["Nothing to put in a list yet."])
@@ -935,7 +985,15 @@ function FT.ToAuctionator(listName, ids)
         local terms = {}
         for _, name in ipairs(names) do
             local ok, term = false, nil
-            if api.ConvertToSearchString then ok, term = pcall(api.ConvertToSearchString, caller, { searchString = name, isExact = true }) end
+            local o = opts[name]
+            local q = { searchString = name, isExact = true }
+            if o and o.max and o.max > 0 then q.maxPrice = math.floor(o.max) end
+            if o and o.qty and o.qty > 0 then q.quantity = math.floor(o.qty) end
+            if api.ConvertToSearchString then
+                ok, term = pcall(api.ConvertToSearchString, caller, q)
+                -- (an older Auctionator without these fields: the plain search)
+                if not (ok and type(term) == "string") then ok, term = pcall(api.ConvertToSearchString, caller, { searchString = name, isExact = true }) end
+            end
             terms[#terms + 1] = (ok and type(term) == "string") and term or ('"' .. name .. '"')
         end
         if api.DeleteShoppingList then pcall(api.DeleteShoppingList, caller, listName) end

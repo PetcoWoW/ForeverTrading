@@ -21,7 +21,8 @@ function FT.TopMoves(n)
     local okEye, moves = pcall(FT.Eye.Moves, n)
     if okEye then
         for _, m in ipairs(moves or {}) do
-            cards[#cards + 1] = { id = m.id, kind = m.kind, label = m.label, gold = m.value or "", what = m.text, tip = m.why }
+            cards[#cards + 1] = { id = m.id, kind = m.kind, label = m.label, gold = m.value or "", what = m.text, tip = m.why,
+                amount = type(m.gold) == "number" and m.gold or nil }
             shown[m.id] = true
         end
     end
@@ -32,7 +33,7 @@ function FT.TopMoves(n)
     end
     local flip = best.RESELL
     if #cards < n and flip and not shown[flip.id] then
-        cards[#cards + 1] = { id = flip.id, kind = "RESELL", label = "FLIP IT", gold = "+" .. FT.Money(math.floor(flip.profit), "gold"),
+        cards[#cards + 1] = { id = flip.id, kind = "RESELL", label = "FLIP IT", gold = "+" .. FT.Money(math.floor(flip.profit), "gold"), amount = flip.profit,
             what = string.format(L["%s: under its usual price, sells every day"], FT.ItemText(flip.id, 24)) }
         shown[flip.id] = true
     end
@@ -49,7 +50,7 @@ function FT.TopMoves(n)
         local c = crafts and crafts[1]
         if c and not shown[c.id] then
             cards[#cards + 1] = { id = c.id, kind = "CRAFT", label = c.mode == "de" and "CRAFT + DE" or "CRAFT IT",
-                gold = "+" .. FT.Money(math.floor(c.profit), "gold"), what = string.format(L["%s: %s"], FT.ItemText(c.id, 24), L[c.recipe.prof or "?"]) }
+                gold = "+" .. FT.Money(math.floor(c.profit), "gold"), amount = c.profit, what = string.format(L["%s: %s"], FT.ItemText(c.id, 24), L[c.recipe.prof or "?"]) }
             shown[c.id] = true
         end
     end
@@ -382,6 +383,10 @@ local function BuildMoves(parent)
     c.list = UI.List(c, {
         rowHeight = UI.RowH(62),
         setup = function(row)
+            -- (v0.68) the first move: lit, it's the one to do first
+            row.first = UI.Tex(row, "BACKGROUND", "accent", 0.07)
+            row.first:SetAllPoints()
+            row.first:Hide()
             row.badge = UI.Badge(row, 64 + 6 * (tonumber(FT.S.textSize) or 0), 18)
             row.badge:SetPoint("TOPLEFT", 4, -4)
             row.gold = UI.Text(row, 13, "text", "RIGHT")
@@ -396,6 +401,7 @@ local function BuildMoves(parent)
             if row.what.SetMaxLines then row.what:SetMaxLines(2) end
         end,
         update = function(row, m)
+            row.first:SetShown(T.moves and T.moves.list.items and T.moves.list.items[1] == m)
             row.badge:Set(m.kind, m.label)
             row.gold:SetText(m.gold or "")
             row.what:SetFont(UI.FONT, UI.Size(11), "")
@@ -453,7 +459,7 @@ local function Undercuts()
         end
     end
     if n == 0 then return nil end
-    return { id = worst.itemID, kind = "SELL", label = L["UNDERCUT"], gold = "-" .. FT.Money(math.floor(gap), "short"),
+    return { id = worst.itemID, kind = "SELL", label = L["UNDERCUT"], gold = "-" .. FT.Money(math.floor(gap), "short"), amount = 1e9,
         what = (n == 1 and string.format(L["%s: someone listed under yours"], FT.ItemText(worst.itemID, 24))
             or string.format(L["%d of your listings undercut: %s the most"], n, FT.ItemText(worst.itemID, 22))),
         tip = L["Your auctions against the newest prices. At the auction house, Wolf says which to repost."] }
@@ -475,7 +481,7 @@ local function PostTonight()
     end
     if not best then return nil end
     local w = best.w
-    return { id = best.r.id, kind = "SELL", label = L["POST"], gold = FT.Money(math.floor(best.r.value), "gold"),
+    return { id = best.r.id, kind = "SELL", label = L["POST"], gold = FT.Money(math.floor(best.r.value), "gold"), amount = best.r.value,
         what = string.format(L["%s: post before %s, it sells best %s"], FT.ItemText(best.r.id, 22), date("%I%p", time() + ((best.at - now) % 24) * 3600):gsub("^0", ""):lower(),
             w.timed and w.sell or w.busy),
         tip = L["From its price by the hour: post a little before its best hours."] }
@@ -483,8 +489,7 @@ end
 
 T.Undercuts, T.PostTonight = Undercuts, PostTonight
 
-function T.FillMoves()
-    if not T.moves then return end
+local function MoveCards()
     local cards = FT.TopMoves(8)
     -- your best asset first; then your listings undercut, and what to post tonight (one row each)
     local extras = {}
@@ -495,8 +500,34 @@ function T.FillMoves()
         for i = #cards, 1, -1 do if cards[i].id == x.id then table.remove(cards, i) end end
     end
     for i = #extras, 1, -1 do table.insert(cards, 1, extras[i]) end
-    T.moves.list:SetItems(cards)
+    return cards
 end
+
+function T.FillMoves()
+    if not T.moves then return end
+    T.moves.list:SetItems(MoveCards())
+end
+
+-- (v0.68) today's best move, once a day in chat (a while after login, when the prices are in): the first of Your
+-- best moves, so it's there without opening Wolf
+local function SayTodaysMove()
+    if FT.LITE or not FT.db or FT.db.moveSaid == FT.Day() then return end
+    -- the first one to do (your best asset is a fact, not a move), worth a gold or more
+    local ok, cards = pcall(MoveCards)
+    local m
+    for _, c in ipairs(ok and cards or {}) do
+        if c.amount and c.amount >= 10000 then m = c break end
+    end
+    if not m then return end
+    FT.db.moveSaid = FT.Day()
+    if FT.ChatAction then FT.ChatAction("today", function() FT.Show("today") end) end
+    local what = (m.what or FT.ItemText(m.id) or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    FT.Print(string.format(L["Today's best move: %s%s"], (m.label and (FT.C("accent", m.label) .. " ") or "") .. what,
+        m.gold and m.gold ~= "" and (" (" .. m.gold .. ")") or "")
+        .. "  " .. (FT.ChatLink and FT.ChatLink("today", L["See all"], "") or ""))
+end
+T.SayTodaysMove = SayTodaysMove
+FT.On("FT_MARKET_READY", function() C_Timer.After(25, SayTodaysMove) end)
 
 -- three equal columns of a row
 local function Thirds(row, frames)

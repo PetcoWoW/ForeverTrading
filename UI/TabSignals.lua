@@ -230,7 +230,10 @@ local function BuildDeals(p)
         local ids = {}
         for i, d in ipairs((ShownDeals())) do
             if i > 30 then break end
-            if d.kind ~= "HOUSES" or d.buyHouse == FT.house then ids[#ids + 1] = d.id end
+            -- (v0.68) the most to pay: where half the deal's margin is still yours, after the cut
+            if d.kind ~= "HOUSES" or d.buyHouse == FT.house then
+                ids[#ids + 1] = { id = d.id, qty = d.qty, max = d.unit and d.perUnit and (d.unit + d.perUnit * 0.5) or nil }
+            end
         end
         FT.ToAuctionator(L["Wolf: Make gold"], ids)
     end)
@@ -1094,6 +1097,12 @@ local function SpotRows()
                 bits[#bits + 1] = FT.C("accent", "+" .. FT.Money(math.floor(x.skin), "gold") .. " " .. L["with Skinning"])
             end
             if sp.src == "data" then bits[#bits + 1] = FT.C("accent", L["Wolf's find"]) end
+            -- (v0.68) your own sessions there: shown, and from an hour of them it's what the spot ranks by
+            local yours = FT.Spots.Yours(x)
+            if yours then
+                bits[#bits + 1] = FT.C("up", string.format(L["you: %s an hour"], FT.Money(math.floor(yours.perHour), "gold")))
+                if yours.secs >= 3600 and not missing then hour = yours.perHour end
+            end
             out[#out + 1] = {
                 id = x.parts[1] and x.parts[1].id or (x.skinParts[1] and x.skinParts[1].id), title = FT.C("text", L[sp.n] or sp.n),
                 spotInfo = x, fit = not missing, sortV = missing and hour * 0.01 or hour,
@@ -1135,6 +1144,13 @@ function SpotTip(row, x)
     GameTooltip:AddLine(sp.kind == "nodes" and string.format(L["About %d nodes an hour on a loop of the zone, at today's prices."], sp.kph)
         or string.format(L["About %d kills an hour if you keep moving, at today's prices. Run it with the session tracker on and Wolf measures it."], sp.kph),
         0.6, 0.64, 0.7, true)
+    local yours = FT.Spots.Yours(s)
+    if yours then
+        GameTooltip:AddLine(string.format(L["Your sessions in %s: %s an hour over %s (%d)."], L[sp.zone] or sp.zone,
+            FT.Money(math.floor(yours.perHour), "gold"), FT.Duration and FT.Duration(yours.secs) or (math.floor(yours.secs / 60) .. " min"), yours.n),
+            0.12, 1, 0.12, true)
+        if yours.secs >= 3600 then GameTooltip:AddLine(L["An hour or more of yours: the spot ranks by your own gold an hour."], 0.6, 0.64, 0.7, true) end
+    end
     local from = (sp.src == "data" and L["Wolf's find: the loot and spawn data rank it high, and the guides don't name it."])
         or (sp.src == "guide" and L["From the guides: the data can't time it."])
         or L["A guides' spot, and the numbers back it."]

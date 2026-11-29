@@ -1517,7 +1517,10 @@ local function CraftWindow()
     d.chart:SetPoint("RIGHT", d.close, "LEFT", -6, 0)
     d.shop = UI.Button(d, L["Shopping list"], 10, 22, "default", function()
         local ids = {}
-        for _, p in ipairs(d.parts or {}) do if p.source ~= "vendor" then ids[#ids + 1] = p.itemID end end
+        -- (v0.68) how many one craft takes, and the most to pay: a tenth over today's price
+        for _, p in ipairs(d.parts or {}) do
+            if p.source ~= "vendor" then ids[#ids + 1] = { id = p.itemID, qty = p.qty, max = p.unit and p.unit * 1.1 } end
+        end
         FT.ToAuctionator(L["Wolf: "] .. (FT.Item(d.itemID) or "craft"), ids)
     end)
     d.shop:FitText(24)

@@ -740,6 +740,17 @@ local function BuildQueue(p)
         if #ids > 0 then FT.SearchItems(ids) end
     end)
     f.search:FitText(24)
+    -- (v0.68) what's left to buy as an Auctionator shopping list: how many of each, and the most to pay
+    f.shop = UI.Button(f, L["Shopping list"], 10, 24, "default", function()
+        local _, mats = FT.Queue.Plan()
+        local list = {}
+        for _, m in ipairs(mats) do
+            if m.buy > 0 and m.source == "ah" then list[#list + 1] = { id = m.id, qty = m.buy, max = m.unit and m.unit * 1.1 } end
+        end
+        FT.ToAuctionator(L["Wolf: Craft queue"], list)
+    end)
+    f.shop:FitText(24)
+    f.shop:SetTip(L["Shopping list"], L["What's left to buy, as an Auctionator shopping list: how many of each, and at most a tenth over today's price."])
     f.search:SetTip(L["Search materials on AH"], L["Searches what is left to buy: fresh prices and order books, so the costs above are of now. The auction house must be open."])
     f.clear = UI.Button(f, L["Clear the queue"], 10, 24, "default", function()
         UI.Confirm({ owner = "queueClear", title = L["Clear the queue"], text = L["Take every recipe out of the craft queue?"],
@@ -760,9 +771,11 @@ local function BuildQueue(p)
         self.clear:SetPoint("BOTTOMRIGHT", 0, 6)
         self.search:ClearAllPoints()
         self.search:SetPoint("RIGHT", self.clear, "LEFT", -8, 0)
+        self.shop:ClearAllPoints()
+        self.shop:SetPoint("RIGHT", self.search, "LEFT", -8, 0)
         self.total:ClearAllPoints()
         self.total:SetPoint("LEFT", self, "BOTTOMLEFT", 4, 18)
-        self.total:SetPoint("RIGHT", self.search, "LEFT", -12, 0)
+        self.total:SetPoint("RIGHT", self.shop, "LEFT", -12, 0)
     end)
 end
 

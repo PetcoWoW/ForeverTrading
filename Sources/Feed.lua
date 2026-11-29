@@ -129,6 +129,7 @@ function F.WhyOff()
     if not F.Loaded() then return L["This copy has no Blizzard prices in it: update the addon, or get the prices companion (Settings > About)."] end
     if FT.S and FT.S.useFeed == false then return L["Turned off: Settings > Show all settings > Sources."] end
     if not Region() then return L["The prices in this copy are for another region."] end
+    if F.Pruned(F.HouseID(FT.house)) then return L["Realm type changed: /reload to load its prices."] end
     if not F.Ruleset() then
         return string.format(L["Couldn't tell your realm type (realm \"%s\", id %s). Pick it: Settings > Basics > Realm type."],
             GetRealmName and GetRealmName() or "?", tostring(GetRealmID and GetRealmID() or "?"))
@@ -311,10 +312,24 @@ function F.House(house)
 end
 
 -- the houses you'll look at, read in the background (a few ms a frame) before anything asks
+-- (v0.68) the feed carries more than one ruleset's and faction's houses (PvP Alliance, Normal Horde...): the ones
+-- this character can't use are let go once its own are known, so they cost no memory
+local pruned = {}
+local function Prune(r)
+    if next(pruned) or not (r and r.houses) then return end
+    local mine, neutral = F.HouseID("faction"), F.HouseID("neutral")
+    if not mine then return end
+    for hid in pairs(r.houses) do
+        if hid ~= mine and hid ~= neutral then pruned[hid] = true; r.houses[hid] = nil end
+    end
+end
+function F.Pruned(hid) return hid ~= nil and pruned[hid] == true end
+
 function F.Warm()
     if not F.On() then return end
     local r = Region()
     if not r then return end
+    Prune(r)
     for _, side in ipairs({ FT.house, "neutral" }) do
         local hid = F.HouseID(side)
         local h = hid and r.houses and r.houses[hid]

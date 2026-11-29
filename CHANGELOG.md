@@ -1,5 +1,18 @@
 # Wolf
 
+## v0.68 - Normal Horde's prices, spots that learn from you, today's move
+
+- **Normal (PvE) Horde's prices** come with every update now, beside PvP Alliance's: each character uses its own
+  realm type and faction's, and lets the other go at login (no extra memory).
+- **Spots learn from your farming:** your sessions in a spot's zone show on it ("you: 42g an hour"), and from an hour
+  of them the spot ranks by your own gold an hour. A session that beats your week says so in its chat line ("your
+  best spot this week").
+- **Today's best move:** once a day, a while after login, one chat line with the first of Your best moves ([See
+  all] opens Today); on Today it's lit.
+- **Shopping lists with your numbers:** Auctionator shopping lists from a craft, the craft queue (new button) or
+  Flip it now carry how many to buy and the most to pay (a tenth over today's price; for a flip, where half its
+  margin is still yours) - Auctionator stops there.
+
 ## v0.67 - profits after the auction house's cut, a calmer tracker
 
 - **Every profit is after the auction house's cut**, always (the switch is gone): crafts, flips, disenchants. A

@@ -78,6 +78,16 @@ end
 FT.On("FT_PRICES_CHANGED", function() cache = nil end)
 FT.On("FT_FARM_FOR", function() cache = nil end)
 
+-- (v0.68) your own sessions in the spot's zone, of the kind it is (herbs for an herb loop, skinning or mobs for
+-- beasts...): { perHour, secs, n } once there are 20 minutes of them; an hour of them and they rank the spot
+local KINDS = { Herbalism = { herbs = true }, Mining = { mining = true }, Skinning = { skinning = true, mobs = true } }
+function S.Yours(x)
+    local sp = x.spot
+    local need = sp.needs and sp.needs:match("^(%a+)")
+    local kinds = (need and KINDS[need]) or (sp.kind == "mobs" and { mobs = true, cloth = true, skinning = true }) or nil
+    return FT.Session and FT.Session.ZoneRate and FT.Session.ZoneRate(sp.zone, kinds)
+end
+
 -- what it pays an hour for you: with the skins if you (or an alt) skin, else without; nodes need their profession
 function S.Hour(x)
     local need = x.spot.needs and x.spot.needs:match("^(%a+)")
