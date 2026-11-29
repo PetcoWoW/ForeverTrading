@@ -103,7 +103,7 @@ namespace WolfPrices
                         var v = line.Substring(eq + 1).Trim();
                         if (k == "wowRoot") s.WowRoot = v;
                         else if (k == "flavor") s.Flavor = v;
-                        else if (k == "autoUpdate") s.AutoUpdate = v != "0";
+                        // (1.2) Wolf is always kept up to date: the old switch is gone (a saved "off" too)
                         else if (k == "updated") s.Updated = v;
                         else if (k == "updatedAt") { long n; if (long.TryParse(v, out n)) s.UpdatedAt = n; }
                     }

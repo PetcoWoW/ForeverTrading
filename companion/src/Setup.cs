@@ -63,8 +63,8 @@ namespace WolfPrices
                 Title = "All set",
                 Subtitle = "version " + App.Version + " is by your clock",
                 Body = "Your prices and Wolf stay fresh from now on" + (startup ? ", every time Windows starts." : " (start it from the Start menu after a restart).") +
-                       " When newer prices or a new Wolf are waiting, chat says so: click Load them (or Reload), done.\n\n" +
-                       "Hover the wolf by the clock to see when your prices are from. Windows may tuck it under the ^ arrow.",
+                       " When newer prices or a new Wolf are in, chat says so: click Load them (or /reload), done.\n\n" +
+                       "The wolf by the clock has a dot: green, all good; gold, /reload in game; red, click it. Windows may tuck it under the ^ arrow.",
             };
             p.Buttons.Add(new Button_ { Text = "Finish", Primary = true, Click = () => w.Close() });
             return p;
@@ -116,6 +116,13 @@ namespace WolfPrices
         // started from the Start menu while it already runs: how things stand, and Check now
         public static int Status()
         {
+            // (1.2) the running one opens its window (the same one a click on the wolf opens)
+            try
+            {
+                System.Threading.EventWaitHandle show;
+                if (System.Threading.EventWaitHandle.TryOpenExisting(Tray.ShowName, out show)) { show.Set(); show.Dispose(); return 0; }
+            }
+            catch (Exception e) { Log.Write("show: " + e.Message); }
             var s = Settings.Load();
             var f = Wow.Resolve(s);
             using (var w = new WolfWindow())
@@ -134,10 +141,10 @@ namespace WolfPrices
                         p.Body = "It checks for new prices every 15 minutes, quietly.";
                         p.Rows.Add(new Row { Ok = true, Label = "In your addon folder", Detail = "Blizzard's prices of " + Fmt.Time(ready) });
                         var wolf = AddonUpdate.InstalledWolf(f);
-                        if (wolf != null) p.Rows.Add(new Row { Ok = true, Label = "Wolf addon", Detail = "version " + wolf + (s.AutoUpdate ? ", kept up to date" : "") });
+                        if (wolf != null) p.Rows.Add(new Row { Ok = true, Label = "Wolf addon", Detail = "version " + wolf + ", kept up to date" });
                         p.Rows.Add(new Row { Ok = inGame >= ready || inGame == 0, Label = "In game",
                             Detail = inGame == 0 ? "not seen yet (log in once)" : (inGame >= ready ? Fmt.Time(inGame) + ", up to date" : Fmt.Time(inGame) + " - /reload loads the newer ones") });
-                        p.Buttons.Add(new Button_ { Text = "Check now", Click = () =>
+                        p.Buttons.Add(new Button_ { Text = "Update now", Click = () =>
                         {
                             w.Cursor = Cursors.WaitCursor;
                             var r = Prices.Check(f);

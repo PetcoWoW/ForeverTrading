@@ -72,6 +72,12 @@ namespace WolfPrices
                 q.Buttons.Add(new Button_ { Text = "Keep it" });
                 q.Buttons.Add(new Button_ { Text = "Remove", Primary = true });
                 save(w, q, "4-remove.png");
+                // (1.2) the status window: all good, then something to /reload
+                var ok = new CheckResult { Ok = true, Ready = Fmt.Now() - 1200, InGame = Fmt.Now() - 1200 };
+                save(w, Status.PageOf(f, ok, Fmt.Now() - 120, false, () => { }, () => { }, () => { }), "5-status-good.png");
+                var rl = new CheckResult { Ok = true, Ready = Fmt.Now() - 600, InGame = Fmt.Now() - 4200 };
+                save(w, Status.PageOf(f, rl, Fmt.Now() - 60, false, () => { }, () => { }, () => { }), "6-status-reload.png");
+                save(w, Status.PageOf(null, null, 0, false, () => { }, () => { }, () => { }), "7-status-not-found.png");
             }
             return 0;
         }

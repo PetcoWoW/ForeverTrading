@@ -1,9 +1,11 @@
 // Wolf prices: by the clock. A wolf in the tray, a check every 15 minutes, and nothing else: no notifications, no
-// sounds, no windows (streams stay clean). Hover: when your prices are from. Right-click: Check now, Open the addon
-// folder, Start with Windows, Quit. It updates itself quietly when a new version is out.
+// sounds, no pop-ups (streams stay clean). (1.2) Its dot says how it's going - green all good, gold /reload in game,
+// red it needs you; a click on it: the status window (Update now). Right-click: the line, Update now, Start with
+// Windows, Open the addon folder, Quit. It updates itself quietly when a new version is out.
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -12,39 +14,44 @@ namespace WolfPrices
     class Tray : ApplicationContext
     {
         readonly NotifyIcon icon;
-        readonly ToolStripMenuItem status, startup, keepUpdated;
-        readonly System.Windows.Forms.Timer every, selfCheck, waitGame;
+        readonly ToolStripMenuItem status, startup;
+        readonly System.Windows.Forms.Timer every, selfCheck, waitGame, seen;
         readonly Control ui; // for coming back to the window thread
         readonly Settings settings = Settings.Load();
         Found found;
         int busy;
+        // (1.2) the last check, for the status window and the line
+        CheckResult last;
+        long lastAt;
+        WolfWindow window;
+        FileSystemWatcher watcher;
+        string watching;
 
         Tray()
         {
             ui = new Control();
             ui.CreateControl();
 
+            // (1.2) one line that says how it's going, one button that does everything (prices and Wolf)
             var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, Font = Theme.Body(9.5f) };
             var head = new ToolStripMenuItem(App.Name + " " + App.Version) { Enabled = false, Font = Theme.Semi(9.5f) };
-            status = new ToolStripMenuItem("Checking...") { Enabled = false };
+            status = new ToolStripMenuItem("checking...") { Font = Theme.Semi(9.5f), Tag = Theme.Muted };
+            status.Click += (s, e) => ShowWindow();
             menu.Items.Add(head);
             menu.Items.Add(status);
+            menu.Items.Add("Update now", null, (s, e) => Check());
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Check now", null, (s, e) => Check());
-            menu.Items.Add("Open the addon folder", null, (s, e) => { if (found != null) Process.Start("explorer.exe", "\"" + found.Addon + "\""); });
             startup = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true };
             try { startup.Checked = Installer.StartsWithWindows; } catch { }
             startup.Click += (s, e) => { try { Installer.StartsWithWindows = startup.Checked; } catch (Exception x) { Log.Write("startup: " + x.Message); } };
             menu.Items.Add(startup);
-            // (1.1) Wolf itself, kept up to date: swapped in while you play, a /reload loads it
-            keepUpdated = new ToolStripMenuItem("Keep Wolf updated") { CheckOnClick = true, Checked = settings.AutoUpdate };
-            keepUpdated.Click += (s, e) => { settings.AutoUpdate = keepUpdated.Checked; settings.Save(); };
-            menu.Items.Add(keepUpdated);
+            menu.Items.Add("Open the addon folder", null, (s, e) => { if (found != null) Process.Start("explorer.exe", "\"" + found.Addon + "\""); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit", null, (s, e) => Quit());
 
-            icon = new NotifyIcon { Icon = Theme.AppIcon(SystemInformation.SmallIconSize.Width), Text = App.Name + ": starting", ContextMenuStrip = menu, Visible = true };
-            icon.MouseDoubleClick += (s, e) => Check();
+            icon = new NotifyIcon { Icon = Status.IconOf(Level.Busy, SystemInformation.SmallIconSize.Width), Text = App.Name + ": starting", ContextMenuStrip = menu, Visible = true };
+            // (1.2) a click on the wolf: the status window
+            icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
 
             every = new System.Windows.Forms.Timer { Interval = App.EveryMinutes * 60 * 1000 };
             every.Tick += (s, e) => Check();
@@ -62,43 +69,115 @@ namespace WolfPrices
             };
             waitGame.Start();
 
+            // (1.2) after a /reload (the game writes its saved data), the line catches up at once: no network
+            seen = new System.Windows.Forms.Timer { Interval = 3000 };
+            seen.Tick += (s, e) =>
+            {
+                seen.Stop();
+                if (last == null || found == null || busy == 1) return;
+                last.InGame = Prices.InGame(found);
+                if (last.Updated != null && last.InGame >= last.Ready) last.Updated = null; // loaded with the reload
+                Show();
+            };
+
             // its own updates: a minute after starting, then every 6 hours
             selfCheck = new System.Windows.Forms.Timer { Interval = 60 * 1000 };
             selfCheck.Tick += (s, e) => { selfCheck.Interval = 6 * 3600 * 1000; SelfUpdate(); };
             selfCheck.Start();
         }
 
+        // prices and Wolf, together: by the clock, and on Update now
         void Check()
         {
             if (Interlocked.Exchange(ref busy, 1) == 1) return;
+            Show();
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string line;
+                CheckResult r = null;
                 try
                 {
-                    if (found == null || !System.IO.File.Exists(System.IO.Path.Combine(found.Addon, "WolfOfBootyBay.toc"))) found = Wow.Resolve(settings);
-                    if (found == null) line = "can't find the addon";
-                    else
-                    {
-                        var r = Prices.Check(found, settings);
-                        var ready = Fmt.Time(r.Ready);
-                        if (!r.Ok) line = "offline? prices of " + ready;
-                        else if (r.Updated != null) line = "Wolf " + r.Updated + " is in: /reload";
-                        else if (r.Pending != null) line = "Wolf " + r.Pending + " goes in when the game closes";
-                        else if (r.InGame > 0 && r.InGame >= r.Ready) line = "up to date (" + ready + ")";
-                        else if (r.InGame > 0) line = "newer prices ready (" + ready + "), /reload";
-                        else line = "prices of " + ready;
-                    }
+                    if (found == null || !File.Exists(Path.Combine(found.Addon, "WolfOfBootyBay.toc"))) found = Wow.Resolve(settings);
+                    if (found != null) r = Prices.Check(found, settings);
                 }
-                catch (Exception e) { line = "couldn't check"; Log.Write("check: " + e); }
+                catch (Exception e) { r = new CheckResult { Error = e.Message }; Log.Write("check: " + e); }
                 Back(() =>
                 {
-                    status.Text = Cap(line, 60);
-                    icon.Text = Cap(App.Name + ": " + line, 63); // the tray's hover takes 63 letters
+                    last = r;
+                    lastAt = Fmt.Now();
                     Interlocked.Exchange(ref busy, 0);
+                    Watch();
+                    Show();
                 });
             });
         }
+
+        // the line, the dot and the window, from the last check
+        void Show()
+        {
+            string line;
+            var real = Status.Of(found, last, out line);
+            var lvl = busy == 1 ? Level.Busy : real;
+            if (busy == 1) line = "checking...";
+            status.Text = Cap(line, 60);
+            status.Tag = Status.ColorOf(lvl);
+            icon.Text = Cap(App.Name + ": " + line, 63); // the tray's hover takes 63 letters
+            // (while checking, the dot keeps what it knew)
+            icon.Icon = Status.IconOf(busy == 1 && last != null ? real : lvl, SystemInformation.SmallIconSize.Width);
+            if (window != null && !window.IsDisposed) window.SetPage(PageNow());
+        }
+
+        Page PageNow()
+        {
+            return Status.PageOf(found, last, lastAt, busy == 1, Check, Pick, () => { if (window != null) window.Close(); });
+        }
+
+        void ShowWindow()
+        {
+            if (window != null && !window.IsDisposed) { window.Activate(); return; }
+            window = new WolfWindow();
+            window.FormClosed += (s, e) => { window.Dispose(); window = null; };
+            window.SetPage(PageNow());
+            window.Show();
+            window.Activate();
+        }
+
+        void Pick()
+        {
+            using (var dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Where is World of Warcraft? Pick the \"World of Warcraft\" folder (the one with _forever_ in it).";
+                dlg.ShowNewFolderButton = false;
+                if (dlg.ShowDialog(window) != DialogResult.OK) return;
+                var f = Wow.FromPicked(dlg.SelectedPath);
+                if (f == null) { Ui.Tell("Wolf isn't there", "That folder has no Wolf addon in it. Pick the \"World of Warcraft\" folder."); return; }
+                settings.WowRoot = f.Root; settings.Flavor = f.Flavor; settings.Save();
+                found = f;
+                Check();
+            }
+        }
+
+        // the game's saved data, watched: a /reload or a logout writes it
+        void Watch()
+        {
+            if (found == null) return;
+            var dir = Path.Combine(found.Dir, "WTF", "Account");
+            if (dir == watching || !Directory.Exists(dir)) return;
+            try
+            {
+                if (watcher != null) watcher.Dispose();
+                watcher = new FileSystemWatcher(dir, "WolfOfBootyBay.lua") { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName };
+                FileSystemEventHandler h = (s, e) => Back(() => { seen.Stop(); seen.Start(); });
+                watcher.Changed += h;
+                watcher.Created += h;
+                watcher.Renamed += (s, e) => Back(() => { seen.Stop(); seen.Start(); });
+                watcher.EnableRaisingEvents = true;
+                watching = dir;
+            }
+            catch (Exception e) { Log.Write("watch: " + e.Message); }
+        }
+
+        // (1.2) started from the Start menu while it runs: this one opens its window
+        public void ShowFromOutside() { ShowWindow(); }
 
         void SelfUpdate()
         {
@@ -135,6 +214,9 @@ namespace WolfPrices
             every.Stop();
             selfCheck.Stop();
             waitGame.Stop();
+            seen.Stop();
+            if (watcher != null) watcher.Dispose();
+            if (window != null && !window.IsDisposed) window.Close();
             icon.Visible = false;
             icon.Dispose();
             if (mutex != null) { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); mutex = null; }
@@ -147,6 +229,7 @@ namespace WolfPrices
         }
 
         static Mutex mutex;
+        public const string ShowName = @"Local\WolfPricesShow";
 
         public static int Run(bool updated)
         {
@@ -166,8 +249,12 @@ namespace WolfPrices
             // setup or an uninstall asks it to quit
             var quit = new EventWaitHandle(false, EventResetMode.AutoReset, Installer.QuitName);
             ThreadPool.RegisterWaitForSingleObject(quit, (s, timedOut) => tray.Back(tray.Quit), null, -1, true);
+            // (1.2) the Start menu while it runs: its window
+            var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
+            ThreadPool.RegisterWaitForSingleObject(show, (s, timedOut) => tray.Back(tray.ShowFromOutside), null, -1, false);
             Application.Run(tray);
             quit.Dispose();
+            show.Dispose();
             return 0;
         }
     }
@@ -178,6 +265,7 @@ namespace WolfPrices
         public DarkRenderer() : base(new DarkColors()) { RoundedEdges = false; }
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
+            if (e.Item.Tag is Color) { e.TextColor = (Color)e.Item.Tag; base.OnRenderItemText(e); return; } // (1.2) the status line
             e.TextColor = !e.Item.Enabled ? (e.Item.Font.Bold || e.Item.Font.Name.Contains("Semibold") ? Theme.Gold : Theme.Muted) : Theme.Text;
             base.OnRenderItemText(e);
         }
