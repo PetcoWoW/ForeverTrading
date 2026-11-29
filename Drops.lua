@@ -144,15 +144,26 @@ function D.World(id)
     return tonumber(lv), tonumber(one)
 end
 
+-- (Update 69) what one player can sell: a fifth of a day's sales (more crashes the price), farming a spot ~2 hours
+-- a day; the rest of what drops goes to a vendor. Sales not watched yet: half a day's sale, said so.
+local SELL_SHARE, FARM_HOURS, UNSEEN_DAY = 0.2, 2, 0.5
+-- a creature new in Forever with few kills recorded (Data/Sources.lua FT.SRC_FEW): its drop rates are a guess
+local function FewKills(who) return who and FT.SRC_FEW and FT.SRC_FEW[who.id] ~= nil end
+D.FewKills = FewKills
+
 -- one item's Drops entry (nil: not a targeted drop worth listing)
 local function Entry(r)
     if not (r.id and r.price and r.price >= MIN_PRICE) or r.gone then return nil end
     if r.cls == 7 and STAPLE[r.sub] then return nil end
     local g = FT.Where.Get(r.id)
     if not g or #g.drops == 0 then return nil end
-    local best
+    -- (Update 69) the best mob by a rate from many kills first; a rate from a handful of kills only when that's all
+    local best, guess
     for _, x in ipairs(g.drops) do
-        if Killable(x.who) and (not best or x.chance > best.chance) then best = x end
+        if Killable(x.who) then
+            local few = FewKills(x.who)
+            if not best or (guess and not few) or (few == guess and x.chance > best.chance) then best, guess = x, few end
+        end
     end
     if not best then return nil end
     -- a world drop is no farm, unless one mob gives it far more often (2%+)
@@ -160,19 +171,55 @@ local function Entry(r)
     -- (v0.63) a gray is vendor trash, whatever someone lists it at (a Dull Kodo Tooth "listed at 250g"): not a drop
     -- to farm - gray-vendor farms are Spots, where the vendor's gold is the point
     if FT.IsGray(r.id) then return nil end
+    -- (v0.62) what it really sells for, not its listing; (Update 69) one trust ladder (FT.Worth): an odd listing
+    -- can't make a drop worth farming
+    local worth = FT.Worth(r.id)
+    if not worth or worth < MIN_PRICE then return nil end
     local who = best.who
     local dng = DungeonOf(who.zones)
-    -- (v0.62) what it really sells for, not its listing (a pattern listed at 30g that sells at 12g is 12g)
-    local worth = FT.Worth(r.id) or r.price
     local net = worth * (1 - FT.Cut())
-    local each = best.chance > 0 and net * best.chance / 10000 or nil
-    return {
-        id = r.id, price = worth, listed = r.price, note = FT.WorthNote(r.id), ch7 = r.ch7, who = who, chance = best.chance, dungeon = dng, rare = Rare(who),
-        group = dng ~= nil or who.rank == "1",
-        lv = LowLevel(who.lv),
-        perKill = each, perHour = each and each * D.KillsAnHour(who) or nil,
+    local kills = D.KillsAnHour(who)
+    local chance = (best.chance > 0 and not guess) and best.chance or nil
+    local e = {
+        id = r.id, price = worth, listed = r.price, note = FT.WorthNote(r.id), ch7 = r.ch7, who = who, chance = best.chance,
+        guess = guess or nil, dungeon = dng, rare = Rare(who), group = dng ~= nil or who.rank == "1", lv = LowLevel(who.lv),
         others = #g.drops - 1,
     }
+    if chance then
+        -- steady (5%+ of kills, or under 2g) apart from the jackpot (rarer and valuable): never one number
+        e.jackpot = chance < JACKPOT_P * 10000 and net >= JACKPOT or nil
+        e.perKill = net * chance / 10000
+        local dropsHour = chance / 10000 * kills
+        -- (Update 69) capped by what the market takes: past that, what drops goes to a vendor
+        local rate = FT.Sales.Rate(r.id)
+        local perDay = rate and rate.perDay
+        local unseen = not rate
+        local sellDay = math.max(0.2, (perDay or UNSEEN_DAY) * (unseen and 1 or SELL_SHARE))
+        local sellHour = math.min(dropsHour, sellDay / FARM_HOURS)
+        local vendor = FT.VendorSell(r.id) or 0
+        e.perHour = sellHour * net + (dropsHour - sellHour) * vendor
+        e.dropsHour, e.sellHour, e.capped = dropsHour, sellHour, sellHour < dropsHour * 0.95 or nil
+        -- the row's why, in a few words
+        local why = { string.format(L["~%s kills an hour"], FT.Num(math.floor(kills + 0.5))) }
+        if e.capped then
+            why[#why + 1] = string.format(L["%s drop an hour, the market takes ~%s"], D.Count(dropsHour), D.Count(sellHour))
+        elseif unseen then
+            why[#why + 1] = L["sales not seen yet"]
+        end
+        if e.jackpot then why[#why + 1] = L["a jackpot: most hours none drops"] end
+        e.why = table.concat(why, ", ")
+    else
+        e.why = guess and L["rate unknown: few kills seen in Forever"] or nil
+    end
+    return e
+end
+
+-- how many, said simply: "~3", "~0.4", "1 every ~5 hours"
+function D.Count(n)
+    if n >= 10 then return "~" .. FT.Num(math.floor(n + 0.5)) end
+    if n >= 0.95 then return "~" .. string.format("%.0f", n) end
+    if n >= 0.2 then return "~" .. string.format("%.1f", n) end
+    return string.format(L["1 every ~%s hours"], FT.Num(math.floor(1 / math.max(n, 0.001) + 0.5)))
 end
 
 -- the list, worked out in the background a few ms a frame; nil while it's being made (onReady when it's done)
@@ -215,7 +262,9 @@ function D.Shown(list, sort, dungeon, matches)
         if (not dungeon or (only and only[e.who.id]) or e.dungeon == dungeon) and (not matches or matches(e.id)) then out[#out + 1] = e end
     end
     local function key(e)
-        local v = (sort == "hour" or sort == "kill") and (e.perHour and (1e9 + e.perHour) or e.price / 1e6) or e.price
+        -- (Update 69) by the hour: the steady drops first, the jackpots after them, unknown rates last
+        local v = (sort == "hour" or sort == "kill")
+            and (e.perHour and ((e.jackpot and 1e8 or 1e9) + e.perHour) or e.price / 1e6) or e.price
         if me and e.lv and e.lv > me + 3 then v = v / 1e3 end
         return v
     end

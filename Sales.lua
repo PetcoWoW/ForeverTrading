@@ -233,8 +233,9 @@ local function RateOf(d, days)
         end
     end
     if s.watched < MIN_WATCH then return nil end
+    -- (Update 69) under a day watched, no stretching to a day: 5 sold in 2 hours is "5 a day", not 60
     return {
-        perDay = s.sold / (s.watched / 86400), sold = s.sold, avgPrice = s.sold > 0 and s.value / s.sold or nil,
+        perDay = s.sold / (math.max(s.watched, 86400) / 86400), sold = s.sold, short = s.watched < 86400, avgPrice = s.sold > 0 and s.value / s.sold or nil,
         hours = s.watched / 3600, relisted = s.relisted, expired = s.expired, added = s.added,
     }
 end
@@ -262,12 +263,26 @@ function Sa.RateIn(house, itemID, days)
     return Better(RateOf(Parse(str), days), feed)
 end
 
--- "~12 a day" (with a decimal under 10), for the pages
+-- "~12 a day" (with a decimal under 10), for the pages; watched under a day: "sold 5 in the last 7h";
+-- started from another house's sales (a server new to the feed): "~12 a day (est.)"
 function Sa.PerDayText(rate)
     if not rate then return nil end
+    if rate.short then
+        return string.format(FT.L["sold %s in the last %dh"], FT.Num(math.floor(rate.sold + 0.5)),
+            math.max(1, math.floor((rate.hours or 1) + 0.5)))
+    end
     local v = rate.perDay
     local n = v >= 10 and FT.Num(math.floor(v + 0.5)) or string.format("%.1f", v)
-    return string.format(FT.L["~%s a day"], n)
+    return string.format(FT.L[rate.est and "~%s a day (est.)" or "~%s a day"], n)
+end
+
+-- the same in a sentence: "sells ~12 a day", "sold 5 in the last 7h", "sells ~12 a day (est.)"
+function Sa.SellsText(rate)
+    if not rate then return nil end
+    if rate.short then return Sa.PerDayText(rate) end
+    local v = rate.perDay
+    local n = v >= 10 and FT.Num(math.floor(v + 0.5)) or string.format("%.1f", v)
+    return string.format(FT.L[rate.est and "sells ~%s a day (est.)" or "sells ~%s a day"], n)
 end
 
 FT.On("FT_DATA_CLEARED", function()

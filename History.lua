@@ -400,10 +400,48 @@ local function FirePricesChanged() FT.Fire("FT_PRICES_CHANGED", pricesSource) en
 -- The one way prices come in: the lowest unit buyout `p` of an item, how many are listed `q`, in how many
 -- auctions `n` by how many sellers `sl` (q, n and sl may be unknown), seen at time `t`, by `source`
 -- ("full", "mine", "live", "auctionator"...)
+-- (Update 69) the outlier guard: a few listed (under GUARD_Q) far under or over the item's usual price - the feed's
+-- price now, else the middle of its last week - doesn't become the price. One stack at a thirtieth of the price
+-- (bought in minutes) or one gray at 100g isn't the market; real quantity at the new price is, and the feed always is.
+local GUARD_Q, GUARD_LO, GUARD_HI = 10, 0.3, 3.3
+local function Usual(itemID)
+    local F = FT.Feed
+    local h = F and F.On and F.On() and F.House and F.House()
+    local e = h and h.items and h.items[itemID]
+    if e and e.p and e.p > 0 then return e.p end
+    local c = {}
+    for _, x in ipairs(RecentDays(itemID, 7)) do
+        if x.c and x.c > 0 then c[#c + 1] = x.c end
+    end
+    if #c < 3 then return nil end
+    table.sort(c)
+    return c[math.ceil(#c / 2)]
+end
+-- (Update 69) the middle of an item's daily closes over the last `n` days (at least 3 of them), and how many
+function H.Typical(itemID, n)
+    local c = {}
+    for _, x in ipairs(RecentDays(itemID, n or 30)) do
+        if x.c and x.c > 0 then c[#c + 1] = x.c end
+    end
+    if #c < 3 then return nil, #c end
+    table.sort(c)
+    return c[math.ceil(#c / 2)], #c
+end
+function H.Odd(itemID, p, q, source)
+    if source == "feed" or (q and q >= GUARD_Q) then return false end
+    local u = Usual(itemID)
+    return u ~= nil and (p < u * GUARD_LO or p > u * GUARD_HI), u
+end
+
 function H.Observe(itemID, p, q, n, t, source, sl)
     itemID = type(itemID) == "number" and itemID or tonumber(itemID)
     if not itemID or type(p) ~= "number" or p <= 0 then return end
     t = t or time()
+    local odd, usual = H.Odd(itemID, p, q, source)
+    if odd then
+        FT.Debug("price guard:", FT.Name(itemID) or itemID, p, "x", q or "?", "from", source, "- usual", usual)
+        return
+    end
     local cur = latest[itemID]
     if not cur or t >= cur.t then
         -- the measurement before this one stays at hand (what changed since)

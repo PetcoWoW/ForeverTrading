@@ -107,6 +107,19 @@ function C.Best(itemID)
     return best
 end
 
+-- (Update 69) "you craft it" for a row (Market, PvP, Raids): which of your characters makes it, and what one craft
+-- leaves after the AH's cut. nil: none of yours makes it
+function C.Mark(itemID)
+    local r = itemID and C.Best(itemID)
+    if not (r and r.knownBy and next(r.knownBy)) then return nil end
+    local e = C.Eval(r)
+    local per = (e.complete and e.profit) and e.profit / math.max(r.outputQty or 1, 1) or nil
+    local who = C.KnownByText(r)
+    if per == nil then return FT.C("accent", string.format(FT.L["you craft it (%s)"], who)), r end
+    return FT.C(per > 0 and "up" or "dim", string.format(FT.L[per > 0 and "you craft it: +%s each" or "you craft it: no profit now"],
+        FT.Money(math.floor(math.abs(per) + 0.5), "short"))), r, per
+end
+
 -- the materials of a recipe bought at the auction house (or with no price yet): what live searches follow
 function C.MarketMaterials(r)
     local out = {}

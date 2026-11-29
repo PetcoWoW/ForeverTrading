@@ -96,6 +96,9 @@ jobs:
           # (v0.68) PvP Alliance (110) and Normal Horde (114); more: set the repository variable FEED_HOUSES to
           # their ids (tools/feed/build.mjs, HOUSES). Each character keeps only its own house in memory.
           FEED_HOUSES: ${{ vars.FEED_HOUSES || '110,114' }}
+          # (Update 69) every house is downloaded and kept in the history (so one turned on later starts with weeks of
+          # data); only FEED_HOUSES is shipped. Set FEED_TRACK to a list to follow fewer.
+          FEED_TRACK: ${{ vars.FEED_TRACK || '' }}
           FEED_KEEP_DAYS: "90"
           FEED_SHIP_DAYS: "30"
         run: node tools/feed/build.mjs

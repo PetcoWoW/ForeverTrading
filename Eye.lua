@@ -128,7 +128,7 @@ function E.Profile()
         local k = KindOf(id)
         if k then
             p.looted[k] = (p.looted[k] or 0) + n
-            p.lootedValue = p.lootedValue + (FT.Price(id) or 0) * n
+            p.lootedValue = p.lootedValue + (FT.Worth(id) or 0) * n
         end
     end
     -- the auction house, two weeks of its letters: bought, sold, and what you bought and then sold (flips)

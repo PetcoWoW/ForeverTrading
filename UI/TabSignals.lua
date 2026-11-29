@@ -33,6 +33,9 @@ end
 ---------------------------------------------------------------------------
 local dealsView
 local dstate = { kind = "all", age = 21600 }
+-- (Update 69) Flip it > Dips: the five best, a gold or more each after the cut; prices of the last 6 hours (the
+-- 1 h / 6 h / 24 h choice is gone: nobody needed it)
+local DIP_MIN, DIPS = 10000, 5
 local DEALS_HINT
 local MAX_CHECK = 60 -- items "Check order books" searches at most
 
@@ -218,7 +221,7 @@ local function BuildDeals(p)
     f.age:SetPoint("LEFT", f.ageLabel, "RIGHT", 6, 0)
     f.age:SetValue(dstate.age)
     -- (v0.62) Flip it's two rows: Deals now / Materials, then the mode's own choice
-    f.mode = UI.Segmented(f, { { "deals", L["Deals now"] }, { "mats", L["Materials"] } }, function(v) T.SetFlipMode(v) end, 22)
+    f.mode = UI.Segmented(f, { { "deals", L["Dips"] }, { "mats", L["Materials"] } }, function(v) T.SetFlipMode(v) end, 22)
     f.mode:SetPoint("TOPLEFT", 0, -1)
     f.mode:SetValue("deals")
     f.check = UI.Button(f, L["Check order books"], 10, 24, "default", function() T.CheckBooks() end)
@@ -246,7 +249,7 @@ local function BuildDeals(p)
     f.hint:SetPoint("TOPLEFT", 0, -32)
     f.hint:SetPoint("RIGHT", 0, 0)
     if f.hint.SetWordWrap then f.hint:SetWordWrap(false) end
-    DEALS_HINT = L["Buy it, then: FLIP IT (list it again near its normal price) or VENDOR IT. Best first."]
+    DEALS_HINT = L["Dips: bought under their usual price, a gold or more each after the AH's cut, on items that really sell. The best five."]
     f.hint:SetText(DEALS_HINT)
     local box = UI.Panel(f, "bg1", "line")
     box:SetPoint("TOPLEFT", 0, -50)
@@ -309,7 +312,10 @@ function ShownDeals()
     local out, noBook, total, older = {}, {}, 0, 0
     local have = {}
     for _, d in ipairs(list) do
-        if (dstate.kind == "all" or d.kind == dstate.kind) and (not matches or matches(d.id)) then
+        -- (Update 69) Dips: a gold or more each after the AH's cut (8s flips aren't worth the trip); the resells
+        -- already need real sales (Deals.lua: watched a day, sold most days); the best five
+        if (d.perUnit or 0) >= DIP_MIN and #out < DIPS
+            and (dstate.kind == "all" or d.kind == dstate.kind) and (not matches or matches(d.id)) then
             if d.t >= since or (d.kind == "HOUSES" and FT.Carry.Get(d.id)) then
                 out[#out + 1] = d
                 total = total + d.profit
@@ -553,14 +559,14 @@ function T.SetView(view)
     if dealsView then
         dealsView:SetShown((deals and T.flipMode ~= "mats") or false)
         dealsView.kind:Hide()
-        -- (v0.62) the age choice on the second row, under Deals now / Materials
-        dealsView.ageLabel:ClearAllPoints()
-        dealsView.ageLabel:SetPoint("TOPLEFT", 2, -40)
+        -- (Update 69) no age choice: Dips, its hint, the list
+        dealsView.ageLabel:Hide()
+        dealsView.age:Hide()
         dealsView.hint:ClearAllPoints()
-        dealsView.hint:SetPoint("TOPLEFT", 0, -66)
+        dealsView.hint:SetPoint("TOPLEFT", 0, -40)
         dealsView.hint:SetPoint("RIGHT", 0, 0)
         dealsView.box:ClearAllPoints()
-        dealsView.box:SetPoint("TOPLEFT", 0, -84)
+        dealsView.box:SetPoint("TOPLEFT", 0, -58)
         dealsView.box:SetPoint("BOTTOMRIGHT", 0, 0)
     end
     if T.matsView then T.matsView:SetShown((deals and T.flipMode == "mats") or false) end
@@ -1010,20 +1016,24 @@ local function DropRows()
         local where = e.dungeon or (w.zones and w.zones:match("^[^,]+"))
         if where then bits[#bits + 1] = L[where] or where end
         if w.lv then bits[#bits + 1] = string.format(L["level %s"], w.lv) .. (FT.Drops.Elite(w) and (" " .. L["elite"]) or "") end
-        bits[#bits + 1] = FT.Drops.Odds(e.chance) or FT.C("accent", L["rate unknown"])
+        bits[#bits + 1] = (not e.guess and FT.Drops.Odds(e.chance)) or FT.C("accent", L["rate unknown"])
         if e.rare then bits[#bits + 1] = FT.C("accent", L["a rare spawn: up now and then"]) end
         if (e.ch7 or 0) <= -0.15 then bits[#bits + 1] = FT.C("down", FT.Pct(e.ch7) .. " " .. L["this week"]) end
         if e.note then bits[#bits + 1] = FT.C("orange", e.note) end
+        -- (Update 69) why this number, on every row
+        if e.why then bits[#bits + 1] = FT.C("dim", e.why) end
         local value
         if dropSort == "hour" then
-            value = e.perHour and (FT.C("up", "~" .. FT.Money(math.floor(e.perHour + 0.5), "short")) .. FT.C("dim", " " .. L["an hour"]))
+            value = e.perHour and (FT.C(e.jackpot and "accent" or "up", "~" .. FT.Money(math.floor(e.perHour + 0.5), "short"))
+                .. FT.C("dim", " " .. L["an hour"]))
                 or FT.C("dim", FT.Money(e.price, "short") .. " " .. L["each"])
         else
             value = FT.C("up", FT.Money(e.price, "short")) .. FT.C("dim", " " .. L["each"])
         end
         out[#out + 1] = {
             id = e.id, drop = e, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")), value = value,
-            signal = "FARM", label = e.rare and L["RARE SPAWN"] or (e.group and L["GROUP"] or L["SOLO"]), strength = e.chance > 0 and 2 or 1,
+            signal = "FARM", label = e.rare and L["RARE SPAWN"] or (e.jackpot and L["JACKPOT"]) or (e.group and L["GROUP"] or L["SOLO"]),
+            strength = (e.chance > 0 and not e.guess) and 2 or 1,
         }
     end
     return out
@@ -1284,7 +1294,7 @@ function T.Build(p)
         end)
         f:Hide()
         if f.kind then f.kind:Hide() end
-        f.mode = UI.Segmented(f, { { "deals", L["Deals now"] }, { "mats", L["Materials"] } }, function(v) T.SetFlipMode(v) end, 22)
+        f.mode = UI.Segmented(f, { { "deals", L["Dips"] }, { "mats", L["Materials"] } }, function(v) T.SetFlipMode(v) end, 22)
         f.mode:SetPoint("TOPLEFT", 0, -1)
         f.mode:SetValue("mats")
         f.row2 = UI.Text(f, 12, "muted")

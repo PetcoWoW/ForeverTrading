@@ -105,6 +105,20 @@ local function Ladder(it)
     return ladder
 end
 
+-- (Update 69) an item's price: what the cheapest 5% of what's listed goes for, not the one cheapest lot - a stack
+-- put up at a thirtieth of its price (a typo, bought in minutes) isn't the price. The robot does the same.
+local ROBUST_SHARE = 0.05
+local function RobustLow(ladder, qty)
+    local need = math.max(1, math.ceil((qty or 0) * ROBUST_SHARE))
+    local have = 0
+    for _, lv in ipairs(ladder) do
+        have = have + (lv[2] or 0)
+        if have >= need then return lv[1] end
+    end
+    return ladder[1][1]
+end
+S.RobustLow = RobustLow
+
 -- order books and price observations for every item of `acc`, a little each frame; done(items)
 function S.Ingest(acc, t, source, done)
     local ids = {}
@@ -115,7 +129,7 @@ function S.Ingest(acc, t, source, done)
         local ladder = Ladder(it)
         FT.Hist.SetBook(itemID, { t = t, levels = ladder, auctions = it.auctions, qty = it.qty,
             sellers = it.sellerCount, source = source, partial = it.partial })
-        FT.Hist.Observe(itemID, ladder[1][1], it.qty, it.auctions, t, source,
+        FT.Hist.Observe(itemID, RobustLow(ladder, it.qty), it.qty, it.auctions, t, source,
             (not it.partial and it.sellerCount > 0) and it.sellerCount or nil)
         if it.rows then FT.Sales.Observe(itemID, it.rows, t, it.partial, "full") end
     end, function()
@@ -293,7 +307,7 @@ local function SaveItem(itemID, it, n, full, source)
     local ladder = Ladder(it)
     FT.Hist.SetBook(itemID, { t = t, levels = ladder, auctions = it.auctions, qty = it.qty, sellers = it.sellerCount,
         source = source, partial = it.partial })
-    FT.Hist.Observe(itemID, ladder[1][1], it.qty, (not it.partial) and it.auctions or nil, t, source,
+    FT.Hist.Observe(itemID, RobustLow(ladder, it.qty), it.qty, (not it.partial) and it.auctions or nil, t, source,
         (not it.partial and it.sellerCount > 0) and it.sellerCount or nil)
     if it.rows then FT.Sales.Observe(itemID, it.rows, t, it.partial, "search") end
     return true

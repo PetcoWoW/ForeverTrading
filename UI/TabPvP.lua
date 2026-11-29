@@ -45,7 +45,9 @@ function T.Build(p)
             local c = FT.Ahead and FT.Ahead.Call(x.id)
             local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", (c.move >= 0 and "+" or "") .. FT.An.Pc(c.move))
                 .. FT.C("dim", " " .. L["next week"] .. ", " .. c.sure .. "% " .. L["sure"])) or ""
-            UI.FitBits(row.line, (x.moveText or "") .. call)
+            -- (Update 69) the crafts of the kit: yours to make, and what one leaves
+            local mark = FT.Craft and FT.Craft.Mark(x.id)
+            UI.FitBits(row.line, (x.moveText or "") .. call .. (mark and (FT.C("dim", "  ·  ") .. mark) or ""))
             UI.SetTextColor(row.line, (R.MOVES[x.move] or R.MOVES.STEADY)[2])
             local m = x.market
             row.price:SetText(m.price and FT.Money(m.price, "short") or FT.C("dim", L["none listed"]))

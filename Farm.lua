@@ -248,7 +248,7 @@ function F.ZoneGoldHour(zone)
     if not z or (z.secs or 0) < 300 then return nil end
     local worth = z.money or 0
     local Unit = FT.Session and FT.Session.UnitValue
-    for id, n in pairs(z.items) do worth = worth + ((Unit and Unit(id)) or FT.Price(id) or 0) * n end
+    for id, n in pairs(z.items) do worth = worth + ((Unit and Unit(id)) or FT.Worth(id) or 0) * n end
     return worth / z.secs * 3600
 end
 

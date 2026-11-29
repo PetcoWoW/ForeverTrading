@@ -38,9 +38,14 @@ const HOUSES = {
   123: "Roleplay PvP Alliance", 124: "Roleplay PvP Horde", 125: "Roleplay PvP Neutral",
 };
 const REGION_IDS = { us: 1, kr: 2, eu: 3, tw: 4 };
-const ONLY = process.env.FEED_HOUSES
-  ? new Set(process.env.FEED_HOUSES.split(",").map((s) => Number(s.trim())).filter(Boolean))
-  : null;
+// (Update 69) two lists: the houses shipped in Data/Feed.lua (FEED_HOUSES; empty: all), and the houses tracked -
+// downloaded and kept in the history every run, shipped or not (FEED_TRACK; empty: all twelve), so a house turned on
+// later starts with weeks of history. Shipped houses are always tracked.
+const houseSet = (v) => (v ? new Set(v.split(",").map((s) => Number(s.trim())).filter(Boolean)) : null);
+const ONLY = houseSet(process.env.FEED_HOUSES);
+const TRACK = houseSet(process.env.FEED_TRACK);
+const tracked = (id) => !TRACK || TRACK.has(id) || (ONLY && ONLY.has(id));
+const shipped = (id) => !ONLY || ONLY.has(id);
 const KEEP_DAYS = Number(process.env.FEED_KEEP_DAYS) || 90;  // daily lows and sales kept in the history
 const SHIP_DAYS = Math.min(KEEP_DAYS, Number(process.env.FEED_SHIP_DAYS) || 30); // daily lows shipped
 const SALES_DAYS = 7;         // what sold: over the last week
@@ -54,6 +59,11 @@ const PRICE_AVG_A = 1 - Math.pow(0.5, 1 / 24); // the running price average: hal
 const TOD_A = 1 / 14;                          // an hour of the day's profile: ~two weeks of that hour
 const TOD_MIN = 5;                             // samples an hour of the day needs before it's shipped
 const PRICE_MIN_Q = 3;                         // listed at least this many: one odd listing isn't a price
+const ROBUST_SHARE = 0.05;                     // (Update 69) an item's price: the cheapest 5% of what's listed
+// (Update 69) a house watched under this many hours in the sales window (new to the robot) has its sales started
+// from a house with more: that house's speed for each item, scaled by how much bigger or smaller this market is,
+// fills the hours it hasn't watched yet - so the estimate fades as its own hours come in
+const EST_HOURS = Number(process.env.FEED_EST_HOURS) || 72;
 const MAX_GAP = 3 * 3600;     // two downloads further apart than this: no sales are counted between them
 // A listing gone by the next download: with more than 2 hours left it was bought (or taken off by its seller,
 // which looks the same from outside); with under 30 minutes left it ran out. 30 min - 2 h: can't tell, not counted.
@@ -148,6 +158,7 @@ function processHouse(region, houseId, got, hist) {
   // now, per item
   const now = new Map(); // item -> { p, q, n }
   const byId = new Map();
+  const lots = new Map(); // item -> [[unit, qty], ...]
   for (const l of got.listings) {
     byId.set(l.id, l);
     const e = now.get(l.item);
@@ -156,6 +167,22 @@ function processHouse(region, houseId, got, hist) {
       if (l.unit < e.p) e.p = l.unit;
       e.q += l.qty;
       e.n += 1;
+    }
+    let a = lots.get(l.item);
+    if (!a) { a = []; lots.set(l.item, a); }
+    a.push([l.unit, l.qty]);
+  }
+  // (Update 69) the price is what the cheapest 5% of what's listed goes for, not the one cheapest lot: a stack put up
+  // at a thirtieth of its price (a typo, gone in minutes) isn't the item's price. Few listed: still the cheapest.
+  for (const [item, e] of now) {
+    const a = lots.get(item);
+    if (a.length < 2) continue;
+    a.sort((x, y) => x[0] - y[0]);
+    const need = Math.max(1, Math.ceil(e.q * ROBUST_SHARE));
+    let have = 0;
+    for (const [unit, qty] of a) {
+      have += qty;
+      if (have >= need) { e.p = unit; break; }
     }
   }
   // what vanished since the last download
@@ -294,7 +321,7 @@ const b36 = (n) => (n === undefined || n === null ? "" : Math.round(n).toString(
 
 // one house: "item=p,q,n,sold,value,watchedHours,expired,low0..lowN;" in base 36; low0 is the oldest of the
 // SHIP_DAYS days
-function encodeHouse(res) {
+function encodeHouse(res, est) {
   const { now, h, day } = res;
   const hour = res.hour || Math.floor(res.t / 3600);
   const days = [];
@@ -313,9 +340,18 @@ function encodeHouse(res) {
       const s = r.s[d];
       if (s) { sold += s[0]; value += s[1]; expired += s[2]; }
     }
+    // (Update 69) a house new to the robot: the hours it hasn't watched yet, at the reference house's speed
+    if (est) {
+      const ref = est.rates.get(item);
+      if (ref) {
+        const add = ref.perHour * est.scale * est.missing;
+        sold += add;
+        value += add * (e ? e.p : ref.avg);
+      }
+    }
     const lows = days.map((d) => b36(r.l[d]));
     parts.push(`${item}=${[e ? b36(e.p) : "", e ? b36(e.q) : "", e ? b36(e.n) : "", b36(sold), b36(value),
-      b36(watchedSec / 3600), b36(expired), ...lows].join(",")};`);
+      b36((watchedSec + (est ? est.missing * 3600 : 0)) / 3600), b36(expired), ...lows].join(",")};`);
     // what sold each day, as a day's worth (sold / hours watched x 24, in tenths), for the last DAILY_SALES days:
     // the addon's Radar sees sales speeding up. Days watched under 6 hours are left empty (too little to tell).
     const rates = salesDays.map((d) => {
@@ -351,12 +387,74 @@ function encodeHouse(res) {
     }
   }
   return { text: parts.join(""), firstDay: days[0], seen, items: ids.length, listed: now.size,
+    est: est ? Math.round(est.missing) : 0, ownHours: Math.round(watchedSec / 3600),
     sold: soldParts.join(""), soldFirst: salesDays[0], hourly: hourParts.join(""), hourFirst: hour - HOURLY_SHIP + 1 };
 }
 
 function luaString(s) {
   // the data has only [0-9a-z=,;/]: a plain quoted string is safe
   return `"${s}"`;
+}
+
+// (Update 69) the house to start a new house's sales from: the one watched longest in the sales window (same
+// region), its sales speed per item, and how big this market is next to it (what's listed now, all items)
+function salesReference(houseId, res, done) {
+  const watchedOf = (h) => {
+    let s = 0;
+    for (let d = res.day - SALES_DAYS + 1; d <= res.day; d++) s += (h.watched && h.watched[d]) || 0;
+    return s / 3600;
+  };
+  const own = watchedOf(res.h);
+  if (own >= EST_HOURS) return null;
+  // most alike first: same rules (Normal, PvP, Roleplay...), then same side; then the longest watched
+  const kind = (id) => HOUSES[id].replace(/ (Alliance|Horde|Neutral)$/, "");
+  const side = (id) => HOUSES[id].split(" ").pop();
+  const alike = (id) => (kind(id) === kind(houseId) ? 2 : 0) + (side(id) === side(houseId) ? 1 : 0);
+  let best = null;
+  for (const [id, , other] of done) {
+    if (id === houseId) continue;
+    const w = watchedOf(other.h);
+    if (w < EST_HOURS) continue;
+    const a = alike(id);
+    if (!best || a > best.a || (a === best.a && w > best.w)) best = { id, w, a, res: other };
+  }
+  if (!best) return null;
+  let mine = 0, theirs = 0;
+  for (const e of res.now.values()) mine += e.q;
+  for (const e of best.res.now.values()) theirs += e.q;
+  if (!(mine > 0 && theirs > 0)) return null;
+  const rates = new Map();
+  for (const [item, r] of Object.entries(best.res.h.items)) {
+    let sold = 0, value = 0;
+    for (let d = res.day - SALES_DAYS + 1; d <= res.day; d++) {
+      const s = r.s[d];
+      if (s) { sold += s[0]; value += s[1]; }
+    }
+    if (sold > 0) rates.set(Number(item), { perHour: sold / best.w, avg: value / sold });
+  }
+  return { from: best.id, scale: mine / theirs, missing: EST_HOURS - own, rates };
+}
+
+// (Update 69) before anything is published: the file holds exactly the shipped houses, and each one's prices are
+// the ones just worked out (its item count, and its first items' prices, read back from the file)
+function checkLua(results) {
+  const text = fs.readFileSync(OUT, "utf8");
+  for (const [region, houses] of Object.entries(results)) {
+    const want = Object.keys(houses).map(Number).sort((a, b) => a - b);
+    for (const id of Object.keys(HOUSES).map(Number)) {
+      const inFile = text.includes(`                [${id}] = { t = `);
+      if (inFile !== want.includes(id)) throw new Error(`check: house ${id} ${inFile ? "in the file but not shipped" : "shipped but missing"}`);
+      if (ONLY && inFile && !ONLY.has(id)) throw new Error(`check: house ${id} isn't one of FEED_HOUSES`);
+    }
+    for (const [id, enc] of Object.entries(houses)) {
+      const n = (enc.text.match(/;/g) || []).length;
+      if (n !== enc.items) throw new Error(`check: house ${id} has ${n} items in the file, ${enc.items} worked out`);
+      const at = text.indexOf(`                [${id}] = { t = `);
+      const data = text.slice(text.indexOf('data = "', at) + 8, text.indexOf('", soldFirst', at));
+      if (data !== enc.text) throw new Error(`check: house ${id}'s prices in the file aren't the ones worked out`);
+    }
+    log(`check: ${region} ships ${want.join(", ")} - each as worked out`);
+  }
 }
 
 function writeLua(results) {
@@ -375,7 +473,7 @@ function writeLua(results) {
     lines.push(`            name = "${region}",`);
     lines.push("            houses = {");
     for (const [houseId, enc] of Object.entries(houses)) {
-      lines.push(`                [${houseId}] = { t = ${enc.t}, firstDay = ${enc.firstDay}, seen = "${enc.seen.join(",")}", data = ${luaString(enc.text)}, soldFirst = ${enc.soldFirst}, sold = ${luaString(enc.sold)}, hourFirst = ${enc.hourFirst}, hourly = ${luaString(enc.hourly)} },`);
+      lines.push(`                [${houseId}] = { t = ${enc.t}, firstDay = ${enc.firstDay}, seen = "${enc.seen.join(",")}", data = ${luaString(enc.text)}, soldFirst = ${enc.soldFirst}, sold = ${luaString(enc.sold)}, hourFirst = ${enc.hourFirst}, hourly = ${luaString(enc.hourly)}, est = ${enc.est}, own = ${enc.ownHours} },`);
     }
     lines.push("            },");
     lines.push("        },");
@@ -396,7 +494,8 @@ async function main() {
   for (const region of REGIONS) {
     if (!REGION_IDS[region]) throw new Error(`unknown region ${region}`);
     fetched[region] = [];
-    for (const houseId of Object.keys(HOUSES).map(Number).filter((id) => !ONLY || ONLY.has(id))) {
+    // the shipped houses first: only they decide whether there's anything new to publish
+    for (const houseId of Object.keys(HOUSES).map(Number).filter(shipped)) {
       const got = await fetchHouse(region, houseId, auth);
       if (!got || got.listings.length === 0) continue;
       fetched[region].push([houseId, got]);
@@ -411,6 +510,13 @@ async function main() {
     log(`Blizzard hasn't refreshed any of the ${houses} houses since the last build: nothing new to publish`);
     return;
   }
+  // (Update 69) then the houses only tracked - downloaded only when there's a build
+  for (const region of REGIONS) {
+    for (const houseId of Object.keys(HOUSES).map(Number).filter((id) => tracked(id) && !shipped(id))) {
+      const got = await fetchHouse(region, houseId, auth);
+      if (got && got.listings.length > 0) fetched[region].push([houseId, got]);
+    }
+  }
   log(`${fresh} of ${houses} houses refreshed by Blizzard since the last build`);
   const results = {};
   let total = 0;
@@ -418,19 +524,27 @@ async function main() {
     const histFile = path.join(CACHE, `history-${region}.json`);
     const hist = readJSON(histFile, {});
     results[region] = {};
+    const done = [];
     for (const [houseId, got] of fetched[region]) {
       const res = processHouse(region, houseId, got, hist);
       const filled = mergeBackfill(houseId, res.h, res.day);
       if (filled > 0) log(`${region} ${houseId}: ${filled} daily prices filled in from the backfill`);
-      const enc = encodeHouse(res);
+      done.push([houseId, got, res]);
+    }
+    for (const [houseId, got, res] of done) {
+      if (!shipped(houseId)) { log(`${region} ${houseId} ${HOUSES[houseId]}: tracked (${got.listings.length} listings), not shipped`); continue; }
+      const est = salesReference(houseId, res, done);
+      const enc = encodeHouse(res, est);
       results[region][houseId] = { ...enc, t: res.t };
       total += got.listings.length;
-      log(`${region} ${houseId} ${HOUSES[houseId]}: ${got.listings.length} listings, ${enc.listed} items listed, ${enc.items} in history`);
+      log(`${region} ${houseId} ${HOUSES[houseId]}: ${got.listings.length} listings, ${enc.listed} items listed, ${enc.items} in history` +
+        (est ? `, sales started from ${est.from} (${est.missing.toFixed(0)} h estimated, market x${est.scale.toFixed(2)})` : ""));
     }
     writeJSON(histFile, hist);
   }
   if (total === 0) throw new Error("no listings downloaded: nothing written");
   writeLua(results);
+  checkLua(results);
   log(`wrote ${path.relative(ROOT, OUT)} (${(fs.statSync(OUT).size / 1024).toFixed(0)} KB)`);
 }
 

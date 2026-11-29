@@ -9,10 +9,11 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const run = (fixture, out, cache, now, houses) =>
+const noBackfill = fs.mkdtempSync(path.join(os.tmpdir(), "feed-nobf-"));
+const run = (fixture, out, cache, now, houses, extra) =>
   execFileSync("node", [path.join(here, "build.mjs")], {
     env: { ...process.env, FEED_FIXTURE: path.join(here, "test", fixture), FEED_OUT: out, FEED_CACHE: cache,
-      FEED_NOW: String(now), FEED_HOUSES: houses || "" },
+      FEED_NOW: String(now), FEED_HOUSES: houses || "", FEED_TRACK: "", FEED_BACKFILL: noBackfill, ...(extra || {}) },
   });
 
 test("counts what sold between two downloads", () => {
@@ -157,4 +158,41 @@ test("the price's time of day builds up over the hours", () => {
   const tod = parts[3].split(",").map((v) => (v === "" ? null : parseInt(v, 36)));
   assert.ok(tod.filter((v) => v !== null).length >= 20, "most hours of the day known");
   for (const v of tod) if (v !== null) assert.ok(v > 500 && v < 2000, "a sane ratio: " + v);
+});
+
+const parseHouse = (lua, id) => {
+  const m = lua.match(new RegExp(`\\[${id}\\] = \\{ t = \\d+, firstDay = \\d+, seen = "[0-9,]*", data = "([^"]*)"[^\\n]*est = (\\d+), own = (\\d+) \\}`));
+  if (!m) return null;
+  const items = Object.fromEntries(m[1].split(";").filter(Boolean).map((e) => {
+    const [i, rest] = e.split("=");
+    return [i, rest.split(",").map((v) => (v === "" ? null : parseInt(v, 36)))];
+  }));
+  return { items, est: Number(m[2]), own: Number(m[3]) };
+};
+
+test("(Update 69) tracks every house, ships the chosen ones, starts a new house's sales from a watched one", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feed-"));
+  const cache = path.join(dir, "cache"), out = path.join(dir, "Feed.lua");
+  const est = { FEED_EST_HOURS: "2" };
+  run("run1", out, cache, 1795500100, "114", { ...est, FEED_TRACK: "114" });
+  run("run2", out, cache, 1795503700, "114", { ...est, FEED_TRACK: "114" });
+  // tracked but not shipped: 117 is downloaded and kept in the history, not in the file
+  run("run3", out, cache, 1795507300, "114", est);
+  let lua = fs.readFileSync(out, "utf8");
+  assert.match(lua, /\[114\] = \{/);
+  assert.doesNotMatch(lua, /\[117\] = \{/);
+  const hist = JSON.parse(fs.readFileSync(path.join(cache, "history-us.json"), "utf8"));
+  assert.ok(hist[117], "117 tracked in the history");
+  // now ship both: 114 has its own 2 hours, 117 has none of its own and starts from 114
+  run("run3", out, cache, 1795507300, "114,117", est);
+  lua = fs.readFileSync(out, "utf8");
+  const a = parseHouse(lua, 114), b = parseHouse(lua, 117);
+  assert.ok(a && b, "both shipped");
+  assert.equal(a.est, 0);
+  assert.equal(b.est, 2);
+  // 114 sold 15 of 12359 in its 2 hours; 117's market is 176 listed to 114's 38
+  assert.equal(b.items["12359"][3], Math.round((15 / 2) * (176 / 38) * 2));
+  assert.equal(b.items["12359"][5], 2); // hours: the estimated ones count
+  // the price is the cheapest 5% of what's listed, not one copper lot
+  assert.equal(b.items["2447"][0], 100);
 });

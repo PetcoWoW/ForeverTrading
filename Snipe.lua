@@ -32,7 +32,7 @@ function S.Confidence(id, s, price)
     local perDay = (s.sales and s.sales.hours >= 12) and s.sales.perDay or 0
     local ok, n, own = FT.An.FlipRecord(s.behavior)
     local rate = ok and n > 0 and ok / n or nil
-    local sells = perDay >= 1 and string.format(L["sells %s a day"], perDay >= 10 and FT.Num(math.floor(perDay + 0.5)) or string.format("%.1f", perDay)) or L["hardly sells"]
+    local sells = perDay >= 1 and FT.Sales.SellsText(s.sales) or L["hardly sells"]
     local record = rate and (own and string.format(L["came back %d of %d times"], ok, n) or string.format(L["items like it came back %d%%"], math.floor(rate * 100 + 0.5)))
     if perDay >= 5 and rate and rate >= 0.7 then return "safe", sells .. ", " .. record end
     if perDay >= 2 and (not rate or rate >= 0.5) then return "good", sells .. (record and (", " .. record) or "") end

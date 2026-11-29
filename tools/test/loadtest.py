@@ -291,6 +291,9 @@ step("chart marks and listings", function()
   for _, r in ipairs(FT.Market.Rows() or {}) do if r.price and r.price > 5000 then id = r.id break end end
   assert(id, "an item with a price")
   local p = FT.Price(id)
+  -- (the reload's pass: the first pass's trades of this item are left out - they'd be marks of their own days)
+  local ev = FT.Journal.Events()
+  for i = #ev, 1, -1 do if ev[i].id == id then table.remove(ev, i) end end
   FT.Journal.Add("B", id, 80, 80 * math.floor(p * 0.8), 0, time() - 3 * 86400)
   FT.Journal.Add("S", id, 20, 20 * math.floor(p * 1.1), 0, time() - 86400)
   -- (v0.66) a second letter of the same buy (two sellers): one mark for both
@@ -1680,8 +1683,13 @@ step("network", function()
   local held = FT.Price(id)
   assert(math.abs(held - known * 10) > known, "an odd price waits")
   Msg("Other-Realm", "L", "1", FT.houseKey, wire, enc(id) .. "," .. enc(math.floor(known * 10.3)))
+  -- (Update 69) two users agreeing on ten times the price: still held - they can be looking at the same one odd
+  -- listing; the price guard (FT.Hist.Odd) wants real quantity, or the feed, before a price that far off counts
   local agreed = FT.Price(id)
-  assert(math.abs(agreed - known * 10.15) <= known * 0.2, "two users agree: taken " .. tostring(agreed))
+  assert(math.abs(agreed - known * 10.15) > known, "two users on one odd price: still held " .. tostring(agreed))
+  assert(FT.Hist.Odd(id, math.floor(known * 10), nil, "peer"), "the guard: ten times, quantity unknown")
+  assert(not FT.Hist.Odd(id, math.floor(known * 10), 40, "peer"), "the guard: forty listed at it is the market")
+  assert(not FT.Hist.Odd(id, math.floor(known * 10), nil, "feed"), "the guard: the feed always counts")
   -- a joke: dropped
   assert(N.Guard(id, known * 100, "X", time()) == "drop", "100x is dropped")
   -- farm rates, sales, deals
@@ -2162,6 +2170,57 @@ step("v0.52", function()
   ov.whoSeg.buttons[2].onClick()
   assert(ov.makers:IsShown() and not ov.traded:IsShown(), "Market Makers on its switch")
   ov.whoSeg.buttons[1].onClick()
+end)
+-- (Update 69) honest numbers: one cheap lot isn't the price, a few hours of sales aren't a day's, a gray is vendor
+-- trash, one listing with no sale is worth what a vendor pays, and a realm that wasn't known at log-in is fixed
+step("honest numbers", function()
+  -- the scan's price: the cheapest 5% of what's listed
+  local R = FT.Scanner.RobustLow
+  assert(R({ { 120, 1 }, { 3390, 60 }, { 3400, 40 } }, 101) == 3390, "one cheap lot isn't the price")
+  assert(R({ { 120, 1 } }, 1) == 120, "one listed: its price")
+  assert(R({ { 100, 3 }, { 200, 3 } }, 6) == 100, "few listed: the cheapest")
+  -- the guard: a lone lot at a thirtieth of the price is held; the item's price stays
+  local id
+  for _, r in ipairs(FT.Market.Rows() or {}) do
+    if r.price and r.price > 3000 and FT.Feed.House() and FT.Feed.House().items[r.id] then id = r.id break end
+  end
+  assert(id, "an item the feed prices")
+  local before = FT.Price(id)
+  FT.Hist.Observe(id, math.floor(before / 30), 1, 1, time() + 5, "search")
+  assert(FT.Price(id) == before, "a lone lot at a thirtieth: held")
+  -- sales: under a day watched, what sold - not stretched to a day
+  local short = { sold = 5, hours = 2, perDay = 5, short = true }
+  assert(FT.Sales.PerDayText(short) == "sold 5 in the last 2h", FT.Sales.PerDayText(short))
+  assert(FT.Sales.SellsText({ sold = 40, hours = 72, perDay = 13.3, est = true }):find("est.", 1, true), "an estimate says so")
+  local fr = FT.Feed.Rate(id)
+  if fr and fr.hours < 24 then assert(fr.perDay == fr.sold, "the feed under a day: not stretched") end
+  -- a gray from Wolf's own item data, without the game's cache
+  local gray = next(FT.SRC_GRAY)
+  assert(gray and FT.IsGray(gray), "a gray known from Wolf's data")
+  -- the trust ladder: an item with a vendor price, one listed, no sale, no history -> the vendor's price
+  local lone = 999901
+  local realVendor, realRate = FT.VendorSell, FT.Sales.Rate
+  FT.VendorSell = function(i) if i == lone then return 50 end return realVendor(i) end
+  FT.Sales.Rate = function(i, ...) if i == lone then return nil end return realRate(i, ...) end
+  FT.Hist.Observe(lone, 1000000, 1, 1, time() + 6, "search")
+  FT.Fire("FT_PRICES_CHANGED")
+  local v, via = FT.Worth(lone)
+  assert(v == 50 and via == "vendor", "one listing at 100g, no sale: the vendor's 50c, not 100g: " .. tostring(v) .. " " .. tostring(via))
+  FT.VendorSell, FT.Sales.Rate = realVendor, realRate
+  FT.Fire("FT_PRICES_CHANGED")
+  -- the realm: "?" at log-in, its name a moment later - the prices move to the realm's own key
+  local realName, realSide, realHouse = GetRealmName, FT.sideKey, FT.houseKey
+  local fake = "?-" .. tostring(UnitFactionGroup("player"))
+  FT.db.realms[fake] = { marker = true }
+  local savedReal = FT.db.realms[realSide]
+  FT.db.realms[realSide] = nil
+  FT.sideKey = fake
+  FT.FixSide()
+  assert(FT.sideKey == realSide and FT.db.realms[realSide] and FT.db.realms[realSide].marker and not FT.db.realms[fake],
+    "the realm fixed: " .. tostring(FT.sideKey))
+  FT.db.realms[realSide] = savedReal
+  FT.sideKey, FT.houseKey, GetRealmName = realSide, realHouse, realName
+  FT.Fire("FT_HOUSE_CHANGED", FT.house)
 end)
 step("logout", function() mock.fire("PLAYER_LOGOUT") end)
 '''

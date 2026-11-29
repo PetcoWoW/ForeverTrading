@@ -86,7 +86,7 @@ end
 function F.Ruleset()
     local pick = FT.S and FT.S.realmType
     if pick and pick ~= "auto" and HOUSE_IDS[pick] then return pick, "setting" end
-    local name = GetRealmName and GetRealmName() or ""
+    local name = FT.RealmName and FT.RealmName() or (GetRealmName and GetRealmName()) or ""
     local server = FT.ServerOf(name)
     local kind = server and server:match("^%a%a%-(.+)$")
     if kind and HOUSE_IDS[kind] then return kind, "name" end
@@ -213,7 +213,7 @@ local function Finish(st)
     for d in (type(h.seen) == "string" and h.seen or ""):gmatch("(%d+)") do seen[#seen + 1] = tonumber(d) end
     -- what sold each day (the Radar) and hour by hour (the item page's timeline): kept as text, an item read
     -- when asked for (F.SoldDays, F.Hourly)
-    return { t = h.t, firstDay = h.firstDay, items = items, raw = raw, count = st.n, seen = seen,
+    return { t = h.t, firstDay = h.firstDay, items = items, raw = raw, count = st.n, seen = seen, est = h.est, own = h.own,
         soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst }
 end
 
@@ -397,9 +397,12 @@ function F.Rate(itemID, house)
     local h = F.House(house)
     local e = h and h.items[itemID]
     if not e or (e.hours or 0) < 1 then return nil end
+    -- (Update 69) under a day watched: what sold, not stretched to a day. A house new to the feed has its first
+    -- days started from a similar house's sales (h.est hours of them): marked, so the pages say "est."
     return {
-        perDay = e.sold / (e.hours / 24), sold = e.sold, avgPrice = e.sold > 0 and e.value / e.sold or nil,
+        perDay = e.sold / (math.max(e.hours, 24) / 24), sold = e.sold, avgPrice = e.sold > 0 and e.value / e.sold or nil,
         hours = e.hours, relisted = 0, expired = e.expired, added = 0, feed = true,
+        short = e.hours < 24, est = (h.est or 0) > 0 or nil,
     }
 end
 

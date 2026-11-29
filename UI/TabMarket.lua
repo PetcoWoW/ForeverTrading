@@ -1078,7 +1078,7 @@ local function SectionTexts(key, id, s)
         local _, healthLabel, healthColor, healthWhy = FT.An.Health(s)
         local perDay = s.sales and s.sales.hours >= 12 and s.sales.perDay
         local sum = FT.C(healthColor, healthLabel)
-        if perDay then sum = sum .. FT.C("text", "  ·  " .. string.format(L["sells ~%s a day"], perDay >= 10 and FT.Num(math.floor(perDay + 0.5)) or string.format("%.1f", perDay))) end
+        if perDay then sum = sum .. FT.C("text", "  ·  " .. FT.Sales.SellsText(s.sales)) end
         local more = {}
         if s.listed then
             local line = string.format(L["%s listed"], FT.Num(s.listed))

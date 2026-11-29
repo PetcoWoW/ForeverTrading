@@ -778,7 +778,7 @@ function An.Health(s)
     local listed = s.listed
     local clear = (perDay and perDay > 0 and listed) and listed / perDay or nil
     local why = {}
-    if perDay then why[#why + 1] = string.format(L["sells %s a day"], perDay >= 10 and FT.Num(math.floor(perDay + 0.5)) or string.format("%.1f", perDay)) end
+    if perDay then why[#why + 1] = FT.Sales.SellsText(sales) end
     if listed then why[#why + 1] = string.format(L["%s listed"], FT.Num(listed)) end
     if clear then why[#why + 1] = clear < 1 and L["gone in a day"] or string.format(L["%s days to sell out"], FT.Num(math.floor(clear + 0.5))) end
     local line = table.concat(why, ", ")

@@ -238,8 +238,22 @@ function FT.ServerOf(realm)
     end
 end
 
+-- (Update 69) the realm's name, from wherever the game has it: some log-ins have GetRealmName() empty for a moment
+-- (Wolf then kept everything under "?-Horde"); nil: none yet
+function FT.RealmName()
+    local r = GetRealmName and GetRealmName()
+    if type(r) == "string" and r ~= "" then return r end
+    r = GetNormalizedRealmName and GetNormalizedRealmName()
+    if type(r) == "string" and r ~= "" then return r end
+    if UnitFullName then
+        local _, rr = UnitFullName("player")
+        if type(rr) == "string" and rr ~= "" then return rr end
+    end
+    return nil
+end
+
 function FT.SideKey()
-    local realm = GetRealmName and GetRealmName() or "?"
+    local realm = FT.RealmName() or "?"
     local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
     return FT.ServerOf(realm) .. "-" .. tostring(faction)
 end
@@ -247,7 +261,7 @@ end
 -- the data key of an auction house: your faction's is the server and side (as always); Blackwater, the neutral
 -- one, is shared by both factions
 function FT.HouseKey(house)
-    if house == "neutral" then return FT.ServerOf(GetRealmName and GetRealmName() or "?") .. "-Neutral" end
+    if house == "neutral" then return FT.ServerOf(FT.RealmName() or "?") .. "-Neutral" end
     return FT.sideKey or FT.SideKey()
 end
 
@@ -784,16 +798,38 @@ FT.On("PLAYER_LOGIN", function()
     FT.house = "faction"
     FT.houseKey = FT.HouseKey(FT.house)
     c.name = UnitName("player")
-    c.realm = GetRealmName()
+    c.realm = FT.RealmName()
     c.server = FT.ServerOf(c.realm)
     c.faction = UnitFactionGroup("player")
     c.classFile = select(2, UnitClass("player"))
     c.level = UnitLevel("player")
     c.side = FT.sideKey
     FT.Fire("FT_LOGIN")
+    -- (Update 69) the realm wasn't known yet: try again in a moment
+    if FT.sideKey:sub(1, 2) == "?-" then C_Timer.After(3, FT.FixSide) end
     -- the other addons finish their own start on PLAYER_LOGIN: hook them a moment later
     C_Timer.After(0.5, function() FT.Fire("FT_READY") end)
 end)
+
+-- (Update 69) the realm is known now: your prices move from "?-Horde" to the realm's own key (unless that one
+-- already has its own), and everything reads from there
+function FT.FixSide()
+    if not (FT.sideKey and FT.sideKey:sub(1, 2) == "?-") then return end
+    local realm = FT.RealmName()
+    if not realm then return end
+    local old, new = FT.sideKey, FT.SideKey()
+    if new == old then return end
+    local realms = FT.db.realms
+    if realms[old] and not realms[new] then realms[new], realms[old] = realms[old], nil end
+    for _, c in pairs(FT.db.chars) do
+        if c.side == old then c.side, c.realm, c.server = new, realm, FT.ServerOf(realm) end
+    end
+    FT.sideKey = new
+    FT.houseKey = FT.HouseKey(FT.house)
+    FT.Debug("side:", old, "->", new)
+    FT.Fire("FT_HOUSE_CHANGED", FT.house)
+end
+FT.On("PLAYER_ENTERING_WORLD", function() if FT.sideKey then FT.FixSide() end end)
 
 ---------------------------------------------------------------------------
 -- /wolf perf: what the long jobs cost the last time, the memory, the saved prices

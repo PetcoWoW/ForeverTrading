@@ -45,6 +45,9 @@ item = {}
 for k, v in D.item.items():
     v = T(v)
     item[int(k)] = v
+def gray_line():
+    ids = sorted(i for i, v in item.items() if v.get(2) == 0)
+    return "FT.SRC_GRAY = {" + ",".join("[%d]=1" % i for i in ids) + "}"
 def item_name(i):
     v = item.get(i)
     return v.get(1) if v else None
@@ -423,6 +426,20 @@ out.append("-- Merchant's Favor vendors: npc -> \"A\" (Three Corners, Redridge) 
 out.append("FT.SRC_MF = {" + ",".join("[%d]=%s" % (n, lstr(v)) for n, v in sorted(MF.items())) + "}")
 out.append("-- (v0.56) world drops (a pool 15+ kinds of mob roll, cMaNGOS): item -> \"lowest level:about 1 in N kills\"")
 out.append("FT.SRC_WORLD = {" + ",".join("[%d]=\"%d:%d\"" % (i, lv, one) for i, (lv, one) in sorted(world.items())) + "}")
+# (Update 69) creatures new in Forever (cMaNGOS doesn't know them) whose drop rates come from few recorded kills
+# (under 50, Drop Tables' count): a rate from 4 kills can say 25% for a 1% drop. npc -> kills seen
+gold_kills = {int(k): T(v).get(4) or 0 for k, v in D.gold.items()} if D.gold else {}
+few = {}
+for n in npcs:
+    if cm and n in cm.ctpl:
+        continue
+    k = gold_kills.get(n, 0)
+    if k < 50:
+        few[n] = k
+out.append("-- (Update 69) creatures new in Forever with few kills recorded: their drop rates are guesses (npc -> kills)")
+out.append("FT.SRC_FEW = {" + ",".join("[%d]=%d" % (n, k) for n, k in sorted(few.items())) + "}")
+out.append("-- (Update 69) the gray (poor) items: vendor trash, whatever someone lists them at - known without the game's cache")
+out.append(gray_line())
 open(OUT, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
 os.makedirs(os.path.dirname(GAPS), exist_ok=True)

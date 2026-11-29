@@ -455,46 +455,80 @@ function FT.Worth(itemID)
 end
 FT.On("FT_PRICES_CHANGED", function() worthFor = nil end)
 
--- (v0.63) a gray (poor quality) item: vendor trash, whatever it's listed at
+-- (v0.63) a gray (poor quality) item: vendor trash, whatever it's listed at. (Update 69) Known from Wolf's own item
+-- data first (the game's cache doesn't know an item you haven't seen), then a gray the game told us about before,
+-- then the game - asked to load what it doesn't know yet, so the next look knows
 local GetQ = (C_Item and C_Item.GetItemQualityByID) or function(id) return select(3, GetItemInfo(id)) end
+local Load = C_Item and C_Item.RequestLoadItemDataByID
+local asked = {}
 function FT.IsGray(itemID)
+    if not itemID then return false end
+    if FT.SRC_GRAY and FT.SRC_GRAY[itemID] then return true end
+    local learned = FT.db and FT.db.gray
+    if learned and learned[itemID] then return true end
     local r = FT.Market.Row(itemID)
     local q = r and r.q
     if q == nil then
         local ok, x = pcall(GetQ, itemID)
         q = ok and x or nil
         if r and type(q) == "number" then r.q = q end
+        if q == nil and Load and not asked[itemID] then
+            asked[itemID] = true
+            pcall(Load, itemID)
+        end
+    end
+    if q == 0 and FT.db then
+        FT.db.gray = FT.db.gray or {}
+        FT.db.gray[itemID] = true
     end
     return q == 0
 end
 
+-- (Update 69) One trust ladder for what an item is worth, everywhere (Drops, Spots, Dungeons, Craft it, Today, the
+-- session): 1. what it really sold for; 2. what it's listed at - only when that market is real (sales seen, a few
+-- sellers or a few listed, or close to its usual price); 3. what a vendor pays. Grays: always the vendor. Never above
+-- three times its month's usual price, so one odd listing can't make an item worth 100g.
+local TOO_HIGH, NEAR_USUAL = 3, 1.5
 function WorthNow(itemID)
+    local vendor = FT.VendorSell(itemID)
+    local hasV = vendor and vendor > 0
     if FT.IsGray(itemID) then
-        local v = FT.VendorSell(itemID)
-        return (v and v > 0) and v or nil, (v and v > 0) and "vendor" or nil, nil
+        return hasV and vendor or nil, hasV and "vendor" or nil, nil
     end
     local listed, _, _, qty = FT.Price(itemID)
-    local vendor = FT.VendorSell(itemID)
     if not listed or listed <= 0 then
-        if vendor and vendor > 0 then return vendor, "vendor", nil end
+        if hasV then return vendor, "vendor", nil end
         return nil, nil, nil
     end
+    local usual, days = FT.Hist.Typical(itemID, 30)
+    local capped
+    if usual and listed > usual * TOO_HIGH then listed, capped = usual, true end
     local rate = FT.Sales.Rate(itemID)
     local sold = rate and (rate.sold or 0) >= 2 and rate.avgPrice or nil
+    if sold and usual and sold > usual * TOO_HIGH then sold = usual end
     local v, info
     if sold then
         v, info = math.min(listed, sold), { listed = listed, sold = sold }
     else
+        local l = FT.Hist.Latest(itemID)
+        local sellers = l and l.sl
+        local real = (rate and (rate.sold or 0) >= 1) or (sellers and sellers >= 2) or (qty or 0) >= 3
+            or (usual and (days or 0) >= 5 and listed <= usual * NEAR_USUAL)
         local r = FT.Market.Row(itemID)
         local cls = r and r.cls
         local thin = not rate or (rate.perDay or 0) < 1
-        if thin and (cls == 9 or cls == 2 or cls == 4 or (qty or 0) <= 2) then
+        if not real then
+            -- one or two listed, no sale, nothing to compare: a vendor's price is the honest one
+            if hasV then return vendor, "vendor", { listed = listed, unproven = true } end
+            v, info = listed * UNPROVEN, { listed = listed, unproven = true }
+        elseif thin and (cls == 9 or cls == 2 or cls == 4 or (qty or 0) <= 2) then
             v, info = listed * UNPROVEN, { listed = listed, unproven = true }
         else
             v = listed
         end
     end
-    if vendor and vendor > v then return vendor, "vendor", info end
+    if capped then info = info or {}; info.capped = usual end
+    if hasV and vendor > v then return vendor, "vendor", info end
     return v, "ah", info
 end
 
