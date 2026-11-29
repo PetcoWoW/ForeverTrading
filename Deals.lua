@@ -369,7 +369,7 @@ local function BuildAll()
     end)
     if not ok then
         building = false
-        geterrorhandler()(ids)
+        FT.Error(ids)
         return
     end
     local below = (FT.S.dealBelow or 30) / 100

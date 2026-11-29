@@ -43,7 +43,7 @@ function T.Build(p)
             row.rank:SetText("#" .. x.rank)
             UI.FitBits(row.name, FT.ItemText(x.id, 34) .. FT.C("dim", "  ·  " .. x.roles))
             local c = FT.Ahead and FT.Ahead.Call(x.id)
-            local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", (c.move >= 0 and "+" or "") .. FT.An.Pc(c.move))
+            local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", FT.An.Pc(c.move))
                 .. FT.C("dim", " " .. L["next week"] .. ", " .. c.sure .. "% " .. L["sure"])) or ""
             -- (Update 69) the crafts of the kit: yours to make, and what one leaves
             local mark = FT.Craft and FT.Craft.Mark(x.id)

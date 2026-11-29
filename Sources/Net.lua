@@ -437,8 +437,111 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     elseif kind == "S" then OnSold(sender, a, b, c, d, e)
     elseif kind == "G" then OnDeal(sender, a, b, c, d)
     elseif kind == "V" then OnVendor(sender, a, b, c, d, e, select(8, strsplit("\t", text)))
+    elseif kind == "U" then N.OnUsage(sender, a, b)
     end
 end)
+
+---------------------------------------------------------------------------
+-- (Update 69) Usage: how many times each page was opened, by day - no names kept, ever. Each Wolf sends the days
+-- before today once (guild only); each one hears the others: per day, how many Wolfs (a hash of who, so one
+-- person isn't counted twice) and the pages' totals. /wolf usage. Settings > Exchange > Share which pages I use.
+---------------------------------------------------------------------------
+local USAGE_KEEP = 14
+local function UsageDB()
+    local u = FT.db and FT.db.usage
+    if type(u) ~= "table" then
+        u = { mine = {}, guild = {}, sent = 0 }
+        if FT.db then FT.db.usage = u end
+    end
+    u.mine, u.guild = u.mine or {}, u.guild or {}
+    return u
+end
+local function Hash(s)
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    return string.format("%08x", h)
+end
+local function Prune(t, today)
+    for d in pairs(t) do if tonumber(d) and tonumber(d) < today - USAGE_KEEP then t[d] = nil end end
+end
+
+function N.CountPage(key)
+    if not (FT.db and key) then return end
+    local u = UsageDB()
+    local d = FT.Day()
+    local day = u.mine[d]
+    if not day then day = {}; u.mine[d] = day; Prune(u.mine, d); Prune(u.guild, d) end
+    day[key] = (day[key] or 0) + 1
+end
+
+-- the finished days not sent yet, one message each (the busiest pages first, as many as fit)
+function N.SendUsage()
+    if not (FT.S and FT.S.shareUsage ~= false and On() and IsInGuild and IsInGuild()) then return end
+    if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+    local u = UsageDB()
+    local today = FT.Day()
+    for d, pages in pairs(u.mine) do
+        if d < today and d > (u.sent or 0) then
+            local list = {}
+            for k, n in pairs(pages) do list[#list + 1] = { k, n } end
+            table.sort(list, function(a, b) return a[2] > b[2] end)
+            local bits, len = {}, 0
+            for _, x in ipairs(list) do
+                local s = Clean(x[1]):gsub("[,=]", "") .. "=" .. Enc(x[2])
+                if len + #s > 180 then break end
+                bits[#bits + 1] = s
+                len = len + #s + 1
+            end
+            -- (to the guild only: a group of strangers isn't who reads it)
+            queue[#queue + 1] = { "GUILD", table.concat({ "U", PROTO, Enc(d), table.concat(bits, ","), VerTag() or "" }, "\t") }
+            u.sent = math.max(u.sent or 0, d)
+        end
+    end
+end
+
+function N.OnUsage(sender, dText, pagesText)
+    if not (FT.db and type(pagesText) == "string") then return end
+    local d = Dec(dText or "")
+    if not d then return end
+    local u = UsageDB()
+    local g = u.guild[d]
+    if not g then g = { who = {}, pages = {} }; u.guild[d] = g end
+    local who = Hash(Short(sender))
+    if g.who[who] then return end -- that one's day is counted already
+    g.who[who] = true
+    for k, v in pagesText:gmatch("([^,=]+)=([^,]+)") do
+        local n = Dec(v)
+        if n and n > 0 and n < 10000 then g.pages[k] = (g.pages[k] or 0) + n end
+    end
+end
+
+-- /wolf usage: the guild's last 7 days (yours in)
+function N.UsageReport()
+    local u = UsageDB()
+    local today = FT.Day()
+    local pages, people, days = {}, {}, 0
+    for d = today - 7, today - 1 do
+        local g = u.guild[d]
+        local mine = u.mine[d]
+        if g or mine then days = days + 1 end
+        if g then
+            for h in pairs(g.who) do people[h] = true end
+            for k, n in pairs(g.pages) do pages[k] = (pages[k] or 0) + n end
+        end
+        if mine then
+            people.me = true
+            for k, n in pairs(mine) do pages[k] = (pages[k] or 0) + n end
+        end
+    end
+    local n = 0
+    for _ in pairs(people) do n = n + 1 end
+    local list = {}
+    for k, v in pairs(pages) do list[#list + 1] = { k, v } end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    FT.Print(string.format(L["Wolf in your guild, the last 7 days: %d people (you too), pages opened:"], n))
+    if #list == 0 then FT.Print(FT.C("dim", L["Nothing counted yet: the counts come in a day at a time."])) end
+    for i = 1, math.min(#list, 20) do FT.Print("  " .. list[i][1] .. "  " .. FT.C("accent", FT.Num(list[i][2]))) end
+end
 
 FT.On("FT_LOGIN", function()
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
@@ -447,5 +550,6 @@ end)
 FT.On("FT_READY", function()
     C_Timer.NewTicker(SEND_EVERY, Pump)
     C_Timer.After(90, function() N.SendFarm(false); N.SendObjects(false) end)
+    C_Timer.After(120, function() pcall(N.SendUsage) end)
     C_Timer.NewTicker(FARM_EVERY, function() N.SendFarm(false); N.SendObjects(false) end)
 end)

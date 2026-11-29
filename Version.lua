@@ -89,12 +89,12 @@ function V.HowToGet(v)
     local C = FT.Companion
     if C and C.Updates() then
         if C.Pending() then
-            return string.format(L["Wolf v%s is ready: it has new files, so it goes in when you restart the game (the prices companion brings it)."], v)
+            return string.format(L["Wolf %s is ready: it has new files, so it goes in when you restart the game (the prices companion brings it)."], FT.UpdateName(v))
         end
-        return string.format(L["Wolf v%s is ready (the prices companion brought it): %s"], v,
+        return string.format(L["Wolf %s is ready (the prices companion brought it): %s"], FT.UpdateName(v),
             FT.ChatLink and FT.ChatLink("reload", L["Reload"], "/reload") or "/reload")
     end
-    return string.format(L["A newer Wolf is out: v%s (you have %s). Update it in the CurseForge app or WowUp."], v, FT.VERSION_TEXT or FT.VERSION)
+    return string.format(L["A newer Wolf is out: %s (you have %s). Update it in the CurseForge app or WowUp."], FT.UpdateName(v), FT.VERSION_NAME)
 end
 
 -- a newer version heard from another Wolf user (this file's version message, or any Wolf network message)
@@ -175,8 +175,8 @@ function V.RemindAgain()
     if (MM(t.version) or 0) <= (MM(FT.VERSION) or 0) or t.again == t.version or time() - t.versionAt < 3 * 86400 then return end
     t.again = t.version
     if FT.Companion and FT.Companion.Updates() then FT.Print(V.HowToGet(t.version)) return end
-    FT.Print(string.format(L["Still on %s: v%s is out. Update it in the CurseForge app or WowUp (Wolf's prices and pages are made for the newest)."],
-        FT.VERSION_TEXT or FT.VERSION, t.version))
+    FT.Print(string.format(L["Still on %s: %s is out. Update it in the CurseForge app or WowUp (Wolf's prices and pages are made for the newest)."],
+        FT.VERSION_NAME, FT.UpdateName(t.version)))
 end
 
 -- (v0.58) the prices companion put this version in: one line, once a version
@@ -188,7 +188,7 @@ function V.SelfUpdated()
     FT.db.told = FT.db.told or {}
     if FT.db.told.self == mine then return end
     FT.db.told.self = mine
-    FT.Print(string.format(L["Wolf %s is in: the prices companion updated it. What's new: %s"], FT.VERSION_TEXT or FT.VERSION,
+    FT.Print(string.format(L["Wolf %s is in: the prices companion updated it. What's new: %s"], FT.VERSION_NAME,
         FT.ChatLink and FT.ChatLink("news", L["See it"], "/wolf news") or "/wolf news"))
 end
 

@@ -257,7 +257,7 @@ step("alerts", function()
   FT.Print = function(t) printed[#printed + 1] = t end
   FT.Ver.RemindAgain(); FT.Ver.RemindAgain()
   FT.Print = realPrint
-  assert(#printed == 1 and printed[1]:find("9.9", 1, true), "three days on: once more")
+  assert(#printed == 1 and printed[1]:find("Update 9", 1, true), "three days on: once more")
   FT.UpdateMinimapDot()
   assert(mb.ring:IsShown(), "a newer Wolf: the ring")
   print("alerts: dot, mailbox line once, version again once")
@@ -318,8 +318,9 @@ step("chart marks and listings", function()
   assert(m and m.low and m.since, "your listing: undercut, since when")
   FT.ShowSub("you", "portfolio")
   local box = FT.Tabs.portfolio.donutBox
-  assert(box.undercut:IsShown(), "Holdings: the undercut badge")
-  print("chart marks: 2; your listing undercut by " .. (math.ceil(p * 1.3) - m.low) .. "c; Holdings badge shown")
+  -- (Update 69) on the item's own row now, not a badge
+  assert(not box.undercut:IsShown(), "Holdings: no undercut badge")
+  print("chart marks: 2; your listing undercut by " .. (math.ceil(p * 1.3) - m.low) .. "c; on its Holdings row")
   -- (v0.62) what you paid: the buy above (80 from the mail), then typed in; on the item's page
   local paid = FT.Paid(id)
   assert(paid and paid.qty == 100 and not paid.manual, "what you paid: from the mail (both letters)")
@@ -1724,9 +1725,12 @@ step("network", function()
 end)
 -- v0.43: opens on Today, search from any page, what you pick up, where a recipe comes from
 step("v0.43", function()
-  -- opened: Today, whatever page was last
+  -- (Update 69) opened: where you left off (it was Today, every time, since v0.43)
   FT.Show("market"); WolfOfBootyBayFrame:Hide(); FT.Toggle()
-  assert(FT.currentTab == "today", "opens on Today: " .. tostring(FT.currentTab))
+  assert(FT.currentTab == "market", "opens where you left off: " .. tostring(FT.currentTab))
+  FT.ShowSub("make", "craft"); WolfOfBootyBayFrame:Hide(); FT.Toggle()
+  assert(FT.currentTab == "signals" and FT.Tabs.signals.view == "craft", "the section too: " .. tostring(FT.currentTab))
+  FT.SelectTab("today")
   -- (v0.61) the top search: typing shows what it finds under it, on the page you're on; picking one opens it, and
   -- Back returns to where you were
   local qs = FT.MainRefs.search
@@ -1863,7 +1867,7 @@ step("v0.50", function()
   FT.COMPANION = { version = "1.1.2", checked = time() - 60, built = time(), t = time() }
   local said = #mock.prints
   mock.fire("CHAT_MSG_ADDON", "WOLFNET1", table.concat({ "S", "1", "otherhouse", enc(1), enc(1), enc(1), enc(1), "v0.98" }, "\t"), "GUILD", "Sarge-Realm")
-  assert(#mock.prints == said + 1 and mock.prints[#mock.prints]:find("v0.98", 1, true), "a newer version heard: one line")
+  assert(#mock.prints == said + 1 and mock.prints[#mock.prints]:find("Update 98", 1, true), "a newer version heard: one line")
   mock.fire("CHAT_MSG_ADDON", "WOLFNET1", table.concat({ "S", "1", "otherhouse", enc(1), enc(1), enc(1), enc(1), "v0.98" }, "\t"), "GUILD", "Kev-Realm")
   mock.fire("CHAT_MSG_ADDON", "WOLFNET1", table.concat({ "S", "1", "otherhouse", enc(1), enc(1), enc(1), enc(1), "v0.5" }, "\t"), "GUILD", "Kev-Realm")
   assert(#mock.prints == said + 1, "the same version again, or an older one: quiet")
@@ -1874,7 +1878,7 @@ step("v0.50", function()
   FT.COMPANION = realNote
   FT.FEED.release = "0.99.202612020000"
   FT.Ver.Remind(); FT.Ver.Remind()
-  assert(#mock.prints == said + 2 and mock.prints[#mock.prints]:find("v0.99", 1, true), "a newer one from the price file: one line")
+  assert(#mock.prints == said + 2 and mock.prints[#mock.prints]:find("Update 99", 1, true), "a newer one from the price file: one line")
   FT.FEED.release = feedRel
   -- ours goes with every message
   local sent = {}
@@ -2262,6 +2266,50 @@ step("level up route", function()
   FT.Tabs.signals.SetFlipMode("deals")
   c.profs = saved
   T.SetView("recipes")
+end)
+-- (Update 69) the rest of the batch: Holdings' positions, Trades' scoreboard, the error log, the page counts, the
+-- recap, the version's name
+step("update 69", function()
+  -- positions: a held item's basis, gain and how to sell out
+  local id
+  for i, h in pairs(FT.Port.Holdings()) do if (h.total or 0) > 0 and FT.Worth(i) then id = i break end end
+  if id then
+    local pos = FT.Position(id, 100)
+    assert(pos and pos.held == 100, "a position")
+    local lines = FT.PositionLines(pos)
+    assert(type(lines) == "table", "its lines")
+  end
+  -- Holdings > Trades: the scoreboard, and the Characters view inside Holdings
+  FT.ShowSub("you", "journal")
+  mock.run(1)
+  FT.ShowSub("you", "portfolio")
+  FT.Tabs.portfolio.SetView("chars")
+  assert(FT.Tabs.portfolio.View() == "chars", "Characters is a view of Holdings")
+  FT.Tabs.portfolio.SetView("portfolio")
+  -- the error log: kept, counted, shown
+  local realEH = geterrorhandler
+  geterrorhandler = function() return function() end end
+  FT.Error("test error"); FT.Error("test error")
+  geterrorhandler = realEH
+  assert(FT.db.errors[1].msg == "test error" and FT.db.errors[1].n == 2, "errors kept and counted")
+  SlashCmdList.WOLFOFBOOTYBAY("errors")
+  SlashCmdList.WOLFOFBOOTYBAY("errors clear")
+  assert(#FT.db.errors == 0, "cleared")
+  -- page counts: counted, sent the next day (no names), heard from another Wolf
+  FT.Net.CountPage("Market")
+  local d = FT.Day()
+  assert(FT.db.usage.mine[d]["Market"] >= 1, "a page counted")
+  FT.Net.OnUsage("Friend-Realm", FT.Hist.Enc(d - 1), "Market=" .. FT.Hist.Enc(5) .. ",Holdings=" .. FT.Hist.Enc(2))
+  FT.Net.OnUsage("Friend-Realm", FT.Hist.Enc(d - 1), "Market=" .. FT.Hist.Enc(5))
+  assert(FT.db.usage.guild[d - 1].pages.Market == 5, "one Wolf's day counted once")
+  SlashCmdList.WOLFOFBOOTYBAY("usage")
+  -- the recap and the raid warning run without errors
+  FT.db.told.recap = 0
+  FT.WeeklyRecap()
+  FT.RaidWarning()
+  -- the version's name
+  assert(FT.VERSION_NAME:match("^Update %d+$"), "the version as people see it: " .. tostring(FT.VERSION_NAME))
+  assert(FT.UpdateName("0.70.202612010000") == "Update 70", "a newer one too")
 end)
 step("logout", function() mock.fire("PLAYER_LOGOUT") end)
 '''

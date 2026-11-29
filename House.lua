@@ -159,7 +159,7 @@ function Ho.With(house, fn, ...)
     FT.house, FT.houseKey, FT.ahOpen = keepHouse, keepKey, keepOpen
     FT.Fire("FT_HOUSE_USE")
     if not res[1] then
-        geterrorhandler()(res[2])
+        FT.Error(res[2])
         return nil
     end
     return unpack(res, 2, res.n)

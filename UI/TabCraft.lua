@@ -983,10 +983,11 @@ function T.RefreshPlan()
             T.routePlan = plan
             route.list:SetItems(plan and plan.steps or {}, true)
             local skill = plan and plan.skill or 1
-            UI.FitBits(summary, string.format(L["%s %d to 300: ~%s"], ProfName(prof), skill, FT.Money(math.floor((plan and plan.total or 0) + 0.5), "gold"))
+            UI.FitBits(summary, string.format(L["%d to 300: ~%s"], skill, FT.Money(math.floor((plan and plan.total or 0) + 0.5), "gold"))
                 .. ((plan and plan.best < plan.total - 1) and FT.C("up", "  ·  " .. string.format(L["~%s with today's cheaper steps"],
                 FT.Money(math.floor(plan.best + 0.5), "gold"))) or ""))
-            route.foot:SetText(L["Its materials at this realm's prices today; what the crafts sell for isn't taken off. "] .. L[FT.Level.CREDIT])
+            UI.FitBits(route.foot, ProfName(prof) .. FT.C("dim", "  ·  ") .. L["Materials at today's prices, crafts not sold back"]
+                .. FT.C("dim", "  ·  ") .. L["Routes: wow-professions.com, cheaper steps: Wowhead"])
             return
         end
         if route then route:Hide(); route.foot:Hide(); route.shop:Hide() end
@@ -1007,6 +1008,8 @@ function T.RefreshPlan()
     end
     f.foot:Show()
 end
+
+function T.View() return state.view end
 
 function T.SetView(view)
     state.view = view

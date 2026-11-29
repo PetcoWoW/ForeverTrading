@@ -62,11 +62,16 @@ local function Go(p)
             FT.SelectTab(p.tab)
             if p.tab == "market" and FT.Tabs.market.Home then FT.Tabs.market.Home() end
         end
+        -- (Update 69) the page's own view
+        if p.view and p.tab == "craft" and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView(p.view) end
+        if p.view == "chars" and p.tab == "portfolio" and FT.Tabs.portfolio.SetView then FT.Tabs.portfolio.SetView("chars") end
     end)
     restoring = false
-    if not ok then geterrorhandler()(err) end
+    if not ok then FT.Error(err) end
     Paint()
 end
+
+FT.NavGo = Go
 
 function FT.NavBack()
     if at <= 1 then return end

@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.68"
+local RELEASE = "v0.69"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -16,6 +16,12 @@ if FT.VERSION == "" or FT.VERSION:find("@", 1, true) then FT.VERSION = RELEASE e
 -- companion updates Wolf, a /reload runs the new code while the game still has the old TOC's version
 if RELEASE:match("^v%d+%.%d+%.%d+$") then FT.VERSION = RELEASE:sub(2) end
 FT.VERSION_TEXT = FT.VERSION:match("^%d") and ("v" .. FT.VERSION) or FT.VERSION
+-- (Update 69) what people see: "Update 69" (the version's middle number), not "0.69.202611290753"
+function FT.UpdateName(v)
+    local mi = tostring(v or ""):match("^v?%d+%.(%d+)")
+    return mi and ("Update " .. tonumber(mi)) or tostring(v or "?")
+end
+FT.VERSION_NAME = FT.UpdateName(FT.VERSION)
 FT.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 -- Wolf's logo: the game's black wolf icon, brightened and its border trimmed so it reads at minimap size (v0.54)
 FT.LOGO = FT.MEDIA .. "logo"
@@ -27,6 +33,35 @@ FT.URL_CURSEFORGE = "https://www.curseforge.com/wow/addons/wolf-ah-stock-market"
 -- Events: game events and our own ("FT_*") share one dispatcher
 ---------------------------------------------------------------------------
 local eventFrame = CreateFrame("Frame")
+-- (Update 69) Wolf's own error log: every error Wolf catches (an event's handler, a background job, a page) is
+-- kept - the last 30, each with how many times and when last - then goes to the game's error handler as before.
+-- /wolf errors shows them.
+local errBuffer = {}
+function FT.Error(err)
+    local msg = tostring(err or "?"):sub(1, 300)
+    local log = FT.db and FT.db.errors
+    if FT.db and type(log) ~= "table" then log = {}; FT.db.errors = log end
+    if not log then log = errBuffer end
+    local found
+    for _, e in ipairs(log) do if e.msg == msg then found = e break end end
+    if found then
+        found.n, found.t = found.n + 1, time()
+    else
+        table.insert(log, 1, { msg = msg, n = 1, t = time(), first = time(), ver = FT.VERSION })
+        while #log > 30 do table.remove(log) end
+    end
+    geterrorhandler()(err)
+end
+function FT.ErrorReport()
+    local log = (FT.db and FT.db.errors) or errBuffer
+    if #log == 0 then FT.Print(FT.L["No errors logged. Good."]) return end
+    FT.Print(string.format(FT.L["Wolf's last %d errors (newest first) - /wolf errors clear empties the list:"], #log))
+    for i = 1, math.min(#log, 10) do
+        local e = log[i]
+        FT.Print(FT.C("dim", string.format("%s x%d, %s: ", e.ver or "?", e.n, FT.Ago and FT.Ago(e.t) or "")) .. e.msg)
+    end
+end
+
 local handlers = {}
 
 function FT.On(event, fn)
@@ -46,7 +81,7 @@ function FT.Fire(event, ...)
     for i = 1, #list do
         local ok, err = pcall(list[i], ...)
         if not ok then
-            geterrorhandler()(err)
+            FT.Error(err)
         end
     end
 end
@@ -75,7 +110,7 @@ function FT.Debounce(key, delay, fn)
         -- what it cost, for /wolf perf (a task done all at once shows as one long frame)
         local t0 = debugprofilestop and debugprofilestop()
         local ok, err = pcall(p.fn)
-        if not ok then geterrorhandler()(err) end
+        if not ok then FT.Error(err) end
         if t0 and FT.PerfNote then
             local ms = debugprofilestop() - t0
             FT.PerfNote("delayed:" .. tostring(key), 1, ms, 1, ms, ms / 1000)
@@ -148,6 +183,7 @@ FT.DEFAULTS = {
     holdTrends = true,      -- a steady climb is held (HODL / sell half) rather than sold the day it's above average
     net = true,             -- the Wolf network: live prices, sales, farm rates and deal calls with guild and group
     netDeals = true,        -- deal calls of other Wolf users in chat
+    shareUsage = true,      -- (Update 69) page counts, no names, to the guild's Wolfs once a day
     meme = false,           -- the meme layer (off since v0.42: the six verdicts): TO THE MOON / RUG PULL banners, whale alerts, APE IN
     simple = true,          -- Simple view: the key numbers only, one clean chart (after a reload)
     showCraft = false,      -- the Craft tab (after a reload)
@@ -911,6 +947,8 @@ FT.COMMANDS = {
     { "/wolf words plain | trader", "plain words or trader terms" },
     { "/wolf reset", "put the window back in the middle" },
     { "/wolf perf", "how fast it runs and the memory it takes" },
+    { "/wolf errors", "the errors Wolf caught (clear: empty the list)" },
+    { "/wolf usage", "which Wolf pages your guild uses (counts, no names)" },
     { "/wolf debug", "extra lines in chat, for bug reports" },
     { "/wolf curseforge", "the link to the newest version" },
     { "/wolf build", "which build runs, and what the prices companion last put in" },
@@ -968,11 +1006,16 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
         end
     elseif cmd == "perf" then
         FT.PerfReport()
+    elseif cmd == "usage" then
+        if FT.Net and FT.Net.UsageReport then FT.Net.UsageReport() end
+    elseif cmd == "errors" then
+        if rest == "clear" then FT.db.errors = {}; FT.Print(FT.L["Error list emptied."])
+        elseif FT.ErrorReport then FT.ErrorReport() end
     elseif cmd == "news" then
         FT.News.Show()
     elseif cmd == "build" then
         -- (v0.58) the build running (a /reload after the companion's update shows the new one) and the companion's note
-        FT.Print(string.format(L["This is Wolf %s."], FT.VERSION_TEXT or FT.VERSION))
+        FT.Print(string.format(L["This is Wolf %s."], FT.VERSION_NAME .. " (" .. FT.VERSION .. ")"))
         local n = FT.Companion and FT.Companion.Note()
         if n then
             FT.Print(FT.C("dim", string.format(L["Prices companion %s, checked %s%s%s."], n.version or "?", FT.Ago(n.checked),

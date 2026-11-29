@@ -109,7 +109,18 @@ end
 
 -- (Update 69) "you craft it" for a row (Market, PvP, Raids): which of your characters makes it, and what one craft
 -- leaves after the AH's cut. nil: none of yours makes it
+local markCache, markFor = {}, nil
 function C.Mark(itemID)
+    -- (once per market build: list rows ask on every scroll)
+    local rows = FT.Market.Rows()
+    if markFor ~= rows then markCache, markFor = {}, rows end
+    local c = itemID and markCache[itemID]
+    if c then return c[1], c[2], c[3] end
+    local a, b, d = C.MarkNow(itemID)
+    if itemID then markCache[itemID] = { a, b, d } end
+    return a, b, d
+end
+function C.MarkNow(itemID)
     local r = itemID and C.Best(itemID)
     if not (r and r.knownBy and next(r.knownBy)) then return nil end
     local e = C.Eval(r)

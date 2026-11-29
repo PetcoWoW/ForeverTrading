@@ -1064,3 +1064,148 @@ function FT.ToAuctionator(listName, ids)
     FT.Print(string.format(L["Search these in Auctionator: %s"], table.concat(names, ", ")))
     return false
 end
+
+---------------------------------------------------------------------------
+-- (Update 69) Positions: what what you hold cost you, what it's worth now, and how to get out of it.
+-- Basis: your auction house buys (the mail, FT.Paid), and what you picked up at its worth the moment you looted it
+-- (FT.db.basis). Something held before Wolf kept this starts at its price the first day Holdings sees it.
+---------------------------------------------------------------------------
+local function Basis()
+    local b = FT.db and FT.db.basis
+    if type(b) ~= "table" then
+        b = {}
+        if FT.db then FT.db.basis = b end
+    end
+    return b
+end
+
+FT.On("CHAT_MSG_LOOT", function(msg)
+    if not (FT.db and Ses.ParseLoot) then return end
+    local id, n = Ses.ParseLoot(msg)
+    if not id then return end
+    local v = FT.Worth(id)
+    if not v then return end
+    local b = Basis()
+    local x = b[id]
+    if not x then x = { q = 0, v = 0, t = time() }; b[id] = x end
+    x.q, x.v = x.q + (n or 1), x.v + v * (n or 1)
+end)
+
+local SELL_SHARE = 0.2 -- of a day's sales one seller can take without pushing the price down
+-- { held, unit (what each cost you), bought, picked, since, now (worth each), gain, pct, perDay, demandDays,
+--   sellDays, postToday, raid = FT.Futures.DemandAhead } for an item you hold (nil: not held)
+function FT.Position(itemID, held)
+    if not (itemID and held and held > 0) then return nil end
+    local now = FT.Worth(itemID)
+    local paid = FT.Paid(itemID)
+    local b = Basis()
+    local x = b[itemID]
+    if not x and now then
+        -- first seen: from today's worth
+        x = { q = held, v = held * now, t = time(), seeded = true }
+        b[itemID] = x
+    end
+    local bq, bv = 0, 0
+    if paid and paid.unit and (paid.qty or 0) > 0 then bq, bv = paid.qty, paid.unit * paid.qty end
+    if x and x.q > 0 then bq, bv = bq + x.q, bv + x.v end
+    local p = { held = held, now = now, bought = paid and paid.qty or 0, picked = x and not x.seeded and x.q or 0,
+        since = x and x.t, seeded = x and x.seeded }
+    if bq > 0 then
+        p.unit = bv / bq
+        if now then
+            p.gain = (now - p.unit) * held
+            p.pct = p.unit > 0 and (now - p.unit) / p.unit or nil
+        end
+    end
+    local rate = FT.Sales.Rate(itemID)
+    if rate and (rate.perDay or 0) > 0 then
+        p.perDay = rate.perDay
+        p.demandDays = held / rate.perDay
+        p.postToday = math.max(1, math.floor(rate.perDay * SELL_SHARE))
+        p.sellDays = held / math.max(rate.perDay * SELL_SHARE, 0.2)
+    end
+    p.raid = FT.Futures and FT.Futures.DemandAhead and FT.Futures.DemandAhead(itemID) or nil
+    return p
+end
+
+-- the hover's lines: { {left, right}, ... }
+function FT.PositionLines(p)
+    if not p then return {} end
+    local L, out = FT.L, {}
+    if p.unit and p.now then
+        local how = {}
+        if p.bought > 0 then how[#how + 1] = string.format(L["bought %s"], FT.Num(p.bought)) end
+        if p.picked > 0 then how[#how + 1] = string.format(L["picked up %s"], FT.Num(p.picked)) end
+        if p.seeded then how[#how + 1] = string.format(L["held since %s"], date("%m/%d", p.since)) end
+        out[#out + 1] = { L["You got it at"], string.format("~%s %s", FT.Money(math.floor(p.unit), "short"),
+            #how > 0 and ("(" .. table.concat(how, ", ") .. ")") or "") }
+        out[#out + 1] = { L["Since then"], FT.C((p.gain or 0) >= 0 and "up" or "down", string.format("%s%s (%s)",
+            (p.gain or 0) >= 0 and "+" or "-", FT.Money(math.floor(math.abs(p.gain or 0)), "short"), FT.Pct(p.pct or 0))) }
+    end
+    if p.demandDays then
+        out[#out + 1] = { L["Days of demand you hold"], string.format(L["~%s (it sells ~%s a day)"],
+            FT.Num(math.max(1, math.floor(p.demandDays + 0.5))), FT.Num(math.floor(p.perDay + 0.5))) }
+        out[#out + 1] = { L["Selling it all"], string.format(L["~%s days at ~%s a day, so the price holds"],
+            FT.Num(math.max(1, math.ceil(p.sellDays))), FT.Num(p.postToday)) }
+    end
+    if p.raid and p.raid.days then
+        local start = math.max(0, p.raid.days - 7)
+        out[#out + 1] = { L["Sell window"], start <= 0 and FT.C("up", string.format(L["now: the raids open in %d days"], p.raid.days))
+            or string.format(L["from ~%d days from now (the raids open in %d)"], start, p.raid.days) }
+    elseif p.postToday then
+        out[#out + 1] = { L["Post today"], FT.Num(math.min(p.held, p.postToday)) }
+    end
+    return out
+end
+
+-- (Update 69) the raid early warning: once per raid opening, a chat line when it's a week or two away and you hold
+-- what its consumables are made of
+local function RaidWarning()
+    if not (FT.db and FT.Futures and FT.Futures.Days and FT.Port and FT.Port.Holdings) then return end
+    local days, ev = FT.Futures.Days()
+    if not (days and ev and ev.t and days <= 14 and days >= 3) then return end
+    FT.db.told = FT.db.told or {}
+    if FT.db.told.raidWarn == ev.t then return end
+    local worth, n, best, bestV = 0, 0, nil, 0
+    for id, h in pairs(FT.Port.Holdings()) do
+        if (h.total or 0) > 0 and FT.Futures.DemandAhead(id) then
+            local v = (FT.Worth(id) or 0) * h.total
+            worth, n = worth + v, n + 1
+            if v > bestV then best, bestV = id, v end
+        end
+    end
+    if n == 0 or worth < 10000 then return end
+    FT.db.told.raidWarn = ev.t
+    if FT.ChatAction then FT.ChatAction("holdings", function() FT.Show(); FT.ShowSub("you", "portfolio") end) end
+    FT.Print(string.format(FT.L["Raids open in %d days: you hold %d things raid consumables are made of (~%s, most in %s). They usually climb toward raid night: start posting about a week out."],
+        days, n, FT.Money(math.floor(worth), "gold"), FT.ItemText(best)) .. " " .. (FT.ChatLink and FT.ChatLink("holdings", FT.L["Holdings"]) or ""))
+end
+FT.On("FT_MARKET_READY", function() C_Timer.After(20, function() pcall(RaidWarning) end) end)
+FT.RaidWarning = RaidWarning
+
+-- (Update 69) the weekly recap: once a week, the first time prices are in, one chat line - what the auction house
+-- brought you in the last 7 days, your best trade, what you picked up, and what you hold on paper
+local function WeeklyRecap()
+    if not (FT.db and FT.Journal and FT.Journal.Summary) then return end
+    FT.db.told = FT.db.told or {}
+    local week = math.floor((time() - 4 * 86400) / (7 * 86400)) -- (weeks from a Monday)
+    if FT.db.told.recap == week then return end
+    local first = FT.db.told.recap == nil
+    FT.db.told.recap = week
+    if first then return end -- (not on the first week Wolf counts: there's nothing to sum yet)
+    local tot, rows = FT.Journal.Summary(time() - 7 * 86400)
+    local best
+    for _, r in ipairs(rows) do if r.id and r.result > 0 and (not best or r.result > best.result) then best = r end end
+    local picked = 0
+    for id, n in pairs(FT.Eye and FT.Eye.Looted and FT.Eye.Looted(7) or {}) do picked = picked + (FT.Worth(id) or 0) * n end
+    if tot.income <= 0 and picked < 10000 then return end
+    local L = FT.L
+    local bits = { string.format(L["%s from sales"], FT.Money(math.floor(tot.income), "gold")) }
+    if best then bits[#bits + 1] = string.format(L["best: %s +%s"], FT.ItemText(best.id), FT.Money(best.result, "gold")) end
+    if picked >= 10000 then bits[#bits + 1] = string.format(L["picked up ~%s"], FT.Money(math.floor(picked), "gold")) end
+    if FT.ChatAction then FT.ChatAction("trades", function() FT.Show(); FT.ShowSub("you", "journal") end) end
+    FT.Print(string.format(L["Your week: %s."], table.concat(bits, ", ")) .. " "
+        .. (FT.ChatLink and FT.ChatLink("trades", L["Trades"], "") or ""))
+end
+FT.On("FT_MARKET_READY", function() C_Timer.After(30, function() pcall(WeeklyRecap) end) end)
+FT.WeeklyRecap = WeeklyRecap

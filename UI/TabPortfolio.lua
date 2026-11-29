@@ -55,6 +55,10 @@ function T.Build(p)
     sub:SetText(L["Bags, banks and mailboxes of your characters on this server, at auction house prices"])
     T.viewSeg:SetValue(state.view)
     T.head, T.sub = head, sub
+    -- (Update 69) Characters is a view of Holdings: what you hold by item, or by character
+    T.byWho = UI.Segmented(p, { { "portfolio", L["By item"] }, { "chars", L["By character"] } }, function(v) T.SetView(v) end, 22)
+    T.byWho:SetPoint("TOPRIGHT", -12, -8)
+    sub:SetPoint("RIGHT", T.byWho, "LEFT", -12, 0)
 
     cards = {}
     local titles = { L["Total worth"], L["Items"], L["Gold"], L["Positions"] }
@@ -117,7 +121,16 @@ function T.Build(p)
             c.signal:Show()
             c.name.icon:SetPoint("LEFT", 14, 0)
             row.cells.name.icon:SetItem(x.id)
-            row.cells.name.text:SetText(FT.ItemText(x.id, 40))
+            -- (Update 69) your listings of it on the row: "40 listed · undercut by 2s"
+            local mine = FT.Owned and FT.Owned.Mine and FT.Owned.Mine(x.id)
+            local bits = FT.ItemText(x.id, 40)
+            if mine and mine.qty > 0 then
+                bits = bits .. FT.C("dim", "  ·  " .. string.format(L["%s listed"], FT.Num(mine.qty)))
+                if mine.low and mine.unit then
+                    bits = bits .. FT.C("down", "  ·  " .. string.format(L["undercut by %s"], FT.Money(math.max(1, math.ceil(mine.unit) - mine.low), "short")))
+                end
+            end
+            UI.FitBits(row.cells.name.text, bits)
             row.cells.qty:SetText(FT.Num(x.qty))
             row.cells.price:SetText(FT.Money(x.price, "short"))
             row.cells.value:SetText(FT.Money(x.value, "gold"))
@@ -161,6 +174,12 @@ function T.Build(p)
             if x.reason then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(x.reason, 0.85, 0.87, 0.9, true)
+            end
+            -- (Update 69) the position: what it cost you, since then, days of demand, how to get out
+            local lines = FT.PositionLines(FT.Position(x.id, x.qty))
+            if #lines > 0 then
+                GameTooltip:AddLine(" ")
+                for _, ln in ipairs(lines) do GameTooltip:AddDoubleLine(ln[1], ln[2], 0.6, 0.64, 0.7, 1, 1, 1) end
             end
             GameTooltip:Show()
         end,
@@ -412,8 +431,9 @@ function T.FillDonut()
     if FT.Owned and FT.Owned.List then
         for _, a in ipairs((FT.Owned.List()) or {}) do if not a.sold and FT.Owned.Undercut(a) then under = under + 1 end end
     end
-    box.undercut:SetShown(under > 0)
-    if under > 0 then
+    -- (Update 69) undercuts are on the rows now: no badge
+    box.undercut:SetShown(false)
+    if false then
         box.undercut:SetLabel(FT.C("down", string.format(under == 1 and L["%d undercut"] or L["%d undercut"], under)))
         box.undercut:FitText(16)
     end
@@ -479,7 +499,9 @@ function T.BuildJournal(p)
     journal = f
     f.sort, f.desc = "result", true
     f.cards = {}
-    for i, t in ipairs({ L["Sold"], L["Bought"], L["Deposits lost"], L["Result"] }) do
+    -- (Update 69) Trades' scoreboard: made from sales, on paper (what you hold, against what it cost you), the best
+    -- trade, the result
+    for i, t in ipairs({ L["Made from sales"], L["On paper"], L["Best trade"], L["Result"] }) do
         f.cards[i] = UI.Stat(f, t)
         f.cards[i]:SetHeight(UI.RowH(64))
     end
@@ -518,7 +540,8 @@ function T.BuildJournal(p)
         update = function(row, x)
             row.cells.name.icon:SetItem(x.id)
             row.cells.name.text:SetText(x.id and FT.ItemText(x.id, 40) or FT.C("dim", L["an item not known by name"]))
-            row.cells.bought:SetText(QtyMoney(x.bought, x.spent))
+            row.cells.bought:SetText((x.bought == 0 and (x.picked or 0) > 0) and (FT.C("dim", L["picked up"] .. " ") .. FT.Num(x.picked))
+                or QtyMoney(x.bought, x.spent))
             row.cells.sold:SetText(QtyMoney(x.sold, x.income))
             local buy = x.avgBuy and FT.Money(x.avgBuy, "short") or "—"
             local sell = x.avgSell and FT.Money(x.avgSell, "short") or "—"
@@ -573,9 +596,32 @@ function T.RefreshJournal()
     if not (f and f:IsShown()) then return end
     local from = state.period == 1 and FT.DayStart(FT.Day()) or (time() - state.period * 86400)
     local tot, rows = FT.Journal.Summary(from)
+    -- (Update 69) what you gathered in the period is a row too (two weeks of loot are kept)
+    local byID = {}
+    for _, r in ipairs(rows) do if r.id then byID[r.id] = r end end
+    local days = state.period == 1 and 1 or math.min(state.period, 14)
+    for id, n in pairs(FT.Eye and FT.Eye.Looted and FT.Eye.Looted(days) or {}) do
+        local r = byID[id]
+        if not r and (FT.Worth(id) or 0) * n >= 10000 then
+            r = { id = id, sold = 0, income = 0, bought = 0, spent = 0, expired = 0, cancelled = 0, deposits = 0, result = 0 }
+            rows[#rows + 1] = r
+            byID[id] = r
+        end
+        if r then r.picked = n end
+    end
     f.cards[1]:Set(FT.Money(tot.income, "short"), string.format(L["%s pcs, the cut %s"], FT.Num(tot.sold), FT.Money(tot.cut, "short")))
-    f.cards[2]:Set(FT.Money(tot.spent, "short"), string.format(L["%s pcs"], FT.Num(tot.bought)))
-    f.cards[3]:Set(FT.Money(tot.lost, "short"), string.format(L["paid %s, back %s"], FT.Money(tot.deposits, "short"), FT.Money(tot.back, "short")))
+    -- on paper: what you hold now against what it cost you (bought, or worth when picked up)
+    local paper = 0
+    for id, h in pairs(FT.Port.Holdings()) do
+        local pos = (h.total or 0) > 0 and FT.Position(id, h.total)
+        if pos and pos.gain and not pos.seeded then paper = paper + pos.gain end
+    end
+    f.cards[2]:Set(FT.C(paper >= 0 and "up" or "down", (paper >= 0 and "+" or "-") .. FT.Money(math.floor(math.abs(paper)), "short")),
+        L["what you hold, since you got it"])
+    local best
+    for _, r in ipairs(rows) do if r.id and r.result > 0 and (not best or r.result > best.result) then best = r end end
+    f.cards[3]:Set(best and FT.C("up", "+" .. FT.Money(best.result, "short")) or FT.C("dim", "—"),
+        best and FT.ItemText(best.id, 24) or L["no trade with a profit yet"])
     local r = tot.result
     f.cards[4]:Set(FT.C(r >= 0 and "up" or "down", (r >= 0 and "+" or "-") .. FT.Money(math.abs(r), "short")),
         string.format(L["back unsold: %s expired, %s taken off"], FT.Num(tot.expired), FT.Num(tot.cancelled)))
@@ -594,6 +640,8 @@ function T.RefreshJournal()
     f.list:SetItems(rows, true)
 end
 
+function T.View() return state.view end
+
 function T.SetView(view)
     state.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
@@ -601,13 +649,17 @@ function T.SetView(view)
         FT.ShowSub("you", "sessions")
         return
     end
-    if FT.GroupShows and view ~= "sell" then FT.GroupShows("you", view) end
+    if FT.GroupShows and view ~= "sell" then FT.GroupShows("you", view == "chars" and "portfolio" or view) end
+    if T.byWho then
+        T.byWho:SetShown(view == "portfolio" or view == "chars")
+        T.byWho:SetValue(view == "chars" and "chars" or "portfolio")
+    end
     local j, ch, sl = view == "journal", view == "chars", view == "sell"
     for _, x in ipairs(portfolioParts) do x:SetShown(not j and not ch and not sl) end
     if journal then journal:SetShown(j) end
     if charsView then charsView:SetShown(ch) end
     if sellView then sellView:SetShown(sl) end
-    T.head:SetText((j and L["Journal"]) or (ch and L["Characters"]) or (sl and L["Sell yours"]) or L["Portfolio"])
+    T.head:SetText((j and L["Trades"]) or (ch and L["Characters"]) or (sl and L["Sell yours"]) or L["Portfolio"])
     UI.FitSize(T.sub, (j and L["What you bought and sold at the auction house, and what it brought"])
         or (ch and L["Every character on this server: gold, what it holds, when it was last seen"])
         or (sl and L["Everything you own and the best way to turn each into gold"])

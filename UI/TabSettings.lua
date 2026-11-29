@@ -276,12 +276,14 @@ function T.Build(p)
     MoneyField(sg, "dealMin", L["Deals: minimum profit"], L["Deals that bring less are not shown (a vendor deal too)."])
 
     -- exchange
-    local ex = Section(right, L["Exchange"], 5)
+    local ex = Section(right, L["Exchange"], 6)
     Check(ex, "shareAuto", L["Ask guild and group for fresh prices"],
         L["When your prices of the whole market are more than an hour old, Wolf asks its users in your guild (then your group) who has fresher ones; the freshest sends its last full scan in the background. At most once an hour."])
     Check(ex, "net", L["Wolf network"],
         L["With Wolf users in your guild and group: the prices that changed after a scan (no /reload), what sold, farm rates per mob and watchlist deals. Hidden addon messages, never in a fight. Odd prices wait until two users agree."])
     Check(ex, "netDeals", L["Their deals in chat"], L["A watchlist deal another Wolf user found: one line in chat (6 an hour at most)."])
+    -- (Update 69) which pages get used, counted with no names: helps decide what Wolf keeps and what it folds away
+    Check(ex, "shareUsage", L["Share which pages I use"], L["Once a day, how many times each Wolf page was opened goes to the Wolf users in your guild - no names, no prices, no items. /wolf usage shows what your guild's Wolfs use."])
     Check(ex, "shareSend", L["Share my scans"],
         L["When someone in your guild or group asks, your full scan (less than 3 days old and fresher than theirs) goes to them in the background: hidden addon messages, one a second, paused in a fight."])
     T.shareText = UI.Text(ex, 11, "dim")
@@ -459,7 +461,7 @@ function T.Refresh()
         T.shareText:SetText(L["Nothing received yet"])
     end
     local lines = {
-        "Wolf  ||  " .. string.format(L["version %s"], FT.C("text", FT.VERSION_TEXT)),
+        "Wolf  ||  " .. FT.C("text", FT.VERSION_NAME) .. FT.C("dim", " (" .. FT.VERSION .. ")"),
         "Auctionator: " .. (FT.Atr.Loaded() and FT.C("up", L["connected"]) or FT.C("down", L["not loaded"])),
         L["Prices: Blizzard's hourly API, and your auction house scans (scan in Auctionator: it's taken right away). Recipes: every one in WoW Forever, from Blizzard."],
         "/wolf  ||  /wolf tour  ||  /wolf reset",

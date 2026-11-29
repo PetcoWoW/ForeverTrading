@@ -137,15 +137,31 @@ local function ItemOf(i, name)
     return id or (name and FT.NameIndex()[name]) or nil, nil
 end
 
+-- (Update 69) the letters already read while this mailbox is open: their invoices aren't asked for again. Asking
+-- for every letter's invoice on every change of the inbox (each letter taken is one) is what made the game say
+-- "you're doing that too fast" at a full mailbox.
+local readThisVisit = {}
+FT.On("MAIL_CLOSED", function() wipe(readThisVisit) end)
+
 local function ReadMail()
     if not (GetInboxNumItems and GetInboxHeaderInfo and FT.db) then return end
     local now, n, added = time(), GetInboxNumItems() or 0, 0
     local index
     local twins = {} -- letters alike in this read (two auctions of one item ending together): each counts
+    local headCount = {}
     for i = 1, n do
         local _, _, sender, subject, money, _, daysLeft = GetInboxHeaderInfo(i)
         local kind, name = Classify(subject)
+        -- (the same letter again: by its subject, gold and when it runs out, to the minute; alike letters counted)
+        local head = kind and type(daysLeft) == "number" and table.concat({ tostring(subject), tostring(money),
+            math.floor((now + daysLeft * 86400) / 60) }, "|") or nil
+        if head then
+            headCount[head] = (headCount[head] or 0) + 1
+            head = head .. "#" .. headCount[head]
+            if readThisVisit[head] then kind = nil end
+        end
         if kind and type(daysLeft) == "number" then
+            readThisVisit[head] = true
             local expires = now + math.floor(daysLeft * 86400)
             -- the letter came about when it would run out less the time letters keep (30 days)
             local at = math.min(now, expires - 30 * 86400)
@@ -197,7 +213,7 @@ end
 
 -- Read at once whenever the inbox changes, and the moment a letter is taken or deleted - before it goes ("Open all"
 -- and mail addons' "Collect all" take letters faster than any wait); a letter read before isn't written twice.
-FT.On("MAIL_INBOX_UPDATE", function() ReadMail() end)
+FT.On("MAIL_INBOX_UPDATE", function() FT.Debounce("journalMail", 0.2, ReadMail) end)
 FT.On("MAIL_SHOW", function()
     ReadMail()
     C_Timer.After(1, ReadMail)

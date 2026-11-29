@@ -12,6 +12,14 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        -- (Update 69) one batch
+        ["v0.69"] = {
+            { L["Honest prices"], L["One stack listed at a thirtieth of its price, or a gray at 100g, no longer sets an item's price. Values come from what sold; a lone listing counts only when the market is real."], nil },
+            { L["Holdings"], L["You is now Holdings: what you hold by item or by character, your listings and undercuts on each row, and hover for what it cost you and how to sell out. Trades is the old Journal."], function() FT.ShowSub("you", "portfolio") end },
+            { L["Level it up, to 300"], L["Craft it > Level it up: the route from your skill to 300 at today's prices, a cheaper step on the days there is one, and one shopping list. Flip it > Materials > Leveling mats: when to buy what the guides use."], function() FT.SelectTab("craft"); FT.Tabs.craft.SetView("level") end },
+            { L["Make gold, sharper"], L["Drops: steady apart from jackpots, capped by what the market takes, with a why on every row. Flip it's Dips: the best five, a gold or more each."], function() FT.ShowSub("make", "make") end },
+            { L["Where you left off"], L["Wolf opens on the page you closed it on. The Calculator is Sell math on an item's page; Market marks what you hold and craft on every row."], nil },
+        },
         ["v0.64"] = {
             { L["Wolf Lite"], L["CurseForge now gets Wolf Lite: prices and a taste of the tools. Yours is the full Wolf, kept up to date by the companion."], nil },
         },
@@ -371,13 +379,13 @@ end
 function N.Show()
     local list = ListFor(NewsKey())
     if not list then
-        FT.Print(string.format(L["Nothing new written for %s."], FT.VERSION_TEXT))
+        FT.Print(string.format(L["Nothing new written for %s."], FT.VERSION_NAME))
         return
     end
     if not win then Build() end
     local width = 560
     win:SetWidth(width)
-    win.title:SetText(string.format(L["What's new in Wolf %s"], FT.VERSION_TEXT))
+    win.title:SetText(string.format(L["What's new in Wolf %s"], FT.VERSION_NAME))
     local y = -64
     for i, item in ipairs(list) do
         local r = Row(i)

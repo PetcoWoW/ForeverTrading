@@ -734,7 +734,7 @@ function H.FlushAll()
     local function One(s, r)
         if not (s and r and r.today and r.days and r.snaps and r.books) then return end
         local ok, k = pcall(FlushSet, s, r)
-        if ok then n = n + k else geterrorhandler()(k) end
+        if ok then n = n + k else FT.Error(k) end
     end
     if setKey then One(CurrentSet(), FT.db.realms[setKey]) end
     for key, s in pairs(sets) do

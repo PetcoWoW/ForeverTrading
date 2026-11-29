@@ -278,7 +278,7 @@ local function BuildComing(parent)
                 row.right:SetText(FT.C("dim", L["no call yet"]))
                 return
             end
-            local mv = (c2.move >= 0 and FT.C("up", "+" .. FT.An.Pc(c2.move)) or FT.C("down", FT.An.Pc(c2.move)))
+            local mv = (c2.move >= 0 and FT.C("up", FT.An.Pc(c2.move)) or FT.C("down", FT.An.Pc(c2.move)))
             UI.FitBits(row.name, FT.ItemText(x.id) .. FT.C("dim", "  ·  ") .. mv .. FT.C("dim", "  ·  " .. (c2.why or "")))
             row.right:SetText(FT.Ahead.SureText(c2.sure))
         end,

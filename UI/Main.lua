@@ -8,16 +8,19 @@ FT.Tabs = {}
 -- v0.42: four tabs - Today, Market, Make gold, You (Settings behind the gear). Make gold and You are groups of
 -- pages, switched by one row of buttons on each of them (UI.GroupBar): Flip it / Craft it / Farm it / Raids / PvP, and
 -- Holdings / Sessions / Characters / Journal.
-local TAB_ORDER = { "today", "market", "craft", "make", "you", "calc", "settings" }
-local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "You", signals = "Make gold",
-    calc = "Calculator", radar = "Raids", pvp = "PvP", portfolio = "You", sell = "Sell", sessions = "Sessions", settings = "Settings" }
+-- (Update 69) Today · Market · Make gold · Holdings: You is Holdings (it opens on Holdings), the Calculator is the
+-- item page's Sell math
+local TAB_ORDER = { "today", "market", "craft", "make", "you", "settings" }
+local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
+    calc = "Calculator", radar = "Raids", pvp = "PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings" }
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
 FT.GROUPS = {
     make = { { "make", "Flip it", "signals", "make" }, { "craft", "Craft it", "signals", "craft" }, { "farm", "Farm it", "signals", "farm" },
         { "raid", "Raids", "radar" }, { "pvp", "PvP", "pvp" } },
-    you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "sessions", "Sessions", "sessions" },
-        { "chars", "Characters", "portfolio", "chars" }, { "journal", "Journal", "portfolio", "journal" } },
+    -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
+    you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
+        { "sessions", "Sessions", "sessions" } },
 }
 -- the group a page belongs to (the tab that lights up for it)
 local GROUP_OF = { signals = "make", radar = "make", pvp = "make", portfolio = "you", sessions = "you", sell = "you" }
@@ -90,7 +93,7 @@ local function LayoutPages()
         local tab = FT.Tabs[name]
         if tab and tab.OnLayout and p.built then
             local ok, err = pcall(tab.OnLayout, p)
-            if not ok then geterrorhandler()(err) end
+            if not ok then FT.Error(err) end
         end
     end
 end
@@ -628,7 +631,7 @@ local function Build()
     statusLeft:SetPoint("LEFT", 12, 0)
     statusRight = UI.Text(status, 10, "dim", "RIGHT")
     statusRight:SetPoint("RIGHT", -12, 0)
-    statusRight:SetText((FT.LITE and (L["Wolf Lite"] .. " ") or "") .. FT.VERSION_TEXT .. "   /wolf") -- (v0.64)
+    statusRight:SetText((FT.LITE and (L["Wolf Lite"] .. " ") or "") .. FT.VERSION_NAME .. "   /wolf") -- (v0.64)
     -- links: support the author, the project on GitHub
     local function StatusLink(text, color, onClick)
         local b = CreateFrame("Button", nil, status)
@@ -675,6 +678,12 @@ local function Build()
         -- closing the terminal with the game's window hidden behind it: the visit is over
         -- (not the hiding right after the window is made)
         if win.ready then FT.LeaveAH() end
+        -- (Update 69) where you were: the next open starts there
+        if win.ready and FT.db then
+            FT.db.ui = FT.db.ui or {}
+            local place = FT.Place(true)
+            if place and FT.currentTab ~= "settings" then FT.db.ui.place = place end
+        end
     end)
     win:Hide()
     win.ready = true
@@ -689,7 +698,7 @@ local function Page(name)
     local tab = FT.Tabs[name]
     if tab and tab.Build then
         local ok, err = pcall(tab.Build, p)
-        if not ok then geterrorhandler()(err) end
+        if not ok then FT.Error(err) end
     end
     p.built = true
     return p
@@ -699,6 +708,7 @@ end
 function FT.ShowSub(group, key)
     for _, e in ipairs(FT.GROUPS[group] or {}) do
         if e[1] == key then
+            if FT.Net and FT.Net.CountPage then FT.Net.CountPage(TAB_LABELS[group] .. " > " .. e[2]) end
             groupLast[group] = key
             if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.groupLast = groupLast end
             FT.SelectTab(e[3])
@@ -725,8 +735,8 @@ function FT.GroupBarsOf(group) return groupBars[group] end
 
 -- (v0.61) where you are, for Back and Forward (Extra\UI2.lua): the page, its section, the item open on Market,
 -- Farm it's mode; nil while the window is closed
-function FT.Place()
-    if not (win and win:IsShown() and FT.currentTab) then return nil end
+function FT.Place(evenHidden)
+    if not (win and (evenHidden or win:IsShown()) and FT.currentTab) then return nil end
     local tab = FT.currentTab
     local p = { tab = tab }
     local g = GROUP_OF[tab]
@@ -734,6 +744,9 @@ function FT.Place()
     if tab == "market" and FT.Tabs.market and FT.Tabs.market.CurrentItem then p.item = FT.Tabs.market.CurrentItem() end
     if tab == "signals" and p.sub == "farm" and FT.Tabs.signals.FarmMode then p.farm = FT.Tabs.signals.FarmMode() end
     if tab == "signals" and p.sub == "make" and FT.Tabs.signals.flipMode == "mats" then p.farm = "mats" end
+    -- (Update 69) the page's own view: Craft it's (recipes, queue, Level it up...), Holdings' by character
+    if tab == "craft" and FT.Tabs.craft and FT.Tabs.craft.View then p.view = FT.Tabs.craft.View() end
+    if tab == "portfolio" and FT.Tabs.portfolio and FT.Tabs.portfolio.View and FT.Tabs.portfolio.View() == "chars" then p.view = "chars" end
     return p
 end
 
@@ -766,6 +779,8 @@ function FT.SelectTab(name)
     end
     if not FT.Tabs[name] then name = "today" end
     FT.currentTab = name
+    -- (Update 69) the page counts (no names; Settings > Exchange)
+    if FT.Net and FT.Net.CountPage and not GROUP_OF[name] then FT.Net.CountPage(TAB_LABELS[name] or name) end
     if name ~= "settings" then
         lastPage = name
         if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.lastTab = name end
@@ -779,7 +794,7 @@ function FT.SelectTab(name)
     local fn = tab.OnShow or tab.Refresh
     if fn then
         local ok, err = pcall(fn, page)
-        if not ok then geterrorhandler()(err) end
+        if not ok then FT.Error(err) end
     end
 end
 
@@ -793,12 +808,64 @@ function FT.Show(tab)
         if FT.Tabs.portfolio and FT.Tabs.portfolio.SetView then FT.Tabs.portfolio.SetView("sell") end
         tab = nil
     else
-        -- opened: Today, every time (v0.43); already open: the page you're on
-        FT.SelectTab(tab or (open and FT.currentTab) or "today")
+        -- (Update 69) opened: where you left off (the page, its section, its view, the item); already open: the page
+        -- you're on
+        local place = not tab and not open and FT.db and FT.db.ui and FT.db.ui.place
+        if place and FT.NavGo then
+            local ok = pcall(FT.NavGo, place)
+            if not ok or not FT.currentTab then FT.SelectTab("today") end
+        else
+            FT.SelectTab(tab or (open and FT.currentTab) or "today")
+        end
     end
     -- once a version: what's new (or, on a first install, the tour)
     if FT.News then C_Timer.After(0.4, FT.News.OnWindow) end
 end
+
+-- (Update 69) the window made in the background a little after login, out of a fight, one piece a frame: the
+-- frame, then the page it will open on, then Today - so the first open is instant instead of a pause
+local function Prebuild()
+    if win or not FT.db then return end
+    if InCombatLockdown and InCombatLockdown() then C_Timer.After(10, Prebuild) return end
+    local ok = pcall(Build)
+    if not ok or not win then return end
+    local place = FT.db.ui and FT.db.ui.place
+    local want = {}
+    local first = place and (place.tab or (place.group and FT.GROUPS[place.group] and "signals")) or "today"
+    for _, e in ipairs(FT.GROUPS[place and place.group or ""] or {}) do if e[1] == place.sub then first = e[3] end end
+    want[#want + 1] = first
+    if first ~= "today" then want[#want + 1] = "today" end
+    local i = 0
+    local function NextPage()
+        i = i + 1
+        local name = want[i]
+        if not name or not FT.Tabs[name] then return end
+        if InCombatLockdown and InCombatLockdown() then C_Timer.After(5, NextPage) return end
+        if not (win and win:IsShown()) then pcall(Page, name) end
+        C_Timer.After(0.2, NextPage)
+    end
+    C_Timer.After(0.2, NextPage)
+end
+FT.On("FT_READY", function() C_Timer.After(6, Prebuild) end)
+
+-- (Update 69) saved choices from before, moved into the new homes - once; and one chat line about what moved
+FT.On("FT_LOGIN", function()
+    if not FT.db then return end
+    FT.db.migrated = FT.db.migrated or {}
+    if FT.db.migrated[69] then return end
+    FT.db.migrated[69] = true
+    local ui = FT.db.ui or {}
+    if ui.groupLast then
+        if ui.groupLast.you == "chars" then ui.groupLast.you = "portfolio" end
+        if ui.groupLast.you and not ({ portfolio = 1, journal = 1, sessions = 1 })[ui.groupLast.you] then ui.groupLast.you = "portfolio" end
+    end
+    if ui.lastTab == "calc" then ui.lastTab = "today" end
+    if FT.freshInstall then return end
+    C_Timer.After(12, function()
+        FT.Print(L["Wolf moved a few things: You is now Holdings (Trades is the old Journal, Characters a view in Holdings), the Calculator is Sell math on an item's page, and Rising / Falling are Market mood's movers."]
+            .. " " .. (FT.ChatLink and FT.ChatLink("news", L["What's new"], "/wolf news") or "/wolf news"))
+    end)
+end)
 
 function FT.Toggle()
     if win and win:IsShown() then
@@ -822,7 +889,7 @@ function FT.OpenItem(itemID)
     T.opening = T.Focus ~= nil
     local ok, err = pcall(FT.Show, "market")
     T.opening = nil
-    if not ok then geterrorhandler()(err) end
+    if not ok then FT.Error(err) end
     if T.Focus then T.Focus(itemID) elseif T.Select then T.Select(itemID) end
 end
 
@@ -840,7 +907,7 @@ local function RefreshVisible()
     local page = pages[FT.currentTab]
     if tab and tab.Refresh and page then
         local ok, err = pcall(tab.RefreshSoft or tab.Refresh, page)
-        if not ok then geterrorhandler()(err) end
+        if not ok then FT.Error(err) end
     end
 end
 
@@ -861,7 +928,7 @@ FT.On("FT_ITEMS_LOADED", function()
     local tab, page = FT.Tabs[FT.currentTab], pages[FT.currentTab]
     if tab and tab.OnItems and page then
         local ok, err = pcall(tab.OnItems, page)
-        if not ok then geterrorhandler()(err) end
+        if not ok then FT.Error(err) end
     else
         FT.Debounce("uiRefresh", 1.5, RefreshVisible)
     end
@@ -880,7 +947,7 @@ local function Live(id)
     local tab, page = FT.Tabs[FT.currentTab], pages[FT.currentTab]
     if tab and tab.OnLive and page then
         local ok, err = pcall(tab.OnLive, page, id)
-        if not ok then geterrorhandler()(err) end
+        if not ok then FT.Error(err) end
     end
 end
 FT.On("FT_LIVE_UPDATED", Live)

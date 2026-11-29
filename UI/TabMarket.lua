@@ -1365,10 +1365,17 @@ local function BuildItemView(parent)
     v.watch = UI.Button(v, L["Watch"], 10, 24, "default", function(self) if state.selected then UI.WatchMenu(state.selected, self) end end)
     v.watch:SetPoint("RIGHT", v.wowhead, "LEFT", -6, 0)
     -- (v0.51) the calculator, on this item
-    v.calc = UI.Button(v, L["Calculator"], 10, 24, "default", function() if state.selected then FT.ShowCalc(state.selected) end end)
+    -- (Update 69) Sell math: the calculator, on this item, selling what you hold (it left the top bar)
+    v.calc = UI.Button(v, L["Sell math"], 10, 24, "default", function()
+        if not state.selected then return end
+        FT.ShowCalc(state.selected, "sell")
+        local h = FT.Port and FT.Port.Holdings()[state.selected]
+        local CT = FT.Tabs.calc
+        if h and (h.total or 0) > 0 and CT and CT.qty and CT.Update then CT.qty:SetValue(tostring(h.total)); CT.Update() end
+    end)
     v.calc:FitText(22)
     v.calc:SetPoint("RIGHT", v.watch, "LEFT", -6, 0)
-    v.calc:SetTip(L["Calculator"], L["What buying or selling some of it comes to: walks up the listings, takes off the cut. Your sums stay on its cheat sheet."])
+    v.calc:SetTip(L["Sell math"], L["What selling what you hold comes to: walks down the listings, takes off the cut. Buying works there too, and your sums stay on its cheat sheet."])
 
     -- (v0.62) what you paid for it, typed once (for what the auction house mail can't tell: bought from a player,
     -- before Wolf): a small box in place of the button, Enter keeps it, empty clears it

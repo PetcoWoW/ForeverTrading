@@ -178,7 +178,7 @@ function T.Build(p)
             end
             -- (v0.51) next week's call, how sure, from Coming up (which came apart)
             local c = FT.Ahead and FT.Ahead.Call(x.id)
-            local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", (c.move >= 0 and "+" or "") .. FT.An.Pc(c.move))
+            local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", FT.An.Pc(c.move))
                 .. FT.C("dim", " " .. L["next week"] .. ", " .. c.sure .. "% " .. L["sure"])) or ""
             UI.FitBits(row.line, (x.moveText or "") .. call)
             UI.SetTextColor(row.line, (MOVES[x.move] or MOVES.STEADY)[2])
