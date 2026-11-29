@@ -17,9 +17,9 @@ namespace WolfPrices
             if (f == null) { line = "can't find Wolf: click to fix"; return Level.Problem; }
             if (r == null) { line = "checking..."; return Level.Busy; }
             if (!r.Ok) { line = "offline? tries again soon"; return Level.Problem; }
-            if (r.Updated != null) { line = "Wolf " + r.Updated + " is in: /reload in game"; return Level.Reload; }
+            if (r.Updated != null) { line = "new Wolf is in: /reload in game"; return Level.Reload; }
             if (r.InGame > 0 && r.InGame < r.Ready) { line = "new prices are in: /reload in game"; return Level.Reload; }
-            if (r.Pending != null) { line = "all good (Wolf " + r.Pending + " when the game closes)"; return Level.Good; }
+            if (r.Pending != null) { line = "all good (new Wolf when the game closes)"; return Level.Good; }
             line = "all good: prices of " + Fmt.Time(r.Ready);
             return Level.Good;
         }
@@ -76,12 +76,13 @@ namespace WolfPrices
             {
                 p.Rows.Add(new Row { Ok = r.Ok, Label = "Prices", Detail = r.Ok ? "Blizzard's of " + Fmt.Time(r.Ready) + ", in your addon" : "couldn't check" });
                 var wolf = AddonUpdate.InstalledWolf(f);
+                if (wolf != null) wolf = System.Text.RegularExpressions.Regex.Replace(wolf, @"^(\d+\.\d+)\..*$", "$1"); // 0.64, not its build stamp
                 var err = AddonUpdate.Last.Error;
                 p.Rows.Add(new Row
                 {
                     Ok = err == null,
                     Label = "Wolf",
-                    Detail = r.Pending != null ? "version " + r.Pending + " goes in when you close the game"
+                    Detail = r.Pending != null ? "a new one goes in when you close the game"
                         : err != null ? "couldn't update (it tries again)" : "version " + (wolf ?? "?") + ", kept up to date",
                 });
                 bool seen = r.InGame > 0, current = r.InGame >= r.Ready && r.Updated == null;
