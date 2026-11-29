@@ -12,6 +12,9 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.64"] = {
+            { L["Wolf Lite"], L["CurseForge now gets Wolf Lite: prices and a taste of the tools. Yours is the full Wolf, kept up to date by the companion."], nil },
+        },
         ["v0.63"] = {
             { L["Spots"], L["Farm it > Spots: open-world farms, with and without professions, by what an hour pays today. Hover one: what it's made of."], function() FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots") end },
             { L["Farms for every character"], L["Farm it shows every farm with its level; For, on the right, picks one character."], function() FT.ShowSub("make", "farm") end },

@@ -283,6 +283,7 @@ local function BuildTable(p)
             GameTooltip:Show()
         end,
     })
+    list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     list:SetPoint("TOPLEFT", T.header, "BOTTOMLEFT", 0, -2)
     list:SetPoint("BOTTOMRIGHT", -1, 4)
 end

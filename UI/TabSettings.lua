@@ -364,7 +364,7 @@ function T.Build(p)
     if T.about.SetWordWrap then T.about:SetWordWrap(true) end
     T.about:SetJustifyV("TOP")
     T.about:SetHeight(4 * ROW)
-    local gh = UI.Button(ab, "GitHub", 10, 24, "default", function() FT.ShowGitHub() end)
+    local gh = UI.Button(ab, FT.LITE and "CurseForge" or "GitHub", 10, 24, "default", function() FT.ShowGitHub() end)
     gh:FitText(28)
     gh:SetPoint("BOTTOMLEFT", 14, 12)
     local support = gh

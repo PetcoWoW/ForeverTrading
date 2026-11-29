@@ -1,0 +1,27 @@
+# Wolf Lite (v0.64): the CurseForge build leaves the farm study out. Run by the release robot on a copy of the
+# addon folder: two spots every guide already names stay as a sample (Farm it > Spots shows what it does), the
+# dungeon run notes go. python3 tools/study/lite.py <addon folder>
+import os, re, sys
+d = sys.argv[1]
+KEEP = ("Exiles", "Rocs")
+p = os.path.join(d, "Data", "Extra1.lua")
+lines = open(p).read().split("\n")
+out = [l for l in lines if not l.startswith("    { n = ") or any(l.startswith('    { n = "%s"' % k) for k in KEEP)]
+assert sum(1 for l in out if l.startswith("    { n = ")) == len(KEEP), "the sample spots"
+open(p, "w").write("\n".join(out))
+open(os.path.join(d, "Data", "Extra2.lua"), "w").write(
+    "-- Wolf Lite: the dungeon run notes come with the full Wolf.\nlocal _, FT = ...\nFT.DUNGEON_FARMS = {}\n")
+core = os.path.join(d, "Core.lua")
+s = open(core).read()
+assert "local LITE = false" in s
+open(core, "w").write(s.replace("local LITE = false", "local LITE = true", 1))
+toc = os.path.join(d, "WolfOfBootyBay.toc")
+t = open(toc).read()
+t = re.sub(r"(?m)^## X-Website:.*\n", "", t)
+t = re.sub(r"(?m)^## X-Commit: (\w+)", r"## X-Commit: lite-\1", t)  # (never the full one's: the companion puts that back)
+t = re.sub(r"(?m)^## Title: (.*)$", lambda m: "## Title: " + m.group(1) + " Lite", t, count=1)
+open(toc, "w").write(t)
+# the full Wolf's notes stay with it (the changelog names the farms; the README, the repository)
+for f in ("CHANGELOG.md", "README.md"):
+    if os.path.exists(os.path.join(d, f)): os.remove(os.path.join(d, f))
+print("lite:", d)

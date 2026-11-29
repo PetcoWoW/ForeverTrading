@@ -291,6 +291,7 @@ local function BuildComing(parent)
             GameTooltip:Show()
         end,
     })
+    c.list:SetTaste(1) -- (v0.64) Wolf Lite: one call
     c.list:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", -2, -6)
     c.list:SetPoint("BOTTOMRIGHT", -4, 6)
     c.list:SetEmptyText(L["Working out next week's calls..."])
@@ -412,6 +413,7 @@ local function BuildMoves(parent)
             GameTooltip:Show()
         end,
     })
+    c.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     c.list:SetPoint("TOPLEFT", 6, -32)
     c.list:SetPoint("BOTTOMRIGHT", -4, 6)
     c.list:SetEmptyText(L["Nothing right now: new prices come every hour."])

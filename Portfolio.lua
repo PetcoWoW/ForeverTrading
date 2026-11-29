@@ -742,6 +742,7 @@ local function OwnLoot(msg)
     return not _G.LOOT_ITEM_SELF and msg:find("^You receive loot") ~= nil
 end
 function Ses.AutoMaybe(msg, money)
+    if FT.LITE then return end -- (v0.64) the full Wolf's
     if FT.S.autoSession == false or FT.db.session or not OutInTheWorld() then return end
     if not money and not OwnLoot(msg) then return end
     Ses.Start(true)

@@ -628,7 +628,7 @@ local function Build()
     statusLeft:SetPoint("LEFT", 12, 0)
     statusRight = UI.Text(status, 10, "dim", "RIGHT")
     statusRight:SetPoint("RIGHT", -12, 0)
-    statusRight:SetText(FT.VERSION_TEXT .. "   /wolf")
+    statusRight:SetText((FT.LITE and (L["Wolf Lite"] .. " ") or "") .. FT.VERSION_TEXT .. "   /wolf") -- (v0.64)
     -- links: support the author, the project on GitHub
     local function StatusLink(text, color, onClick)
         local b = CreateFrame("Button", nil, status)
@@ -641,7 +641,7 @@ local function Build()
         b:SetScript("OnClick", onClick)
         return b
     end
-    local gh = StatusLink("GitHub", "muted", function() FT.ShowGitHub() end)
+    local gh = StatusLink(FT.LITE and "CurseForge" or "GitHub", "muted", function() FT.ShowGitHub() end)
     gh:SetPoint("RIGHT", statusRight, "LEFT", -12, 0)
     -- a newer version was heard of: where to get it
     local newer = StatusLink("", "up", function() FT.ShowGitHub() end)

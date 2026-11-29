@@ -234,23 +234,26 @@ jobs:
             echo "::warning::No WoW Forever game version found on CurseForge: set the repository variable CF_GAME_VERSIONS"
             exit 1
           fi
-          # this version's part of the changelog
-          awk -v v="## v$MAJMIN " 'index($0, v) == 1 { on = 1; next } on && /^## v/ { exit } on { print }' CHANGELOG.md > /tmp/cf-changelog.md
-          [ -s /tmp/cf-changelog.md ] || echo "Wolf $VERSION" > /tmp/cf-changelog.md
+          # (v0.64) CurseForge gets Wolf Lite: the same addon with the farm study left out and the gold tools as a
+          # taste (tools/study/lite.py). Its own zip, never on GitHub; its notes are Lite's, not the full changelog
+          rm -rf dist/lite && mkdir -p dist/lite && cp -r dist/WolfOfBootyBay dist/lite/WolfOfBootyBay
+          python3 tools/study/lite.py dist/lite/WolfOfBootyBay
+          ( cd dist/lite && zip -qr "../WolfOfBootyBay-Lite-$VERSION.zip" WolfOfBootyBay )
+          cp tools/curseforge/lite-changelog.md /tmp/cf-changelog.md
           node -e '
             const fs = require("fs");
             const meta = {
               changelog: fs.readFileSync("/tmp/cf-changelog.md", "utf8"),
               changelogType: "markdown",
-              displayName: "Wolf v" + process.argv[1],
+              displayName: "Wolf Lite v" + process.argv[1],
               releaseType: "release",
               gameVersions: process.argv[2].split(",").map(Number).filter(Boolean),
             };
             fs.writeFileSync("/tmp/cf-meta.json", JSON.stringify(meta));
           ' "$VERSION" "$CF_GAME_VERSIONS"
           code=$(curl -sS -o /tmp/cf-response.txt -w "%{http_code}" -H "X-Api-Token: $CF_API_TOKEN" \
-            -F "metadata=</tmp/cf-meta.json" -F "file=@dist/WolfOfBootyBay-$VERSION.zip" \
+            -F "metadata=</tmp/cf-meta.json" -F "file=@dist/WolfOfBootyBay-Lite-$VERSION.zip" \
             "$API/projects/$CF_PROJECT_ID/upload-file")
           cat /tmp/cf-response.txt; echo
           if [ "$code" != "200" ]; then echo "::warning::CurseForge upload failed (HTTP $code)"; exit 1; fi
-          echo "::notice::Uploaded v$VERSION to CurseForge (it shows once their review passes it)"
+          echo "::notice::Uploaded Wolf Lite v$VERSION to CurseForge (it shows once their review passes it)"

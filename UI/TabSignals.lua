@@ -282,6 +282,7 @@ local function BuildDeals(p)
         end,
         onEnter = DealTip,
     })
+    f.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     f.list:SetPoint("TOPLEFT", 1, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 2)
     if f.list.empty then f.list.empty:SetWidth(460) end
@@ -598,6 +599,7 @@ local function ListView(p, onClick, onEnter)
         onClick = onClick,
         onEnter = onEnter,
     })
+    f.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     f.list:SetPoint("TOPLEFT", 1, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 2)
     if f.list.empty then f.list.empty:SetWidth(460) end
@@ -1258,6 +1260,7 @@ function T.Build(p)
     T.viewSeg:SetValue(T.view)
     dealsView = BuildDeals(p)
     farmView = BuildFarmView(p)
+    T.farmView = farmView
     -- (v0.62) Flip it > Materials
     do
         local f = ListView(p, function(x) if x.id then FT.OpenItem(x.id) end end, function(row, x)

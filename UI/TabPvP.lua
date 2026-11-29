@@ -70,6 +70,7 @@ function T.Build(p)
             GameTooltip:Show()
         end,
     })
+    list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     list:SetPoint("TOPLEFT", 1, -1)
     list:SetPoint("BOTTOMRIGHT", -1, 4)
     list:SetEmptyText(L["The study's list is empty."])
@@ -100,6 +101,7 @@ function T.Build(p)
             GameTooltip:Show()
         end,
     })
+    matList:SetTaste(3)
     matList:SetPoint("TOPLEFT", 1, -40)
     matList:SetPoint("BOTTOMRIGHT", -1, 4)
     matList:SetEmptyText(L["Working out the materials..."])

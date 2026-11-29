@@ -270,6 +270,7 @@ local function SoonTell() FT.Debounce("undercuts", 2, TellUndercuts) end
 -- line in chat with [See them] (Sell > My auctions)
 ---------------------------------------------------------------------------
 function O.CheckSinceLast()
+    if FT.LITE then return {} end -- (v0.64) undercut alerts: the full Wolf's
     local l = O.List()
     local before = FT.db.undercut or {}
     local now, news = {}, {}

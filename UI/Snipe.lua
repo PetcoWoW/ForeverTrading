@@ -130,6 +130,7 @@ local function Build(parent)
             GameTooltip:Show()
         end,
     })
+    f.now.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     f.often.list = UI.List(f.often, {
         rowHeight = UI.RowH(44), setup = RowSetup,
         update = function(row, x)
@@ -152,6 +153,7 @@ local function Build(parent)
             GameTooltip:Show()
         end,
     })
+    f.often.list:SetTaste(3)
     f.now.list:SetEmptyText(L["Scan first (Auctionator's Full Scan or ours): what's listed under its price shows here."])
     f.often.list:SetEmptyText(L["Fills after a day: the items whose deep dips came back most times."])
 

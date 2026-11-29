@@ -1,5 +1,14 @@
 # Wolf
 
+## v0.64 - Wolf Lite for CurseForge
+
+- **Wolf Lite** is the CurseForge build: prices in every tooltip, BUY NOW / FAIR / WAIT on the auction hover, the
+  Market tab and your worth on Today - and a taste of the gold tools (each list's best few, then one line for the
+  rest). The farm study isn't in it (two well-known spots stay as a sample), nor undercut alerts or the session
+  tracker. Lite users' scans still share prices with the guild.
+- **The full Wolf** comes with the prices companion, as before. If CurseForge or WowUp ever puts Lite over it, the
+  companion puts the full one back within 15 minutes - nothing to switch off.
+
 ## v0.63 - farms for every character, Spots, a Today that fits you
 
 - **Farms for all your characters:** Farm it shows every farm, each with its level - a level-1 bank alt no longer

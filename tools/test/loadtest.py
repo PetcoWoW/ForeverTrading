@@ -1130,6 +1130,15 @@ step("layout", function()
       FT.db.chars[key] = nil
       assert(#f.SpotRows() == #rows, "all again")
       assert(#f.DungeonRows() >= 20, "all characters: every dungeon")
+      -- (v0.64) Wolf Lite: the list shows a taste and one line for the rest
+      FT.LITE = true
+      FT.Tabs.signals.RefreshFarm()
+      local list = FT.Tabs.signals.farmView.list
+      assert(#list.items == 3 and list.tasteLine:IsShown(), "lite: a taste of 3, then its line")
+      print("lite taste: " .. tostring(list.tasteLine.__text))
+      FT.LITE = false
+      FT.Tabs.signals.RefreshFarm()
+      assert(#list.items == #rows and not list.tasteLine:IsShown(), "full again")
     end },
     { "money: farm drops", "signals", function()
       local f = FT.Tabs.signals

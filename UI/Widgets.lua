@@ -912,6 +912,11 @@ function UI.List(parent, opts)
     f.thumb:SetScript("OnEnter", function(s) UI.SetTexColor(s.tex, "muted", 1) end)
     f.thumb:SetScript("OnLeave", function(s) if not s.drag then UI.SetTexColor(s.tex, "line", 1) end end)
 
+    -- (v0.64) Wolf Lite: a gold tool's list shows its first few, then one line for the rest
+    f.tasteLine = UI.Text(f, 12, "dim", "LEFT")
+    f.tasteLine:Hide()
+    function f:SetTaste(n) self.taste = n end
+
     f.empty = UI.Text(f, 12, "dim", "CENTER")
     f.empty:SetPoint("CENTER")
     if f.empty.SetWordWrap then f.empty:SetWordWrap(true) end
@@ -1055,7 +1060,21 @@ function UI.List(parent, opts)
     end
 
     function f:SetItems(items, keepOffset)
-        self.items = items or {}
+        items = items or {}
+        -- (the line takes a row's place when the list is short: it never leaves the box)
+        local keep = self.taste and math.max(1, math.min(self.taste, Visible() - 1))
+        local more = FT.LITE and keep and #items - keep or 0
+        if more > 0 then
+            local few = {}
+            for i = 1, keep do few[i] = items[i] end
+            items = few
+            self.tasteLine:ClearAllPoints()
+            self.tasteLine:SetPoint("TOPLEFT", 10, -keep * rh - 6)
+            self.tasteLine:SetPoint("RIGHT", -12, 0)
+            UI.Ellipsis(self.tasteLine, string.format(L["The full Wolf has %d more here. Ask in game."], more), 12)
+        end
+        self.tasteLine:SetShown(more > 0)
+        self.items = items
         if not keepOffset then self.offset = 0 end
         self:Refresh()
     end

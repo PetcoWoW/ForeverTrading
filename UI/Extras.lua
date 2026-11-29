@@ -1973,6 +1973,7 @@ function FT.ShowCurseForge()
 end
 
 function FT.ShowGitHub()
+    if FT.LITE then FT.ShowCurseForge() return end -- (v0.64) Wolf Lite's home is CurseForge
     FT.ShowLink(L["Wolf on GitHub"], L["Source code, releases and bug reports. Copy the link and open it in your browser:"],
         FT.URL_GITHUB)
 end
