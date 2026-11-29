@@ -32,8 +32,8 @@ local function Build()
     d.alert.text:SetPoint("RIGHT", d.alert.btn, "LEFT", -6, 0)
     -- the session
     d.kind = UI.Text(d, 10, "accent")
-    d.name = UI.Text(d, 15, "text")
-    d.worth = UI.Text(d, 22, "text")
+    d.name = UI.Text(d, 13, "text")
+    d.worth = UI.Text(d, 16, "text") -- (v0.66) the gold: a step over the name, not shouting
     d.rate = UI.Text(d, 12, "up")
     d.time = UI.Text(d, 11, "muted")
     d.best = {}

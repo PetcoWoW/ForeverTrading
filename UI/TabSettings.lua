@@ -228,9 +228,8 @@ function T.Build(p)
         function() FT.Fire("FT_SOURCES_CHANGED") end)
 
     -- prices
-    local pr = Section(left, L["Prices"], 2)
-    Check(pr, "ahCut", L["Take the auction house cut off profits"],
-        L["The cut is learned from the auction house's letters about your sales (it isn't the same everywhere); 5% until one is read."])
+    -- (v0.66) the auction house's cut is always off profits: no switch for it
+    local pr = Section(left, L["Prices"], 1)
     Check(pr, "cheapestWay", L["Count materials you can craft cheaper at their craft cost"],
         L["Bars from ore, cloth bolts from cloth...: when one of your characters knows the recipe and it costs less than buying."])
 

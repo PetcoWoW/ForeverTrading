@@ -1,5 +1,13 @@
 # Wolf
 
+## v0.67 - profits after the auction house's cut, a calmer tracker
+
+- **Every profit is after the auction house's cut**, always (the switch is gone): crafts, flips, disenchants. A
+  letter that said "no cut" could teach Wolf a cut of nothing, so a 700g sale counted whole; now a learned cut is
+  only taken when it's believable (2-30%), else 5%. Craft it says what the auction house keeps ("after the AH's
+  35g"), and the tooltip's craft line says "after the cut".
+- **The session tracker:** the gold is a size over the rest, not three; the session card's too.
+
 ## v0.66 - the right read at the auction house, mail to your alts
 
 - **BUY NOW / FAIR / WAIT only on the auction house's own listings** (the game's window, Auctionator's tabs, Wolf's

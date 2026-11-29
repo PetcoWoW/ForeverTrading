@@ -199,8 +199,9 @@ function C.UnitCost(itemID)
     return UnitCost(itemID, 0, {})
 end
 
+-- (v0.66) what a sale leaves after the auction house's cut: always (a profit before it isn't one)
 local function Cut()
-    return FT.S.ahCut and (1 - FT.Cut()) or 1
+    return 1 - FT.Cut()
 end
 
 ---------------------------------------------------------------------------

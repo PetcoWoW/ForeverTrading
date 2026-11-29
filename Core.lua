@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.66"
+local RELEASE = "v0.67"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -600,7 +600,9 @@ end
 function FT.Cut(house)
     local neutral = (house or FT.house) == "neutral"
     local c = FT.db and (neutral and FT.db.cutSeenNeutral or FT.db.cutSeen)
-    if type(c) == "table" and type(c.rate) == "number" and c.rate >= 0 and c.rate < 0.5 then return c.rate end
+    -- (v0.66) a learned cut only when it's believable: a letter that says none (0) taught "no cut" before, and
+    -- every profit came out the cut too big
+    if type(c) == "table" and type(c.rate) == "number" and c.rate >= 0.02 and c.rate < 0.3 then return c.rate end
     return neutral and 0.15 or 0.05
 end
 

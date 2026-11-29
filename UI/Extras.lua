@@ -482,6 +482,7 @@ local function TipLines(itemID, detail)
         local e = FT.Craft.Eval(rs[1])
         if e.profit then
             second = string.format(L["Craft it: profit %s"], FT.C(e.profit >= 0 and "up" or "down", FT.Money(e.profit, "short")))
+                .. FT.C("dim", " " .. L["after the cut"])
         end
     end
     if not second and de then
@@ -1774,7 +1775,7 @@ local function BuildHUD()
     h.miniPause:SetPoint("RIGHT", h.miniStop, "LEFT", -4, 0)
     h.time = UI.Text(h, 11, "muted", "RIGHT")
     h.time:SetPoint("TOPRIGHT", -30, -8)
-    h.worth = UI.Text(h, 15, "text")
+    h.worth = UI.Text(h, 13, "text") -- (v0.66) a size over the rest, not three
     h.worth:SetPoint("TOPLEFT", 10, -24)
     h.rate = UI.Text(h, 12, "up", "RIGHT")
     h.rate:SetPoint("TOPRIGHT", -10, -27)

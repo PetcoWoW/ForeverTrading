@@ -532,6 +532,11 @@ function T.ShowDetail(keepView)
     d.cells.cost:SetText(e.complete and FT.Money(e.cost) or FT.C("dim", L["incomplete"]))
     local rev = e.revenue and FT.Money(e.revenue) or FT.C("dim", "—")
     if e.via == "vendor" then rev = rev .. FT.C("dim", " (" .. L["vendor"] .. ")") end
+    -- (v0.66) what the auction house keeps of the sale, said
+    if e.via == "ah" and e.revenue then
+        local cut = e.revenue / (1 - FT.Cut()) - e.revenue
+        rev = rev .. FT.C("dim", " (" .. string.format(L["after the AH's %s"], FT.Money(math.floor(cut), "short")) .. ")")
+    end
     d.cells.revenue:SetText(rev)
     if e.profit then
         d.cells.profit:SetText(FT.C(e.profit >= 0 and "up" or "down", FT.Money(e.profit)))
