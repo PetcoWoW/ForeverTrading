@@ -238,7 +238,7 @@ step("alerts", function()
   C.FreshReady = function() return true end
   FT.UpdateMinimapDot()
   local mb = _G["WolfOfBootyBayMinimapButton"]
-  assert(mb.dot:IsShown(), "fresh prices: the dot")
+  assert(mb.ring:IsShown(), "fresh prices: the ring")
   local printed = {}
   local realPrint = FT.Print
   FT.Print = function(t) printed[#printed + 1] = t end
@@ -259,7 +259,7 @@ step("alerts", function()
   FT.Print = realPrint
   assert(#printed == 1 and printed[1]:find("9.9", 1, true), "three days on: once more")
   FT.UpdateMinimapDot()
-  assert(mb.dot:IsShown(), "a newer Wolf: the dot")
+  assert(mb.ring:IsShown(), "a newer Wolf: the ring")
   print("alerts: dot, mailbox line once, version again once")
   -- (v0.58) the prices companion keeps Wolf up to date: a newer one is a /reload away, or waits for a restart; once
   -- it's in, one line

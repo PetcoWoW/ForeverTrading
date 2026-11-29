@@ -29,7 +29,7 @@ namespace WolfPrices
                 if (has("--uninstall")) { Installer.Uninstall(has("--quiet")); return 0; }
                 // (1.1.1) setup without its window, for the build's own test (over a running copy)
                 if (has("--install-quiet")) { Installer.Install(false); return 0; }
-                if (has("--tray") || App.IsInstalledCopy) return Tray.Run(has("--updated"));
+                if (has("--tray") || App.IsInstalledCopy) return Tray.Run(has("--updated"), has("--show"));
                 return Setup.Run();
             }
             catch (Exception e)

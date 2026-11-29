@@ -231,7 +231,7 @@ namespace WolfPrices
         static Mutex mutex;
         public const string ShowName = @"Local\WolfPricesShow";
 
-        public static int Run(bool updated)
+        public static int Run(bool updated, bool showWindow = false)
         {
             bool created = false;
             for (int i = 0; i < (updated ? 40 : 1); i++)
@@ -246,6 +246,7 @@ namespace WolfPrices
             if (App.IsInstalledCopy) Installer.CleanUpOld();
             Log.Write("started " + App.Version + (updated ? " (updated)" : ""));
             var tray = new Tray();
+            if (showWindow) tray.ShowWindow();
             // setup or an uninstall asks it to quit
             var quit = new EventWaitHandle(false, EventResetMode.AutoReset, Installer.QuitName);
             ThreadPool.RegisterWaitForSingleObject(quit, (s, timedOut) => tray.Back(tray.Quit), null, -1, true);

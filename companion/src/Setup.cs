@@ -72,6 +72,25 @@ namespace WolfPrices
 
         public static int Run()
         {
+            // (1.2) already installed: no setup screens again. The download run again puts itself in quietly when it's
+            // newer (keeping Start with Windows as it was), and either way the status window opens
+            if (Installer.IsInstalled)
+            {
+                System.Version have, mine;
+                bool newer = !System.Version.TryParse(Installer.InstalledVersion ?? "", out have) || (System.Version.TryParse(App.Version, out mine) && mine > have);
+                if (newer)
+                {
+                    bool startup = true;
+                    try { startup = Installer.StartsWithWindows; } catch { }
+                    Installer.Install(startup);
+                    Installer.Launch(true);
+                    return 0;
+                }
+                System.Threading.EventWaitHandle show;
+                if (System.Threading.EventWaitHandle.TryOpenExisting(Tray.ShowName, out show)) { show.Set(); show.Dispose(); }
+                else Installer.Launch(true);
+                return 0;
+            }
             var s = Settings.Load();
             using (var w = new WolfWindow())
             {

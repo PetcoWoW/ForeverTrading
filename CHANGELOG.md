@@ -1,5 +1,17 @@
 # Wolf
 
+## v0.65 - a calmer reload signal
+
+- **The minimap button:** what's waiting is now a thin ring around the wolf, inside the button's own circle (green:
+  newer prices, /reload; gold: a newer Wolf). The old dot spilled onto the buttons next to it.
+- **When it says newer prices are waiting:** an hour and 20 minutes after the loaded ones were built (when the robot
+  and the companion have both had their turn); after a /reload that brought the same prices, it waits half an hour
+  before saying so again.
+- **The prices companion 1.2.1:** one **Update now** (prices and Wolf together); a dot on the tray wolf (green all
+  good, gold /reload in game, red it needs you) that turns green again right after your /reload; a click on the
+  wolf opens its status window. Running the download again no longer shows the setup: it updates itself quietly
+  and opens the status window.
+
 ## v0.64 - Wolf Lite for CurseForge
 
 - **Wolf Lite** is the CurseForge build: prices in every tooltip, BUY NOW / FAIR / WAIT on the auction hover, the

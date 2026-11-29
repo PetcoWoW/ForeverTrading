@@ -14,6 +14,13 @@ FT.Companion = C
 local CHECK = 15 * 60       -- the companion's check
 local HOURLY = 60 * 60      -- the price robot
 local loadedAt = time()
+-- (v0.65) this load brought the same prices as the one before (a /reload too early, or Blizzard late): wait half an
+-- hour before saying newer ones are waiting again, instead of a quarter
+local sameAsBefore = false
+FT.On("FT_READY", function()
+    -- (before Feed's report writes this load's in)
+    sameAsBefore = FT.FEED ~= nil and FT.db ~= nil and tonumber(FT.db.feedBuilt) == tonumber(FT.FEED.built)
+end)
 
 function C.Note()
     local n = FT.COMPANION
@@ -45,7 +52,11 @@ function C.FreshReady()
     local t = FT.Feed.Time()
     if not (built and t) then return false end
     local now = time()
-    return now - built > HOURLY + CHECK + 3 * 60 and now - t > HOURLY and now - loadedAt > CHECK + 60
+    -- the robot publishes within a quarter hour of Blizzard's hourly prices, the companion fetches within another:
+    -- newer ones are on disk an hour and 20 minutes after the loaded ones were built (the companion's own dot,
+    -- by the clock, knows for sure: it turns gold the moment they're in)
+    return now - built > HOURLY + CHECK + 5 * 60 and now - t > HOURLY
+        and now - loadedAt > (sameAsBefore and 30 * 60 or CHECK + 60)
 end
 
 ---------------------------------------------------------------------------

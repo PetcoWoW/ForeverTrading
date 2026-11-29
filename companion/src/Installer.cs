@@ -97,9 +97,9 @@ namespace WolfPrices
             Log.Write("installed " + App.Version + " in " + App.InstallDir);
         }
 
-        public static void Launch()
+        public static void Launch(bool show = false)
         {
-            Process.Start(new ProcessStartInfo(App.InstalledExe, "--tray") { UseShellExecute = false, WorkingDirectory = App.InstallDir });
+            Process.Start(new ProcessStartInfo(App.InstalledExe, show ? "--tray --show" : "--tray") { UseShellExecute = false, WorkingDirectory = App.InstallDir });
         }
 
         // the one running by the clock: asked to quit, then waited for; (1.1.1) and one that doesn't quit (an older one,

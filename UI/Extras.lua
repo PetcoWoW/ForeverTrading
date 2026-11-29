@@ -70,17 +70,17 @@ local function MenuItems()
     return items
 end
 
--- (v0.57) what's waiting, quietly: newer prices on disk (green dot), a newer Wolf (gold dot); nothing else
+-- (v0.57) what's waiting, quietly: newer prices on disk (green ring), a newer Wolf (gold ring); nothing else
 function FT.Alerts()
     local fresh = FT.Companion and FT.Companion.FreshReady() or false
     local newer = FT.Ver and FT.Ver.Outdated and FT.Ver.Outdated() or nil
     return fresh, newer
 end
 function FT.UpdateMinimapDot()
-    if not (mb and mb.dot) then return end
+    if not (mb and mb.ring) then return end
     local fresh, newer = FT.Alerts()
-    mb.dot:SetShown(fresh or newer ~= nil)
-    UI.SetTexColor(mb.dot, fresh and "up" or "accent", 1)
+    mb.ring:SetShown(fresh or newer ~= nil)
+    UI.SetTexColor(mb.ring, fresh and "up" or "accent", 1)
 end
 
 -- items: { { label, fn, color } or { "-" } } (none: the session menu of the minimap button)
@@ -162,6 +162,13 @@ local function BuildMinimap()
     bg:SetSize(22, 22)
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetPoint("CENTER")
+    -- (v0.65) what's waiting: a thin ring around the wolf, inside the button's own circle (the dot spilled onto
+    -- the buttons next to it) - green: newer prices, /reload; gold: a newer Wolf
+    mb.ring = mb:CreateTexture(nil, "BORDER")
+    mb.ring:SetSize(24, 24)
+    mb.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    mb.ring:SetPoint("CENTER")
+    mb.ring:Hide()
     local icon = mb:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetTexture(ICON)
@@ -171,9 +178,6 @@ local function BuildMinimap()
     border:SetSize(52, 52)
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetPoint("TOPLEFT")
-    mb.dot = UI.Dot(mb, 9, "up", 1, "OVERLAY")
-    mb.dot:SetPoint("TOPRIGHT", -3, -3)
-    mb.dot:Hide()
     C_Timer.NewTicker(60, FT.UpdateMinimapDot)
     FT.On("FT_NEWER_VERSION", FT.UpdateMinimapDot)
     C_Timer.After(5, FT.UpdateMinimapDot)
