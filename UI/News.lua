@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.70"] = {
+            { L["Your Holdings, whole"], L["Some log-ins didn't get the realm's name, so Wolf kept two piles of data and alts' items went missing from Holdings. Now there's one: everything is merged back, nothing lost."], function() FT.ShowSub("you", "portfolio") end },
+            { L["Spots for who you pick"], L["Pick a character in Farm it > Spots' \"For\": spots that need a profession it hasn't are left out (one click shows them), and skins only count for a skinner."], function() FT.ShowSub("make", "farm") end },
+            { L["The right update notice"], L["Wolf no longer says there's an update when you're on the newest; the minimap button glows softly when there really is one."], nil },
+        },
         -- (Update 69) one batch
         ["v0.69"] = {
             { L["Honest prices"], L["One stack listed at a thirtieth of its price, or a gray at 100g, no longer sets an item's price. Values come from what sold; a lone listing counts only when the market is real."], nil },

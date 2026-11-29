@@ -1123,12 +1123,25 @@ end
 
 -- (v0.63) Spots: the open-world farms (FT.Spots), with and without professions, by what they pay an hour today
 local KIND_LABEL = { Skinning = "SKINNING", Herbalism = "HERBS", Mining = "MINING" }
+-- (Update 70) a character picked in "For": the spots that need a profession it hasn't are left out (Dane: ore
+-- loops at the top for one who doesn't mine), counted, one click shows them
+local spotsAll = false
+function T.ShowAllSpots(v) spotsAll = v and true or false end
 local function SpotRows()
     local q = (T.search or ""):lower()
     local out = {}
+    local hidden, hiddenNeeds = 0, {}
+    local _, picked = FT.Me.FarmProfs()
     for _, x in ipairs(FT.Spots.List()) do
         local sp = x.spot
         local hour, missing = FT.Spots.Hour(x)
+        local need0 = sp.needs and sp.needs:match("^(%a+)")
+        if missing and picked and not spotsAll then
+            hidden = hidden + 1
+            hiddenNeeds[need0 or "?"] = true
+            missing = "skip"
+        end
+        if missing ~= "skip" then
         local names = {}
         for i = 1, math.min(3, #x.parts) do names[#names + 1] = FT.Name(x.parts[i].id) or "?" end
         local hay = (sp.n .. " " .. sp.zone .. " " .. table.concat(names, " ")):lower()
@@ -1138,7 +1151,7 @@ local function SpotRows()
             local need = sp.needs and sp.needs:match("^(%a+)")
             if missing then
                 bits[#bits + 1] = FT.C("orange", string.format(L["needs %s"], L[need] or need))
-            elseif sp.kind == "mobs" and x.skin >= 5000 and not FT.Me.Has("Skinning") then
+            elseif sp.kind == "mobs" and x.skin >= 5000 and not FT.Me.FarmHas("Skinning") then
                 bits[#bits + 1] = FT.C("accent", "+" .. FT.Money(math.floor(x.skin), "gold") .. " " .. L["with Skinning"])
             end
             if sp.src == "data" then bits[#bits + 1] = FT.C("accent", L["Wolf's find"]) end
@@ -1156,9 +1169,13 @@ local function SpotRows()
                 signal = "FARM", label = L[KIND_LABEL[need or ""] or (sp.elite and "ELITE" or "SOLO")], strength = missing and 1 or 2,
             }
         end
+        end
     end
     table.sort(out, function(a, b) return a.sortV > b.sortV end)
-    return out
+    local needs = {}
+    for n in pairs(hiddenNeeds) do needs[#needs + 1] = L[n] or n end
+    table.sort(needs)
+    return out, hidden, table.concat(needs, L[" or "])
 end
 T.SpotRows = SpotRows
 
@@ -1226,9 +1243,29 @@ function T.RefreshFarm()
     f.box:SetPoint("TOPLEFT", 0, -50 - top)
     f.box:SetPoint("BOTTOMRIGHT", 0, 0)
     f.count:SetText("")
+    if f.more and farmMode ~= "spots" then f.more:Hide() end
     if farmMode == "spots" then
-        local rows = SpotRows()
+        local rows, hidden, needs = SpotRows()
         f.hint:SetText(L["Open-world farms, by what an hour pays today - with and without professions. Hover one: what it's made of."])
+        -- (Update 70) the ones left out for the picked character, and a click to see them anyway
+        if not f.more then
+            f.more = CreateFrame("Button", nil, f)
+            f.more.text = UI.Text(f.more, 11, "accent", "RIGHT")
+            f.more.text:SetPoint("RIGHT", 0, 0)
+            f.more:SetHeight(16)
+            f.more:SetScript("OnClick", function() spotsAll = not spotsAll; T.RefreshFarm() end)
+            f.more:SetScript("OnEnter", function(self) self.text:SetAlpha(0.7) end)
+            f.more:SetScript("OnLeave", function(self) self.text:SetAlpha(1) end)
+        end
+        local moreText = (hidden > 0 and string.format(L["%d more need %s: show them"], hidden, needs))
+            or (spotsAll and select(2, FT.Me.FarmProfs()) and L["Hide the ones that need a profession"]) or nil
+        f.more:ClearAllPoints()
+        f.more:SetPoint("TOPRIGHT", 0, -32 - top)
+        f.more.text:SetText(moreText or "")
+        f.more:SetWidth(math.max(1, f.more.text:GetStringWidth() + 4))
+        f.more:SetShown(moreText ~= nil)
+        if moreText then f.hint:SetText(L["Open-world farms, by what an hour pays today. Hover one: what it's made of."]) end
+        f.hint:SetPoint("RIGHT", moreText and f.more or f, moreText and "LEFT" or "RIGHT", moreText and -10 or 0, 0)
         f.list:SetEmptyText(L["No spot for that level yet."])
         f.count:SetText(string.format(L["%d spots"], #rows))
         f.list:SetItems(rows, true)

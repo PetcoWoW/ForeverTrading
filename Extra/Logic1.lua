@@ -88,12 +88,16 @@ function S.Yours(x)
     return FT.Session and FT.Session.ZoneRate and FT.Session.ZoneRate(sp.zone, kinds)
 end
 
--- what it pays an hour for you: with the skins if you (or an alt) skin, else without; nodes need their profession
+-- what it pays an hour for you: with the skins if you skin, else without; nodes need their profession.
+-- (Update 70) "you": the character Farm it is for (its "For"), else any of yours; one whose professions Wolf
+-- hasn't read yet: as if it had them all
 function S.Hour(x)
     local need = x.spot.needs and x.spot.needs:match("^(%a+)")
-    local known = next(FT.Me.Profs()) ~= nil
-    local skinner = FT.Me.Has("Skinning") or not known
-    if x.spot.kind == "nodes" then return x.steady, need and known and not FT.Me.Has(need) end
+    local profs = FT.Me.FarmProfs()
+    local known = profs ~= nil and next(profs) ~= nil
+    local function Has(p) return profs ~= nil and (profs[p] or 0) > 0 end
+    local skinner = Has("Skinning") or not known
+    if x.spot.kind == "nodes" then return x.steady, need and known and not Has(need) end
     local h = x.steady + (skinner and x.skin or 0)
     return h, need == "Skinning" and known and not skinner
 end

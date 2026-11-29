@@ -33,8 +33,8 @@ local function MinimapTooltip(self)
     if fresh then GameTooltip:AddLine(L["Newer prices are waiting: right-click to load them."], 0.12, 1, 0.12, true) end
     if newer then
         local C = FT.Companion
-        GameTooltip:AddLine(string.format((C and C.Updates()) and (C.Pending() and L["Wolf v%s is ready: it goes in when you restart the game."] or L["Wolf v%s is ready: right-click to load it."])
-            or L["Wolf v%s is out: update it in the CurseForge app or WowUp."], newer), 1, 0.82, 0, true)
+        GameTooltip:AddLine((string.format((C and C.Updates()) and (C.Pending() and L["Wolf v%s is ready: it goes in when you restart the game."] or L["Wolf v%s is ready: right-click to load it."])
+            or L["Wolf v%s is out: update it in the CurseForge app or WowUp."], newer):gsub("Wolf v%S+", "Wolf " .. FT.UpdateName(newer))), 1, 0.82, 0, true)
     end
     if fresh or newer then GameTooltip:AddLine(" ") end
     GameTooltip:AddLine(L["Click: open / close the window"], 0.8, 0.8, 0.8)
@@ -54,11 +54,11 @@ local function MenuItems()
     if newer then
         local C = FT.Companion
         if C and C.Updates() and C.Pending() then
-            items[#items + 1] = { string.format(L["v%s goes in when the game restarts"], newer), nil, "muted" }
+            items[#items + 1] = { string.format(L["%s goes in when the game restarts"], FT.UpdateName(newer)), nil, "muted" }
         elseif C and C.Updates() then
-            items[#items + 1] = { string.format(L["Load Wolf v%s (reload)"], newer), function() ReloadUI() end, "accent" }
+            items[#items + 1] = { string.format(L["Load Wolf %s (reload)"], FT.UpdateName(newer)), function() ReloadUI() end, "accent" }
         else
-            items[#items + 1] = { string.format(L["Get v%s (CurseForge)"], newer), function() FT.ShowCurseForge() end, "accent" }
+            items[#items + 1] = { string.format(L["Get %s (CurseForge)"], FT.UpdateName(newer)), function() FT.ShowCurseForge() end, "accent" }
         end
     end
     if #items > 0 then items[#items + 1] = { "-" } end
@@ -79,8 +79,12 @@ end
 function FT.UpdateMinimapDot()
     if not (mb and mb.ring) then return end
     local fresh, newer = FT.Alerts()
-    mb.ring:SetShown(fresh or newer ~= nil)
+    local on = fresh or newer ~= nil
+    mb.ring:SetShown(on)
     UI.SetTexColor(mb.ring, fresh and "up" or "accent", 1)
+    if mb.breathe then
+        if on and not mb.breathe:IsPlaying() then mb.breathe:Play() elseif not on then mb.breathe:Stop() end
+    end
 end
 
 -- items: { { label, fn, color } or { "-" } } (none: the session menu of the minimap button)
@@ -162,13 +166,23 @@ local function BuildMinimap()
     bg:SetSize(22, 22)
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetPoint("CENTER")
-    -- (v0.65) what's waiting: a thin ring around the wolf, inside the button's own circle (the dot spilled onto
-    -- the buttons next to it) - green: newer prices, /reload; gold: a newer Wolf
+    -- (Update 70) what's waiting: a soft round glow around the wolf, kept inside the button's own circle, breathing
+    -- slowly - green: newer prices, /reload; gold: a newer Wolf. (The ring before showed as a square on Forever:
+    -- its round mask isn't in this game's files.) The minimap button's own hover glow, tinted and added on.
     mb.ring = mb:CreateTexture(nil, "BORDER")
-    mb.ring:SetSize(24, 24)
-    mb.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    mb.ring:SetPoint("CENTER")
+    mb.ring:SetSize(34, 34)
+    mb.ring:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    mb.ring:SetBlendMode("ADD")
+    mb.ring:SetPoint("CENTER", 0, 0)
     mb.ring:Hide()
+    local breathe = mb.ring:CreateAnimationGroup()
+    breathe:SetLooping("BOUNCE")
+    local fade = breathe:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.45)
+    fade:SetToAlpha(0.95)
+    fade:SetDuration(1.6)
+    fade:SetSmoothing("IN_OUT")
+    mb.breathe = breathe
     local icon = mb:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetTexture(ICON)

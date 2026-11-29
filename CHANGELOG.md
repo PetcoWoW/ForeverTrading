@@ -1,5 +1,19 @@
 # Wolf
 
+## Update 70 - your Holdings back, Spots for the character you pick
+
+- **Holdings and price history whole again:** WoW Forever gives addons the realm's name at some log-ins and not at
+  others, so Wolf kept two piles of data per faction ("?" and the realm's name) and characters landed in either;
+  Update 69 made the second win every time, so alts' items vanished from Holdings. Now there's one pile per realm:
+  at log-in the "?" one is merged in (scans, history, trades - none twice) and every character moves with it.
+- **Spots for the character you pick:** with one picked in "For", spots that need a profession it hasn't (ore and
+  herb loops for one who doesn't mine or pick herbs) are left out - "5 more need Mining or Herbalism: show them"
+  brings them back - and skins only count for a skinner.
+- **No more "update available" on the newest Wolf:** a later hourly price build of the same Update isn't a newer
+  Wolf; only a new Update (70, 71...) is.
+- **The minimap button's "something's waiting"** is a soft round glow that breathes slowly (gold: a new Wolf, green:
+  fresh prices), not a square.
+
 ## Update 69 - honest numbers, Holdings, leveling to 300
 
 - **Honest prices:** an item's price is what the cheapest 5% of what's listed goes for, so one cheap stack (Frilled

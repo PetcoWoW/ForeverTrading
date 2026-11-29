@@ -97,14 +97,17 @@ function V.HowToGet(v)
     return string.format(L["A newer Wolf is out: %s (you have %s). Update it in the CurseForge app or WowUp."], FT.UpdateName(v), FT.VERSION_NAME)
 end
 
--- a newer version heard from another Wolf user (this file's version message, or any Wolf network message)
+-- a newer version heard from another Wolf user (this file's version message, or any Wolf network message).
+-- (Update 70) newer means a newer Update (0.70 over 0.69): every hourly price build is "0.69.<when>", so one
+-- downloaded an hour later isn't a newer Wolf - comparing the whole version said "update" to everyone on the
+-- newest one. (A fix inside one Update comes with the prices companion, which goes by the code itself.)
 function V.Heard(theirs)
-    if not (theirs and V.Newer(theirs, FT.VERSION)) then return end
+    if not (theirs and V.ReleaseNewer(theirs, FT.VERSION)) then return end
     -- (v0.61) two lanes: friends with the prices companion get every build first, CurseForge gets one when it's
     -- released there. Without the companion, a friend's newer build isn't news (the CurseForge app says when
     -- there's one for you)
     if not (FT.Companion and FT.Companion.Note()) then return end
-    if not V.newest or V.Newer(theirs, V.newest) then
+    if not V.newest or V.ReleaseNewer(theirs, V.newest) then
         V.newest = theirs
         FT.Fire("FT_NEWER_VERSION", theirs)
     end
@@ -196,7 +199,7 @@ end
 function V.Outdated()
     local n = V.Newest()
     local rel = FT.FEED and FT.FEED.release
-    if rel and V.ReleaseNewer(rel, FT.VERSION) and not (n and V.Newer(n, rel)) then n = rel end
+    if rel and V.ReleaseNewer(rel, FT.VERSION) and not (n and V.ReleaseNewer(n, rel)) then n = rel end
     return n
 end
 

@@ -65,6 +65,19 @@ function M.SetFarmFor(key)
     FT.Fire("FT_FARM_FOR")
 end
 
+-- (Update 70) the professions farms are judged by: the character Farm it's "For" picked (nil: Wolf hasn't read
+-- that one's professions yet), else all of yours on this realm - and whether a character is picked
+function M.FarmProfs()
+    local key = FT.db and FT.db.farmFor
+    local c = key and FT.db.chars[key]
+    if c then return type(c.profs) == "table" and c.profs or nil, true end
+    return M.Profs(), false
+end
+function M.FarmHas(prof)
+    local p = M.FarmProfs()
+    return p ~= nil and (p[prof] or 0) > 0
+end
+
 -- can you farm it? true, or false and why ("needs Skinning", "level 58 mobs"). Nothing known about you yet: yes.
 function M.CanFarm(id)
     if not (id and FT.Where) then return true end

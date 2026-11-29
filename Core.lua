@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.69"
+local RELEASE = "v0.70"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -840,29 +840,93 @@ FT.On("PLAYER_LOGIN", function()
     c.classFile = select(2, UnitClass("player"))
     c.level = UnitLevel("player")
     c.side = FT.sideKey
+    -- (Update 69 fix) one pile of data per realm: what was kept under "?" joins it
+    FT.MergeUnknownRealm()
     FT.Fire("FT_LOGIN")
-    -- (Update 69) the realm wasn't known yet: try again in a moment
+    -- the realm wasn't known yet: again in a moment, and when the world's in
     if FT.sideKey:sub(1, 2) == "?-" then C_Timer.After(3, FT.FixSide) end
     -- the other addons finish their own start on PLAYER_LOGIN: hook them a moment later
     C_Timer.After(0.5, function() FT.Fire("FT_READY") end)
 end)
 
--- (Update 69) the realm is known now: your prices move from "?-Horde" to the realm's own key (unless that one
--- already has its own), and everything reads from there
+-- (Update 69 fix) WoW Forever gives the realm's name at some log-ins and not at others: Wolf kept two piles of
+-- data per faction ("?-Alliance" and "Forever-Alliance") and characters landed in either, so Holdings and the
+-- price history saw half. Now there's one: the realm's own name, and the "?" pile is merged into it - every field:
+-- what only one has is kept, a list (scans) joined, an item's history the longer one, the journal's trades joined
+-- with none twice - and every character from "?" moves over.
+local function MergeInto(dst, src, depth)
+    for k, v in pairs(src) do
+        local d = dst[k]
+        if d == nil then
+            dst[k] = v
+        elseif type(d) == "string" and type(v) == "string" then
+            if k == "journal" and depth == 0 then
+                local recs, have = {}, {}
+                for rec in (d .. v):gmatch("([^;]+);") do
+                    if not have[rec] then have[rec] = true; recs[#recs + 1] = rec end
+                end
+                local Dec = FT.Hist and FT.Hist.Dec
+                table.sort(recs, function(a, b)
+                    local ta, tb = a:match("^(%w+)"), b:match("^(%w+)")
+                    return (Dec and Dec(ta) or 0) < (Dec and Dec(tb) or 0)
+                end)
+                dst[k] = #recs > 0 and (table.concat(recs, ";") .. ";") or ""
+            elseif #v > #d then
+                dst[k] = v
+            end
+        elseif type(d) == "table" and type(v) == "table" then
+            if d[1] ~= nil or v[1] ~= nil then
+                for _, x in ipairs(v) do d[#d + 1] = x end
+                if type(d[1]) == "table" and d[1].t then
+                    table.sort(d, function(a, b) return (a.t or 0) < (b.t or 0) end)
+                end
+            else
+                MergeInto(d, v, depth + 1)
+            end
+        elseif type(d) == "number" and type(v) == "number" and k == "t" then
+            dst[k] = math.max(d, v)
+        end
+    end
+end
+FT.MergeRealmData = function(dst, src) MergeInto(dst, src, 0) end
+
+-- the "?" piles of this realm (your faction's and the neutral one) into the realm's own; your characters from "?"
+-- with them. true: something moved
+function FT.MergeUnknownRealm()
+    if not (FT.db and FT.sideKey) or FT.sideKey:sub(1, 2) == "?-" then return false end
+    local realm = FT.RealmName()
+    if not realm then return false end
+    local server = FT.ServerOf(realm)
+    local realms, moved = FT.db.realms, false
+    for _, side in ipairs({ "Alliance", "Horde", "Neutral" }) do
+        local old, new = "?-" .. side, server .. "-" .. side
+        if realms[old] then
+            if realms[new] then MergeInto(realms[new], realms[old], 0) else realms[new] = realms[old] end
+            realms[old] = nil
+            moved = true
+        end
+        for _, c in pairs(FT.db.chars) do
+            if c.side == old then
+                c.side, c.realm, c.server = new, realm, server
+                moved = true
+            end
+        end
+    end
+    if moved then FT.Debug("realm: the \"?\" data merged into", server) end
+    return moved
+end
+
+-- the realm wasn't known at log-in: once it is, the same - and everything reads from the realm's own pile
 function FT.FixSide()
     if not (FT.sideKey and FT.sideKey:sub(1, 2) == "?-") then return end
     local realm = FT.RealmName()
     if not realm then return end
-    local old, new = FT.sideKey, FT.SideKey()
-    if new == old then return end
-    local realms = FT.db.realms
-    if realms[old] and not realms[new] then realms[new], realms[old] = realms[old], nil end
-    for _, c in pairs(FT.db.chars) do
-        if c.side == old then c.side, c.realm, c.server = new, realm, FT.ServerOf(realm) end
-    end
+    local new = FT.SideKey()
+    if new:sub(1, 2) == "?-" then return end
     FT.sideKey = new
     FT.houseKey = FT.HouseKey(FT.house)
-    FT.Debug("side:", old, "->", new)
+    FT.MergeUnknownRealm()
+    FT.Fire("FT_DATA_CLEARED")
     FT.Fire("FT_HOUSE_CHANGED", FT.house)
 end
 FT.On("PLAYER_ENTERING_WORLD", function() if FT.sideKey then FT.FixSide() end end)

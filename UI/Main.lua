@@ -653,7 +653,7 @@ local function Build()
         local v = FT.Ver.Newest()
         newer:SetShown(v ~= nil)
         if v then
-            newer.text:SetText(string.format(L["Update available: %s"], v))
+            newer.text:SetText(string.format(L["%s is out"], FT.UpdateName(v)))
             newer:SetWidth(math.ceil(newer.text:GetStringWidth()) + 12)
         end
     end

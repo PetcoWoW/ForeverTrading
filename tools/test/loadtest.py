@@ -1170,6 +1170,19 @@ step("layout", function()
     { "craft again", "craft", function() FT.Tabs.craft.SetView("recipes") end },
     { "make: raids", "radar", function() FT.ShowSub("make", "raid") end },
     { "make: pvp", "pvp", function() FT.ShowSub("make", "pvp") end },
+    -- (Update 70) spots for one character with no gathering profession: the "N more need..." line
+    { "money: spots for one", "signals", function()
+      local c = FT.db.chars[FT.charKey]
+      SPOTS_SAVED = c.profs
+      c.profs = { Tailoring = 150 }
+      FT.Me.SetFarmFor(FT.charKey)
+      FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots")
+    end },
+    { "money: spots for all", "signals", function()
+      FT.db.chars[FT.charKey].profs = SPOTS_SAVED
+      FT.Me.SetFarmFor(nil)
+      FT.Tabs.signals.RefreshFarm()
+    end },
     { "money: farm spots", "signals", function()
       FT.ShowSub("make", "farm")
       local f = FT.Tabs.signals
@@ -1871,6 +1884,13 @@ step("v0.50", function()
   mock.fire("CHAT_MSG_ADDON", "WOLFNET1", table.concat({ "S", "1", "otherhouse", enc(1), enc(1), enc(1), enc(1), "v0.98" }, "\t"), "GUILD", "Kev-Realm")
   mock.fire("CHAT_MSG_ADDON", "WOLFNET1", table.concat({ "S", "1", "otherhouse", enc(1), enc(1), enc(1), enc(1), "v0.5" }, "\t"), "GUILD", "Kev-Realm")
   assert(#mock.prints == said + 1, "the same version again, or an older one: quiet")
+  -- (Update 70) the same Update, a later hourly price build: not a newer Wolf (it said "update" to everyone on the newest)
+  local ourMM = FT.VERSION:match("^v?(%d+%.%d+)")
+  if ourMM then
+    local before = FT.Ver.Newest()
+    FT.Ver.Heard(ourMM .. ".209912312359")
+    assert(FT.Ver.Newest() == before, "a later build of the same Update: no update badge")
+  end
   local feedRel = FT.FEED.release
   FT.FEED.release = "0.98.202612010000"
   FT.Ver.Remind()
@@ -2311,6 +2331,62 @@ step("update 69", function()
   -- the version's name
   assert(FT.VERSION_NAME:match("^Update %d+$"), "the version as people see it: " .. tostring(FT.VERSION_NAME))
   assert(FT.UpdateName("0.70.202612010000") == "Update 70", "a newer one too")
+end)
+-- (Update 70) one pile of data per realm: what was kept under "?" (some log-ins don't get the realm's name) is
+-- merged into the realm's own, and the characters there move with it (Jay's Holdings lost two alts' items)
+step("realm merge", function()
+  local db = FT.db
+  local real = FT.sideKey
+  local faction = real:match("%-(%a+)$")
+  local q = "?-" .. faction
+  local r = db.realms[real]
+  local before = 0
+  for _ in pairs(r.days or {}) do before = before + 1 end
+  db.realms[q] = { days = { [999001] = "1y3,10,10,10,10,1,;" }, scans = { { t = 1, n = 1 } },
+    journal = "1,S,rrr1,1,64,0;", journalSeen = { ["x"] = { 1 } } }
+  db.chars["Player-test-alt"] = { name = "Bankalt", side = q, realm = "", server = "?", level = 1, faction = faction }
+  db.inv = db.inv or {}
+  db.inv["Player-test-alt"] = { bags = { [2447] = 66 }, t = time() }
+  assert(FT.MergeUnknownRealm(), "the ? pile merged")
+  assert(db.realms[q] == nil, "no ? pile left")
+  assert(db.realms[real].days[999001], "its history kept")
+  assert(db.chars["Player-test-alt"].side == real, "the alt moved: " .. tostring(db.chars["Player-test-alt"].side))
+  assert(r.journal:find("1,S,rrr1,1,64,0;", 1, true), "its trades kept")
+  local n = 0
+  for _ in pairs(r.days) do n = n + 1 end
+  assert(n == before + 1, "nothing of the realm's own lost")
+  FT.Fire("FT_DATA_CLEARED")
+  local h = FT.Port.Holdings()
+  db.chars["Player-test-alt"], db.inv["Player-test-alt"] = nil, nil
+  r.days[999001] = nil
+  FT.Fire("FT_DATA_CLEARED")
+end)
+
+-- (Update 70) Spots for a picked character: the spots needing a profession it hasn't are left out, one click shows them
+step("spots for one character", function()
+  local saved = FT.db.farmFor
+  local c = FT.db.chars[FT.charKey]
+  local savedProfs = c.profs
+  c.profs = { Tailoring = 150 }
+  FT.Me.SetFarmFor(FT.charKey)
+  local rows, hidden = FT.Tabs.signals.SpotRows()
+  for _, x in ipairs(rows) do
+    local need = x.spotInfo.spot.needs and x.spotInfo.spot.needs:match("^(%a+)")
+    assert(not (x.spotInfo.spot.kind == "nodes" and need), "no node loop without its profession: " .. x.spotInfo.spot.n)
+  end
+  assert(hidden > 0, "the ones left out are counted")
+  FT.Tabs.signals.ShowAllSpots(true)
+  local all = FT.Tabs.signals.SpotRows()
+  assert(#all == #rows + hidden, "shown on a click")
+  FT.Tabs.signals.ShowAllSpots(false)
+  FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots"); mock.run(1)
+  c.profs = { Mining = 300 }
+  local mine = FT.Tabs.signals.SpotRows()
+  local hasNodes = false
+  for _, x in ipairs(mine) do if x.spotInfo.spot.kind == "nodes" and (x.spotInfo.spot.needs or ""):find("Mining") then hasNodes = true end end
+  assert(hasNodes, "a miner sees the ore loops")
+  c.profs = savedProfs
+  FT.Me.SetFarmFor(saved)
 end)
 step("logout", function() mock.fire("PLAYER_LOGOUT") end)
 '''
