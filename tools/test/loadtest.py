@@ -2845,7 +2845,7 @@ step("calm and hooked", function()
   TT.Refresh()
   assert(TT.worth.__text and TT.worth.__text ~= "", "your gold, first")
   -- (Update 75) the calendar tile took the line's place; the line is the way back while the calendar is open
-  assert(TT.tile and TT.tile:IsShown() and (TT.tile.day.__text or "") ~= "", "coming up: the calendar tile")
+  assert(TT.tile and TT.tile:IsShown() and #TT.tile.days == 3 and (TT.tile.days[1].num.__text or "") ~= "", "coming up: the next three days")
   assert(not TT.comingBtn:IsShown(), "no coming-up line while the moves show")
   -- the calendar opens where the moves are, and back
   TT.ToggleCalendar(true)

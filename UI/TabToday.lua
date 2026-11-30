@@ -716,24 +716,31 @@ function T.Build(p)
     T.since:SetPoint("TOPLEFT", T.update, "BOTTOMLEFT", 0, -4)
     -- (Update 75) the 14-day line went (two days of data drew one meaningless diagonal); in its place the calendar's
     -- next day, a tear-off page: the month, the day, what's on. A click opens the calendar.
+    -- (Jay's pick "2") the next three days, each a small page: the weekday, the date, what's on
     T.tile = CreateFrame("Button", nil, own)
     T.tile:SetPoint("TOPRIGHT", -12, -8)
     T.tile:SetPoint("BOTTOMRIGHT", -12, 8)
-    T.tile:SetWidth(92)
-    UI.Border(T.tile, "line")
-    T.tile.band = UI.Tex(T.tile, "ARTWORK", "down", 0.35)
-    T.tile.band:SetPoint("TOPLEFT", 1, -1)
-    T.tile.band:SetPoint("TOPRIGHT", -1, -1)
-    T.tile.band:SetHeight(UI.RowH(16))
-    T.tile.month = UI.Text(T.tile, 10, "text", "CENTER")
-    T.tile.month:SetPoint("CENTER", T.tile.band, "CENTER", 0, 0)
-    T.tile.day = UI.Text(T.tile, 18, "text", "CENTER")
-    T.tile.day:SetPoint("TOP", T.tile.band, "BOTTOM", 0, -2)
-    T.tile.what = UI.Text(T.tile, 10, "muted", "CENTER")
-    T.tile.what:SetPoint("TOP", T.tile.day, "BOTTOM", 0, -1)
-    T.tile.what:SetPoint("LEFT", 4, 0)
-    T.tile.what:SetPoint("RIGHT", -4, 0)
-    if T.tile.what.SetWordWrap then T.tile.what:SetWordWrap(false) end
+    T.tile:SetWidth(3 * 50 + 2 * 4)
+    T.tile.days = {}
+    for i = 1, 3 do
+        local d = CreateFrame("Frame", nil, T.tile)
+        d:SetPoint("TOP", 0, 0)
+        d:SetPoint("BOTTOM", 0, 0)
+        d:SetWidth(50)
+        d:SetPoint("LEFT", (i - 1) * 54, 0)
+        d.edge = UI.Border(d, i == 1 and "accent" or "line")
+        d.wday = UI.Text(d, 10, "dim", "CENTER")
+        d.wday:SetPoint("TOP", 0, -5)
+        d.num = UI.Text(d, 16, "text", "CENTER")
+        d.num:SetPoint("TOP", d.wday, "BOTTOM", 0, -2)
+        d.what = UI.Text(d, 10, "muted", "CENTER")
+        d.what:SetPoint("TOP", d.num, "BOTTOM", 0, -2)
+        d.what:SetPoint("LEFT", 3, 0)
+        d.what:SetPoint("RIGHT", -3, 0)
+        if d.what.SetWordWrap then d.what:SetWordWrap(false) end
+        d:EnableMouse(false)
+        T.tile.days[i] = d
+    end
     T.tile:SetScript("OnClick", function() T.ToggleCalendar() end)
     T.tile:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
@@ -850,17 +857,24 @@ function T.Middle()
     T.moves:SetShown(which == "moves")
     if which == "first" then T.FillFirstFlip(ff, a, b, c) end
     T.middle = which
-    -- (Update 75) the tile: the next day with something on; with the calendar open, the line back to your moves
-    local nextE = FT.Ahead and FT.Ahead.Events(14) or {}
-    nextE = nextE[1]
-    if nextE then
-        T.tile.month:SetText(date("%b", nextE.t):upper())
-        T.tile.day:SetText(date("%d", nextE.t))
-        UI.FitBits(T.tile.what, nextE.short or nextE.name or "")
-    else
-        T.tile.month:SetText(date("%b"):upper())
-        T.tile.day:SetText(date("%d"))
-        T.tile.what:SetText(FT.C("dim", L["nothing on"]))
+    -- (Update 75) the tile: today and the next two days, what's on each (a day's own start first, else what runs
+    -- through it); with the calendar open, the line back to your moves
+    local events = FT.Ahead and FT.Ahead.Events(4) or {}
+    local t0 = date("*t")
+    local midnight = time({ year = t0.year, month = t0.month, day = t0.day, hour = 0 })
+    for i, d in ipairs(T.tile.days) do
+        local ds = midnight + (i - 1) * 86400
+        local de = ds + 86400
+        local pick
+        for _, e in ipairs(events) do
+            if e.t >= ds and e.t < de then pick = e break end
+        end
+        if not pick then
+            for _, e in ipairs(events) do if e.t < de and (e.ends or e.t) > ds then pick = e break end end
+        end
+        d.wday:SetText(i == 1 and L["Today"] or date("%a", ds + 3600))
+        d.num:SetText(date("%d", ds + 3600))
+        UI.FitBits(d.what, pick and ((pick.short or pick.name or ""):gsub(" week$", "")) or FT.C("dim", "—"))
     end
     T.comingBtn:SetShown(T.calOpen and true or false)
     T.comingBtn.text:SetText(FT.C("accent", L["Back to your moves"]) .. FT.C("dim", "  ›"))

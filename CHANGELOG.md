@@ -23,8 +23,8 @@ Every feature added now names what it replaces; this one removes as much as it a
 - **Make gold, five sections:** Cheap right now, Sells to levelers, Enchanting, Farm, Dungeons. Farm is Spots, Drops
   and Gathering in one: its Show picks mob grinding, herbs, mining, skinning or mob drops. Check order books went.
 - **Back and Forward:** the game's page arrows, bigger, on the right by the search box.
-- **Today:** the red line went (two days of data drew one meaningless diagonal); the next day on the calendar sits
-  there instead, a tear-off page - click it for the calendar. The week's change starts fresh.
+- **Today:** the red line went (two days of data drew one meaningless diagonal); the next three days sit there
+  instead, each with what's on - click them for the calendar. The week's change starts fresh.
 - **Each tab says what it's for** on its hover.
 - **The tour went:** Your first flip on Today teaches by doing.
 - **Companion 1.3.1:** a new Wolf waiting for the game to close goes in within seconds of closing it (it looked
