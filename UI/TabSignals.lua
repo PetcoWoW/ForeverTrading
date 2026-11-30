@@ -479,28 +479,31 @@ local function YourProfs()
     return out
 end
 
--- (Update 69) Leveling mats: what the leveling routes eat (FT.Level.Mats), and when to buy or sell it
-local LVL_SIGNAL = { BUY = { "BUY", 3 }, SELL = { "SELL", 3 }, WAIT = { "WAIT", 2 }, FAIR = { "HOLD", 1 } }
+-- (Update 69) Leveling mats: what the leveling routes eat (FT.Level.Mats). (Update 73) The best dips to buy into
+-- and nothing else: under usual, really selling, ranked by how deep the dip is times the demand behind it, 15 at most
+local LEVEL_MAX = 15
 local function LevelMatRows()
     local match = FT.NameMatcher(T.search)
     local out = {}
     for _, x in ipairs(FT.Level and FT.Level.Mats() or {}) do
-        if not match or match(x.id) then
-            local bits = { string.format(L["%s, usually %s"], FT.Pct(x.dev), FT.Money(math.floor(x.usual), "short")) }
-            if x.climbing then bits[#bits + 1] = FT.C("up", L["demand climbing"]) end
-            local steps = {}
-            for i = 1, math.min(3, #x.steps) do steps[#steps + 1] = x.steps[i] end
-            bits[#bits + 1] = FT.C("dim", table.concat(steps, ", ") .. (#x.steps > 3 and string.format(L[" +%d more"], #x.steps - 3) or ""))
-            local sg = LVL_SIGNAL[x.call]
+        if x.call == "BUY" and (not match or match(x.id)) then
+            local bits = { FT.C("up", string.format(L["%d%% under usual"], math.floor(-x.dev * 100 + 0.5))),
+                string.format(L["sells %s a day"], FT.Num(math.floor(x.perDay + 0.5))),
+                x.routes > 1 and string.format(L["in %d leveling routes"], x.routes) or FT.C("dim", x.steps[1] or "") }
+            if x.climbing then bits[#bits + 1] = FT.C("up", L["rush building"]) end
             out[#out + 1] = {
-                id = x.id, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")),
-                value = FT.C(x.call == "BUY" and "up" or (x.call == "SELL" and "accent" or "text"), FT.Money(x.price, "short")) .. FT.C("dim", " " .. L["now"]),
-                signal = sg[1], label = L[FT.Level.CALL_LABEL[x.call]], strength = sg[2],
+                id = x.id, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")), lvl = x,
+                value = FT.C("up", FT.Money(x.price, "short")) .. FT.C("dim", "  " .. string.format(L["usually %s"], FT.Money(math.floor(x.usual), "short"))),
+                signal = "BUY", label = L["BUY THE DIP"], strength = 3, score = x.score,
             }
         end
     end
+    table.sort(out, function(a, b) return (a.score or 0) > (b.score or 0) end)
+    for i = #out, LEVEL_MAX + 1, -1 do out[i] = nil end
     return out
 end
+
+T.LevelMatRows = LevelMatRows
 
 local function MatRows()
     if matsShow == "level" then return LevelMatRows() end
@@ -509,7 +512,7 @@ local function MatRows()
     local match = FT.NameMatcher(T.search)
     local out = {}
     for _, r in ipairs(FT.Market.Rows() or {}) do
-        if r.cls == 7 and MAT_SUBS[r.sub] and r.price and (not match or match(r.id)) then
+        if r.cls == 7 and MAT_SUBS[r.sub] and r.price and (not match or match(r.id)) and not FT.VendorSkip(r.id, r.price) then
             local rate = FT.Sales.Rate(r.id)
             local perDay = rate and rate.perDay or 0
             local yours = false
@@ -572,11 +575,12 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    f.list:SetEmptyText(L["No materials with prices yet."])
+    f.list:SetEmptyText(matsShow == "level" and L["No leveling mats on a dip right now: the list fills when one drops under its usual while it's selling."]
+        or L["No materials with prices yet."])
     f.list:SetItems(rows, true)
     local now = 0
     for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
-    f.count:SetText(now > 0 and FT.C("up", string.format(L["%d under their buy-below now"], now)) or "")
+    f.count:SetText(now > 0 and FT.C("up", string.format(matsShow == "level" and L["%d on a dip"] or L["%d under their buy-below now"], now)) or "")
 end
 
 function T.SetView(view)
@@ -590,7 +594,7 @@ function T.SetView(view)
     T.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
     if FT.GroupShows and view == "make" then FT.GroupShows("make", T.flipMode == "mats" and "levelmats" or "dips") end
-    if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[farmMode] or "spots") end
+    if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if deals then dstate.kind = "all" end
     if dealsView then
@@ -648,7 +652,7 @@ local function ListView(p, onClick, onEnter)
             row.reason.fitText = nil -- (not a deal line fitted before)
             if x.fit then UI.FitBits(row.reason, x.reason or "") else row.reason:SetText(x.reason or "") end
             row.value:SetText(x.value or "")
-            row.badge:Set(x.signal, x.label, x.strength or 2)
+            row.badge:Set(x.signal, x.label, x.strength or 2, x.id)
         end,
         onClick = onClick,
         onEnter = onEnter,

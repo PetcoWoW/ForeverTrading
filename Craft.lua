@@ -184,6 +184,9 @@ local function UnitCost(itemID, depth, visiting, qty)
     if p then best, src = p, "ah" end
     local v, how = FT.VendorBuy(itemID)
     if v and (not best or v < best) then best, src = v, (how == "estimate") and "vendor~" or "vendor" end
+    -- (Update 73) the Black Market sells it at a fixed price (Black Lotus, Arcane Crystal): never dearer than that
+    local cap = FT.PriceCap and FT.PriceCap(itemID)
+    if cap and (not best or cap < best) then best, src = cap, "vendor" end
     if FT.S.cheapestWay and depth < 2 then
         for _, r in ipairs(byOutput[itemID] or {}) do
             if not visiting[r.key] then

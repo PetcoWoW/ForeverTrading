@@ -1148,7 +1148,14 @@ function UI.Badge(parent, w, h)
     f.bg:SetAllPoints()
     f.text = UI.Text(f, 10, "muted", "CENTER")
     f.text:SetPoint("CENTER", 0, 0)
-    function f:Set(kind, label, strength)
+    function f:Set(kind, label, strength, id)
+        -- (Update 73) said to you: investing words for what you don't hold (id: the item)
+        if id then
+            local was = kind
+            kind = FT.ForYou(kind, id)
+            if kind ~= was or (label and FT.ForYou(label, id) ~= label) then label = nil end
+        end
+        self.kind = kind
         -- one of the six verdicts and its colour (a label of a card counts by what it means)
         local color = FT.SIGNAL_COLORS[label and FT.Verdict(label) and label or kind] or "muted"
         UI.SetTexColor(self.bg, color, (strength and strength >= 3) and 0.30 or 0.15)

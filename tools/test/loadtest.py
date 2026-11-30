@@ -716,7 +716,7 @@ step("ah visit", function()
   local v = FT.AHVisit.Current()
   print("ah visit: " .. #v.events .. " events")
   FT.SnipePanel.Get(UIParent):Show()
-  for _, view in ipairs({ "mine", "visit", "watch" }) do FT.SnipePanel.SetView(view) end
+  for _, view in ipairs({ "mine", "next" }) do FT.SnipePanel.SetView(view) end
   -- a watched item with a book under its usual price: a deal
   FT.db.watch[12360] = FT.db.watch[12360] or { added = time() }
   local s = FT.An.Stats(12360)
@@ -828,7 +828,7 @@ step("ms test", function()
   Check("when it sells (window)", 15, function() FT.ShowWhenSells(12360); _G.WolfOfBootyBayWhenSells:Hide() end)
   local ah = FT.SnipePanel.Get(UIParent)
   ah:SetSize(800, 440); ah:Show()
-  for _, view in ipairs({ "mine", "visit", "watch" }) do
+  for _, view in ipairs({ "mine", "next" }) do
     Check("ah tab: " .. view, 20, function() FT.SnipePanel.SetView(view) end)
   end
   ah:Hide()
@@ -1417,6 +1417,14 @@ step("layout", function()
     { "today again", "today", function() local c = FT.Tabs.today.coming; c.picked, c.weeks, c.from = nil, 1, nil; FT.Tabs.today.FillComing() end },
     { "futures", "radar", function() FT.Tabs.radar.SetSection("consumables") end },
     { "futures: gear", "radar", function() FT.Tabs.radar.SetSection("gear") end },
+    { "raids: fire", "radar", function() FT.Tabs.radar.SetSection("fire") end },
+    { "raids: kit", "radar", function() FT.Tabs.radar.SetSection("kit") end },
+    { "raids: back", "radar", function() FT.Tabs.radar.SetSection("consumables") end },
+    { "pvp: low kit", "pvp", function() FT.Tabs.pvp.SetSection("kit"); FT.Tabs.pvp.SetBracket(1) end },
+    { "pvp: twinks", "pvp", function() FT.Tabs.pvp.SetSection("twinks") end },
+    { "pvp: holiday", "pvp", function() FT.Tabs.pvp.SetSection("holiday") end },
+    { "pvp: engineering", "pvp", function() FT.Tabs.pvp.SetSection("eng") end },
+    { "pvp: back", "pvp", function() FT.Tabs.pvp.SetSection("kit"); FT.Tabs.pvp.SetBracket(6) end },
     { "settings", "settings" },
     { "settings: all", "settings", function() FT.S.showAdvanced = true; FT.Tabs.settings.Layout() end },
   }
@@ -1491,7 +1499,7 @@ step("layout", function()
   mock.fire("AUCTION_HOUSE_SHOW")
   FT.Fire("FT_AH_BOUGHT", 12360, 20, 20 * 30000)
   FT.Fire("FT_AH_POSTED", 7080, 5, 80000)
-  for _, view in ipairs({ "mine", "visit", "watch" }) do
+  for _, view in ipairs({ "mine", "next" }) do
     FT.SnipePanel.SetView(view)
     mock.layout.Settle(ah)
     local found, texts = mock.layout.Overlaps(ah)
@@ -1609,7 +1617,7 @@ step("ah tab: yours", function()
   end
   P.cache = nil
   local next5 = P.BuyNext()
-  assert(#next5 <= 5, "five at most")
+  assert(#next5 <= 12, "twelve at most")
   local holdings = FT.Port.Holdings()
   for _, x in ipairs(next5) do
     assert(x.qty > 0 and x.max > 0 and x.why and x.why ~= "", "how many, the most, why")
@@ -1850,12 +1858,12 @@ step("v0.43", function()
   for _, e in ipairs(FT.GROUPS.make) do
     FT.ShowSub("make", e[1])
     if e.farm then assert(FT.Tabs.signals.FarmMode() == e.farm, e[1] .. ": its farm mode") end
-    if e.flip then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or "deals"), e[1] .. ": its flip mode") end
+    if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
   FT.SelectTab("craft")
   assert(FT.Tabs.craft.View() == "level" or true)
-  for _, way in ipairs({ "guide", "cheap", "trainer", "back" }) do
+  for _, way in ipairs(FT.LITE and {} or { "guide", "cheap", "trainer", "back" }) do
     local plan = FT.Level.PlanWay("Tailoring", way, 250)
     assert(plan and #plan.steps > 0 and plan.total >= 0, "Tailoring 250 to 300, " .. way)
     local last = plan.steps[#plan.steps]
@@ -2247,7 +2255,117 @@ step("v0.51", function()
   -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
-  assert(table.concat(keys, ",") == "dips,levelmats,spots,drops,dungeons,gather,raid,pvp", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "dips,levelmats,spots,drops,dungeons,gather", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 73) Raids and PvP are tabs of their own; Holdings last
+  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,radar,pvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
+  FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
+  FT.ShowSub("make", "pvp"); assert(FT.currentTab == "pvp", "the old Make gold > PvP opens the PvP tab")
+  assert(not FT.Tabs.radar.bar and not FT.Tabs.pvp.bar, "no Make gold section bar on Raids or PvP")
+
+  -- (Update 73) what you don't hold: BUY/WAIT/PASS, never HOLD or SELL
+  do
+    local unheld, heldID
+    for _, r in ipairs(FT.Market.Rows()) do
+      if FT.Port.Count(r.id) == 0 and not unheld then unheld = r.id end
+      if FT.Port.Count(r.id) > 0 and not heldID then heldID = r.id end
+    end
+    assert(unheld, "an item not held")
+    assert(FT.ForYou("HOLD", unheld) == "WAIT" and FT.ForYou("SELL", unheld) == "PASS" and FT.ForYou("EXPENSIVE", unheld) == "PASS"
+      and FT.ForYou("BUY", unheld) == "BUY", "verdicts for what you don't hold")
+    if heldID then assert(FT.ForYou("HOLD", heldID) == "HOLD" and FT.ForYou("SELL", heldID) == "SELL", "verdicts for what you hold") end
+    local badge = FT.UI.Badge(UIParent)
+    badge:Set("HOLD", nil, 2, unheld)
+    assert(badge.kind ~= "HOLD", "a badge never says HOLD for what you don't hold: " .. tostring(badge.kind))
+  end
+
+  -- (Update 73) vendor mats: out unless the auction house is a tenth under the vendor and it sells
+  do
+    local vid
+    for id in pairs(FT.VENDOR_REAGENTS or {}) do vid = id break end
+    if vid then
+      local vp = FT.VendorBuy and FT.VendorBuy(vid)
+      if vp then
+        assert(FT.VendorSkip(vid, vp), "a vendor mat at the vendor's price: left out")
+        assert(FT.VendorSkip(vid, vp * 1.5), "dearer than the vendor: left out")
+      end
+    end
+    assert(not FT.VendorSkip(13463, 1), "not a vendor item: kept")
+  end
+
+  -- (Update 73) Leveling mats: only dips, best first, 15 at most
+  do
+    local S = FT.Tabs.signals
+    if S.LevelMatRows then
+      local rows = S.LevelMatRows()
+      assert(#rows <= 15, "leveling mats: 15 at most: " .. #rows)
+      for i, x in ipairs(rows) do
+        assert(x.signal == "BUY", "leveling mats: only dips: " .. tostring(x.signal))
+        assert(not FT.VendorSkip(x.id, FT.Price(x.id)), "leveling mats: no vendor mats")
+        if i > 1 then assert((rows[i - 1].score or 0) >= (x.score or 0), "leveling mats: best dip first") end
+      end
+      print("leveling mats: " .. #rows .. " dips")
+    end
+  end
+
+  -- (Update 73) Raids: the phase, the ceiling, the kit, the basket, the fire list, the raid-only material
+  do
+    local F = FT.Futures
+    local DAY = 86400
+    assert(F.Phase(F.opens and F.opens - 20 * DAY or 1796828400 - 20 * DAY).key == "runup", "three weeks out: the run-up")
+    assert(F.Phase(1796828400 + 2 * DAY).key == "rush", "the raids' first week: the rush")
+    assert(F.Cap(13468) == 500000 and F.Cap(12363) == 500000 and not F.Cap(13444), "the Black Market's 50g ceilings")
+    local cost = FT.Craft and FT.Craft.UnitCost and FT.Craft.UnitCost(13468)
+    if cost then assert(cost <= 500000, "a Black Lotus never costs more than the ceiling: " .. cost) end
+    for _, role in ipairs({ "tank", "melee", "caster", "healer", "hunter" }) do
+      local kit, total = F.Kit(role, "all")
+      local flasks = 0
+      for _, x in ipairs(kit) do
+        if (FT.Name(x.id) or ""):lower():find("flask", 1, true) then flasks = flasks + 1 end
+        if x.craft then assert(x.craft < (x.price or 0), "cheaper to craft means cheaper") end
+      end
+      assert(#kit >= 2 and flasks <= 1 and total >= 0, role .. "'s kit: " .. #kit .. " items, " .. flasks .. " flasks")
+    end
+    for _, x in ipairs(F.Consumables("onyxia")) do assert(not (x.c.raids or ""):lower():find("hyjal", 1, true), "Onyxia: no Natural flasks") end
+    local hy = 0
+    for _, x in ipairs(F.Consumables("hyjal")) do if x.id >= 274273 and x.id <= 274276 then hy = hy + 1 end end
+    assert(hy == 4, "Hyjal: the four Natural flasks: " .. hy)
+    local fire = F.Fire()
+    assert(#fire == 2 and fire[1].fire and fire[1].note, "Onyxia's fire list")
+    local roID, ro = F.RaidOnly()
+    assert(ro and ro.name == "Malleable Essence of Nature", "the raid-only material is watched by name")
+    local b = F.Basket()
+    print("raids: " .. F.Phase().key .. ", basket " .. (b and FT.Money(math.floor(b.total), "short") or "thin"))
+    FT.Show("radar")
+    for _, sec in ipairs({ "consumables", "gear", "fire", "kit" }) do
+      FT.Tabs.radar.SetSection(sec)
+      assert(FT.Tabs.radar.Strip() ~= "", "the Raids line: " .. sec)
+    end
+    FT.Tabs.radar.SetSection("consumables")
+  end
+
+  -- (Update 73) PvP: the calendar line, the kit by bracket, twinks, holiday weeks, engineering
+  do
+    local F = FT.Futures
+    local low = F.PvP({ 10, 19 })
+    for _, x in ipairs(low) do
+      local need = FT.PVP_LEVELS[x.id]
+      assert(not need or need <= 19, "a 10-19 kit has nothing it can't use: " .. x.id)
+    end
+    local hasLow = false
+    for _, x in ipairs(low) do if x.id == 858 or x.id == 929 then hasLow = true end end
+    assert(hasLow, "a 10-19 kit has the lower potions")
+    assert(#F.PvP() >= 15, "the level-60 kit as before")
+    local tw = F.Twinks(19)
+    for _, x in ipairs(tw) do assert(x.level <= 19 and x.level >= 10 and x.perDay >= 0.2, "twinks: of the bracket, and selling") end
+    assert(type(F.PvPCalendar()) == "string", "the PvP line")
+    F.Holiday(13444)
+    local eng = F.Engineering()
+    for _, x in ipairs(eng) do assert(x.recipe.prof == "Engineering" and x.perDay >= 0.5, "engineering: its own, selling") end
+    print(string.format("pvp: %d twinks (19), %d engineering", #tw, #eng))
+    FT.Show("pvp")
+    for _, sec in ipairs({ "kit", "twinks", "holiday", "eng", "kit" }) do FT.Tabs.pvp.SetSection(sec) end
+    FT.Tabs.pvp.SetBracket(1); FT.Tabs.pvp.SetBracket(6)
+  end
   assert(not FT.Tabs.coming, "no Coming up page")
 
   -- the calendar: a battleground week's tag jumps to PvP; All of it shows four weeks
@@ -2526,6 +2644,7 @@ end)
 
 -- (Update 70) Spots for a picked character: the spots needing a profession it hasn't are left out, one click shows them
 step("spots for one character", function()
+  if FT.LITE then return end -- (Lite: two sample spots, none needs a profession)
   local saved = FT.db.farmFor
   local c = FT.db.chars[FT.charKey]
   local savedProfs = c.profs
@@ -2552,6 +2671,7 @@ step("spots for one character", function()
 end)
 -- (Update 71) Hot right now: a rise held on two price reads lifts the mobs that drop it; one read isn't enough
 step("hot right now", function()
+  if FT.LITE then return end -- (Lite: no Hot right now)
   -- a mob Hot would farm (killable, not rare, your level), the one whose best trade drop is most of its hour
   local D = FT.Drops
   local me = FT.Me and FT.Me.MainLevel() or 60

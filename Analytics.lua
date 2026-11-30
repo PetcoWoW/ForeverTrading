@@ -1217,6 +1217,13 @@ function An.BuySignal(s)
     local dev = s.dev or 0
     local cold = s.rsi and s.rsi <= 30
     local b = s.behavior or {}
+    -- (Update 73) sales over listings: anyone can list anything at any price; a buy needs it to actually sell
+    local sold = s.sales
+    if (dev <= -th or cold) and not (sold and (sold.hours or 0) >= 24 and (sold.perDay or 0) >= 1) then
+        s.conf, s.rule = Conf(s, false, false), "nosales"
+        return "WATCH", 1, sold and (sold.hours or 0) >= 24 and L["Listed cheap, but it isn't selling: no proof it's worth more"]
+            or L["Listed cheap, but no sales seen yet: wait for proof it sells"], nil
+    end
     if dev <= -th or cold then
         local strength = (dev <= -th and cold) and 3 or 2
         local detail = dev <= -th and BelowText(s, dev) or string.format(L["Hype %d"], math.floor(s.rsi + 0.5))
@@ -1265,6 +1272,7 @@ local VERDICT = {
     SELL = "SELL", TRIM = "SELL", VENDOR = "SELL",
     BUY = "BUY", RESELL = "BUY", HOUSES = "BUY",
     HOLD = "HOLD", FAIR = "HOLD",
+    PASS = "PASS", -- (Update 73) not worth buying (said only of what you don't hold)
     WATCH = "WAIT", EXPENSIVE = "WAIT", RISKY = "WAIT", AVOID = "WAIT", LOSS = "WAIT", UNDERCUT = "WAIT", WAIT = "WAIT",
     CRAFT = "CRAFT", DE = "CRAFT", RAIDCRAFT = "CRAFT",
     FARM = "FARM",
@@ -1276,8 +1284,24 @@ local VERDICT = {
     ["GATHER"] = "FARM", ["FARM IT"] = "FARM",
     ["HOLD FOR RAID"] = "HOLD", ["HODL"] = "HOLD", ["DIAMOND HANDS"] = "HOLD",
 }
-FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM" }
-FT.VERDICT_COLOR = { BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "muted", CRAFT = "purple", FARM = "orange", NODATA = "dim" }
+FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM", "PASS" }
+FT.VERDICT_COLOR = { BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "muted", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim" }
+
+-- (Update 73) a signal, said to you: about investing when you don't hold it (BUY, WAIT, PASS), about selling when
+-- you do (SELL, HOLD). HOLD on something you don't have means "not yet": WAIT; SELL on it means it's high: PASS;
+-- too dear, risky or a loss: PASS. id: the item (nil: as it is)
+local NOT_HELD = { EXPENSIVE = "PASS", AVOID = "PASS", LOSS = "PASS", RISKY = "WAIT" }
+function FT.Held(id)
+    return id and FT.Port and FT.Port.Count and (FT.Port.Count(id) or 0) > 0 or false
+end
+function FT.ForYou(kind, id)
+    if not (kind and id) or FT.Held(id) then return kind end
+    if NOT_HELD[kind] then return NOT_HELD[kind] end
+    local v = VERDICT[kind]
+    if v == "HOLD" then return "WAIT" end
+    if v == "SELL" then return "PASS" end
+    return kind
+end
 
 -- a signal kind or a card's label -> one of the six (nil: none, e.g. no data)
 function FT.Verdict(kind)

@@ -39,6 +39,31 @@ function FT.VendorBuy(itemID)
     return nil
 end
 
+-- (Update 73) a vendor sells it (any amount): an auction house pick only when it's cheaper there than at the
+-- vendor (by a tenth) and it actually sells (3 a day) - else every list leaves it out (a craft's breakdown still
+-- shows it, from the vendor)
+local vendorMemo = {}
+function FT.VendorItem(id)
+    if not id then return false end
+    if VENDOR_REAGENTS[id] then return true end
+    local m = vendorMemo[id]
+    if m == nil then
+        -- (only items the sources say a vendor sells are looked up: cheap for the thousands that aren't)
+        local src = FT.SRC and FT.SRC[id]
+        m = type(src) == "string" and src:find("v=", 1, true) ~= nil and FT.Where and FT.Where.VendorSold(id) or false
+        vendorMemo[id] = m and true or false
+    end
+    return m and true or false
+end
+function FT.VendorSkip(id, price)
+    if not FT.VendorItem(id) then return false end
+    local v = FT.VendorBuy(id)
+    price = price or FT.Price(id)
+    local rate = FT.Sales and FT.Sales.Rate(id)
+    if v and price and price < v * 0.9 and rate and (rate.perDay or 0) >= 3 then return false end
+    return true
+end
+
 -- The vendor price floor (v0.50): what a vendor sells it for, when the auction house asks more - never pay over
 -- that. Returns the vendor's price and how sure ("seen" / "estimate"), nil when the auction house is cheaper or
 -- no vendor sells it.

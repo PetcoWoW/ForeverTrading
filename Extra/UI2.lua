@@ -161,7 +161,8 @@ end
 local function Verdict(id)
     local ok, call = pcall(function() return FT.An.Call(FT.An.Stats(id)) end)
     if not ok or not call or not call.kind then return "" end
-    return FT.C(FT.SIGNAL_COLORS[call.kind] or "muted", FT.SignalText(call.kind))
+    local kind = FT.ForYou(call.kind, id)
+    return FT.C(FT.SIGNAL_COLORS[kind] or "muted", FT.SignalText(kind))
 end
 
 function FT.QuickSearchTyped(box, text)

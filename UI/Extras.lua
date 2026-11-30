@@ -485,6 +485,7 @@ local function TipLines(itemID, detail)
         out[#out + 1] = { "|cfff0b90bWolf|r " .. name, FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or "") }
         -- 2: what to do with it (CASH OUT, HODL...), today's move beside it
         if sig ~= "NODATA" then
+            sig = FT.ForYou(sig, s.id) -- (Update 73) about selling only when it's yours
             out[#out + 1] = { FT.C(FT.SIGNAL_COLORS[sig] or "muted", FT.SignalText(sig)),
                 s.ch1 and (FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"])) or "" }
         end

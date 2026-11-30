@@ -262,9 +262,10 @@ function Lv.Mats()
             local st = Step(s)
             for _, m in ipairs(st.mats) do
                 local x = by[m.id]
-                if not x then x = { id = m.id, steps = {}, n = 0 }; by[m.id] = x end
+                if not x then x = { id = m.id, steps = {}, n = 0, profs = {} }; by[m.id] = x end
                 x.steps[#x.steps + 1] = string.format("%s %d-%d", L[prof] or prof, st.from, st.to)
                 x.n = x.n + m.n
+                x.profs[prof] = true
             end
         end
     end
@@ -274,7 +275,8 @@ function Lv.Mats()
         local st = FT.An and FT.An.Stats(id)
         local usual = st and (st.avg or st.fair) or FT.Hist.Typical(id, 30)
         local rate = FT.Sales.Rate(id)
-        if p and usual and usual > 0 and rate and (rate.sold or 0) >= 3 then
+        -- (Update 73) sales over listings (3 a day and more), and not what a vendor sells for less
+        if p and usual and usual > 0 and rate and (rate.sold or 0) >= 3 and (rate.perDay or 0) >= 3 and not FT.VendorSkip(id, p) then
             local dev = p / usual - 1
             -- demand climbing: this week's sales speed against the month's (the robot's days)
             local climbing
@@ -294,6 +296,11 @@ function Lv.Mats()
             elseif dev >= 0.08 then call = "WAIT"
             else call = "FAIR" end
             x.price, x.usual, x.dev, x.call, x.climbing, x.perDay = p, usual, dev, call, climbing or nil, rate.perDay
+            x.routes = 0
+            for _ in pairs(x.profs) do x.routes = x.routes + 1 end
+            -- (Update 73) how good a dip it is: how deep, times how much demand stands behind it (gold a day that
+            -- trades, more when it's climbing and when more routes use it)
+            x.score = call == "BUY" and (-dev) * (rate.perDay * usual) * (climbing and 1.5 or 1) * (1 + 0.15 * (x.routes - 1)) or 0
             out[#out + 1] = x
         end
     end

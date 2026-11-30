@@ -61,10 +61,13 @@ local function Box(parent, title)
     return b
 end
 
-local VIEWS = { { "mine", L["Yours"] }, { "visit", L["This visit"] }, { "watch", L["Watchlist"] } }
+-- (Update 73) two tabs: Yours (what you hold | your watchlist, live) and Buy next (the whole width)
+local VIEWS = { { "mine", L["Yours"] }, { "next", L["Buy next"] } }
 local MOVE_COLOR = { SELL = "up", UNDERCUT = "accent", HOLD = "muted" }
 local MOVE_TEXT = { SELL = "SELL INTO IT", UNDERCUT = "UNDERCUT", HOLD = "HOLD" }
-local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK" }
+local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK", WATCH = "WATCHED", LEVEL = "LEVELING",
+    AHEAD = "DEMAND AHEAD" }
+local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange" }
 
 local function Build(parent)
     local f = CreateFrame("Frame", "WolfOfBootyBaySnipe", parent)
@@ -82,7 +85,7 @@ local function Build(parent)
     f.open:FitText(20)
     f.open:SetPoint("TOPRIGHT", -10, -32)
     f.toAtr = UI.Button(f, L["Shopping list"], 10, 22, "default", function()
-        if P.view == "watch" then
+        if P.view == "mine" then
             local ids = {}
             for id in pairs(FT.db.watch or {}) do ids[#ids + 1] = id end
             FT.ToAuctionator(L["Wolf: Watchlist"], ids)
@@ -98,11 +101,15 @@ local function Build(parent)
     f.sub:SetPoint("RIGHT", f.toAtr, "LEFT", -12, 0)
     f.views = {}
 
-    -- Yours: holdings | Buy next
+    -- Yours: holdings | your watchlist. Buy next: its own tab, the whole width
     local mine = CreateFrame("Frame", nil, f)
     f.views.mine = mine
     f.held = Box(mine, L["What you hold"])
-    f.next = Box(mine, L["Buy next"])
+    f.watchBox = Box(mine, L["Your watchlist"])
+    local nextView = CreateFrame("Frame", nil, f)
+    f.views.next = nextView
+    f.next = Box(nextView, L["Buy next"])
+    f.next:SetAllPoints()
     f.held.list = UI.List(f.held, {
         rowHeight = UI.RowH(44), setup = RowSetup,
         update = function(row, x)
@@ -141,16 +148,16 @@ local function Build(parent)
             row.note:SetPoint("RIGHT", row, "RIGHT", -8, 0)
             row.line:ClearAllPoints()
             row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
-            row.line:SetPoint("RIGHT", row, "RIGHT", -140, 0)
+            row.line:SetPoint("RIGHT", row, "RIGHT", -150, 0)
         end,
         update = function(row, x)
             row.icon:SetItem(x.id)
-            row.name:SetText(FT.ItemText(x.id, 30))
+            row.name:SetText(FT.ItemText(x.id, 40))
             UI.FitBits(row.line, string.format(L["buy %s, up to %s each"], FT.Num(x.qty), FT.Money(math.floor(x.max), "short"))
                 .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or ""))
             UI.FitBits(row.note, x.why .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
-            UI.SetTexColor(row.chip.bg, x.kind == "DIP" and "up" or "blue", 0.22)
-            UI.SetTextColor(row.chip.text, x.kind == "DIP" and "up" or "blue")
+            UI.SetTexColor(row.chip.bg, KIND_COLOR[x.kind] or "blue", 0.22)
+            UI.SetTextColor(row.chip.text, KIND_COLOR[x.kind] or "blue")
             row.chip.text:SetText(L[KIND_TEXT[x.kind]])
             row.buy:Show()
             row.buy:SetLabel(L["Search"])
@@ -170,26 +177,25 @@ local function Build(parent)
     })
     f.next.list:SetTaste(2) -- (Wolf Lite: a taste)
     f.held.list:SetEmptyText(L["Nothing priced in your bags, bank or mail yet."])
-    f.next.list:SetEmptyText(L["Nothing to add to what you hold right now: no demand climbing for what your stock goes into, no dip in its family."])
+    f.next.list:SetEmptyText(L["Nothing to buy right now: no demand climbing for what you hold, nothing you watch on a dip, no leveling or raid material under its usual."])
     UI.OnSize(mine, function(self, w, h)
         local lw = math.floor((w - 10) * 0.5)
         f.held:ClearAllPoints()
         f.held:SetPoint("TOPLEFT", 0, 0)
         f.held:SetPoint("BOTTOMLEFT", 0, 0)
         f.held:SetWidth(lw)
-        f.next:ClearAllPoints()
-        f.next:SetPoint("TOPLEFT", f.held, "TOPRIGHT", 10, 0)
-        f.next:SetPoint("BOTTOMRIGHT", 0, 0)
+        f.watchBox:ClearAllPoints()
+        f.watchBox:SetPoint("TOPLEFT", f.held, "TOPRIGHT", 10, 0)
+        f.watchBox:SetPoint("BOTTOMRIGHT", 0, 0)
     end)
 
-    P.BuildVisit(f)
-    P.BuildWatch(f)
+    P.BuildWatch(f, f.watchBox)
     for _, v in pairs(f.views) do
         v:SetPoint("TOPLEFT", 10, -62)
         v:SetPoint("BOTTOMRIGHT", -10, 10)
         v:Hide()
     end
-    for _, b in ipairs({ f.held, f.next }) do
+    for _, b in ipairs({ f.held, f.next, f.watchBox }) do
         b.list:SetPoint("TOPLEFT", 1, -30)
         b.list:SetPoint("BOTTOMRIGHT", -1, 4)
     end
@@ -198,67 +204,8 @@ local function Build(parent)
 end
 
 ---------------------------------------------------------------------------
--- This visit: a log, newest first, and its totals
+-- (Update 73) This visit's totals: one line over the lists while you're here (the log itself went)
 ---------------------------------------------------------------------------
-local KIND = { B = { "BOUGHT", "up" }, P = { "POSTED", "accent" }, C = { "TOOK OFF", "muted" } }
-
-local function NameCell(row)
-    local c = CreateFrame("Frame", nil, row)
-    c:SetHeight(24)
-    c.icon = UI.Icon(c, 18)
-    c.icon:SetPoint("LEFT")
-    c.text = UI.Text(c, 12, "text")
-    c.text:SetPoint("LEFT", c.icon, "RIGHT", 6, 0)
-    c.text:SetPoint("RIGHT")
-    return c
-end
-
-local function EventList(parent)
-    local cols = {
-        { key = "t", title = L["Time"], width = 64, size = 11 },
-        { key = "k", title = "", width = 76, size = 11 },
-        { key = "name", title = L["Item"], width = "fill", make = NameCell, cellHeight = 24 },
-        { key = "q", title = L["Qty"], width = 54, justify = "RIGHT", size = 11 },
-        { key = "u", title = L["Each"], width = 90, justify = "RIGHT", size = 11 },
-        { key = "vs", title = L["vs usual"], width = 70, justify = "RIGHT", size = 11 },
-    }
-    local header = UI.Header(parent, cols)
-    local list = UI.List(parent, {
-        rowHeight = 26, cols = cols,
-        update = function(row, e)
-            row.cells.t:SetText(FT.C("dim", date("%H:%M", e.t)))
-            local k = KIND[e.k] or { e.k, "muted" }
-            row.cells.k:SetText(FT.C(k[2], L[k[1]]))
-            row.cells.name.icon:SetItem(e.id)
-            row.cells.name.text:SetText(FT.ItemText(e.id))
-            row.cells.q:SetText(FT.Num(e.q))
-            row.cells.u:SetText(e.u and FT.Money(e.u, "short") or FT.C("dim", "—"))
-            -- against usual: under it is green when you bought, over it is green when you posted
-            local vs = (e.u and e.usual and e.usual > 0) and (e.u / e.usual - 1) or nil
-            if vs then
-                local good = (e.k == "B") and vs <= 0 or (e.k ~= "B" and vs >= 0)
-                row.cells.vs:SetText(FT.C(good and "up" or "down", FT.Pct(vs, true)))
-            else
-                row.cells.vs:SetText(FT.C("dim", "—"))
-            end
-        end,
-        onClick = function(e) if not UI.ItemClick(e.id) then FT.OpenItem(e.id) end end,
-        onEnter = function(row, e) UI.TipItem(row, e.id) end,
-    })
-    return header, list
-end
-
-function P.BuildVisit(f)
-    local v = CreateFrame("Frame", nil, f)
-    f.views.visit = v
-    v.header, v.list = EventList(v)
-    v.header:SetPoint("TOPLEFT", 0, 0)
-    v.header:SetPoint("TOPRIGHT", 0, 0)
-    v.list:SetPoint("TOPLEFT", v.header, "BOTTOMLEFT", 0, -2)
-    v.list:SetPoint("BOTTOMRIGHT", 0, 0)
-    v.list:SetEmptyText(L["Buy, post or take something off: it shows here with its price against usual (whatever window you use)."])
-end
-
 local function SumText(s, v)
     local bits = {}
     bits[#bits + 1] = s.bought > 0 and (string.format(L["bought %d (%s)"], s.bought, FT.Money(math.floor(s.spent), "short"))
@@ -277,9 +224,9 @@ P.SumText = SumText
 ---------------------------------------------------------------------------
 -- Watchlist, live
 ---------------------------------------------------------------------------
-function P.BuildWatch(f)
-    local v = CreateFrame("Frame", nil, f)
-    f.views.watch = v
+function P.BuildWatch(f, box)
+    local v = box
+    f.watchView = v
     v.list = UI.List(v, {
         rowHeight = UI.RowH(44), setup = RowSetup,
         update = function(row, x)
@@ -311,8 +258,7 @@ function P.BuildWatch(f)
             GameTooltip:Show()
         end,
     })
-    v.list:SetAllPoints()
-    v.list:SetEmptyText(L["Nothing on your watchlist: watch items from their page (Watch) or a craft's materials (Watch all)."])
+    v.list:SetEmptyText(L["Nothing on your watchlist: Watch on any item's page puts it here, with its materials and recipe."])
 end
 
 function P.WatchRows()
@@ -372,7 +318,7 @@ end
 ---------------------------------------------------------------------------
 -- (Update 71) Buy next: at most five, each tied to what you hold
 ---------------------------------------------------------------------------
-local BUY_NEXT, DIP_UNDER, CLIMB = 5, 0.85, 0.08
+local BUY_NEXT, DIP_UNDER, CLIMB = 12, 0.85, 0.08 -- (Update 73: its own tab, twelve)
 local SHARE, DAYS_MAX = 0.2, 7 -- one seller: a fifth of a day's sales, for at most a week
 local BUDGET = 0.15 -- one buy: at most a sixth of your gold or so
 
@@ -450,8 +396,8 @@ local function MatsCheck(id, r, price)
     return nil
 end
 
-function P.BuyNext()
-    if P.cache and P.cache.next then return P.cache.next end
+function P.BuyNext(max)
+    if P.cache and P.cache.next and not max then return P.cache.next end
     local out, by = {}, {}
     local holdings = FT.Port.Holdings()
     local function Has(id) local h = holdings[id] return h and h.total or 0 end
@@ -462,6 +408,7 @@ function P.BuyNext()
         if x.qty and x.max and x.max > 0 then x.qty = math.min(x.qty, math.floor(gold * BUDGET / x.max)) end
         if not (x.qty and x.qty > 0 and x.max and x.max > 0) then return end
         if x.price and x.price > x.max then return end -- (not at a price that pays today)
+        if FT.VendorSkip(x.id, x.price) then return end -- (Update 73) a vendor's: buy it there
         local cur = by[x.id]
         if cur and cur.gain >= x.gain then return end
         if cur then for i, y in ipairs(out) do if y == cur then table.remove(out, i) break end end end
@@ -561,10 +508,57 @@ function P.BuyNext()
             end
         end
     end
+    -- 4. (Update 73) what you watch, on a dip and selling: buy it now
+    for id in pairs(FT.db.watch or {}) do
+        local usual = Usual(id)
+        local price = FT.Price(id)
+        local rate = FT.Sales.Rate(id)
+        if usual and price and price <= usual * DIP_UNDER and rate and (rate.perDay or 0) >= 1 then
+            local want = Sellable(rate.perDay) - Has(id)
+            Add({ id = id, kind = "WATCH", qty = want, max = math.floor(usual * DIP_UNDER), price = price,
+                gain = (usual * cut - price) * math.max(want, 0),
+                why = L["on your watchlist"] .. FT.C("dim", "  ·  ") .. string.format(L["%d%% under usual"], math.floor((1 - price / usual) * 100 + 0.5))
+                    .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(rate.perDay + 0.5))),
+                tip = L["On your watchlist and under its usual price while it's selling: a good time to buy."] })
+        end
+    end
+    -- 5. the leveling routes' materials on a dip (the best three)
+    if FT.Level and FT.Level.Mats and not FT.LITE then
+        local n = 0
+        for _, x in ipairs(FT.Level.Mats()) do
+            if x.call == "BUY" then
+                n = n + 1
+                if n > 3 then break end
+                Add({ id = x.id, kind = "LEVEL", qty = Sellable(x.perDay) - Has(x.id), max = math.floor(x.usual * DIP_UNDER), price = x.price,
+                    gain = (x.usual * cut - x.price) * Sellable(x.perDay) * 0.5,
+                    why = string.format(L["%d%% under usual"], math.floor(-x.dev * 100 + 0.5)) .. FT.C("dim", "  ·  ")
+                        .. (x.routes > 1 and string.format(L["in %d leveling routes"], x.routes) or (x.steps[1] or "")),
+                    tip = L["Everyone levels on the same few recipes: this one is cheap today, and the leveling rush buys it back."] })
+            end
+        end
+    end
+    -- 6. raid and battleground demand ahead: a consumable at or under its usual with its demand coming
+    for id, kind in pairs(wanted) do
+        local why = Climbing(id, kind)
+        local usual = Usual(id)
+        local price = FT.Price(id)
+        local rate = FT.Sales.Rate(id)
+        if why and usual and price and price <= usual and rate and (rate.perDay or 0) >= 1 and Has(id) == 0 then
+            local ahead = kind == "RAID" and FT.Futures.DemandAhead and FT.Futures.DemandAhead(id)
+            local r = RecipeFor(id)
+            local mats, matsTip, how = MatsCheck(id, r, price)
+            Add({ id = id, kind = "AHEAD", qty = Sellable(rate.perDay, ahead and ahead.days), max = usual, price = price,
+                gain = (usual * 1.1 * cut - price) * Sellable(rate.perDay, ahead and ahead.days) * 0.6,
+                why = (kind == "PVP" and L["battlegrounds"] or L["raids"]) .. FT.C("dim", "  ·  ") .. why, mats = mats, matsTip = matsTip, matsHow = how,
+                tip = string.format(L["Demand is coming (%s) and it's at or under its usual price: buy before it climbs."], why) })
+        end
+    end
     table.sort(out, function(a, b) return a.gain > b.gain end)
-    for i = #out, BUY_NEXT + 1, -1 do out[i] = nil end
-    P.cache = P.cache or {}
-    P.cache.next = out
+    for i = #out, (max or BUY_NEXT) + 1, -1 do out[i] = nil end
+    if not max then
+        P.cache = P.cache or {}
+        P.cache.next = out
+    end
     return out
 end
 
@@ -575,36 +569,32 @@ function P.Get(parent)
 end
 
 function P.SetView(view)
-    if view ~= "mine" and view ~= "visit" and view ~= "watch" then view = "mine" end
+    -- (the old names: This visit and Watchlist are Yours now)
+    if view ~= "mine" and view ~= "next" then view = "mine" end
     P.view = view
     if not panel then return end
     panel.seg:SetValue(view)
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
-    panel.toAtr:SetShown(view ~= "visit")
+    panel.toAtr:SetTip(L["Shopping list"], view == "mine" and L["Your watchlist as an Auctionator shopping list."]
+        or L["The list on screen as an Auctionator shopping list: each stops at its most to pay and counts down to how many."])
     P.Refresh()
+end
+
+-- the line over the lists: this visit's totals while there are any, else what the tab shows
+local function SubLine(fallback)
+    local v = FT.AHVisit.Current()
+    local sum = v and #v.events > 0 and SumText(FT.AHVisit.Sum(v), v)
+    UI.FitBits(panel.sub, sum and (L["This visit"] .. FT.C("dim", ":  ") .. sum) or fallback)
 end
 
 function P.Refresh()
     if not (panel and panel:IsShown()) then return end
     if not P.view then return P.SetView("mine") end
-    if P.view == "visit" then
-        local v = FT.AHVisit.Current()
-        local events = {}
-        for i = #(v and v.events or {}), 1, -1 do events[#events + 1] = v.events[i] end
-        panel.views.visit.list:SetItems(events, true)
-        if not v then
-            UI.FitBits(panel.sub, L["Open the auction house: this visit starts then."])
-        else
-            UI.FitBits(panel.sub, string.format(L["Since %s"], date("%H:%M", v.start)) .. FT.C("dim", ":  ") .. SumText(FT.AHVisit.Sum(v), v))
-        end
-        return
-    elseif P.view == "watch" then
-        local rows = P.WatchRows()
-        panel.views.watch.list:SetItems(rows, true)
-        local deals = 0
-        for _, x in ipairs(rows) do if x.deal then deals = deals + 1 end end
-        UI.FitBits(panel.sub, FT.ahOpen and (deals > 0 and string.format(L["%d of your watched items listed well under usual: Buy."], deals)
-            or L["Your watched items, searched live while you're here. A deal is said in chat."]) or L["Open the auction house to search them live."])
+    if P.view == "next" then
+        local buys = P.BuyNext()
+        panel.next.list:SetItems(buys, true)
+        panel.next.count:SetText(#buys > 0 and tostring(#buys) or "")
+        SubLine(L["Buys tied to what you hold and watch, leveling and raid demand: each with how many and the most to pay."])
         return
     end
     local held, total = P.HoldRows()
@@ -612,13 +602,13 @@ function P.Refresh()
     local sell = 0
     for _, x in ipairs(held) do if x.move ~= "HOLD" then sell = sell + 1 end end
     panel.held.count:SetText(sell > 0 and FT.C("up", string.format(L["%d to sell"], sell)) or "")
-    local buys = P.BuyNext()
-    panel.next.list:SetItems(buys, true)
-    panel.next.count:SetText(#buys > 0 and tostring(#buys) or "")
-    local v = FT.AHVisit.Current()
-    local sum = v and #v.events > 0 and SumText(FT.AHVisit.Sum(v), v)
-    UI.FitBits(panel.sub, sum and (L["This visit"] .. FT.C("dim", ":  ") .. sum)
-        or (string.format(L["%s in %d items"], FT.Money(math.floor(total), "short"), #held) .. FT.C("dim", "  ·  " .. L["click one to search it"])))
+    local rows = P.WatchRows()
+    panel.watchView.list:SetItems(rows, true)
+    local deals = 0
+    for _, x in ipairs(rows) do if x.deal then deals = deals + 1 end end
+    panel.watchBox.count:SetText(deals > 0 and FT.C("up", string.format(L["%d deals"], deals)) or (#rows > 0 and tostring(#rows) or ""))
+    SubLine(string.format(L["%s in %d items"], FT.Money(math.floor(total), "short"), #held)
+        .. FT.C("dim", "  ·  " .. (FT.ahOpen and L["watched items searched live"] or L["click one to search it"])))
 end
 
 -- the panel if it was made (nil: never opened)
@@ -628,13 +618,12 @@ function P.Panel() return panel end
 FT.On("FT_AH_VISIT", function() P.Refresh() end)
 FT.On("FT_WATCH_CHANGED", function() P.Refresh() end)
 FT.On("FT_LIVE_UPDATED", function(id)
-    if P.view == "watch" and FT.db.watch[id] then FT.Debounce("ahWatch", 0.5, P.Refresh) end
-    if P.view == "mine" and panel and panel:IsShown() then P.cache = nil; FT.Debounce("ahMine", 1, P.Refresh) end
+    if panel and panel:IsShown() then P.cache = nil; FT.Debounce("ahMine", FT.db.watch[id] and 0.5 or 1, P.Refresh) end
 end)
 FT.On("FT_MARKET_READY", function() P.cache = nil end)
 for _, e in ipairs({ "FT_INVENTORY_CHANGED", "FT_DEALS_READY", "FT_PRICES_CHANGED", "FT_PAID_CHANGED" }) do
     FT.On(e, function()
         P.cache = nil
-        if panel and panel:IsShown() and P.view == "mine" then FT.Debounce("ahMine", 1, P.Refresh) end
+        if panel and panel:IsShown() then FT.Debounce("ahMine", 1, P.Refresh) end
     end)
 end

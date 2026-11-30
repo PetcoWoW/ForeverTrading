@@ -10,7 +10,9 @@ FT.Tabs = {}
 -- Holdings / Sessions / Characters / Journal.
 -- (Update 69) Today · Market · Make gold · Holdings: You is Holdings (it opens on Holdings), the Calculator is the
 -- item page's Sell math
-local TAB_ORDER = { "today", "market", "craft", "make", "you", "settings" }
+-- (Update 73) Raids and PvP are tabs of their own; Holdings always last
+local TAB_ORDER = { "today", "market", "make", "craft", "radar", "pvp", "you", "settings" }
+FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
     calc = "Calculator", radar = "Raids", pvp = "PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings" }
 
@@ -21,18 +23,17 @@ FT.GROUPS = {
     make = { { "dips", "Dips", "signals", "make", flip = "deals", label = "Flip" },
         { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
         { "spots", "Spots", "signals", "farm", farm = "spots", label = "Farm" }, { "drops", "Drops", "signals", "farm", farm = "drops" },
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" }, { "gather", "Gathering", "signals", "farm", farm = "all" },
-        { "raid", "Raids", "radar", label = "" }, { "pvp", "PvP", "pvp" } },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" }, { "gather", "Gathering", "signals", "farm", farm = "all" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
         { "sessions", "Sessions", "sessions" } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", radar = "make", pvp = "make", portfolio = "you", sessions = "you", sell = "you" }
+local GROUP_OF = { signals = "make", portfolio = "you", sessions = "you", sell = "you" }
 local groupBars = { make = {}, you = {} }
 local groupLast = { make = "dips", you = "portfolio" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
-local OLD_MAKE = { make = "dips", farm = "spots", craft = "craft" }
+local OLD_MAKE = { make = "dips", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp" }
 local FARM_KEY = { spots = "spots", drops = "drops", dungeons = "dungeons", all = "gather" }
 FT.FARM_KEY = FARM_KEY
 
@@ -718,6 +719,8 @@ end
 function FT.ShowSub(group, key)
     if group == "make" and OLD_MAKE[key] then
         if key == "craft" then FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end return end
+        -- (Update 73) Raids and PvP: tabs of their own
+        if key == "raid" or key == "pvp" then FT.SelectTab(key == "raid" and "radar" or "pvp") return end
         if key == "farm" then
             local m = FT.Tabs.signals and FT.Tabs.signals.FarmMode and FT.Tabs.signals.FarmMode()
             key = FARM_KEY[m or ""] or "spots"
@@ -802,7 +805,7 @@ function FT.SelectTab(name)
         -- (v0.51: Coming up came apart - its farms are Farm it's Next week, its raids Raids)
         if saved then for g, k in pairs(saved) do groupLast[g] = (k == "coming") and "raid" or k end end
         -- (Update 72) a section from before: its new name
-        if name == "make" and OLD_MAKE[groupLast.make or ""] then
+        if name == "make" and (OLD_MAKE[groupLast.make or ""] or groupLast.make == "raid" or groupLast.make == "pvp") then
             groupLast.make = groupLast.make == "farm" and "spots" or "dips"
         end
         return FT.ShowSub(name, groupLast[name])

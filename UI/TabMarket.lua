@@ -1536,7 +1536,7 @@ function T.ShowItem(id, keepView)
 
     -- the call: for you - selling if you have it, else buying - with how sure it is and its record
     local call = FT.An.Call(s, own)
-    v.callBadge:Set(call.kind, nil, call.strength)
+    v.callBadge:Set(call.kind, nil, call.strength, id)
     local sure = call.conf and FT.An.ConfText(call.conf) or ""
     if call.record then sure = sure .. (sure ~= "" and ", " or "") .. call.record end
     v.callSure:SetText(sure)

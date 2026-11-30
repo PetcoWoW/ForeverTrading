@@ -112,7 +112,7 @@ local function ItemList(box, bags, wide)
                 row.heat:SetWidth(math.max(2, (row:GetWidth() or 200) * x.heat))
             end
             if bags then
-                row.badge:Set(x.signal or "NODATA", nil, x.strength)
+                row.badge:Set(x.signal or "NODATA", nil, x.strength, x.id)
                 UI.Ellipsis(row.name, name, 13)
                 row.right:SetText(FT.Money(x.value, "gold"))
             elseif x.gold then

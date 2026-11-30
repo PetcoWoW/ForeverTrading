@@ -1,5 +1,38 @@
 # Wolf
 
+## Update 73 - Raids and PvP get their own tabs, sales over listings, a two-tab AH
+
+- **Top tabs:** Today · Market · Make gold · Craft · **Raids** · **PvP** · Holdings (Holdings is always last). Make
+  gold is Flip (Dips, Leveling mats) and Farm.
+- **Sales over listings, everywhere:** something listed cheap that isn't selling is "listed, not selling", never a
+  buy. Every recommendation needs sales behind it.
+- **Words for what you hold:** BUY / WAIT / PASS on what you don't hold, SELL / HOLD only on what you do. Craft's
+  panel asks "Sell now?" only when you hold it ("Craft now?" otherwise).
+- **Vendor mats stay out:** an item a vendor sells is left out of every list unless the auction house is at least a
+  tenth cheaper and it sells 3 or more a day.
+- **Leveling mats: only the best dips:** how far under usual, times how much sells, the leveling routes it's in;
+  15 at most.
+- **The Wolf tab at the auction house:** two tabs. **Yours** has what you hold on the left and your live watchlist on
+  the right. **Buy next** is full width, now with your watched dips, leveling-mat dips and raid and battleground
+  demand. "This visit" is gone.
+- **Raids:**
+  - Consumables, Gear, Onyxia's fire (the fire-resistance basket) and a Raid night kit by role, with what a night
+    costs, where crafting is cheaper, and a one-click shopping list.
+  - Pick the raid: the Natural flasks (confirmed) work only in Hyjal Summit and the Barrow Deeps.
+  - The line under it shows the phase (run-up, raid week, the rush, settling) and the raid basket's price and week.
+  - Black Lotus and Arcane Crystal have the Black Market's 50g ceiling: nothing to hold for at it, and no craft costs
+    more.
+  - Death Lotus, Demonsage and Marefoil say where they come from. Malleable Essence of Nature (raid-only) is watched
+    from the day it's listed.
+- **PvP:**
+  - The kit by level bracket (with the lower potions under 60).
+  - Twinks: gear of a bracket that sells here.
+  - Holiday weeks: how each item sold in each battleground's week, from our own sales.
+  - Engineering: bombs and grenades against their materials.
+  - The line under it shows this week's and next week's battleground, the PvP basket and Field of Honor.
+- **Fixes:** Watch and "Find on the AH" no longer overlap in Craft's panel. Farm's section bar shows the right section
+  on Drops.
+
 ## Update 72 - Craft gets its own tab, Make gold in one row, one-click Watch, a tracker that ends
 
 - **Craft is its own tab**, always there, and opens on **Level it up**: pick a profession (every one with a route,

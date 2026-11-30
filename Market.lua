@@ -631,7 +631,7 @@ function M.WatchFamily(id, say)
     if r then
         for _, rg in ipairs(r.reagents or {}) do
             local mid = rg.itemID
-            if mid and mid ~= id and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[mid]) then members[#members + 1] = mid end
+            if mid and mid ~= id and not FT.VendorSkip(mid) then members[#members + 1] = mid end
         end
         local src = FT.Craft.RecipeSource(r)
         local plan = src and ((src.ah and src.ah.id) or (src.items and src.items[1]))

@@ -263,6 +263,8 @@ end
 local function Judge(id, mine, below, look)
     local p, t, _, _, gone = FT.Price(id)
     if not (p and t) or gone then return nil end
+    -- (Update 73) not what a vendor sells, unless it's cheaper here and really selling
+    if FT.VendorSkip(id, p) then return nil end
     if look then
         look.items = look.items + 1
         if not look.newest or t > look.newest then look.newest = t end

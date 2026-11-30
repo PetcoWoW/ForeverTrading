@@ -8,8 +8,10 @@ local L = FT.L
 local T = {}
 FT.Tabs.radar = T
 
-local state = { section = "consumables" }
-local list, matList, head, sub, seg, box, matBox, matTitle
+-- (Update 73) a tab of its own: Consumables, Gear, Onyxia's fire, a raid night's kit; which raid; the phase and the
+-- basket on the line under the sections
+local state = { section = "consumables", raid = "all", role = "melee" }
+local list, matList, head, sub, seg, box, matBox, matTitle, raidDD, roleSeg, kitShop
 
 -- each move's colour, and its word on the chip
 local MOVES = {
@@ -144,7 +146,8 @@ function T.Build(p)
     if sub.SetWordWrap then sub:SetWordWrap(true) end
     if sub.SetMaxLines then sub:SetMaxLines(2) end
     sub:SetJustifyV("TOP")
-    seg = UI.Segmented(p, { { "consumables", L["Consumables"] }, { "gear", L["Gear"] } }, function(v)
+    seg = UI.Segmented(p, { { "consumables", L["Consumables"] }, { "gear", L["Gear"] }, { "fire", L["Onyxia's fire"] },
+        { "kit", L["Raid night kit"] } }, function(v)
         state.section = v
         T.Layout()
         T.Refresh()
@@ -153,9 +156,25 @@ function T.Build(p)
     -- v0.51: Make gold's Raids - the section bar top left as on every page, the lead line beside it, its own two
     -- buttons on the right
     head:Hide()
-    T.bar = UI.GroupBar(p, "make")
-    T.bar:SetPoint("TOPLEFT", 12, -8)
-    seg:SetPoint("TOPRIGHT", -8, -8)
+    seg:SetPoint("TOPLEFT", 12, -8)
+    -- which raid: the Natural flasks work only in Hyjal Summit and the Barrow Deeps; Onyxia wants the Classic ones
+    raidDD = UI.Dropdown(p, 190, { { "all", L["Every raid"] }, { "hyjal", L["Hyjal and Barrow Deeps"] }, { "onyxia", L["Onyxia's Lair"] } },
+        function(v) state.raid = v; T.Refresh() end)
+    raidDD:SetPoint("TOPRIGHT", -8, -8)
+    raidDD:SetValue(state.raid)
+    roleSeg = UI.Segmented(p, { { "tank", L["Tank"] }, { "melee", L["Melee"] }, { "caster", L["Caster"] }, { "healer", L["Healer"] },
+        { "hunter", L["Hunter"] } }, function(v) state.role = v; T.Refresh() end, 22)
+    roleSeg:SetValue(state.role)
+    kitShop = UI.Button(p, L["Shopping list"], 10, 22, "default", function()
+        local kit = FT.Futures.Kit(state.role, state.raid)
+        local items = {}
+        for _, x in ipairs(kit) do items[#items + 1] = { id = x.id, qty = x.uses, max = x.price and math.floor(x.price * 1.1) or nil } end
+        FT.ToAuctionator(L["Wolf: raid night"], items)
+    end)
+    kitShop:FitText(20)
+    kitShop:SetPoint("TOPRIGHT", -8, -34)
+    roleSeg:SetPoint("RIGHT", kitShop, "LEFT", -8, 0)
+    kitShop:SetTip(L["Shopping list"], L["One raid night of this kit as an Auctionator shopping list (a tenth over today's price at most)."])
     sub:ClearAllPoints()
     sub:SetPoint("TOPLEFT", 14, -38)
     sub:SetPoint("RIGHT", -8, 0)
@@ -169,7 +188,13 @@ function T.Build(p)
         update = function(row, x)
             row.icon:SetItem(x.id)
             local m = x.market
-            if x.c then
+            if x.kit then
+                row.rank:SetText("x" .. x.uses)
+                row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  " .. (x.c.raids or L["every raid"])))
+            elseif x.fire then
+                row.rank:SetText("")
+                row.name:SetText(FT.ItemText(x.id, 40))
+            elseif x.c then
                 row.rank:SetText("#" .. x.rank)
                 row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  " .. x.c.roles))
             else
@@ -180,9 +205,15 @@ function T.Build(p)
             local c = FT.Ahead and FT.Ahead.Call(x.id)
             local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", FT.An.Pc(c.move))
                 .. FT.C("dim", " " .. L["next week"] .. ", " .. c.sure .. "% " .. L["sure"])) or ""
+            if x.kit then
+                call = FT.C("dim", "  ·  ") .. (x.total and string.format(L["%s for the night"], FT.Money(math.floor(x.total), "short")) or L["no price yet"])
+                    .. (x.craft and FT.C("up", "  ·  " .. string.format(L["cheaper to craft: %s each"], FT.Money(math.floor(x.craft), "short"))) or "")
+            end
             UI.FitBits(row.line, (x.moveText or "") .. call)
             UI.SetTextColor(row.line, (MOVES[x.move] or MOVES.STEADY)[2])
-            row.price:SetText(m.price and FT.Money(m.price, "short") or FT.C("dim", L["none listed"]))
+            local cap = FT.PriceCap and FT.PriceCap(x.id)
+            row.price:SetText((m.price and FT.Money(m.price, "short") or FT.C("dim", L["none listed"]))
+                .. (cap and FT.C("dim", " / " .. FT.Money(cap, "short")) or ""))
             row.ch:SetText(Change(m.ch7))
             row.chip:SetMove(x.move)
         end,
@@ -191,8 +222,10 @@ function T.Build(p)
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
             local m = x.market
-            if x.c then
-                GameTooltip:AddLine(string.format(L["#%d for raids: %s"], x.rank, x.c.roles), 1, 0.82, 0)
+            if x.fire then
+                GameTooltip:AddLine(x.note, 0.85, 0.87, 0.9, true)
+            elseif x.c then
+                GameTooltip:AddLine(string.format(L["#%d for raids: %s"], x.rank or 0, x.c.roles), 1, 0.82, 0)
                 GameTooltip:AddLine(x.c.note, 0.85, 0.87, 0.9, true)
                 GameTooltip:AddDoubleLine(L["How sure"], L[CONF_WORD[x.c.conf] or "?"] .. (x.c.raids and ("  ·  " .. x.c.raids) or ""), 0.6, 0.64, 0.7, 1, 1, 1)
             else
@@ -204,6 +237,8 @@ function T.Build(p)
             if c and c.sure >= 40 then
                 GameTooltip:AddLine(string.format(L["How sure: %d%% (right %d of %d weeks on its last 30 days)"], c.sure, c.hits, c.weeks), 0.85, 0.87, 0.9, true)
             end
+            local cap = FT.PriceCap and FT.PriceCap(x.id)
+            if cap then GameTooltip:AddLine(string.format(L["The Black Market vendor sells it at %s, any amount: a ceiling no price goes past."], FT.Money(cap)), 0.95, 0.8, 0.4, true) end
             AddMaterials(x.recipe)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(x.moveText or "", 0.4, 0.9, 0.4, true)
@@ -229,9 +264,19 @@ function T.Build(p)
     matList = UI.List(matBox, {
         rowHeight = UI.RowH(46), setup = MatSetup,
         update = function(row, x)
+            if x.pending then
+                row.icon:SetItem(nil)
+                UI.FitBits(row.name, FT.C("accent", (x.name:gsub(" of Nature$", ""))))
+                UI.FitBits(row.line, L["raid-only, from Dec 9"])
+                row.price:SetText(FT.C("dim", "—"))
+                row.ch:SetText("")
+                row.chip:SetMove("STEADY")
+                return
+            end
             row.icon:SetItem(x.id)
             row.name:SetText(FT.ItemText(x.id, 26))
-            local bits = { string.format(L["%d recipes"], #x.into) }
+            local bits = { x.raidOnly and L["raid-only"] or string.format(L["%d recipes"], #(x.into or {})) }
+            if x.note then bits[#bits + 1] = FT.C("accent", x.note:match(": ([^;,]+)") or "") end
             if x.held > 0 then bits[#bits + 1] = string.format(L["you hold %s"], FT.Num(x.held)) end
             if (x.gathered or 0) > 0 then bits[#bits + 1] = string.format(L["gathered %s"], FT.Num(x.gathered)) end
             UI.FitBits(row.line, table.concat(bits, "  ·  "))
@@ -239,14 +284,23 @@ function T.Build(p)
             row.ch:SetText(Change(x.market.ch7))
             row.chip:SetMove(x.move)
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x) if x.id and not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
         onEnter = function(row, x)
+            if x.pending then
+                GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(x.name, 1, 0.82, 0)
+                GameTooltip:AddLine(x.ro.note, 0.85, 0.87, 0.9, true)
+                GameTooltip:Show()
+                return
+            end
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
+            if x.note then GameTooltip:AddLine(x.note, 0.95, 0.8, 0.4, true) end
+            if x.ro then GameTooltip:AddLine(x.ro.note, 0.95, 0.8, 0.4, true) end
             GameTooltip:AddLine(x.moveText or "", 0.4, 0.9, 0.4, true)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L["Goes into"], 1, 0.82, 0)
-            for i, id in ipairs(x.into) do
+            for i, id in ipairs(x.into or {}) do
                 if i > 8 then break end
                 GameTooltip:AddLine(FT.ItemText(id, 34), 0.85, 0.87, 0.9)
             end
@@ -266,7 +320,7 @@ function T.SetSection(v)
     T.Refresh()
 end
 
--- Consumables: the list and the key materials beside it; Gear: the list, wide
+-- Consumables: the list and the key materials beside it; Gear, Onyxia's fire, the kit: the list, wide
 function T.Layout()
     if not box then return end
     box:ClearAllPoints()
@@ -279,23 +333,68 @@ function T.Layout()
         matBox:Hide()
         box:SetPoint("RIGHT", -8, 0)
     end
+    local kit = state.section == "kit"
+    roleSeg:SetShown(kit)
+    kitShop:SetShown(kit)
+    raidDD:SetShown(state.section == "consumables" or kit)
+    sub:SetPoint("RIGHT", kit and roleSeg or sub:GetParent(), kit and "LEFT" or "RIGHT", kit and -12 or -8, 0)
 end
+
+-- the line under the sections: where the raids are, and the basket
+local function Strip()
+    local F = FT.Futures
+    local ph = F.Phase()
+    local bits = { ph and FT.C(ph.color, ph.text) or F.Headline() }
+    local b = F.Basket()
+    if b then
+        bits[#bits + 1] = string.format(L["raid basket %s"], FT.Money(math.floor(b.total), "short"))
+            .. (b.ch7 and (" " .. FT.Pct(b.ch7) .. FT.C("dim", " " .. L["this week"])) or "")
+    end
+    return table.concat(bits, FT.C("dim", "  ·  "))
+end
+T.Strip = Strip
 
 function T.Refresh()
     if not list then return end
-    UI.FitBits(sub, FT.Futures.Headline())
+    local F = FT.Futures
+    if state.section == "kit" then
+        local kit, total = F.Kit(state.role, state.raid)
+        for _, x in ipairs(kit) do x.kit = true end
+        UI.FitBits(sub, Strip() .. FT.C("dim", "  ·  ") .. string.format(L["this kit: %s a night"], FT.Money(math.floor(total), "short")))
+        list:SetEmptyText(L["No consumable on the list fits this role and raid yet."])
+        list:SetItems(kit, true)
+        return
+    end
+    UI.FitBits(sub, Strip())
     if state.section == "consumables" then
-        local items = FT.Futures.Consumables()
+        local items = F.Consumables(state.raid)
         list:SetEmptyText(L["The study's list is empty."])
         list:SetItems(items, true)
         matList:SetEmptyText(L["Working out the materials..."])
-        matList:SetItems(FT.Futures.Materials(10), true)
+        local mats = {}
+        -- (Update 73) the raid-only material first: watched from the day it's listed
+        local roID, ro = F.RaidOnly()
+        if ro then
+            if roID then
+                local m = F.Market(roID)
+                mats[#mats + 1] = { id = roID, raidOnly = true, ro = ro, market = m, held = FT.Port.Count(roID), into = {},
+                    move = (m.ch7 and m.ch7 <= -0.1) and "DIP" or "STEADY",
+                    moveText = (m.ch7 and m.ch7 <= -0.1) and L["Falling as more raiders disenchant: buy when it settles"] or L["New from the raids: watch where it settles"] }
+            else
+                mats[#mats + 1] = { pending = true, name = ro.name, ro = ro }
+            end
+        end
+        for _, x in ipairs(F.Materials(10)) do mats[#mats + 1] = x end
+        matList:SetItems(mats, true)
+    elseif state.section == "fire" then
+        list:SetEmptyText(L["Nothing on the fire list."])
+        list:SetItems(F.Fire(), true)
     else
         list:SetEmptyText(L["The study's list is empty."])
-        list:SetItems(FT.Futures.Gear(), true)
+        list:SetItems(F.Gear(), true)
     end
 end
-
 T.OnShow = T.Refresh
 FT.On("FT_INVENTORY_CHANGED", function() if list and list:IsVisible() then FT.Debounce("futures", 1, T.Refresh) end end)
 FT.On("FT_MARKET_READY", function() if list and list:IsVisible() then FT.Debounce("futures", 1, T.Refresh) end end)
+FT.On("FT_RAID_ONLY_FOUND", function() if list and list:IsVisible() then FT.Debounce("radarPage", 1, T.Refresh) end end)

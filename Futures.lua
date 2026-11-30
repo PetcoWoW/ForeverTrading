@@ -39,7 +39,7 @@ local function Demand()
     if demand then return demand end
     demand = {}
     local function Mark(id, into, depth, seen)
-        if not id or seen[id] or (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[id]) then return end
+        if not id or seen[id] or FT.VendorSkip(id) then return end
         seen[id] = true
         local d = demand[id]
         if not d then
@@ -90,7 +90,7 @@ end
 ---------------------------------------------------------------------------
 -- Your move on one item, from what the wolf sees of you
 ---------------------------------------------------------------------------
-local function ItemMove(c, m, r, p, days)
+local function ItemMove(c, m, r, days)
     local held = FT.Port.Count(c.id)
     local e = r and FT.Craft.Eval(r)
     local raidWeek = days and days <= RAID_WEEK
@@ -131,15 +131,39 @@ local function ItemMove(c, m, r, p, days)
 end
 
 -- the consumables, best first: { c, id, rank, market, recipe, move, moveText }
-function F.Consumables()
-    local p = FT.Eye and FT.Eye.Profile() or {}
+-- (Update 73) which raid a consumable is worth using in: "all", "hyjal" (Hyjal Summit, the Barrow Deeps: the Natural
+-- flasks work there) or "onyxia" (the Classic flasks, and fire resistance)
+function F.ForRaid(c, raid)
+    if not raid or raid == "all" then return true end
+    local where = (c.raids or ""):lower()
+    if where == "" then return true end
+    if raid == "hyjal" then return where:find("hyjal", 1, true) or where:find("barrow", 1, true) end
+    return where:find("onyxia", 1, true) ~= nil
+end
+
+-- (Update 73) one page draws it up to three times (the list, the kit, the basket): worked out once a second
+local consCache, consAt = {}, {}
+FT.On("FT_MARKET_READY", function() consCache = {} end)
+FT.On("FT_INVENTORY_CHANGED", function() consCache = {} end)
+function F.Consumables(raid)
+    local key = raid or "all"
+    local now = GetTime()
+    if consCache[key] and now - (consAt[key] or 0) < 1 then return consCache[key] end
+    local out = F.ConsumablesNow(raid)
+    consCache[key], consAt[key] = out, now
+    return out
+end
+
+function F.ConsumablesNow(raid)
     local days = F.Days()
     local out = {}
     for _, c in ipairs(FT.FUTURES and FT.FUTURES.consumables or {}) do
+      if F.ForRaid(c, raid) then
         local m = Market(c.id)
         local r = Recipe(c.id)
-        local move, text = ItemMove(c, m, r, p, days)
+        local move, text = ItemMove(c, m, r, days)
         out[#out + 1] = { c = c, id = c.id, rank = c.rank, market = m, recipe = r, move = move, moveText = text }
+      end
     end
     table.sort(out, function(a, b) return a.rank < b.rank end)
     return out
@@ -188,7 +212,7 @@ function F.Materials(n)
             local q = math.max(r.outputQty or 1, 1)
             for _, rg in ipairs(r.reagents or {}) do
                 local id = rg.itemID
-                if id and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[id]) then
+                if id and not FT.VendorSkip(id) then
                     local x = mats[id]
                     if not x then
                         x = { id = id, score = 0, into = {}, known = false }
@@ -216,7 +240,12 @@ function F.Materials(n)
         local kind = FT.Eye and FT.Eye.KindOf and FT.Eye.KindOf(x.id)
         x.yours = kind and p.kinds and p.kinds[kind] or false -- one of your gathering professions picks it
         local ch7 = x.market.ch7 or 0
-        if x.held > 0 and (x.yours or p.isGatherer or not x.known) then
+        x.note = F.MatNote(x.id)
+        local cap = F.Cap(x.id)
+        if cap and x.market.price and x.market.price >= cap * 0.9 then
+            -- (Update 73) at the Black Market's ceiling: it can't climb further
+            x.move, x.moveText = x.held > 0 and "SELL" or "LATE", string.format(L["At the Black Market's %s ceiling: it can't climb past it"], FT.Money(cap, "short"))
+        elseif x.held > 0 and (x.yours or p.isGatherer or not x.known) then
             if raidWeek then
                 x.move, x.moveText = "SELL", string.format(L["You hold %s: raid week, sell into it"], FT.Num(x.held))
             else
@@ -246,6 +275,133 @@ function F.Materials(n)
     return out
 end
 
+---------------------------------------------------------------------------
+-- (Update 73) The raids' calendar, the ceiling prices, the new materials, Onyxia's fire, a raid night's kit, the
+-- basket (research of 29 November: Data/Futures.lua)
+---------------------------------------------------------------------------
+-- where we are: { key, text, color, days (to the opening), week (since it) }
+function F.Phase(now)
+    now = now or time()
+    local opens = FT.FUTURES and FT.FUTURES.opens
+    if not opens then return nil end
+    if now < opens then
+        local days = math.ceil((opens - now) / 86400)
+        if days <= RAID_WEEK then
+            return { key = "week", days = days, color = "up", text = string.format(L["Raids open in %d days: raid week, sell into it"], days) }
+        end
+        return { key = "runup", days = days, color = "accent", text = string.format(L["Raids open in %d days (%s): the run-up, stock now"], days, date("%b %d", opens)) }
+    end
+    local week = math.floor((now - opens) / (7 * 86400)) + 1
+    if week == 1 then return { key = "rush", week = 1, color = "up", text = L["Raid week 1: the rush, sell into it"] } end
+    if week <= 3 then return { key = "settle", week = week, color = "accent", text = string.format(L["Raid week %d: settling into weekly demand"], week) } end
+    return { key = "steady", week = week, color = "text", text = string.format(L["Raid week %d: steady weekly demand, buy the dips, sell before reset day"], week) }
+end
+
+-- the Black Market's fixed price for an item: a ceiling no price goes past (nil: none)
+function F.Cap(id) return FT.FUTURES and FT.FUTURES.caps and FT.FUTURES.caps[id] or nil end
+FT.PriceCap = F.Cap
+
+-- the note on a new key material (nil: none)
+function F.MatNote(id) return FT.FUTURES and FT.FUTURES.matNotes and FT.FUTURES.matNotes[id] or nil end
+
+-- the raid-only material (Malleable Essence of Nature) once it's on the market: its id (by its name), else nil
+local raidOnlyID
+local raidOnlyLooked
+-- (the look at the whole market by name runs on its own, a moment after: never in a page's refresh)
+local function LookForRaidOnly(ro)
+    local want = ro.name:lower()
+    for _, r in ipairs(FT.Market.Rows() or {}) do
+        local n = FT.Name(r.id)
+        if n and n:lower() == want then raidOnlyID = r.id break end
+    end
+    if raidOnlyID then FT.Fire("FT_RAID_ONLY_FOUND", raidOnlyID) end
+end
+function F.RaidOnly()
+    local ro = FT.FUTURES and FT.FUTURES.raidOnly
+    if not ro then return nil, nil end
+    if raidOnlyID then return raidOnlyID, ro end
+    local now = GetTime()
+    if not raidOnlyLooked or now - raidOnlyLooked >= 60 then
+        raidOnlyLooked = now
+        FT.Debounce("raidOnly", 2, function() LookForRaidOnly(ro) end)
+    end
+    return nil, ro
+end
+
+-- Onyxia's fire resistance: the basket, with the move around her first week
+function F.Fire()
+    local out = {}
+    local ph = F.Phase()
+    for _, x in ipairs(FT.FUTURES and FT.FUTURES.fire or {}) do
+        local m = Market(x.id)
+        local held = FT.Port.Count(x.id)
+        local move, text
+        if ph and ph.key == "rush" and held > 0 then
+            move, text = "SELL", string.format(L["You hold %s: Onyxia's first week, sell into it"], FT.Num(held))
+        elseif ph and (ph.key == "runup" or ph.key == "week") then
+            local usual = m.stats and (m.stats.avg or m.stats.fair)
+            if held > 0 then move, text = "HOLD", string.format(L["You hold %s: keep them for Onyxia's first week"], FT.Num(held))
+            elseif usual and m.price and m.price <= usual then move, text = "STOCK", L["At or under its usual: stock before Onyxia opens"]
+            else move, text = "LATE", L["Already above its usual: late to stock"] end
+        elseif held > 0 then
+            move, text = "SELL", L["Onyxia's rush is over: what's left sells to the weekly raids"]
+        else
+            move, text = "STEADY", L["Weekly Onyxia demand"]
+        end
+        out[#out + 1] = { id = x.id, note = x.note, market = m, move = move, moveText = text, recipe = Recipe(x.id), fire = true }
+    end
+    return out
+end
+
+-- a raid night's kit for a role: { {id, uses, price, total, craft (cheaper to make: its cost each) }, ... }, total
+F.ROLES = { tank = { "tank" }, melee = { "melee", "strength", "agility", "rogue", "warrior" }, caster = { "caster", "shadow" },
+    healer = { "healer" }, hunter = { "hunter", "agility" } }
+function F.Kit(role, raid)
+    local words = F.ROLES[role] or F.ROLES.melee
+    local out, total, flask = {}, 0, false
+    for _, x in ipairs(F.Consumables(raid)) do
+        local roles = (x.c.roles or ""):lower()
+        local fits = roles:find("everyone", 1, true) ~= nil
+        for _, w in ipairs(words) do if roles:find(w, 1, true) then fits = true end end
+        local isFlask = (FT.Name(x.id) or ""):lower():find("flask", 1, true) ~= nil or (x.id >= 13510 and x.id <= 13513) or (x.id >= 274273 and x.id <= 274276)
+        if fits and not (isFlask and flask) and x.c.conf ~= "unknown" then
+            if isFlask then flask = true end -- (one flask at a time)
+            local uses = x.c.uses or 1
+            local price = x.market.price
+            local cap = F.Cap(x.id)
+            if price and cap then price = math.min(price, cap) end
+            local e = Known(x.recipe) and FT.Craft.Eval(x.recipe)
+            local craft = e and e.complete and e.cost and price and e.cost / math.max(x.recipe.outputQty or 1, 1) < price * 0.95
+                and e.cost / math.max(x.recipe.outputQty or 1, 1) or nil
+            local each = craft or price
+            local row = { id = x.id, uses = uses, price = price, craft = craft, total = each and each * uses or nil, c = x.c, market = x.market,
+                recipe = x.recipe, move = x.move, moveText = x.moveText }
+            if row.total then total = total + row.total end
+            out[#out + 1] = row
+        end
+    end
+    return out, total
+end
+
+-- the raid basket: a typical raid night's top consumables at today's prices, and how that moved this week
+-- ({ total, ch7, n }; nil: not enough priced)
+function F.Basket()
+    local total, was, n = 0, 0, 0
+    for _, x in ipairs(F.Consumables()) do
+        if x.rank <= 15 and x.c.conf ~= "unknown" and x.market.price then
+            local p = x.market.price
+            local cap = F.Cap(x.id)
+            if cap then p = math.min(p, cap) end
+            local uses = x.c.uses or 1
+            total = total + p * uses
+            was = was + (x.market.ch7 and p / (1 + x.market.ch7) or p) * uses
+            n = n + 1
+        end
+    end
+    if n < 5 then return nil end
+    return { total = total, ch7 = was > 0 and total / was - 1 or nil, n = n }
+end
+
 -- one line for the page: the raids, and what it sees of you
 function F.Headline()
     local days, ev = F.Days()
@@ -268,10 +424,24 @@ local function BGWeek()
 end
 F.BGWeek = BGWeek
 
-function F.PvP()
+-- (Update 73) bracket: { lo, hi } levels (nil: the level-60 kit as before). The kit items that level can use, and
+-- the lower potions of that range (Darkspear Islands from 30, Warsong Gulch from 10)
+function F.PvP(bracket)
     local bg, on = BGWeek()
     local out = {}
-    for rank, x in ipairs(FT.SRC_PVP or {}) do
+    local list = {}
+    for _, x in ipairs(FT.SRC_PVP or {}) do
+        local need = FT.PVP_LEVELS and FT.PVP_LEVELS[x[1]]
+        if not bracket or not need or need <= bracket[2] then list[#list + 1] = x end
+    end
+    if bracket and bracket[2] < 60 then
+        for _, low in ipairs(FT.PVP_LOWER or {}) do
+            if low[2] <= bracket[2] and low[2] >= bracket[1] - 15 then
+                list[#list + 1] = { low[1], "everyone", "confirmed", string.format(L["%s: from level %d"], low[3], low[2]) }
+            end
+        end
+    end
+    for rank, x in ipairs(list) do
         local id = x[1]
         local m = Market(id)
         local r = Recipe(id)
@@ -303,7 +473,7 @@ function F.PvPMaterials(n)
             local q = math.max(r.outputQty or 1, 1)
             for _, rg in ipairs(r.reagents or {}) do
                 local id = rg.itemID
-                if id and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[id]) then
+                if id and not FT.VendorSkip(id) then
                     local m = mats[id]
                     if not m then
                         m = { id = id, score = 0, into = {} }
@@ -341,4 +511,133 @@ function F.PvPHeadline()
     if bg and on then return string.format(L["%s is on: more players in battlegrounds, the kit sells most this week"], bg.short) end
     if bg then return string.format(L["Next battleground week: %s, from %s. Stock up the week before."], bg.short, date("%b %d", bg.t)) end
     return L["What battlegrounds burn through, ranked by how many use it"]
+end
+
+---------------------------------------------------------------------------
+-- (Update 73) PvP: the calendar line, the kit basket, twinks, the holiday weeks in our own sales, engineering
+---------------------------------------------------------------------------
+-- one line: this week's battleground and the next
+function F.PvPCalendar(now)
+    now = now or time()
+    local bits = {}
+    local n = 0
+    for _, e in ipairs(FT.Ahead and FT.Ahead.Events(30, now) or {}) do
+        if e.kind == "bg" then
+            n = n + 1
+            if e.t <= now then
+                bits[#bits + 1] = FT.C("up", string.format(L["%s now (to %s): sell the kit into it"], e.short, date("%b %d", e.ends)))
+            else
+                bits[#bits + 1] = string.format(L["%s from %s"], e.short, date("%b %d", e.t)) .. FT.C("dim", " (" .. L["stock the week before"] .. ")")
+            end
+            if n >= 2 then break end
+        end
+    end
+    return table.concat(bits, FT.C("dim", "  ·  "))
+end
+
+-- the PvP basket: the kit's top items at today's prices, and how that moved this week ({ total, ch7 }; nil: thin)
+function F.PvPBasket()
+    local total, was, n = 0, 0, 0
+    for rank, x in ipairs(FT.SRC_PVP or {}) do
+        if rank <= 8 then
+            local m = Market(x[1])
+            if m.price then
+                total = total + m.price
+                was = was + (m.ch7 and m.price / (1 + m.ch7) or m.price)
+                n = n + 1
+            end
+        end
+    end
+    if n < 4 then return nil end
+    return { total = total, ch7 = was > 0 and total / was - 1 or nil, n = n }
+end
+
+-- Twinks: gear a twink of a bracket (19: levels 10-19, 29, 39, 49) wears, that sells here - from the market and the
+-- game's item info (asked for slowly, so the list fills over a minute or two). { {id, level, price, perDay, gold} }
+local TWINK_SALES = 0.2
+function F.Twinks(hi)
+    local out, asked = {}, 0
+    for _, r in ipairs(FT.Market.Rows() or {}) do
+        if (r.cls == 2 or r.cls == 4) and r.price then
+            local rate = FT.Sales.Rate(r.id)
+            if rate and (rate.perDay or 0) >= TWINK_SALES then
+                local _, _, quality, _, minLevel = FT.GetItemInfo(r.id)
+                if minLevel then
+                    if minLevel <= hi and minLevel >= hi - 9 and minLevel > 1 and (quality or 0) >= 2 then
+                        out[#out + 1] = { id = r.id, level = minLevel, price = r.price, perDay = rate.perDay, gold = r.price * rate.perDay }
+                    end
+                else
+                    asked = asked + 1 -- (FT.GetItemInfo asked for it slowly)
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.gold > b.gold end)
+    for i = #out, 20, -1 do out[i] = nil end
+    return out, asked
+end
+
+-- a kit item's sales in each battleground's holiday week against the other weeks (our own data):
+-- { { name, change }, ... } best first; nil: not enough weeks seen yet
+function F.Holiday(id, now)
+    now = now or time()
+    local days = FT.Feed and FT.Feed.SoldDays and FT.Feed.SoldDays(id)
+    if not days then return nil end
+    local DAY = 86400
+    local inWeek = {}
+    for _, e in ipairs(FT.SRC_EVENTS or {}) do
+        if e[3] == "bg" and e[1] < now then
+            local name = (e[4]:match(": (.+)$") or e[4])
+            local d0 = math.floor(e[1] / DAY)
+            for d = d0, d0 + math.floor((e[2] or 168) / 24) - 1 do inWeek[d] = name end
+        end
+    end
+    local by, base, baseN = {}, 0, 0
+    local today = math.floor(now / DAY)
+    for d, v in pairs(days) do
+        if d > today - 60 and d < today then
+            local name = inWeek[d]
+            if name then
+                local x = by[name] or { sum = 0, n = 0 }
+                x.sum, x.n = x.sum + v, x.n + 1
+                by[name] = x
+            else
+                base, baseN = base + v, baseN + 1
+            end
+        end
+    end
+    if baseN < 7 then return nil end
+    local avg = base / baseN
+    if avg <= 0 then return nil end
+    local out = {}
+    for name, x in pairs(by) do
+        if x.n >= 3 then out[#out + 1] = { name = name, change = (x.sum / x.n) / avg - 1 } end
+    end
+    if #out == 0 then return nil end
+    table.sort(out, function(a, b) return a.change > b.change end)
+    return out
+end
+
+-- Engineering's battleground goods: bombs, grenades, charges - what an engineer makes against what they sell for
+local ENG_WORDS = { "bomb", "grenade", "charge", "dynamite", "sapper", "net", "rocket" }
+function F.Engineering()
+    local out = {}
+    for _, r in ipairs(FT.Craft.AllRecipes() or {}) do
+        if r.prof == "Engineering" and r.output then
+            local name = (r.name or FT.Name(r.output) or ""):lower()
+            local hit = false
+            for _, w in ipairs(ENG_WORDS) do if name:find(w, 1, true) then hit = true break end end
+            if hit then
+                local rate = FT.Sales.Rate(r.output)
+                local e = FT.Craft.Eval(r)
+                if rate and (rate.perDay or 0) >= 0.5 and e and e.complete and e.revenue and e.cost then
+                    out[#out + 1] = { id = r.output, recipe = r, cost = e.cost / math.max(r.outputQty or 1, 1), profit = e.profit,
+                        perDay = rate.perDay, known = Known(r) }
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return (a.profit or 0) > (b.profit or 0) end)
+    for i = #out, 16, -1 do out[i] = nil end
+    return out
 end

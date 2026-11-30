@@ -1252,6 +1252,9 @@ function FT.Position(itemID, held)
         p.sellDays = held / math.max(rate.perDay * SELL_SHARE, 0.2)
     end
     p.raid = FT.Futures and FT.Futures.DemandAhead and FT.Futures.DemandAhead(itemID) or nil
+    -- (Update 73) at the Black Market's ceiling it can't climb for the raids: nothing to hold for
+    local cap = FT.PriceCap and FT.PriceCap(itemID)
+    if cap and p.raid and (FT.Price(itemID) or 0) >= cap * 0.9 then p.raid, p.capped = nil, cap end
     return p
 end
 

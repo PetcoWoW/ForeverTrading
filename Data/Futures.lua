@@ -10,6 +10,24 @@ local ADDON, FT = ...
 
 FT.FUTURES = {
     studied = "2026-11-26",
+    -- (Update 73, the study of 29 November) the raids open together, in every region at once, weekly resets
+    opens = 1796828400, -- 9 December 2026, 15:00 UTC
+    -- the Black Market vendor (Mister Graphed, Powderfuse Port) sells these at a fixed price, any amount: a ceiling
+    caps = { [13468] = 500000, [12363] = 500000 },
+    -- what the new key materials are, and where they come from
+    matNotes = {
+        [248822] = "Death Lotus: any herb in Mount Hyjal, only with the Lotus Claw glove enchant; every Natural flask takes one",
+        [248821] = "Demonsage: a new Forever herb, for the Natural flasks",
+        [248823] = "Marefoil: a new Forever herb, for the Natural flasks and engineering",
+    },
+    -- comes only from disenchanting Hyjal Summit and Barrow Deeps loot (from 9 December): the crafted tier pieces and
+    -- the new enchanting relics take it (found on the market by its name)
+    raidOnly = { name = "Malleable Essence of Nature", note = "Only from disenchanting Hyjal Summit and Barrow Deeps loot. Crafted tier pieces take 3, enchanting's new Idols, Librams and Totems take 1: expect a high start that falls as more raiders disenchant." },
+    -- Onyxia week: fire resistance
+    fire = {
+        { id = 13457, note = "Greater Fire Protection Potion: absorbs fire damage; Blizzard's one confirmed prep for Onyxia" },
+        { id = 6049, note = "Fire Protection Potion: the cheaper one, for the trash and the alts" },
+    },
     consumables = {
         { id = 13444, rank = 1, roles = "casters, healers, hunters", uses = 4, conf = "confirmed", note = "Every raid, several a night" },
         { id = 13457, rank = 2, roles = "everyone", uses = 2, conf = "confirmed", raids = "Onyxia", note = "The only prep Blizzard confirmed: fire resistance for Onyxia" },
@@ -17,10 +35,10 @@ FT.FUTURES = {
         { id = 13452, rank = 4, roles = "agility melee, hunters", uses = 2, conf = "confirmed", note = "Rogues, ferals and hunters, every night" },
         { id = 250351, rank = 5, roles = "strength melee", uses = 2, conf = "confirmed", note = "New: replaces Greater Strength; Honored with Merchant's Favor to make" },
         { id = 250333, rank = 6, roles = "healers", uses = 2, conf = "confirmed", note = "New: +40 healing; Friendly with Merchant's Favor to make" },
-        { id = 274274, rank = 7, roles = "melee, hunters, casters, healers", uses = 1, conf = "unknown", raids = "Hyjal, Barrow Deeps", note = "New: crit, only in the Hyjal raids; recipe source unknown, no one makes it yet" },
-        { id = 274275, rank = 8, roles = "melee, tanks", uses = 1, conf = "unknown", raids = "Hyjal, Barrow Deeps", note = "New: less dodged and parried in the Hyjal raids; Method's pick for Fury" },
-        { id = 274273, rank = 9, roles = "melee, hunters, casters", uses = 1, conf = "unknown", raids = "Hyjal, Barrow Deeps", note = "New: hit in the Hyjal raids; Method's pick for Combat rogues" },
-        { id = 274276, rank = 10, roles = "melee, hunters, casters, healers", uses = 1, conf = "unknown", raids = "Hyjal, Barrow Deeps", note = "New: haste in the Hyjal raids; recipe source unknown" },
+        { id = 274274, rank = 7, roles = "melee, hunters, casters, healers", uses = 1, conf = "confirmed", raids = "Hyjal, Barrow Deeps", note = "Flask of Natural Aggression: +crit in Hyjal and the Barrow Deeps; Alchemy 300 (Death Lotus, Demonsage, Mountain Silversage)" },
+        { id = 274275, rank = 8, roles = "melee, tanks", uses = 1, conf = "confirmed", raids = "Hyjal, Barrow Deeps", note = "Flask of Natural Precision: less dodged and parried in the Hyjal raids; Alchemy 300 (Death Lotus, Marefoil, Dreamfoil)" },
+        { id = 274273, rank = 9, roles = "melee, hunters, casters", uses = 1, conf = "confirmed", raids = "Hyjal, Barrow Deeps", note = "Flask of Natural Accuracy: +hit in the Hyjal raids; Alchemy 300 (Death Lotus, Demonsage, Golden Sansam)" },
+        { id = 274276, rank = 10, roles = "melee, hunters, casters, healers", uses = 1, conf = "confirmed", raids = "Hyjal, Barrow Deeps", note = "Flask of Natural Swiftness: +haste in the Hyjal raids; Alchemy 300 (Death Lotus, Marefoil, Icecap)" },
         { id = 13512, rank = 11, roles = "casters", uses = 1, conf = "confirmed", note = "The caster flask (Black Lotus)" },
         { id = 13510, rank = 12, roles = "tanks, melee", uses = 1, conf = "confirmed", note = "The tank and melee flask (Black Lotus)" },
         { id = 13511, rank = 13, roles = "healers", uses = 1, conf = "confirmed", note = "The healer flask (Black Lotus)" },
@@ -65,3 +83,16 @@ FT.FUTURES = {
         { id = 19047, specs = 2, who = "Disc and Holy Priest", slot = "Waist" },
     },
 }
+
+-- (Update 73) PvP by level: what each battleground bracket can drink. The kit list's items with the level they need,
+-- and the lower-level potions the 30-59 Darkspear Islands and the 10-29 Warsong Gulch brackets use
+FT.PVP_LEVELS = {
+    [5634] = 20, [2459] = 1, [13446] = 45, [20008] = 47, [3387] = 46, [13455] = 46, [18253] = 50, [13510] = 50,
+    [13459] = 48, [13457] = 48, [14530] = 58, [13444] = 49, [13442] = 46, [8529] = 32,
+}
+FT.PVP_LOWER = {
+    { 858, 3, "Lesser Healing Potion" }, { 929, 12, "Healing Potion" }, { 1710, 21, "Greater Healing Potion" },
+    { 3928, 35, "Superior Healing Potion" }, { 3385, 14, "Lesser Mana Potion" }, { 3827, 22, "Mana Potion" },
+    { 6149, 31, "Greater Mana Potion" }, { 13443, 41, "Superior Mana Potion" },
+}
+FT.PVP_BRACKETS = { { 10, 19 }, { 20, 29 }, { 30, 39 }, { 40, 49 }, { 50, 59 }, { 60, 60 } }

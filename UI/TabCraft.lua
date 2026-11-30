@@ -374,6 +374,8 @@ local function BuildDetail(p)
         local l = UI.Text(d, 10, "dim")
         l:SetPoint("TOPLEFT", 12 + col * (DETAIL_W / 2), -88 - rowI * 34)
         l:SetText(def[2])
+        d.labels = d.labels or {}
+        d.labels[def[1]] = l
         local v = UI.Text(d, 13, "text")
         v:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
         v:SetWidth(DETAIL_W / 2 - 20)
@@ -467,7 +469,7 @@ local function BuildDetail(p)
     d.btnSearch:FitText(24)
     d.btnSearch:SetPoint("BOTTOMLEFT", 12, 10)
     d.btnSearch:SetTip(L["Search on AH"], L["Searches the item and all its materials: in Auctionator's Shopping tab when it is installed, otherwise with Wolf's scanner. The auction house must be open; fresh prices and order books follow."])
-    d.btnSearch:Hide() -- v0.42: one way to each thing
+    -- (Update 73) beside Watch, not under it (it was shown on top of Watch)
     d.btnChart = UI.Button(d, L["Price chart"], 10, 24, "default", function()
         if d.r then FT.OpenItem(d.r.output) end
     end)
@@ -481,6 +483,8 @@ local function BuildDetail(p)
         end
     end)
     d.btnWatch:SetPoint("BOTTOMLEFT", 12, 10)
+    d.btnSearch:ClearAllPoints()
+    d.btnSearch:SetPoint("LEFT", d.btnWatch, "RIGHT", 8, 0)
 
     d.empty = UI.EmptyState(d, L["Pick a recipe"], L["Its costs, profit and materials show here."])
     d.empty:SetPoint("CENTER")
@@ -508,7 +512,7 @@ function T.ShowDetail(keepView)
     d.r = r
     local show = r ~= nil
     for _, region in ipairs({ d.icon, d.name, d.sub, d.badge, d.reason, d.chart, d.pchart, d.matsTitle, d.liveText, d.mats,
-        d.btnSearch, d.btnChart, d.btnWatch, d.btnQueue }) do
+        d.btnSearch, d.btnWatch, d.btnQueue }) do
         region:SetShown(show)
     end
     for _, v in pairs(d.cells) do v:SetShown(show) end
@@ -566,7 +570,11 @@ function T.ShowDetail(keepView)
     local liqNames = { high = L["liq:high"], medium = L["liq:medium"], low = L["liq:low"], unknown = L["no data"] }
     -- how much really sells (seen from the listings) when known, else how often it is listed
     local sales = e.stats.sales and FT.Sales.PerDayText(e.stats.sales)
-    d.cells.sell:SetText(FT.C(FT.SIGNAL_COLORS[e.sell] or "muted", FT.SignalText(e.sell)) .. FT.C("dim", "  ||  ")
+    -- (Update 73) "Sell now?" only when you have some; otherwise whether to craft it now
+    local held = FT.Held(r.output)
+    d.labels.sell:SetText(held and L["Sell now?"] or L["Craft now?"])
+    local word = held and e.sell or e.signal
+    d.cells.sell:SetText(FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word)) .. FT.C("dim", "  ||  ")
         .. (sales and (FT.C(e.stats.slow and "down" or "text", L["sells"] .. " " .. sales))
             or FT.C("dim", L["liquidity"] .. " " .. liqNames[e.liquidity])))
 
