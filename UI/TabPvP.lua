@@ -28,6 +28,7 @@ function T.Build(p)
     bracketDD:SetPoint("TOPRIGHT", -8, -8)
     bracketDD:SetValue(state.bracket)
     sub = UI.Text(p, 11, "dim")
+    sub.allBits = true -- (a page's strip)
     sub:SetPoint("TOPLEFT", 14, -38)
     sub:SetPoint("RIGHT", p, "RIGHT", -12, 0)
     if sub.SetWordWrap then sub:SetWordWrap(false) end

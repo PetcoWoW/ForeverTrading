@@ -270,37 +270,48 @@ function Lv.Mats()
         end
     end
     local out = {}
+    -- (Update 73.1) why each is in or out, counted: two players see different lists (their own auction house, scans
+    -- and feed), and the page says why
+    local why = { total = 0, noPrice = 0, slow = 0, vendor = 0 }
     for id, x in pairs(by) do
         local p = FT.Price(id)
         local st = FT.An and FT.An.Stats(id)
         local usual = st and (st.avg or st.fair) or FT.Hist.Typical(id, 30)
         local rate = FT.Sales.Rate(id)
+        why.total = why.total + 1
+        if not (p and usual and usual > 0) then why.noPrice = why.noPrice + 1
+        elseif not (rate and (rate.sold or 0) >= 3 and (rate.perDay or 0) >= 3) then why.slow = why.slow + 1
+        elseif FT.VendorSkip(id, p) then why.vendor = why.vendor + 1 end
         -- (Update 73) sales over listings (3 a day and more), and not what a vendor sells for less
         if p and usual and usual > 0 and rate and (rate.sold or 0) >= 3 and (rate.perDay or 0) >= 3 and not FT.VendorSkip(id, p) then
             local dev = p / usual - 1
             -- demand climbing: this week's sales speed against the month's (the robot's days)
             local climbing
-            local days = FT.Feed and FT.Feed.SoldDays and FT.Feed.SoldDays(id)
-            if days then
-                local today = math.floor(time() / 86400) -- (the robot's days are UTC days)
-                local wk, mo, nw, nm = 0, 0, 0, 0
-                for d, v in pairs(days) do
-                    if d > today - 7 then wk, nw = wk + v, nw + 1 end
-                    if d > today - 30 then mo, nm = mo + v, nm + 1 end
-                end
-                if nw >= 3 and nm >= 10 and mo > 0 then climbing = (wk / nw) > (mo / nm) * 1.25 end
-            end
-            local call
-            if dev <= -0.15 then call = "BUY"
+            climbing = FT.An.Climbing(id)
+            -- (Update 74) the one call (FT.An.BuySignal, the item page's too): the list and the page never disagree.
+            -- Its buy rules: a dip, a dump on a mat that sells, dips that come back, cheap lots that resold before,
+            -- demand climbing ahead of the price, its cheapest day of the week; never more supply or slow stock
+            local call, why
+            local sig = FT.An.BuySignal(st)
+            local WHY = { buydump = "dump", buyback = "comeback", buyflip = "flips", buyclimb = "climb", buyday = "weekday" }
+            if sig == "BUY" then
+                call, why = "BUY", WHY[st.rule] or "dip"
+            elseif st.rule == "buysupply" or st.rule == "bagspace" or st.sinking or sig == "WATCH" then
+                call = "WAIT"
             elseif dev >= 0.25 then call = "SELL"
             elseif dev >= 0.08 then call = "WAIT"
             else call = "FAIR" end
+            x.why = why
             x.price, x.usual, x.dev, x.call, x.climbing, x.perDay = p, usual, dev, call, climbing or nil, rate.perDay
             x.routes = 0
             for _ in pairs(x.profs) do x.routes = x.routes + 1 end
             -- (Update 73) how good a dip it is: how deep, times how much demand stands behind it (gold a day that
             -- trades, more when it's climbing and when more routes use it)
-            x.score = call == "BUY" and (-dev) * (rate.perDay * usual) * (climbing and 1.5 or 1) * (1 + 0.15 * (x.routes - 1)) or 0
+            -- (a small dip on its cheapest day or a climb counts as at least 5% under: the timing is the edge)
+            -- (the methods study) demand beyond the levelers: Waylaid Crates, reputation turn-ins
+            x.demand = (FT.CratesFor and FT.CratesFor(id) and "crates") or (FT.TURNINS and FT.TURNINS[id] and "turnin") or nil
+            x.score = call == "BUY" and math.max(-dev, 0.05) * (rate.perDay * usual) * (climbing and 1.5 or 1)
+                * (1 + 0.15 * (x.routes - 1)) * (why == "dump" and 1.2 or 1) * (x.demand and 1.2 or 1) or 0
             out[#out + 1] = x
         end
     end
@@ -309,8 +320,33 @@ function Lv.Mats()
         if RANK[a.call] ~= RANK[b.call] then return RANK[a.call] < RANK[b.call] end
         return math.abs(a.dev) > math.abs(b.dev)
     end)
+    for _, x in ipairs(out) do
+        -- (cheap, but the call says wait: it keeps sliding, or more supply - said apart from "near normal")
+        local k = (x.call == "WAIT" and x.dev <= -0.05) and "sliding" or x.call
+        why[k] = (why[k] or 0) + 1
+    end
+    Lv.matsWhy = why
     matsCache, matsFor = out, rows
     return out
+end
+
+-- (Update 73.1) the line under Leveling mats: of every material the routes use, how many are a dip, and why the
+-- rest aren't
+function Lv.MatsWhy()
+    Lv.Mats()
+    local w = Lv.matsWhy
+    if not w or w.total == 0 then return nil end
+    local side = UnitFactionGroup and UnitFactionGroup("player")
+    local where = FT.house == "neutral" and L["the neutral auction house"] or (side and string.format(L["your %s auction house"], L[side] or side)) or L["your auction house"]
+    local bits = { string.format(L["%d leveling mats at %s"], w.total, where) .. ": "
+        .. FT.C("up", (w.BUY or 0) > 15 and string.format(L["%d on a dip, the best 15 below"], w.BUY) or string.format(L["%d on a dip"], w.BUY or 0)) }
+    local priced = (w.FAIR or 0) + (w.WAIT or 0) + (w.SELL or 0)
+    if priced > 0 then bits[#bits + 1] = string.format(L["%d near or over their usual"], priced) end
+    if (w.sliding or 0) > 0 then bits[#bits + 1] = string.format(L["%d cheap but still sliding"], w.sliding) end
+    if w.slow > 0 then bits[#bits + 1] = string.format(L["%d selling under 3 a day"], w.slow) end
+    if w.vendor > 0 then bits[#bits + 1] = string.format(L["%d cheaper at a vendor"], w.vendor) end
+    if w.noPrice > 0 then bits[#bits + 1] = string.format(L["%d no price history yet"], w.noPrice) end
+    return table.concat(bits, FT.C("dim", "  ·  ")), w
 end
 
 Lv.CALL_LABEL = { BUY = "BUY THE DIP", FAIR = "FAIR", WAIT = "WAIT", SELL = "SELL INTO THE RUSH" }

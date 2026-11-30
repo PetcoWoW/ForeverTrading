@@ -108,6 +108,8 @@ local function ScanTradeClassic()
                 r.outputQty = math.max(1, ((lo or 1) + (hi or lo or 1)) / 2)
             end
             if GetTradeSkillCooldown then r.cooldown = GetTradeSkillCooldown(i) end
+            -- (Update 74) a cooldown craft: when it's ready again (none left: ready now)
+            if FT.Craft and FT.Craft.NoteCooldown then FT.Craft.NoteCooldown(r, r.cooldown) end
             for j = 1, GetTradeSkillNumReagents(i) do
                 local _, _, qty = GetTradeSkillReagentInfo(i, j)
                 local id = ItemID(GetTradeSkillReagentItemLink(i, j))

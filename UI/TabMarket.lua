@@ -1033,12 +1033,27 @@ end
 -- into things), Craft it (it's made) and Where to farm (it's gathered). One text size per section.
 ---------------------------------------------------------------------------
 local function SEC_W() return (FT.Compact() and 270 or 310) + 14 * (tonumber(FT.S and FT.S.textSize) or 0) end
-local SEC_TITLE = { when = L["When it sells"], market = L["Market"], history = L["Price history"], crafts = L["Best crafts"],
+local SEC_TITLE = { facts = L["At a glance"], when = L["When it sells"], market = L["Market"], history = L["Price history"], crafts = L["Best crafts"],
     make = L["Craft it"], farm = L["Where to get it"] }
 -- the sections that are lists: every line one size
 local LIST_SECTION = { crafts = true, make = true, farm = true }
 
+-- (Update 74, the UI study) the basics first: three facts (price against normal, how many sell a day, how many are
+-- listed) and the crafts; When it sells, Market, Price history and Where to get it under Details, closed until you
+-- open it (then it stays open)
+local function DetailsOpen() return FT.db and FT.db.ui and FT.db.ui.itemDetails and true or false end
+function T.SetDetails(on)
+    FT.db.ui = FT.db.ui or {}
+    FT.db.ui.itemDetails = on and true or nil
+    if T.ShowItem and state and state.selected then T.ShowItem(state.selected) end
+end
 local function SectionKeys(id)
+    if not DetailsOpen() then
+        local keys = { "facts" }
+        if FT.Craft.UsedIn(id) then keys[#keys + 1] = "crafts" end
+        if UI.RecipeOf and UI.RecipeOf(id) then keys[#keys + 1] = "make" end
+        return keys
+    end
     local keys = { "when", "market", "history" }
     if FT.Craft.UsedIn(id) then keys[#keys + 1] = "crafts" end
     -- a recipe of yours, else the game's (v0.43: the materials show for anything craftable, known or not)
@@ -1078,6 +1093,24 @@ end
 
 -- a section's answer, its extra lines, and a button { label, fn }
 local function SectionTexts(key, id, s)
+    if key == "facts" then
+        local usual = s.avg or s.fair
+        local lines = {}
+        if s.price and usual and usual > 0 then
+            local d = s.price / usual - 1
+            local pct = math.floor(math.abs(d) * 100 + 0.5)
+            lines[#lines + 1] = (math.abs(d) < 0.05 and L["About its normal price"])
+                or FT.C(d < 0 and "up" or "accent", string.format(d < 0 and L["%d%% under normal"] or L["%d%% over normal"], pct))
+                .. FT.C("dim", " (" .. FT.Money(math.floor(usual), "short") .. ")")
+        end
+        local rate = s.sales
+        lines[#lines + 1] = rate and rate.perDay and (FT.Sales.SellsText(rate) or "") or FT.C("dim", L["No sales seen yet"])
+        if s.listed then lines[#lines + 1] = string.format(L["%s listed now"], FT.Num(s.listed)) end
+        -- (Update 74, the methods study) who else buys it: reputation grinders, Waylaid Crates, a limited recipe
+        for _, line in ipairs(FT.DemandLines and FT.DemandLines(id) or {}) do lines[#lines + 1] = FT.C("accent", line) end
+        local sum = table.remove(lines, 1) or FT.C("dim", L["No price yet"])
+        return sum, lines, { L["Details"], function() T.SetDetails(true) end }
+    end
     if key == "when" then
         local w = FT.WhenSummary and FT.WhenSummary(id)
         if not w then
@@ -1123,7 +1156,7 @@ local function SectionTexts(key, id, s)
         if FT.PvPTag and FT.PvPTag(id) then more[#more + 1] = FT.C("blue", FT.PvPTag(id)) end
         local sold = FT.Net and FT.Net.SoldText and FT.Net.SoldText(id)
         if sold then more[#more + 1] = sold end
-        return sum, more
+        return sum, more, { L["Less"], function() T.SetDetails(false) end } -- (Update 74) Details closes here
     elseif key == "history" then
         local bits = {}
         if s.ch7 then bits[#bits + 1] = L["7d"] .. " " .. FT.Pct(s.ch7) end
@@ -1425,11 +1458,13 @@ local function BuildItemView(parent)
     if v.callText.SetWordWrap then v.callText:SetWordWrap(true) end
     if v.callText.SetMaxLines then v.callText:SetMaxLines(4) end
     v.call:SetScript("OnEnter", function(self)
-        if not v.callWhy then return end
+        if not (v.callWhy or v.callExtra or v.callRecord) then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["The call"], 1, 1, 1)
         GameTooltip:AddLine(v.callWhy, 0.85, 0.87, 0.9, true)
         if v.callOther then GameTooltip:AddLine(v.callOther, 0.6, 0.64, 0.7, true) end
+        if v.callExtra then GameTooltip:AddLine(v.callExtra, 0.4, 0.75, 1, true) end
+        if v.callRecord then GameTooltip:AddLine(string.format(L["This rule's record: %s"], v.callRecord), 0.6, 0.64, 0.7, true) end
         GameTooltip:AddLine(L["Sure: this item did it before. Likely: items like it did. Guess: little to go by yet."], 0.6, 0.64, 0.7, true)
         GameTooltip:Show()
     end)
@@ -1535,12 +1570,21 @@ function T.ShowItem(id, keepView)
     v.priceAge:SetText(UI.PriceAgeText(id, s))
 
     -- the call: for you - selling if you have it, else buying - with how sure it is and its record
-    local call = FT.An.Call(s, own)
+    local call = FT.Call(id) -- (Update 74) the one call
     v.callBadge:Set(call.kind, nil, call.strength, id)
-    local sure = call.conf and FT.An.ConfText(call.conf) or ""
-    if call.record then sure = sure .. (sure ~= "" and ", " or "") .. call.record end
-    v.callSure:SetText(sure)
-    v.callText:SetText(call.text or "")
+    -- (Update 74) how sure, on the line; its record in the hover (the reason keeps the room)
+    v.callSure:SetText(call.conf and FT.An.ConfText(call.conf) or "")
+    v.callRecord = call.record
+    -- (Update 74) a buy says how many (days of sales) and the week's cheapest and best day
+    local extra = {}
+    if call.size then extra[#extra + 1] = string.format(L["buy about %s (%s of sales)"], FT.Num(call.size),
+        call.sizeDays and call.sizeDays >= 1 and string.format(L["%d days"], math.floor(call.sizeDays + 0.5)) or L["under a day"]) end
+    if call.when then extra[#extra + 1] = call.when end
+    -- (on the line when it fits beside a short reason; always in the call's hover)
+    local extraText = #extra > 0 and table.concat(extra, "  ·  ") or nil
+    local short = extraText and #(call.text or "") + #extraText <= 80
+    v.callText:SetText((call.text or "") .. (short and FT.C("dim", "  ·  " .. extraText) or ""))
+    v.callExtra = extraText
     -- a long reason takes a second line: the panel grows, the chart and the sections move down
     -- (v0.52: up to four in the compact window at the largest text, never cut)
     -- (three lines at most: past that the text steps down a size or two rather than squeezing the chart)

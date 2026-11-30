@@ -1,5 +1,50 @@
 # Wolf
 
+## Update 74 - Wolf's brain, a calmer Wolf, your first flip
+
+Built on two studies: how the auction house really works (what goldmakers agree on, as rules Wolf checks with its
+own data), and why people bounce off busy tools (and what gets a newcomer to a first win).
+
+- **One call per item, everywhere:** the item page, the tooltip, search and the lists read the same decision, with
+  one line of why.
+- **Dumps:** something dumped 15%+ under normal on an item that really sells is a BUY ("buy in pieces"). Being
+  dumped but not cheap yet: wait. Cheaper for weeks with lower lows (more supply, not a dip): wait. A week of slow
+  stock listed: wait (it would sit in your bags). Yours, dumped in a panic: hold, don't sell into it.
+- **Every buy says how many** (a share of a few days' sales, a slice of your gold) and its cheapest and best day.
+- **Never posts under what you paid**, after the cut: wait for the cheap ones to sell.
+- **Holdings flags one item over a quarter of your worth.** Slow-selling crafts count lost deposits.
+- The new rules grade themselves like the others: one that keeps being wrong switches itself off.
+- **Today shows your gold first:** what you own, today's and this week's change, a line of the last two weeks, and
+  "sold 5 today, +42g". Under it, at most three next moves. The calendar is one "Coming up" line; a click opens it.
+- **Your first flip:** for anyone who has never sold, four steps (the first already done) on a fast seller worth a few
+  gold: buy 5, post them at the normal price, the first sale. It goes away for good after that.
+- **Navigation:** Back and Forward are big, at the start of the tab row. One search box: on Make gold and Craft it
+  filters the list too (their own boxes went). The ticker is off (Settings turns it on). The status bar is one line:
+  how fresh the prices are, the sources on its hover.
+- **The item page:** At a glance (price against normal, sells a day, listed now) and the crafts; When it sells,
+  Market, Price history and Where to get it under Details (it remembers once you open it).
+- **Plain words:** Cheap right now, Sells to levelers, Buy & resell, BUY NOW, "normal" for "usual". A row's line keeps
+  three short bits; the rest is in its hover. Make gold's "Best move right now" line and the estimates footer went.
+- **Spots for a character with no professions** leaves the mining and herb loops out (Dane's Gollum); Show picks one
+  kind (Mob grinding, Herbs, Mining, Skinning); spots far under the character's level are left out, counted.
+- **Leveling mats says why** its list is as long as it is, and how many of each to buy. It finds buys with the
+  brain's questions, not a plain "15% under": cheap lots that resold before, demand climbing ahead of the price, its
+  cheapest day of the week, dumps on fast sellers - and skips what keeps sliding.
+
+From the methods study (every way to make gold):
+
+- **Disenchant** is its own section in Make gold: greens and blues listed under what they disenchant into, after the
+  cut, for your enchanter (with none, it says what would unlock it).
+- **Your cooldowns on Today:** Arcanite, Mooncloth, the Salt Shaker and the essence transmutes, with WoW Forever's
+  timers (47h, 95h, 71h, 23h): when one of yours is ready and pays, it's one of your next moves. Open the profession
+  window once and Wolf knows its timer.
+- **Waylaid Crates:** what each crate is filled with and the Merchant's Favor it brings; a crate in your bags is one of
+  your next moves (what fills it, what that costs now). Items crates ask for say so on their page.
+- **Reputation turn-ins:** Runecloth, Thorium Brotherhood's materials and the Darkmoon Faire's say so on their page,
+  and count as demand in Leveling mats.
+- **Limited-stock vendor recipes** that resell join Cheap right now (bought from the vendor, sold here).
+- **Fix:** Craft's panel with nothing picked showed its labels and buttons under "Pick a recipe".
+
 ## Update 73 - Raids and PvP get their own tabs, sales over listings, a two-tab AH
 
 - **Top tabs:** Today · Market · Make gold · Craft · **Raids** · **PvP** · Holdings (Holdings is always last). Make
@@ -32,6 +77,14 @@
   - The line under it shows this week's and next week's battleground, the PvP basket and Field of Honor.
 - **Fixes:** Watch and "Find on the AH" no longer overlap in Craft's panel. Farm's section bar shows the right section
   on Drops.
+- **Fix (same day): Spots for a character with no professions.** Wolf never saved "no professions" as an answer,
+  so it read as "not known yet" and every mining and herb loop showed (Dane's Gollum). Now none is known too, and a
+  loop that needs Herbalism 270 is left out for an herbalist under 270.
+- **Spots: Show** - All farms, Mob grinding, Herbs, Mining or Skinning. For a picked character, spots more than ten
+  levels under it are left out too, counted, and shown in one click.
+- **Leveling mats says why:** the line on top counts every leveling material at your auction house - how many are on
+  a dip, near their usual, selling under 3 a day, cheaper at a vendor, or have no price history yet. Two players'
+  lists differ by their own auction house, scans and price feed; now each can see why.
 
 ## Update 72 - Craft gets its own tab, Make gold in one row, one-click Watch, a tracker that ends
 

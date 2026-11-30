@@ -22,6 +22,8 @@ FT.GROUPS = {
     -- Gathering), Raids, PvP. Crafting is its own tab.
     make = { { "dips", "Dips", "signals", "make", flip = "deals", label = "Flip" },
         { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
+        -- (Update 74, the methods study) greens worth more as their materials, for your enchanter
+        { "de", "Disenchant", "signals", "make", flip = "de" },
         { "spots", "Spots", "signals", "farm", farm = "spots", label = "Farm" }, { "drops", "Drops", "signals", "farm", farm = "drops" },
         { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" }, { "gather", "Gathering", "signals", "farm", farm = "all" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
@@ -425,7 +427,15 @@ function FT.UpdateStatus()
     parts[#parts + 1] = Age(L["Your AH scan"], own, own and own > (feedT or 0))
     local rows = FT.Market.Rows()
     if rows then parts[#parts + 1] = string.format(L["Market: %s items"], FT.Num(#rows)) end
-    statusLeft:SetText(table.concat(parts, FT.C("dim", "   ||   ")))
+    -- (Update 74, the UI study) one quiet line - how fresh the prices are; where they came from on its hover
+    FT.statusParts = parts
+    if newest > 0 then
+        local age = time() - newest
+        local color = (age < 3600 and "up") or (age < 12 * 3600 and "muted") or "down"
+        statusLeft:SetText(FT.C(color, age < 60 and L["Prices just in"] or string.format(L["Prices %s old"], (FT.Ago(newest):gsub(" ago$", "")))))
+    else
+        statusLeft:SetText(FT.C("dim", L["No prices yet"]))
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -640,6 +650,18 @@ local function Build()
     sl:SetPoint("TOPRIGHT")
     statusLeft = UI.Text(status, 10, "muted")
     statusLeft:SetPoint("LEFT", 12, 0)
+    -- (Update 74) the sources on the line's hover
+    local statusHover = CreateFrame("Frame", nil, status)
+    statusHover:SetPoint("TOPLEFT", statusLeft, "TOPLEFT", -4, 4)
+    statusHover:SetPoint("BOTTOMRIGHT", statusLeft, "BOTTOMRIGHT", 4, -4)
+    statusHover:EnableMouse(true)
+    statusHover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["Where the prices come from"], 1, 0.82, 0)
+        for _, p in ipairs(FT.statusParts or {}) do GameTooltip:AddLine(p, 0.85, 0.87, 0.9) end
+        GameTooltip:Show()
+    end)
+    statusHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     statusRight = UI.Text(status, 10, "dim", "RIGHT")
     statusRight:SetPoint("RIGHT", -12, 0)
     statusRight:SetText((FT.LITE and (L["Wolf Lite"] .. " ") or "") .. FT.VERSION_NAME .. "   /wolf") -- (v0.64)
@@ -819,6 +841,13 @@ function FT.SelectTab(name)
         if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.lastTab = name end
     end
     nav:SetValue(GROUP_OF[name] or name)
+    -- (Update 74) the one search filters the page it was typed on: a new page starts unfiltered
+    if quickSearch and FT.currentTabWas ~= name and (quickSearch:GetText() or "") ~= "" then
+        local was = FT.currentTabWas and FT.Tabs[FT.currentTabWas]
+        if was and was.HeaderFilter then was.HeaderFilter("") end
+        quickSearch:SetValue("")
+    end
+    FT.currentTabWas = name
     if gearBtn then gearBtn:Update() end
     FT.UpdateQuickSearch()
     local page = Page(name)

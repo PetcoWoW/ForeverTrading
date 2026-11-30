@@ -677,8 +677,24 @@ end
 
 -- A line of "a · b · c" (or "a || b") that keeps only the parts that fit whole, instead of cutting the last one with "...";
 -- again when its frame changes size
+-- (Update 74, the UI study) a row's line is at most three short bits; the rest is in its hover (a line that must
+-- say more - a page's strip - sets fs.allBits)
+UI.MAX_BITS = 3
 local function Fit(fs)
     local text = fs.fitText or ""
+    if not fs.allBits and UI.MAX_BITS then
+        local n, from = 0, 1
+        while true do
+            local a = text:find("·", from, true)
+            if not a then break end
+            n = n + 1
+            if n >= UI.MAX_BITS then
+                text = text:sub(1, a - 1):gsub("|c%x%x%x%x%x%x%x%x%s*$", ""):gsub("%s+$", "")
+                break
+            end
+            from = a + 2
+        end
+    end
     fs:SetText(text)
     local w = fs:GetWidth()
     if not w or w <= 0 or (fs:GetStringWidth() or 0) <= w + 0.5 then return end

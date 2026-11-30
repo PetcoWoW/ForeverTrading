@@ -1210,6 +1210,12 @@ step("layout", function()
     { "market item: a raw mat", "market", function() FT.OpenItem(4338) end },
     { "market: watchlist", "market", function() FT.Tabs.market.ClearSelection(); FT.Tabs.market.SetFilter("fav") end },
     { "market item: a craft of yours", "market", function() FT.OpenItem(18405) end },
+    { "market item: details open", "market", function() FT.OpenItem(12363); FT.Tabs.market.SetDetails(true) end },
+    { "market item: a flask, details", "market", function() FT.OpenItem(13510) end },
+    { "market item: details closed", "market", function() FT.Tabs.market.SetDetails(false) end },
+    { "today: first flip", "today", function() FT.db.firstFlip = nil; local saved = FT.Journal.Events; FT.Journal.Events = function() return {} end; FT.Tabs.today.Refresh(); FT.Journal.Events = saved end },
+    { "today: calendar open", "today", function() FT.Tabs.today.ToggleCalendar(true) end },
+    { "today: moves again", "today", function() FT.Tabs.today.ToggleCalendar(false); FT.db.firstFlip = { done = true }; FT.Tabs.today.Refresh() end },
     { "money: make", "signals", function() FT.Tabs.signals.SetView("make") end },
     { "money: farm", "signals", function() FT.Tabs.signals.SetView("farm") end },
     { "money: craft", "signals", function() FT.Tabs.signals.SetView("craft") end },
@@ -1417,6 +1423,12 @@ step("layout", function()
     { "today again", "today", function() local c = FT.Tabs.today.coming; c.picked, c.weeks, c.from = nil, 1, nil; FT.Tabs.today.FillComing() end },
     { "futures", "radar", function() FT.Tabs.radar.SetSection("consumables") end },
     { "futures: gear", "radar", function() FT.Tabs.radar.SetSection("gear") end },
+    { "spots: mob grinding", "signals", function() FT.ShowSub("make", "spots"); FT.Tabs.signals.SetSpotKind("mobs") end },
+    { "spots: all again", "signals", function() FT.Tabs.signals.SetSpotKind("all") end },
+    { "leveling mats: the why line", "signals", function() FT.ShowSub("make", "levelmats") end },
+    { "craft: nothing picked", "craft", function() FT.Tabs.craft.SetView("recipes"); FT.Tabs.craft.ClearPick() end },
+    { "make: disenchant", "signals", function() FT.ShowSub("make", "de") end },
+    { "make: cheap right now", "signals", function() FT.ShowSub("make", "dips") end },
     { "raids: fire", "radar", function() FT.Tabs.radar.SetSection("fire") end },
     { "raids: kit", "radar", function() FT.Tabs.radar.SetSection("kit") end },
     { "raids: back", "radar", function() FT.Tabs.radar.SetSection("consumables") end },
@@ -1834,7 +1846,7 @@ step("network", function()
   Msg("Friend-Realm", "G", "1", FT.houseKey, enc(id), enc(900), enc(25))
   local afterFirst = #mock.prints
   Msg("Friend-Realm", "G", "1", FT.houseKey, enc(id), enc(900), enc(25))
-  assert(afterFirst > said and mock.prints[afterFirst]:find("25% under usual", 1, true), "a deal call says it")
+  assert(afterFirst > said and (mock.prints[afterFirst]:find("25% under usual", 1, true) or mock.prints[afterFirst]:find("25% under normal", 1, true)), "a deal call says it")
   assert(#mock.prints == afterFirst, "the same deal again: nothing more")
   -- another auction house's: nothing
   Msg("Friend-Realm", "S", "1", "otherhouse", enc(id + 1), enc(2000), enc(5), wire)
@@ -1858,7 +1870,7 @@ step("v0.43", function()
   for _, e in ipairs(FT.GROUPS.make) do
     FT.ShowSub("make", e[1])
     if e.farm then assert(FT.Tabs.signals.FarmMode() == e.farm, e[1] .. ": its farm mode") end
-    if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or "deals"), e[1] .. ": its flip mode") end
+    if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
   FT.SelectTab("craft")
@@ -1928,7 +1940,9 @@ step("v0.43", function()
   assert(math.abs(got - want) <= 1, "picked up " .. got .. ", want " .. want)
   FT.Tabs.today.FillWorth()
   local since = FT.Tabs.today.since.__text or ""
-  assert(since:find("picked up today", 1, true), "Today says it: " .. since)
+  -- (Update 74) what you picked up is in the gold line's hover (the split: the prices and you)
+  local _, youNow = FT.Tabs.today.Split()
+  assert(youNow and youNow ~= 0, "Today knows it: " .. tostring(youNow))
   bags[id] = bags[id] - 10
   FT.Fire("FT_INVENTORY_CHANGED")
   P.Snapshot()
@@ -1972,7 +1986,8 @@ step("v0.50", function()
   assert(FT.Craft.ByOutputAll(15407), "Cured Rugged Hide is crafted")
   assert(not W.Farmable(15407), "Cured Rugged Hide isn't farmed")
   local d = FT.Craft.TimerOf(15409)
-  assert(d == 3, "Refined Deeprock Salt: every 3 days, got " .. tostring(d))
+  -- (Update 74) Forever's timers run an hour short: the Salt Shaker is 71 hours
+  assert(math.abs(d - 71 / 24) < 0.01, "Refined Deeprock Salt: every 71 hours, got " .. tostring(d))
   assert(W.Farmable(8170), "Rugged Leather is farmed")
   local lines = W.Lines(8170, 6)
   assert(#lines > 0, "Rugged Leather says where")
@@ -2255,7 +2270,7 @@ step("v0.51", function()
   -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
-  assert(table.concat(keys, ",") == "dips,levelmats,spots,drops,dungeons,gather", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "dips,levelmats,de,spots,drops,dungeons,gather", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 73) Raids and PvP are tabs of their own; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,radar,pvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -2295,15 +2310,23 @@ step("v0.51", function()
   -- (Update 73) Leveling mats: only dips, best first, 15 at most
   do
     local S = FT.Tabs.signals
-    if S.LevelMatRows then
+    if S.LevelMatRows and not FT.LITE then -- (Lite: no leveling routes)
       local rows = S.LevelMatRows()
       assert(#rows <= 15, "leveling mats: 15 at most: " .. #rows)
       for i, x in ipairs(rows) do
         assert(x.signal == "BUY", "leveling mats: only dips: " .. tostring(x.signal))
         assert(not FT.VendorSkip(x.id, FT.Price(x.id)), "leveling mats: no vendor mats")
+        assert(FT.An.BuySignal(FT.An.Stats(x.id)) == "BUY", "the list and the item's call agree: " .. x.id)
         if i > 1 then assert((rows[i - 1].score or 0) >= (x.score or 0), "leveling mats: best dip first") end
       end
       print("leveling mats: " .. #rows .. " dips")
+      -- (Update 73.1) the line that says why: every material counted once
+      local line, w = FT.Level.MatsWhy()
+      assert(line and w, "the Leveling mats line")
+      local sum = (w.BUY or 0) + (w.FAIR or 0) + (w.WAIT or 0) + (w.SELL or 0) + (w.sliding or 0) + w.slow + w.vendor + w.noPrice
+      assert(sum == w.total, "every leveling mat counted once: " .. sum .. " of " .. w.total)
+      assert(#rows == math.min(15, w.BUY or 0) or (S.search or "") ~= "", "the list is the dips (15 at most): " .. #rows .. " of " .. (w.BUY or 0))
+      print("leveling mats line: " .. line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
     end
   end
 
@@ -2650,7 +2673,7 @@ step("spots for one character", function()
   local savedProfs = c.profs
   c.profs = { Tailoring = 150 }
   FT.Me.SetFarmFor(FT.charKey)
-  local rows, hidden = FT.Tabs.signals.SpotRows()
+  local rows, hidden, _, low = FT.Tabs.signals.SpotRows()
   for _, x in ipairs(rows) do
     local need = x.spotInfo.spot.needs and x.spotInfo.spot.needs:match("^(%a+)")
     assert(not (x.spotInfo.spot.kind == "nodes" and need), "no node loop without its profession: " .. x.spotInfo.spot.n)
@@ -2658,8 +2681,40 @@ step("spots for one character", function()
   assert(hidden > 0, "the ones left out are counted")
   FT.Tabs.signals.ShowAllSpots(true)
   local all = FT.Tabs.signals.SpotRows()
-  assert(#all == #rows + hidden, "shown on a click")
+  assert(#all == #rows + hidden + low, "shown on a click: " .. #all .. " vs " .. #rows .. "+" .. hidden .. "+" .. low)
   FT.Tabs.signals.ShowAllSpots(false)
+  -- (Update 73.1) Dane's Gollum: no professions at all is known too - every profession loop left out
+  c.profs = {}
+  local none, noneHidden = FT.Tabs.signals.SpotRows()
+  for _, x in ipairs(none) do
+    assert(not x.spotInfo.spot.needs, "no professions: no loop that needs one: " .. x.spotInfo.spot.n)
+  end
+  assert(noneHidden > 0, "no professions: the profession loops counted")
+  -- a skill under what the loop needs: left out too
+  c.profs = { Herbalism = 150 }
+  for _, x in ipairs((FT.Tabs.signals.SpotRows())) do
+    assert(not (x.spotInfo.spot.needs or ""):find("Herbalism 2"), "Herbalism 150 can't pick a 235+ loop")
+  end
+  c.profs = {}
+  -- Show: one kind
+  local savedLevel = c.level
+  c.level = 52
+  FT.Tabs.signals.SetSpotKind("mobs")
+  local mobs = FT.Tabs.signals.SpotRows()
+  assert(#mobs > 0, "mob grinding spots for a 52")
+  for _, x in ipairs(mobs) do
+    local sp = x.spotInfo.spot
+    assert(sp.kind == "mobs" and sp.needs ~= "Skinning", "Mob grinding: mobs only: " .. sp.n)
+    assert(x.spotInfo.hi >= 42 and x.spotInfo.lo <= 54, "for its level (52): " .. sp.n .. " " .. sp.lv)
+  end
+  local _, _, _, lowMobs = FT.Tabs.signals.SpotRows()
+  assert(lowMobs > 0, "the lower-level ones counted")
+  FT.Tabs.signals.SetSpotKind("Mining")
+  FT.Tabs.signals.ShowAllSpots(true)
+  for _, x in ipairs((FT.Tabs.signals.SpotRows())) do assert((x.spotInfo.spot.needs or ""):find("Mining"), "Mining: ore only") end
+  FT.Tabs.signals.ShowAllSpots(false)
+  FT.Tabs.signals.SetSpotKind("all")
+  c.level = savedLevel
   FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots"); mock.run(1)
   c.profs = { Mining = 300 }
   local mine = FT.Tabs.signals.SpotRows()
@@ -2669,6 +2724,159 @@ step("spots for one character", function()
   c.profs = savedProfs
   FT.Me.SetFarmFor(saved)
 end)
+-- (Update 74) Wolf's brain: the rulebook from the auction-house study, one call everywhere
+step("the brain", function()
+  local An = FT.An
+  local function S(t)
+    local s = { id = 999101, price = 80, avg = 100, fair = 100, avgN = 10, dev = -0.2, ch7 = -0.2, listed = 100, span = 14,
+      sales = { hours = 72, perDay = 50, sold = 150 }, behavior = {} }
+    for k, v in pairs(t or {}) do s[k] = v end
+    return s
+  end
+  -- 2: a dump on a market that sells is the buy, and the page says so too (no "don't buy, it's dumped")
+  local s = S({ dumping = true })
+  local k = An.BuySignal(s)
+  assert(k == "BUY" and s.rule == "buydump", "a dump that sells: BUY (" .. tostring(k) .. " " .. tostring(s.rule) .. ")")
+  local c = An.Call(S({ dumping = true }), 0)
+  assert(c.kind == "BUY" and c.size and c.size >= 1, "the call agrees: BUY, with a size")
+  -- dumped but not cheap yet: wait
+  c = An.Call(S({ dumping = true, dev = -0.05, price = 95, ch7 = -0.05 }), 0)
+  assert(FT.Verdict(c.kind) ~= "BUY", "dumped, not cheap yet: not a buy (" .. tostring(c.kind) .. ")")
+  -- 4: cheaper for weeks with lower lows: more supply, not a dip
+  s = S({ dumping = true, sinking = true })
+  k = An.BuySignal(s)
+  assert(k == "WATCH" and s.rule == "buysupply", "more supply for weeks: WAIT")
+  -- 5: the bagspace trap
+  s = S({ sales = { hours = 72, perDay = 1.5, sold = 5 }, listed = 50, ch7 = 0 })
+  k = An.BuySignal(s)
+  assert(k == "WATCH" and s.rule == "bagspace", "weeks of slow stock: WAIT (" .. tostring(s.rule) .. ")")
+  -- 10: yours, dumped on panic: hold; cheaper for weeks: no point waiting
+  s = S({ dumping = true })
+  k = An.SellSignal(s)
+  assert(k == "HOLD" and s.rule == "panic", "a panic dump of yours: HOLD (" .. tostring(s.rule) .. ")")
+  s = S({ sinking = true })
+  k = An.SellSignal(s)
+  assert(k == "FAIR" and s.rule == "supply", "more supply: no point waiting")
+  -- the scorecard grades the new rules
+  assert(An.Right("buydump", 100, 104) == true and An.Right("bagspace", 100, 100) == true and An.Right("panic", 100, 90) == false, "graded")
+  -- 6: a size never more than a slice of your gold
+  local q = An.BuySize(S({ price = 10000000 }))
+  assert(q and q * 10000000 <= math.max(GetMoney() * 0.15, 10000000), "sized to your gold")
+  -- one call: the tooltip, the item page and the badges read FT.Call
+  local id = FT.Market.Rows()[1].id
+  local call = FT.Call(id)
+  assert(call and call.kind, "FT.Call")
+  if FT.Port.Count(id) == 0 then assert(FT.Verdict(call.kind) ~= "HOLD" and FT.Verdict(call.kind) ~= "SELL", "said to you") end
+end)
+
+-- (Update 74) the UI study: Today shows your gold first, a first flip for newcomers, one search, a calm header
+step("calm and hooked", function()
+  FT.Show("today")
+  local TT = FT.Tabs.today
+  TT.Refresh()
+  assert(TT.worth.__text and TT.worth.__text ~= "", "your gold, first")
+  assert(TT.comingBtn and TT.comingBtn:IsShown(), "coming up: one line")
+  -- the calendar opens where the moves are, and back
+  TT.ToggleCalendar(true)
+  assert(TT.coming:IsShown() and not TT.moves:IsShown(), "the calendar on a click")
+  TT.ToggleCalendar(false)
+  assert(not TT.coming:IsShown(), "and back")
+  -- at most three next moves
+  TT.FillMoves()
+  assert(#TT.moves.list.items <= 3, "three moves at most: " .. #TT.moves.list.items)
+  -- your first flip: someone who never sold sees it; a sale ends it for good
+  local savedEvents, savedFF = FT.Journal.Events, FT.db.firstFlip
+  local ev = {}
+  FT.Journal.Events = function() return ev end
+  FT.db.firstFlip = nil
+  local ff = TT.FirstFlip()
+  assert(ff and ff.id and ff.qty == 5 and ff.postAt * (1 - FT.Cut()) > ff.buyAt, "a first flip that pays: " .. tostring(ff and ff.id))
+  local r = FT.Sales.Rate(ff.id)
+  assert(r and r.perDay >= 20 and ff.buyAt <= 50000, "a fast seller, a few gold at most")
+  TT.Middle()
+  assert(TT.middle == "first" and TT.first:IsShown(), "shown until the first sale")
+  ev[#ev + 1] = { k = "S", id = ff.id, t = time() + 1, q = 5, v = ff.postAt * 5 }
+  TT.Middle()
+  assert(TT.middle == "moves" and FT.db.firstFlip.done, "a sale: gone for good")
+  -- someone who has sold before never sees it
+  FT.db.firstFlip = nil
+  ev = { { k = "S", id = 2589, t = time() - 86400, q = 1, v = 100 } }
+  assert(TT.FirstFlip() == nil and FT.db.firstFlip.done, "a seller already: no first flip")
+  FT.Journal.Events, FT.db.firstFlip = savedEvents, savedFF
+  -- the week, from the daily log
+  local d = FT.db.worthDaily and FT.db.worthDaily[FT.sideKey]
+  if d then
+    d[FT.Day() - 7] = (d[FT.Day()] or 0) - 50000
+    local wk, days = FT.Port.WeekMove()
+    assert(wk == 50000 and days == 7, "this week's move: " .. tostring(wk))
+  end
+  -- the header: Back and Forward at the start of the tab row, big; one search filters the page's list
+  local refs = FT.MainRefs
+  assert(refs and refs.nav, "the nav")
+  FT.ShowSub("make", "dips")
+  assert(not FT.Tabs.signals.searchBox:IsShown(), "no second search box")
+  FT.QuickSearchTyped(refs.search, "cloth")
+  assert(FT.Tabs.signals.search == "cloth", "the header's search filters the list")
+  FT.SelectTab("today")
+  assert(FT.Tabs.signals.search == "" or (refs.search:GetText() or "") == "", "a new page starts unfiltered")
+  -- the ticker is off unless asked for; the status bar says how fresh the prices are
+  assert(FT.S.ticker == false, "no ticker")
+  -- plain words
+  assert(FT.L["Dips"] == "Cheap right now" or FT.Words() == "trader", "plain words: " .. tostring(FT.L["Dips"]))
+  assert(FT.Plainify("Cheaper than usual (-20%)") == "Cheaper than normal (-20%)" and FT.Plainify("its usual") == "its normal price", "usual is normal")
+  -- a row line: three bits at most
+  local fs = UIParent:CreateFontString()
+  fs:SetWidth(2000)
+  FT.UI.FitBits(fs, "a  ·  b  ·  c  ·  d  ·  e")
+  assert(not (fs.__text or ""):find("d", 1, true), "three bits: " .. tostring(fs.__text))
+end)
+
+-- (Update 74) the methods study: disenchanting, cooldowns, crates, turn-ins, limited recipes
+step("every way to make gold", function()
+  -- Disenchant: its own section; the dips don't repeat it
+  FT.ShowSub("make", "de")
+  assert(FT.Tabs.signals.flipMode == "de", "Disenchant: its section")
+  FT.ShowSub("make", "dips")
+  assert(FT.Tabs.signals.flipMode == "deals", "back to Cheap right now")
+  -- who else buys it
+  local d = FT.DemandLines(14047)
+  assert(#d >= 1 and d[1]:find("Runecloth", 1, true), "Runecloth: reputation grinders")
+  d = FT.DemandLines(2770)
+  assert(#d >= 1 and d[1]:find("Waylaid", 1, true), "Copper Ore: crates ask for it")
+  assert(FT.CrateNamed("Waylaid Crate: Expert Parts")[3] == 4387, "a crate by its name")
+  -- a crate in your bags is one of Today's moves
+  local bags = FT.db.inv[FT.charKey].bags
+  local realName = FT.Name
+  FT.Name = function(id) if id == 999777 then return "Waylaid Crate: Apprentice Ore" end return realName(id) end
+  bags[999777] = 1
+  FT.Fire("FT_INVENTORY_CHANGED")
+  local mv = FT.Tabs.today.Crate()
+  assert(mv and mv.id == 2770 and mv.what:find("Merchant's Favor", 1, true), "a crate: what fills it")
+  bags[999777] = nil
+  FT.Name = realName
+  FT.Fire("FT_INVENTORY_CHANGED")
+  -- a cooldown ready: the move, with its profit
+  local r
+  for _, x in ipairs(FT.Craft.AllRecipes()) do if x.output == 12360 then r = x break end end
+  if r then
+    FT.db.cooldowns = nil
+    FT.Craft.NoteCooldown(r, 0)
+    local ready = FT.Craft.ReadyCooldowns()
+    local e = FT.Craft.Eval(r)
+    if e.profit and e.profit > 0 then
+      assert(#ready == 1 and ready[1].recipe == r, "Arcanite ready: a move")
+      assert(FT.Tabs.today.Cooldown().what:find("ready", 1, true), "said on Today")
+    end
+    FT.Craft.NoteCooldown(r, 47 * 3600)
+    assert(#FT.Craft.ReadyCooldowns() == 0, "not ready: no move")
+    assert(math.abs(FT.Craft.CooldownDays(r) - 47 / 24) < 0.01, "WoW Forever's timer")
+    FT.db.cooldowns = nil
+  end
+  -- limited recipes that resell: rows Cheap right now can show
+  for _, x in ipairs(FT.RecipeFlips()) do assert(x.kind == "RECIPE" and x.perUnit >= 10000 and FT.LimitedRecipe(x.id), "a limited recipe that pays") end
+  print(string.format("methods: %d recipe flips, %d DE deals", #FT.RecipeFlips(), #(FT.Enchant.Deals() or {})))
+end)
+
 -- (Update 71) Hot right now: a rise held on two price reads lifts the mobs that drop it; one read isn't enough
 step("hot right now", function()
   if FT.LITE then return end -- (Lite: no Hot right now)
@@ -2697,6 +2905,8 @@ step("hot right now", function()
   FT.Hist.Typical = function(id, n) if id == best then return px / 4 end return realT(id, n) end
   FT.Sales.Rate = function(id, ...) if id == best then return { sold = 50, perDay = 400, hours = 72, avgPrice = px } end return realR(id, ...) end
   local hot = function() local n = 0 for _ in pairs(FT.Hot.List()) do n = n + 1 end return n end
+  -- (a read already under way finishes first: it keeps the table it started with)
+  for _ = 1, 400 do if not FT.Hot.Busy() then break end mock.run(10, 0.05) end
   FT.db.hot = nil
   FT.Hot.Build(); for _ = 1, 400 do if not FT.Hot.Busy() then break end mock.run(10, 0.05) end
   assert(not FT.Hot.Busy(), "made")

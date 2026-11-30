@@ -142,9 +142,13 @@ local function ToResell(id, p, t, mine, below)
     local liq = FT.An.Liquidity(s)
     if liq ~= "high" and liq ~= "medium" then return nil end
     -- flooded, more sellers, hardly bought, pushed up or dumped: listed again, it may not sell
-    if s.flood or s.crowd or s.slow or s.pumped or s.dumping then return nil end
+    -- (Update 74, the rulebook) a dump on a market that sells is the flip; more supply for weeks is not
+    if s.flood or s.crowd or s.slow or s.pumped or s.sinking then return nil end
     local sales = s.sales
     if not (sales and sales.hours >= 24 and sales.perDay >= MIN_PER_DAY) then return nil end
+    -- (Update 74) the one call: what the item's page says wait on (it keeps sliding, more supply, slow stock) is
+    -- not a deal here either
+    if FT.An.BuySignal(s) == "WATCH" then return nil end
     local ok, n, own = FT.An.FlipRecord(s.behavior)
     if ok and ok / n < (own and OWN_FLIP_MIN or KIND_FLIP_MIN) then return nil end
     local cap = math.max(1, math.floor(sales.perDay * RESELL_DAYS + 0.5))

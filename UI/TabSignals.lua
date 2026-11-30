@@ -86,6 +86,8 @@ local function DealText(d)
         text = string.format(L["Buy for %s, a vendor pays %s"], Money(d.unit), Money(d.target))
     elseif d.kind == "DE" then
         text = string.format(L["Buy for %s and disenchant it: worth %s in its materials"], Money(d.unit), Money(d.target))
+    elseif d.kind == "RECIPE" then
+        text = string.format(L["A vendor sells it for %s (one at a time): it sells here for %s"], Money(d.unit), Money(d.target))
     else
         text = string.format(L["Buy for %s (usually %s), list at %s"], Money(d.unit), Money(d.fair), Money(d.target))
     end
@@ -100,7 +102,7 @@ local function DealText(d)
     end
     local qty = d.noBook and L["the cheapest one"] or string.format(L["%s of them"], FT.Num(d.qty))
     bits[#bits + 1] = FT.C("dim", qty)
-    local sells = d.kind ~= "VENDOR" and d.kind ~= "DE" and SellsIn(d)
+    local sells = d.kind ~= "VENDOR" and d.kind ~= "DE" and d.kind ~= "RECIPE" and SellsIn(d)
     if sells then bits[#bits + 1] = sells end
     local budget = Budget(d)
     if budget then bits[#bits + 1] = budget end
@@ -175,6 +177,15 @@ local function DealTip(row, d)
         GameTooltip:Show()
         return
     end
+    if d.kind == "RECIPE" then
+        local v = FT.db.recipeVendors and FT.db.recipeVendors[d.id]
+        GameTooltip:AddLine(string.format(L["Buy it from %s for %s - it sells a few at a time and restocks slowly - and list it here at %s. Players pay for not making the trip."],
+            v and v.n or L["its vendor"], Money(d.unit), Money(d.target)), 0.85, 0.87, 0.9, true)
+        if v and v.z then GameTooltip:AddLine(v.z, 0.6, 0.64, 0.7) end
+        GameTooltip:AddLine(string.format(L["Profit: %s"], Money(d.profit)), 0.4, 0.85, 0.5, true)
+        GameTooltip:Show()
+        return
+    end
     GameTooltip:AddLine(string.format(L["Buy: %s for %s"], qty, Money(d.cost)), 0.85, 0.87, 0.9, true)
     if d.kind == "VENDOR" then
         GameTooltip:AddLine(string.format(L["Sell them to a vendor for %s each: no cut, no waiting."], Money(d.target)), 0.85, 0.87, 0.9, true)
@@ -199,7 +210,7 @@ local ShownDeals -- below (the To Auctionator button needs it first)
 
 local function BuildDeals(p)
     local f = CreateFrame("Frame", nil, p)
-    f:SetPoint("TOPLEFT", 8, -56)
+    f:SetPoint("TOPLEFT", 8, -34) -- (Update 74: the line above it went)
     f:SetPoint("BOTTOMRIGHT", -8, 8)
     f:Hide()
     -- (no "Between houses" since v0.28: only your faction's house is followed)
@@ -249,7 +260,7 @@ local function BuildDeals(p)
     f.hint:SetPoint("TOPLEFT", 0, -32)
     f.hint:SetPoint("RIGHT", 0, 0)
     if f.hint.SetWordWrap then f.hint:SetWordWrap(false) end
-    DEALS_HINT = L["Dips: bought under their usual price, a gold or more each after the AH's cut, on items that really sell. The best five."]
+    DEALS_HINT = L["Under their usual price, a gold or more each after the AH's cut, on items that really sell."]
     f.hint:SetText(DEALS_HINT)
     local box = UI.Panel(f, "bg1", "line")
     box:SetPoint("TOPLEFT", 0, -50)
@@ -266,7 +277,7 @@ local function BuildDeals(p)
             UI.FitBits(row.reason, DealText(d))
             row.value:SetText(FT.C("up", "+" .. Money(d.profit)))
             local label = (d.kind == "RESELL" and L["FLIP IT"]) or (d.kind == "VENDOR" and L["VENDOR IT"])
-                or (d.kind == "DE" and L["DE IT"]) or nil
+                or (d.kind == "DE" and L["DE IT"]) or (d.kind == "RECIPE" and L["BUY NOW"]) or nil
             row.badge:Set(d.kind, label, d.noBook and 1 or 3)
         end,
         onClick = function(d, button)
@@ -298,12 +309,22 @@ end
 -- the deals that pass the view's choices and the search (and how many only their prices' age hides)
 function ShownDeals()
     local list, _, building = FT.Deals.List()
-    -- buy it to disenchant (your best enchanter's skill): with the rest, by profit
-    local de = FT.Enchant and FT.Enchant.Deals() or {}
-    if #de > 0 then
+    -- (Update 74) Disenchant is its own section (greens worth more as materials, for your enchanter); Dips get the
+    -- limited-stock vendor recipes that resell
+    local deMode = T.flipMode == "de"
+    if deMode then
+        list = {}
+        local de = FT.Enchant and FT.Enchant.Deals() or {}
+        for i = 1, math.min(#de, 40) do list[#list + 1] = de[i] end
+    else
+        -- (Update 74) a leveling material on a buy has its home in Sells to levelers: not here again
+        local lvl = {}
+        if not FT.LITE and FT.Level and FT.Level.Mats then
+            for _, x in ipairs(FT.Level.Mats()) do if x.call == "BUY" then lvl[x.id] = true end end
+        end
         local merged = {}
-        for _, d in ipairs(list or {}) do merged[#merged + 1] = d end
-        for i = 1, math.min(#de, 40) do merged[#merged + 1] = de[i] end
+        for _, d in ipairs(list or {}) do if not (d.kind == "RESELL" and lvl[d.id]) then merged[#merged + 1] = d end end
+        for _, d in ipairs(FT.RecipeFlips and FT.RecipeFlips() or {}) do merged[#merged + 1] = d end
         table.sort(merged, function(a, b) return (a.profit or 0) > (b.profit or 0) end)
         list = merged
     end
@@ -314,7 +335,7 @@ function ShownDeals()
     for _, d in ipairs(list) do
         -- (Update 69) Dips: a gold or more each after the AH's cut (8s flips aren't worth the trip); the resells
         -- already need real sales (Deals.lua: watched a day, sold most days); the best five
-        if (d.perUnit or 0) >= DIP_MIN and #out < DIPS
+        if (d.perUnit or 0) >= DIP_MIN and #out < (deMode and 15 or DIPS)
             and (dstate.kind == "all" or d.kind == dstate.kind) and (not matches or matches(d.id)) then
             if d.t >= since or (d.kind == "HOUSES" and FT.Carry.Get(d.id)) then
                 out[#out + 1] = d
@@ -429,6 +450,14 @@ function T.RefreshDeals()
     local left = FT.Deals.Loading()
     f.hint:SetText(left > 0 and string.format(L["Loading vendor prices: %s items left - deals to a vendor follow as they come."],
         FT.Num(left)) or DEALS_HINT)
+    -- (Update 74) Disenchant: whose enchanting it is, or what would unlock it
+    if T.flipMode == "de" then
+        local skill = FT.Enchant and FT.Enchant.Skill and FT.Enchant.Skill()
+        f.hint:SetText(skill and string.format(L["Greens and blues listed under what they disenchant into, after the cut - for your enchanter (Enchanting %d)."], skill)
+            or L["Greens and blues worth more as enchanting materials than as items."])
+        f.list:SetEmptyText(skill and (building and looking or L["Nothing listed under what it disenchants into right now: new prices come every hour."])
+            or L["Disenchanting needs an enchanter: none of your characters has Enchanting yet. With one, the greens worth more as dust and essences show here."])
+    end
     f.list:SetItems(shown, true)
     if #shown > 0 then
         f.count:SetText(string.format(L["%d deals, +%s in all"], #shown, Money(total)))
@@ -460,6 +489,8 @@ end
 
 local DEAL_VIEWS = { make = true }
 
+-- (Update 73.1) Spots' Show: every spot, or one kind
+local SPOT_KINDS = { { "all", "All farms" }, { "mobs", "Mob grinding" }, { "Herbalism", "Herbs" }, { "Mining", "Mining" }, { "Skinning", "Skinning" } }
 local sellView, farmView, craftView -- the Sell yours, Farm Board and Craft for profit views (built in T.Build)
 
 ---------------------------------------------------------------------------
@@ -487,10 +518,24 @@ local function LevelMatRows()
     local out = {}
     for _, x in ipairs(FT.Level and FT.Level.Mats() or {}) do
         if x.call == "BUY" and (not match or match(x.id)) then
-            local bits = { FT.C("up", string.format(L["%d%% under usual"], math.floor(-x.dev * 100 + 0.5))),
-                string.format(L["sells %s a day"], FT.Num(math.floor(x.perDay + 0.5))),
-                x.routes > 1 and string.format(L["in %d leveling routes"], x.routes) or FT.C("dim", x.steps[1] or "") }
-            if x.climbing then bits[#bits + 1] = FT.C("up", L["rush building"]) end
+            -- (Update 74, the rulebook 6) how many: a fifth of three days' sales, a slice of your gold at most
+            -- (the same size the item's page says: one call)
+            local qty = FT.An.BuySize(FT.An.Stats(x.id)) or math.max(1, math.floor(x.perDay * 0.6))
+            x.buyQty = qty
+            -- (Update 74) why it's a buy now, in a few words
+            local pct = math.floor(-x.dev * 100 + 0.5)
+            local first = (x.why == "dump" and string.format(L["dumped %d%% under usual, sells fast"], pct))
+                or (x.why == "comeback" and string.format(L["%d%% under usual, dips here come back"], pct))
+                or (x.why == "flips" and string.format(L["%d%% under usual, cheap ones resell"], pct))
+                or (x.why == "climb" and string.format(L["demand climbing, still %d%% under"], pct))
+                or (x.why == "weekday" and string.format(L["its cheapest day of the week (%d%% under)"], pct))
+                or string.format(L["%d%% under usual"], pct)
+            local bits = { FT.C("up", first),
+                string.format(L["buy about %s"], FT.Num(qty)) .. FT.C("dim", " (" .. string.format(L["sells %s a day"], FT.Num(math.floor(x.perDay + 0.5))) .. ")"),
+                (x.demand == "crates" and FT.C("accent", L["Waylaid Crates ask for it too"]))
+                    or (x.demand == "turnin" and FT.C("accent", L["reputation grinders buy it too"]))
+                    or (x.routes > 1 and string.format(L["in %d leveling routes"], x.routes)) or FT.C("dim", x.steps[1] or "") }
+            if x.climbing and x.why ~= "climb" then bits[#bits + 1] = FT.C("up", L["rush building"]) end
             out[#out + 1] = {
                 id = x.id, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")), lvl = x,
                 value = FT.C("up", FT.Money(x.price, "short")) .. FT.C("dim", "  " .. string.format(L["usually %s"], FT.Money(math.floor(x.usual), "short"))),
@@ -563,7 +608,7 @@ function T.SetFlipMode(v)
     if FT.LITE then v = "deals" end
     matsShow = "level"
     T.flipMode = v
-    if FT.GroupShows then FT.GroupShows("make", v == "mats" and "levelmats" or "dips") end
+    if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or "dips") end
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
     if T.matsView and T.matsView.mode then T.matsView.mode:SetValue(v) end
     T.SetView("make")
@@ -581,6 +626,14 @@ function T.RefreshMats()
     local now = 0
     for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
     f.count:SetText(now > 0 and FT.C("up", string.format(matsShow == "level" and L["%d on a dip"] or L["%d under their buy-below now"], now)) or "")
+    -- (Update 73.1) Leveling mats: why the list is as long as it is - each player's auction house, scans and feed
+    -- differ, so two friends can see different lists (the count beside it would say the same: hidden)
+    local line = FT.Level and FT.Level.MatsWhy and FT.Level.MatsWhy()
+    if line then
+        f.hint.allBits = true -- (it explains the list: every count)
+        UI.FitBits(f.hint, line)
+        f.count:SetText("")
+    end
 end
 
 function T.SetView(view)
@@ -630,7 +683,7 @@ end
 ---------------------------------------------------------------------------
 local function ListView(p, onClick, onEnter)
     local f = CreateFrame("Frame", nil, p)
-    f:SetPoint("TOPLEFT", 8, -56)
+    f:SetPoint("TOPLEFT", 8, -34) -- (Update 74: the line above it went)
     f:SetPoint("BOTTOMRIGHT", -8, 8)
     f:Hide()
     f.hint = UI.Text(f, 11, "dim")
@@ -1062,6 +1115,12 @@ local function BuildFarmView(p)
     end, 22)
     f.trash:SetPoint("LEFT", f.row2, "RIGHT", 10, 0)
     f.trash:SetValue("full")
+    -- (Update 73.1) Spots: Show one kind of farm
+    local kinds = {}
+    for _, k in ipairs(SPOT_KINDS) do kinds[#kinds + 1] = { k[1], L[k[2]] } end
+    f.spotKind = UI.Dropdown(f, 140, kinds, function(v) T.SetSpotKind(v) end)
+    f.spotKind:SetPoint("LEFT", f.row2, "RIGHT", 10, 0)
+    f.spotKind:Hide()
     f.allDrops = UI.Button(f, L["All drops"], 80, 22, "default", function()
         dropDungeon = nil
         T.RefreshFarm()
@@ -1195,16 +1254,33 @@ local KIND_LABEL = { Skinning = "SKINNING", Herbalism = "HERBS", Mining = "MININ
 -- loops at the top for one who doesn't mine), counted, one click shows them
 local spotsAll = false
 function T.ShowAllSpots(v) spotsAll = v and true or false end
+-- (Update 73.1) Show: every spot, or one kind (Dane: "the good mob grinding farms for my level")
+local LOW_LEVELS = 10 -- a picked character: spots more than ten levels under it are left out (one click shows them)
+local function SpotKind() return FT.db and FT.db.ui and FT.db.ui.spotKind or "all" end
+function T.SetSpotKind(v)
+    FT.db.ui = FT.db.ui or {}
+    FT.db.ui.spotKind = v ~= "all" and v or nil
+    if farmView and farmView.spotKind then farmView.spotKind:SetValue(v) end
+    T.RefreshFarm()
+end
 local function SpotRows()
     local q = (T.search or ""):lower()
     local out = {}
-    local hidden, hiddenNeeds = 0, {}
+    local hidden, hiddenNeeds, low = 0, {}, 0
     local _, picked = FT.Me.FarmProfs()
+    local lv = picked and FT.Me.FarmLevel()
+    local kind = SpotKind()
     for _, x in ipairs(FT.Spots.List()) do
         local sp = x.spot
         local hour, missing = FT.Spots.Hour(x)
         local need0 = sp.needs and sp.needs:match("^(%a+)")
-        if missing and picked and not spotsAll then
+        local isKind = kind == "all" or (kind == "mobs" and sp.kind == "mobs" and need0 ~= "Skinning") or need0 == kind
+        if not isKind then
+            missing = "skip"
+        elseif lv and x.hi and x.hi < lv - LOW_LEVELS and not spotsAll then
+            low = low + 1
+            missing = "skip"
+        elseif missing and picked and not spotsAll then
             hidden = hidden + 1
             hiddenNeeds[need0 or "?"] = true
             missing = "skip"
@@ -1243,7 +1319,7 @@ local function SpotRows()
     local needs = {}
     for n in pairs(hiddenNeeds) do needs[#needs + 1] = L[n] or n end
     table.sort(needs)
-    return out, hidden, table.concat(needs, L[" or "])
+    return out, hidden, table.concat(needs, L[" or "]), low
 end
 T.SpotRows = SpotRows
 
@@ -1304,8 +1380,11 @@ function T.RefreshFarm()
     if forOn then f.count:SetPoint("RIGHT", f.forLabel, "LEFT", -16, 0) else f.count:SetPoint("TOPRIGHT", 0, -6) end
     if forOn then f.FillFor() end
     -- (v0.61) two rows: the sections, then this mode's own choice (Spots has only For, on the right)
-    f.row2:SetShown(farmMode ~= "spots")
-    f.row2:SetText((farmMode == "all" and L["What you gather"]) or (farmMode == "drops" and L["Sort by"]) or L["How you run it"])
+    f.row2:SetShown(true)
+    f.row2:SetText((farmMode == "all" and L["What you gather"]) or (farmMode == "drops" and L["Sort by"])
+        or (farmMode == "spots" and L["Show"]) or L["How you run it"])
+    f.spotKind:SetShown(farmMode == "spots")
+    f.spotKind:SetValue(SpotKind())
     -- (Update 72) the mode's own choice (and For) on the first row - the sections are the row above - the hint
     -- under it
     local top = 0
@@ -1321,23 +1400,23 @@ function T.RefreshFarm()
         f.note:SetPoint("RIGHT", 0, 0)
         f.note:SetText(L["Gold and times are estimates at today's prices; hover a row for how each is made."])
     end
-    f.box:SetPoint("BOTTOMRIGHT", 0, 16)
     -- (Update 71.1) Hot right now says where it stands under Spots and Drops, rows or not
-    local estimates = L["Gold and times are estimates at today's prices; hover a row for how each is made."]
-    if (farmMode == "spots" or farmMode == "drops") and FT.Hot and not FT.LITE then
+    -- (Update 74) the "estimates" footer went (each row's hover says how it's made): the line is Hot's alone
+    local hotLine = (farmMode == "spots" or farmMode == "drops") and FT.Hot and not FT.LITE
+    f.note:SetShown(hotLine and true or false)
+    f.box:SetPoint("BOTTOMRIGHT", 0, hotLine and 16 or 0)
+    if hotLine then
         local n = #FT.Hot.List()
         local watching = FT.Hot.Watching()
         local hot = n > 0 and FT.C("orange", string.format(L["Hot right now: %d on top"], n))
             or (watching > 0 and (FT.C("orange", L["Hot right now"]) .. FT.C("dim", ": " .. string.format(L["%d items rising - a farm shows on top once a rise holds on the next prices"], watching))))
             or (FT.C("orange", L["Hot right now"]) .. FT.C("dim", ": " .. L["nothing's jumped - a farm shows on top when one does"]))
-        UI.FitBits(f.note, hot .. FT.C("dim", "  ·  ") .. FT.C("dim", estimates))
-    else
-        UI.FitBits(f.note, estimates)
+        UI.FitBits(f.note, hot)
     end
     f.count:SetText("")
     if f.more and farmMode ~= "spots" then f.more:Hide() end
     if farmMode == "spots" then
-        local rows, hidden, needs = SpotRows()
+        local rows, hidden, needs, low = SpotRows()
         f.hint:SetText(L["Open-world farms, by what an hour pays today - with and without professions. Hover one: what it's made of."])
         -- (Update 70) the ones left out for the picked character, and a click to see them anyway
         if not f.more then
@@ -1349,8 +1428,11 @@ function T.RefreshFarm()
             f.more:SetScript("OnEnter", function(self) self.text:SetAlpha(0.7) end)
             f.more:SetScript("OnLeave", function(self) self.text:SetAlpha(1) end)
         end
-        local moreText = (hidden > 0 and string.format(L["%d more need %s: show them"], hidden, needs))
-            or (spotsAll and select(2, FT.Me.FarmProfs()) and L["Hide the ones that need a profession"]) or nil
+        local bits = {}
+        if hidden > 0 then bits[#bits + 1] = string.format(L["%d need %s"], hidden, needs) end
+        if low > 0 then bits[#bits + 1] = string.format(L["%d for lower levels"], low) end
+        local moreText = (#bits > 0 and (table.concat(bits, " · ") .. L[": show them"]))
+            or (spotsAll and select(2, FT.Me.FarmProfs()) and L["Show only what this character can farm"]) or nil
         f.more:ClearAllPoints()
         f.more:SetPoint("TOPRIGHT", 0, -32 - top)
         f.more.text:SetText(moreText or "")
@@ -1431,6 +1513,7 @@ function T.Build(p)
     T.rules = UI.Text(head, 11, "dim")
     T.rules:SetPoint("TOPLEFT", 4, -28)
     T.rules:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    T.rules:Hide() -- (Update 74, the UI study) no "Best move right now" line: Today has your next moves
 
     -- the search, next to the title: every column keeps only what matches ("name" in quotes: that name exactly)
     T.search = ""
@@ -1439,6 +1522,7 @@ function T.Build(p)
         FT.Debounce("signalsSearch", 0.25, T.Refresh)
     end)
     T.searchBox:SetPoint("TOPRIGHT", head, "TOPRIGHT", -4, 0)
+    T.searchBox:Hide() -- (Update 74) one search: the header's box filters this list (T.HeaderFilter)
     UI.ClearButton(T.searchBox, function()
         T.search = ""
         T.Refresh()
@@ -1481,7 +1565,7 @@ function T.Build(p)
     craftView = BuildCraftView(p)
     -- the deals are looked for again on new prices only while they are on the screen (Sell yours and the
     -- line under the title use them too)
-    FT.Deals.watching = function() return dealsView:IsVisible() or (T.rules and T.rules:IsVisible()) end
+    FT.Deals.watching = function() return dealsView:IsVisible() or (T.viewSeg and T.viewSeg:IsVisible()) end
 end
 
 function T.Refresh()
@@ -1523,3 +1607,9 @@ FT.On("FT_CARRY_CHANGED", function() T.RefreshDeals() end)
 FT.On("AUCTION_HOUSE_SHOW", function() C_Timer.After(0.5, T.RefreshDeals) end)
 FT.On("AUCTION_HOUSE_CLOSED", function() C_Timer.After(0.5, T.RefreshDeals) end)
 FT.On("FT_AH_CHANGED", function() C_Timer.After(0.1, T.RefreshDeals) end)
+
+-- (Update 74) the header's search, on this page: the list's filter
+function T.HeaderFilter(text)
+    T.search = text or ""
+    FT.Debounce("signalsSearch", 0.25, function() if T.Refresh then T.Refresh() end end)
+end

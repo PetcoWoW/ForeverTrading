@@ -93,9 +93,11 @@ end
 -- hasn't read yet: as if it had them all
 function S.Hour(x)
     local need = x.spot.needs and x.spot.needs:match("^(%a+)")
-    local profs = FT.Me.FarmProfs()
-    local known = profs ~= nil and next(profs) ~= nil
-    local function Has(p) return profs ~= nil and (profs[p] or 0) > 0 end
+    local skill = tonumber(x.spot.needs and x.spot.needs:match("(%d+)$") or "") or 1
+    local profs, picked = FT.Me.FarmProfs()
+    -- (Update 73.1) a picked character's list is known even when it's empty (no professions at all)
+    local known = profs ~= nil and (picked or next(profs) ~= nil)
+    local function Has(p) return profs ~= nil and (profs[p] or 0) >= (p == need and skill or 1) end
     local skinner = Has("Skinning") or not known
     if x.spot.kind == "nodes" then return x.steady, need and known and not Has(need) end
     local h = x.steady + (skinner and x.skin or 0)

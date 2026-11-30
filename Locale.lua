@@ -13,15 +13,41 @@ FT.PLAIN = plain
 -- keys that aren't English text themselves: what they show with the trader terms
 local base = { ["liq:high"] = "high", ["liq:medium"] = "medium", ["liq:low"] = "low" }
 
+-- (Update 74, the UI study) the player's words, not the trader's: "usual" is "normal", a dip is cheap now. Every
+-- text goes through it once (then it's kept); Trader words in Settings keeps the originals.
+local function Plainify(k)
+    local v = k
+    v = v:gsub("%f[%a]([Uu])sual price", function(u) return (u == "U" and "N" or "n") .. "ormal price" end)
+    v = v:gsub("%f[%a]([Uu])sually", function(u) return (u == "U" and "N" or "n") .. "ormally" end)
+    v = v:gsub("%f[%a]its usual%f[%A]", "its normal price"):gsub("%f[%a]their usual%f[%A]", "their normal price")
+    v = v:gsub("%f[%a]([Uu])sual%f[%A]", function(u) return (u == "U" and "N" or "n") .. "ormal" end)
+    v = v:gsub("BUY THE DIP", "BUY NOW"):gsub("[Bb]uy the dip", function(m) return m:sub(1, 1) .. "uy now" end)
+    v = v:gsub("on a dip", "cheap now")
+    return v
+end
+FT.Plainify = Plainify
+
 function FT.ApplyLocale(words)
     for k, v in pairs(base) do rawset(L, k, v) end
     if words ~= "trader" then
         for k, v in pairs(plain) do rawset(L, k, v) end
+        setmetatable(L, { __index = function(t, k)
+            if type(k) ~= "string" then return k end
+            local v = Plainify(k)
+            rawset(t, k, v)
+            return v
+        end })
     end
 end
 
+-- (Update 74) the names on screen, in plain words
+plain["Dips"] = "Cheap right now"
+plain["Leveling mats"] = "Sells to levelers"
+plain["Flip"] = "Buy & resell"
+plain["BUY THE DIP"] = "BUY NOW"
+
 -- what to do: the signal badges (short: they sit in narrow columns)
-plain["Resell"] = "Flip"
+plain["Resell"] = "Buy & resell"
 plain["Sell now"] = "Cash out now"
 plain["Hold / avoid"] = "HODL / stay away"
 

@@ -109,6 +109,23 @@ function P.Rows()
     return out, total, total7
 end
 
+-- (Update 74, the rulebook 14) an item's share of what you're worth (items + listings + gold); nil under 100g in all
+-- (a new character's few items aren't "a concentrated bet"). Worked out once per price update.
+local shareFor, shareTotal, shareBy
+function P.Share(id)
+    local rows = FT.Market and FT.Market.Rows and FT.Market.Rows()
+    if shareFor ~= rows or not shareBy then
+        shareFor, shareBy = rows, {}
+        local items
+        items, shareTotal = P.Rows()
+        shareTotal = (shareTotal or 0) + (GetMoney and GetMoney() or 0)
+        for _, x in ipairs(items) do shareBy[x.id] = x.value end
+    end
+    if not (shareTotal and shareTotal >= 1000000 and shareBy[id]) then return nil end
+    return shareBy[id] / shareTotal
+end
+FT.On("FT_INVENTORY_CHANGED", function() shareBy = nil end)
+
 ---------------------------------------------------------------------------
 -- What you own, at every price update (v0.42): a snapshot each time new prices come in (Blizzard's with a reload,
 -- your scans, a guild member's scan). { t = the prices' time, v = items + listings + gold, at = when it was taken,
@@ -246,6 +263,19 @@ function P.Snapshot()
         list[#list + 1] = { t = t, v = v, at = time(), k = k, move = (last and last.k == k) and (v - last.v) or nil }
         while #list > SNAPS do table.remove(list, 1) end
     end
+    -- (Update 74) a day's last worth, 60 days: Today's week and its line of your gold over time
+    do
+        FT.db.worthDaily = FT.db.worthDaily or {}
+        local d = FT.db.worthDaily[FT.sideKey]
+        if not d then
+            -- the first time: the snapshots kept so far give the days before
+            d = {}
+            for _, x in ipairs(list) do d[FT.Day(x.at or x.t)] = x.v end
+            FT.db.worthDaily[FT.sideKey] = d
+        end
+        d[FT.Day()] = v
+        for day in pairs(d) do if day < FT.Day() - 60 then d[day] = nil end end
+    end
     FT.Fire("FT_WORTH_CHANGED")
 end
 
@@ -263,6 +293,34 @@ function P.WorthMoves()
         if now.t - list[i].t >= 20 * 3600 then break end
     end
     return lastMove, dayAgo and (now.v - dayAgo.v) or nil, now
+end
+
+-- (Update 74) your worth a week ago (the closest day 7+ days back; else the oldest of 2+ days back): the change,
+-- and over how many days (nil: too new)
+function P.WeekMove()
+    local d = FT.db and FT.db.worthDaily and FT.db.worthDaily[FT.sideKey]
+    if not d then return nil end
+    local today = FT.Day()
+    local now = d[today]
+    if not now then return nil end
+    local best
+    for day in pairs(d) do
+        if day <= today - 7 and (not best or day > best) then best = day end
+    end
+    if not best then
+        for day in pairs(d) do if day <= today - 2 and (not best or day < best) then best = day end end
+    end
+    if not best then return nil end
+    return now - d[best], today - best
+end
+-- the last `n` days' worth, oldest first (for a small line)
+function P.DailyWorth(n)
+    local d = FT.db and FT.db.worthDaily and FT.db.worthDaily[FT.sideKey]
+    local out = {}
+    if not d then return out end
+    local today = FT.Day()
+    for day = today - (n or 14) + 1, today do if d[day] then out[#out + 1] = d[day] end end
+    return out
 end
 
 FT.On("FT_MARKET_READY", function() FT.Debounce("worthSnap", 3, P.Snapshot) end)

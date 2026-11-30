@@ -123,7 +123,9 @@ local function BuildToolbar(p)
         state.profitable = on
         T.RefreshList()
     end)
-    T.profitable:SetPoint("RIGHT", T.search, "LEFT", -16, 0)
+    -- (Update 74) one search: the header's box filters the recipes; this one stays hidden
+    T.search:Hide()
+    T.profitable:SetPoint("RIGHT", bar2, "RIGHT", 0, 0)
 
     charDD = UI.Dropdown(bar2, 150, { { "all", L["All characters"] } }, function(v)
         state.char = v
@@ -138,7 +140,7 @@ local function BuildToolbar(p)
         { "queue", L["Craft queue"] } }, function(v) T.SetView(v) end, 22)
     T.viewSeg:SetPoint("LEFT", 0, 0)
     T.viewSeg:SetValue(state.view)
-    T.bar2Filters = { charDD, T.profitable, T.search }
+    T.bar2Filters = { charDD, T.profitable }
 
     summary = UI.Text(bar2, 11, "muted")
     summary:SetPoint("LEFT", T.viewSeg, "RIGHT", 14, 0)
@@ -488,6 +490,7 @@ local function BuildDetail(p)
 
     d.empty = UI.EmptyState(d, L["Pick a recipe"], L["Its costs, profit and materials show here."])
     d.empty:SetPoint("CENTER")
+    T.ShowDetail() -- (Update 74) drawn once as it stands: nothing picked yet is the empty state, not an empty form
 end
 
 -- item names and colours arrived: the rows on screen show them
@@ -516,6 +519,9 @@ function T.ShowDetail(keepView)
         region:SetShown(show)
     end
     for _, v in pairs(d.cells) do v:SetShown(show) end
+    -- (Update 74) the labels and the item's buttons too: "Pick a recipe" alone, nothing under it (Jay's screenshot)
+    for _, l in pairs(d.labels or {}) do l:SetShown(show) end
+    if d.more then d.more:SetShown(show) end
     d.empty:SetShown(not show)
     if not r then
         d.btnOpen:Hide()
@@ -1199,3 +1205,16 @@ function T.OnLive(_, id)
 end
 
 T.OnShow = T.Refresh
+
+-- (Update 74) the header's search, on this page: the recipes' filter
+function T.HeaderFilter(text)
+    if not T.search then return end
+    state.search = text or ""
+    FT.Debounce("craftSearch", 0.25, function() T.RefreshList() end)
+end
+
+-- nothing picked (the tests: the empty panel)
+function T.ClearPick()
+    state.selected = nil
+    T.ShowDetail()
+end

@@ -130,6 +130,11 @@ function T.Build(p)
                     bits = bits .. FT.C("down", "  ·  " .. string.format(L["undercut by %s"], FT.Money(math.max(1, math.ceil(mine.unit) - mine.low), "short")))
                 end
             end
+            -- (Update 74, the rulebook 14) one item a quarter or more of what you're worth: one market's fall would hurt
+            local share = FT.Port.Share and FT.Port.Share(x.id)
+            if share and share >= 0.25 then
+                bits = bits .. FT.C("accent", "  ·  " .. string.format(L["%d%% of your worth"], math.floor(share * 100 + 0.5)))
+            end
             UI.FitBits(row.cells.name.text, bits)
             row.cells.qty:SetText(FT.Num(x.qty))
             row.cells.price:SetText(FT.Money(x.price, "short"))

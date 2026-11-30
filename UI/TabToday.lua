@@ -379,7 +379,7 @@ local function BuildMoves(parent)
     c:EnableMouse(true)
     c.title = UI.Text(c, 13, "muted")
     c.title:SetPoint("TOPLEFT", 12, -10)
-    c.title:SetText(L["Your best moves"])
+    c.title:SetText(L["Your next moves"])
     c.list = UI.List(c, {
         rowHeight = UI.RowH(62),
         setup = function(row)
@@ -427,7 +427,7 @@ local function BuildMoves(parent)
 end
 
 -- your best asset: the most valuable thing you hold, and its week
-local function BestAsset()
+function T.BestAsset()
     local rows = FT.Port and FT.Port.Rows and FT.Port.Rows() or {}
     local best
     for _, r in ipairs(rows) do
@@ -465,6 +465,40 @@ local function Undercuts()
         tip = L["Your auctions against the newest prices. At the auction house, Wolf says which to repost."] }
 end
 
+-- (Update 74, the methods study) a cooldown of yours that's ready and pays: the closest thing to free gold
+local function Cooldown()
+    local list = FT.Craft and FT.Craft.ReadyCooldowns and FT.Craft.ReadyCooldowns() or {}
+    local x = list[1]
+    if not x then return nil end
+    local r = x.recipe
+    return { id = r.output, kind = "CRAFT", label = L["CRAFT IT"], gold = "+" .. FT.Money(math.floor(x.profit), "short"), amount = 1e8,
+        what = string.format(L["%s's %s is ready: about +%s"], x.who, L[x.name] or x.name, FT.Money(math.floor(x.profit), "short")),
+        tip = string.format(L["A cooldown craft: once every %s, so each one counts. What it makes sells for more than its materials at today's prices."],
+            x.days >= 1.5 and string.format(L["%d days"], math.floor(x.days + 0.5)) or L["day"]) }
+end
+T.Cooldown = Cooldown
+
+-- (Update 74) a Waylaid Crate in your bags (WoW Forever): what fills it, what that costs now, the Favor it brings
+local function Crate()
+    if not FT.CrateNamed then return nil end
+    for id, h in pairs(FT.Port and FT.Port.Holdings and FT.Port.Holdings() or {}) do
+        local c = FT.CrateNamed(FT.Name(id))
+        if c then
+            local have = FT.Port.Count(c[3]) or 0
+            local price = FT.Price(c[3])
+            local need = math.max(0, c[4] - have)
+            local cost = price and need * price or nil
+            return { id = c[3], kind = "FARM", label = L["FILL IT"], gold = string.format(L["%d Favor"], c[5]), amount = 5e7,
+                what = need == 0 and string.format(L["Your Waylaid Crate (%s): you have the %d %s, hand it in for %d Merchant's Favor"], L[c[1]], c[4], FT.ItemText(c[3], 20), c[5])
+                    or string.format(L["Your Waylaid Crate (%s): %d %s fills it%s, for %d Merchant's Favor"], L[c[1]], c[4], FT.ItemText(c[3], 20),
+                        cost and string.format(L[", about %s to buy"], FT.Money(math.floor(cost), "short")) or "", c[5]),
+                tip = L["Waylaid Crates drop in the world: fill one with its bundle and hand it in at your faction's supply depot for Merchant's Favor and reputation."] }
+        end
+    end
+    return nil
+end
+T.Crate = Crate
+
 -- (v0.51) what to post tonight: what you hold that sells best in the next few hours (its price by the hour)
 local function PostTonight()
     local now = tonumber(date("%H")) or 0
@@ -491,15 +525,17 @@ T.Undercuts, T.PostTonight = Undercuts, PostTonight
 
 local function MoveCards()
     local cards = FT.TopMoves(8)
-    -- your best asset first; then your listings undercut, and what to post tonight (one row each)
+    -- (Update 74, the UI study) at most three: your listings undercut and what to post tonight first, then the
+    -- wolf's moves (your best asset is Holdings')
     local extras = {}
-    for _, x in ipairs({ BestAsset() or false, Undercuts() or false, PostTonight() or false }) do
+    for _, x in ipairs({ Cooldown() or false, Crate() or false, Undercuts() or false, PostTonight() or false }) do
         if x then extras[#extras + 1] = x end
     end
     for _, x in ipairs(extras) do
         for i = #cards, 1, -1 do if cards[i].id == x.id then table.remove(cards, i) end end
     end
     for i = #extras, 1, -1 do table.insert(cards, 1, extras[i]) end
+    for i = #cards, 4, -1 do cards[i] = nil end
     return cards
 end
 
@@ -546,105 +582,256 @@ local function Signed(v)
     return v >= 0 and FT.C("up", "+" .. m) or FT.C("down", "-" .. m)
 end
 
+-- (Update 74) Your first flip: for someone who has never sold through Wolf - one small, safe flip on a fast seller,
+-- four steps (the first already done), and gone for good after the first sale. Picked once, kept.
+local FLIP_QTY = 5
+local function EverSold()
+    for _, e in ipairs(FT.Journal and FT.Journal.Events() or {}) do if e.k == "S" then return true end end
+    return false
+end
+function T.FirstFlipPick()
+    local best, bestV
+    local cut = FT.Cut()
+    for _, r in ipairs(FT.Market.Rows() or {}) do
+        local p = r.price
+        if p and p >= 2000 and p <= 50000 then
+            local rate = FT.Sales.Rate(r.id)
+            if rate and (rate.perDay or 0) >= 20 and not FT.VendorSkip(r.id, p) then
+                local st = FT.An.Stats(r.id)
+                local usual = st.avg or st.fair
+                if usual and usual > 0 and p <= usual and not st.sinking and not st.pumped then
+                    local post = math.floor(usual)
+                    local gain = post * (1 - cut) - p
+                    if gain > 0 then
+                        local v = gain * math.min(rate.perDay, 200)
+                        if not bestV or v > bestV then best, bestV = { id = r.id, buyAt = p, postAt = post, gain = gain }, v end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+function T.FirstFlip()
+    if not FT.db then return nil end
+    local ff = FT.db.firstFlip
+    if ff and ff.done then return nil end
+    if not ff and EverSold() then FT.db.firstFlip = { done = true } return nil end
+    if not ff or not ff.id then
+        local pick = T.FirstFlipPick()
+        if not pick then return nil end
+        ff = { id = pick.id, qty = FLIP_QTY, buyAt = pick.buyAt, postAt = pick.postAt, t = time() }
+        FT.db.firstFlip = ff
+    end
+    -- where it stands: bought, posted, sold
+    local bought, sold, income = (FT.Port.Count(ff.id) or 0) > 0, false, 0
+    for _, e in ipairs(FT.Journal and FT.Journal.Events() or {}) do
+        if e.t >= ff.t and e.id == ff.id then
+            if e.k == "B" then bought = true end
+            if e.k == "S" then sold, income = true, income + (e.v or 0) end
+        end
+    end
+    local mine = FT.Owned and FT.Owned.Mine and FT.Owned.Mine(ff.id)
+    local posted = sold or (mine and (mine.qty or 0) > 0) or false
+    if sold then ff.done, ff.income = true, income end
+    return ff, bought or posted, posted, sold
+end
+
+local function BuildFirstFlip(parent)
+    local c = UI.Panel(parent, "bg1", "line")
+    c.title = UI.Text(c, 14, "accent")
+    c.title:SetPoint("TOPLEFT", 14, -12)
+    c.title:SetText(L["Your first flip"])
+    c.sub = UI.Text(c, 11, "muted")
+    c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -4)
+    c.sub:SetPoint("RIGHT", -14, 0)
+    c.sub:SetText(L["Buy a few of something cheap that sells fast, post them at its normal price, get the gold. Small and safe."])
+    if c.sub.SetWordWrap then c.sub:SetWordWrap(true) end
+    c.steps = {}
+    for i = 1, 4 do
+        local st = CreateFrame("Frame", nil, c)
+        st:SetHeight(UI.RowH(24))
+        st:SetPoint("TOPLEFT", 14, -60 - (i - 1) * UI.RowH(26))
+        st:SetPoint("RIGHT", -14, 0)
+        st.icon = UI.Icon(st, 16)
+        st.icon:SetPoint("LEFT", 0, 0)
+        st.text = UI.Text(st, 12, "text")
+        st.text:SetPoint("LEFT", st.icon, "RIGHT", 8, 0)
+        st.text:SetPoint("RIGHT", 0, 0)
+        if st.text.SetWordWrap then st.text:SetWordWrap(false) end
+        c.steps[i] = st
+    end
+    c.button = UI.Button(c, L["Shopping list"], 10, 24, "primary", function() if c.onButton then c.onButton() end end)
+    c.button:FitText(24)
+    c.button:SetPoint("BOTTOMLEFT", 14, 12)
+    return c
+end
+
+function T.FillFirstFlip(ff, bought, posted, sold)
+    local c = T.first
+    if not (c and ff) then return end
+    local name = FT.ItemText(ff.id, 30)
+    local lines = {
+        { true, L["Wolf is set up"] },
+        { bought, string.format(L["Buy %d %s at %s or less"], ff.qty, name, FT.Money(ff.buyAt, "short")) },
+        { posted, string.format(L["Post them at about %s each"], FT.Money(ff.postAt, "short")) },
+        { sold, string.format(L["First sale: about %s back for the %d"], FT.Money(math.floor(ff.postAt * (1 - FT.Cut()) * ff.qty), "short"), ff.qty) },
+    }
+    local nextStep
+    for i, x in ipairs(lines) do
+        local st = c.steps[i]
+        st.icon:SetIcon(x[1] and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting")
+        UI.FitBits(st.text, x[1] and FT.C("dim", x[2]) or x[2])
+        if not x[1] and not nextStep then nextStep = i end
+    end
+    if nextStep == 2 then
+        c.button:SetLabel(L["Shopping list"])
+        c.onButton = function() FT.ToAuctionator(L["Wolf: first flip"], { { id = ff.id, qty = ff.qty, max = ff.buyAt } }) end
+        c.button:SetTip(L["Shopping list"], L["An Auctionator shopping list of it, stopping at the price above. Or search it at the auction house yourself."])
+    else
+        c.button:SetLabel(L["Its page"])
+        c.onButton = function() FT.OpenItem(ff.id) end
+        c.button:SetTip(L["Its page"], L["What it sells for, when it sells best, and how to post it."])
+    end
+    c.button:FitText(24)
+end
+
 function T.Build(p)
-    -- everything you own: worth, the last update's move, since yesterday, a line of the last 24 updates
+    -- (Update 74, the UI study) your gold first: what you own, how it moved today and this week, a line of it over
+    -- time - the reason people open Today. Under it, at most three next moves (or your first flip), and the reward
+    -- (what sold). The calendar is one line here and opens on a click.
     local own = UI.Panel(p, "bg1", "line")
     own:SetPoint("TOPLEFT", PAD, -PAD)
     own:SetPoint("TOPRIGHT", -PAD, -PAD)
-    own:SetHeight(UI.RowH(58))
+    own:SetHeight(UI.RowH(78))
     own:EnableMouse(true)
-    local label = UI.Text(own, 13, "muted")
-    label:SetPoint("LEFT", 14, 0)
-    label:SetText(L["Everything you own"])
-    T.worth = UI.Text(own, 22, "text")
-    T.worth:SetPoint("LEFT", label, "RIGHT", 16, 0)
+    local label = UI.Text(own, 12, "muted")
+    label:SetPoint("TOPLEFT", 16, -12)
+    label:SetText(L["Your gold and items"])
+    T.worth = UI.Text(own, 26, "text")
+    T.worth:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
     T.update = UI.Text(own, 13, "up")
-    T.update:SetPoint("BOTTOMLEFT", T.worth, "RIGHT", 14, 1)
+    T.update:SetPoint("TOPLEFT", T.worth, "TOPRIGHT", 18, -1)
     T.since = UI.Text(own, 11, "muted")
-    T.since:SetPoint("TOPLEFT", T.worth, "RIGHT", 14, -2)
-    -- (v0.63) where the last day's change came from, in one bar: the prices, and you (what you picked up, made,
-    -- bought or spent) - in place of the line of the last updates
-    T.split = UI.SplitBar(own, 240, 8)
-    T.split:SetPoint("TOPRIGHT", -14, -17)
-    T.splitText = UI.Text(own, 11, "muted", "RIGHT")
-    T.splitText:SetPoint("TOPRIGHT", T.split, "BOTTOMRIGHT", 0, -6)
-    T.splitText:SetWidth(UI.RowH(300))
-    T.update:SetPoint("RIGHT", T.split, "LEFT", -16, 0)
-    T.since:SetPoint("RIGHT", T.split, "LEFT", -16, 0)
+    T.since:SetPoint("TOPLEFT", T.update, "BOTTOMLEFT", 0, -4)
+    T.spark = UI.Sparkline(own, 220, 34)
+    T.spark:SetPoint("TOPRIGHT", -16, -12)
+    T.update:SetPoint("RIGHT", T.spark, "LEFT", -16, 0)
+    T.since:SetPoint("RIGHT", T.spark, "LEFT", -16, 0)
+    -- (kept for the tests and the hover: where the day's change came from)
+    T.split = UI.SplitBar(own, 220, 6)
+    T.split:SetPoint("TOPRIGHT", T.spark, "BOTTOMRIGHT", 0, -6)
+    T.split:Hide()
+    T.splitText = UI.Text(own, 10, "dim", "RIGHT")
+    T.splitText:SetPoint("TOPRIGHT", T.spark, "BOTTOMRIGHT", 0, -4)
+    T.splitText:Hide()
+    -- coming up, one line; a click opens the calendar where the moves are (and back)
+    T.comingBtn = CreateFrame("Button", nil, own)
+    T.comingBtn:SetHeight(18)
+    T.comingBtn:SetPoint("BOTTOMRIGHT", -16, 8)
+    T.comingBtn.text = UI.Text(T.comingBtn, 11, "muted", "RIGHT")
+    T.comingBtn.text:SetPoint("RIGHT", 0, 0)
+    T.comingBtn:SetScript("OnClick", function() T.ToggleCalendar() end)
+    T.comingBtn:SetScript("OnEnter", function(self) self.text:SetAlpha(0.7) end)
+    T.comingBtn:SetScript("OnLeave", function(self) self.text:SetAlpha(1) end)
     own:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine(L["Everything you own"], 1, 1, 1)
+        GameTooltip:AddLine(L["Your gold and items"], 1, 1, 1)
         GameTooltip:AddLine(L["Bags, banks, mail and the auction house of your characters on this server, at the latest prices, plus their gold."], 0.75, 0.78, 0.82, true)
-        local played = FT.Port.Played()
-        if played ~= 0 then
+        local prices, you = T.Split()
+        if prices and (prices ~= 0 or you ~= 0) then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddDoubleLine(played > 0 and L["Picked up today"] or L["Spent today"], Signed(played), 1, 0.82, 0)
-            GameTooltip:AddLine(L["Loot, gold, buys, crafts and sales today, at the prices of the moment. Price updates aren't in it. A sale counts once its gold is read from the mailbox."], 0.58, 0.55, 0.5, true)
+            GameTooltip:AddDoubleLine(L["The prices did"], Signed(prices), 0.6, 0.64, 0.7)
+            GameTooltip:AddDoubleLine(you >= 0 and L["You picked up"] or L["You spent"], Signed(you), 0.6, 0.64, 0.7)
         end
-        local list = FT.Port.Snaps()
-        local shown = 0
-        for i = #list, 2, -1 do
-            local d = list[i].move
-            if d == nil and not list[i].k then d = list[i].v - list[i - 1].v end
-            if d then
-                if shown == 0 then
-                    GameTooltip:AddLine(" ")
-                    GameTooltip:AddLine(L["What each price update did to it"], 1, 0.82, 0)
-                end
-                GameTooltip:AddDoubleLine(FT.TimeOfDay(list[i].t) .. FT.C("dim", "   " .. FT.Money(list[i].v, "gold")), Signed(d), 0.85, 0.87, 0.9, 1, 1, 1)
-                shown = shown + 1
-                if shown >= 6 then break end
+        local movers = T.YourMovers()
+        if #movers > 0 then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L["What moved most"], 1, 0.82, 0)
+            for i = 1, math.min(5, #movers) do
+                local m = movers[i]
+                GameTooltip:AddDoubleLine(FT.ItemText(m.id, 28), Signed(m.gold), 0.85, 0.87, 0.9, 1, 1, 1)
             end
         end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L["Click: where it all is (You)."], 0.58, 0.55, 0.5)
+        GameTooltip:AddLine(L["Click: all of it (Holdings)."], 0.58, 0.55, 0.5)
         GameTooltip:Show()
     end)
     own:SetScript("OnLeave", function() GameTooltip:Hide() end)
     own:SetScript("OnMouseUp", function() FT.ShowSub("you", "portfolio") end)
 
-    -- v0.50: Coming up on the left (a calendar of gold chances: the days ahead and their events, the calls under
-    -- them), your best moves on the right (one card, it scrolls) - in place of the three top-3 cards
+    -- the middle: your next moves (or your first flip, or the calendar) on the left, what sold on the right
     local top = CreateFrame("Frame", nil, p)
     top:SetPoint("TOPLEFT", own, "BOTTOMLEFT", 0, -GAP)
     top:SetPoint("RIGHT", -PAD, 0)
-    top:SetHeight(UI.RowH(196))
+    top:SetHeight(UI.RowH(236))
     T.coming = BuildComing(top)
     T.moves = BuildMoves(top)
+    T.first = BuildFirstFlip(top)
+    T.up = Box(top, L["While you were away"])
+    T.awayTotal = UI.Text(T.up, 13, "text", "RIGHT")
+    T.awayTotal:SetPoint("TOPRIGHT", -12, -10)
+    T.up.list = ItemList(T.up, false, true)
+    T.up.list:SetEmptyText(L["Nothing sold or came back since you last played. Sales show once you open your mail."])
     T.cards = { T.moves }
     UI.OnSize(top, function(self, w, h)
         local cw = math.floor((w - GAP * 2) / 3)
-        T.coming:ClearAllPoints()
-        T.coming:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-        T.coming:SetSize(cw * 2 + GAP, h)
-        T.moves:ClearAllPoints()
-        T.moves:SetPoint("TOPLEFT", self, "TOPLEFT", (cw + GAP) * 2, 0)
-        T.moves:SetSize(cw, h)
+        for _, f in ipairs({ T.coming, T.moves, T.first }) do
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+            f:SetSize(cw * 2 + GAP, h)
+        end
+        T.up:ClearAllPoints()
+        T.up:SetPoint("TOPLEFT", self, "TOPLEFT", (cw + GAP) * 2, 0)
+        T.up:SetSize(cw, h)
     end)
 
+    -- under it: what you carry
     local bottom = CreateFrame("Frame", nil, p)
     bottom:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -GAP)
     bottom:SetPoint("BOTTOMRIGHT", -PAD, PAD)
     T.bags = Box(bottom, L["In your bags"])
     T.bagsTotal = UI.Text(T.bags, 13, "text", "RIGHT")
     T.bagsTotal:SetPoint("TOPRIGHT", -12, -10)
-    T.bags.list = ItemList(T.bags, true)
+    T.bags.list = ItemList(T.bags, true, true)
     T.bags.list:SetEmptyText(L["Nothing priced in your bags."])
-    -- (v0.52) Today is about you: what you own that moved, and what happened while you were away (the market's
-    -- gainers and losers are the Market page's)
-    T.down = Box(bottom, L["Your movers"])
-    T.moversTotal = UI.Text(T.down, 13, "text", "RIGHT")
-    T.moversTotal:SetPoint("TOPRIGHT", -12, -10)
-    T.down.list = ItemList(T.down, false, true)
-    T.down.list:SetEmptyText(L["Nothing you own moved much with the last prices."])
-    -- (v0.63) the third box fits how you make gold: your auctions if you sell, what you picked up if you gather
-    T.up = Box(bottom, L["While you were away"])
-    T.awayTotal = UI.Text(T.up, 13, "text", "RIGHT")
-    T.awayTotal:SetPoint("TOPRIGHT", -12, -10)
-    T.up.list = ItemList(T.up, false, true)
-    T.up.list:SetEmptyText(L["Nothing sold or came back since you last played. Sales show once you open your mail."])
-    Thirds(bottom, { T.bags, T.down, T.up })
+    T.bags:SetAllPoints(bottom)
     built = true
+end
+
+-- (Update 74) the calendar opens where the moves are; the line says how to get back
+function T.ToggleCalendar(open)
+    if open == nil then open = not T.calOpen end
+    T.calOpen = open and true or false
+    T.Middle()
+    if T.calOpen then T.FillComing() end
+end
+
+-- the middle's left: the calendar (when opened), else your first flip (until your first sale), else your moves
+function T.Middle()
+    if not built then return end
+    local ff, a, b, c = T.FirstFlip()
+    local which = T.calOpen and "cal" or (ff and not ff.done and "first") or "moves"
+    T.coming:SetShown(which == "cal")
+    T.first:SetShown(which == "first")
+    T.moves:SetShown(which == "moves")
+    if which == "first" then T.FillFirstFlip(ff, a, b, c) end
+    T.middle = which
+    -- the line: what's coming (or the way back to your moves)
+    local text
+    if T.calOpen then
+        text = FT.C("accent", L["Back to your moves"]) .. FT.C("dim", "  ›")
+    else
+        local bits = {}
+        for _, e in ipairs(FT.Ahead and FT.Ahead.Events(14) or {}) do
+            bits[#bits + 1] = (e.short or e.name or "?") .. " " .. date("%b %d", e.t)
+            if #bits >= 2 then break end
+        end
+        text = FT.C("muted", L["Coming up"] .. ": ") .. (#bits > 0 and table.concat(bits, FT.C("dim", "  ·  ")) or FT.C("dim", L["nothing this fortnight"]))
+            .. FT.C("dim", "  ›")
+    end
+    T.comingBtn.text:SetText(text)
+    T.comingBtn:SetWidth(math.max(40, math.ceil(T.comingBtn.text:GetStringWidth() or 100) + 4))
 end
 
 -- (v0.52) your movers: what you own (every character) that moved with the last prices, the biggest in gold first
@@ -805,52 +992,64 @@ local function Split()
 end
 T.Split = Split
 
+-- (Update 74) what sold today (the mail read): the reward, said quietly on the gold line
+local function SoldToday()
+    local from = FT.DayStart and FT.DayStart(FT.Day()) or (time() - 86400)
+    local n, v = 0, 0
+    for _, e in ipairs(FT.Journal and FT.Journal.Events() or {}) do
+        if e.k == "S" and e.t >= from then n, v = n + (e.q or 1), v + (e.v or 0) end
+    end
+    return n, v
+end
+T.SoldToday = SoldToday
+
 function T.FillWorth()
     if not built then return end
     T.worth:SetText(FT.Money(FT.Port.Worth(), "gold"))
-    local lastMove, dayMove, now = FT.Port.WorthMoves()
-    local prices, you = Split()
-    if lastMove == 0 then
-        T.update:SetText(FT.C("muted", string.format(L["no change with the last prices (%s)"], FT.TimeOfDay(now.t))))
-    elseif lastMove then
-        T.update:SetText(Signed(lastMove) .. FT.C("muted", " " .. string.format(L["with the last prices (%s)"], FT.TimeOfDay(now.t))))
-    elseif dayMove and dayMove ~= 0 then
-        T.update:SetText(Signed(dayMove) .. FT.C("muted", " " .. L["since yesterday"]))
-        dayMove = nil -- said above
+    local lastMove, dayMove = FT.Port.WorthMoves()
+    -- today: since about a day ago (else the last prices' move); the week: from the daily log
+    local today = dayMove or lastMove
+    if today and today ~= 0 then
+        T.update:SetText(Signed(today) .. FT.C("muted", " " .. L["today"]))
     else
-        T.update:SetText(FT.C("dim", L["its move shows from the next prices"]))
+        T.update:SetText(FT.C("dim", L["no change today yet"]))
     end
     local parts = {}
-    local played = FT.Port.Played()
-    if played > 0 then
-        parts[#parts + 1] = Signed(played) .. " " .. L["picked up today"]
-    elseif played < 0 then
-        parts[#parts + 1] = Signed(played) .. " " .. L["spent today"]
+    local week, days = FT.Port.WeekMove()
+    if week and week ~= 0 then
+        parts[#parts + 1] = Signed(week) .. " " .. (days and days < 7 and string.format(L["in %d days"], days) or L["this week"])
     end
-    if dayMove and dayMove ~= 0 then parts[#parts + 1] = Signed(dayMove) .. " " .. L["since yesterday"] end
+    local n, v = SoldToday()
+    if n > 0 then parts[#parts + 1] = FT.C("up", string.format(L["sold %s today, +%s"], FT.Num(n), FT.Money(math.floor(v), "gold"))) end
     UI.FitBits(T.since, table.concat(parts, FT.C("dim", "  ·  ")))
+    local line = FT.Port.DailyWorth(14)
+    local now = FT.Port.Worth()
+    if #line >= 2 then
+        T.spark:Show()
+        T.spark:SetValues(line, line[#line] >= line[1] and "up" or "down")
+    else
+        T.spark:Hide()
+    end
+    local prices, you = Split()
     if prices and (prices ~= 0 or you ~= 0) then
-        T.split:Show()
         T.split:Set({ { math.abs(prices), "blue" }, { math.abs(you), "accent" } })
-        UI.FitBits(T.splitText, FT.C("blue", L["prices"]) .. " " .. Signed(prices) .. FT.C("dim", "  ·  ")
+        T.splitText:SetText(FT.C("blue", L["prices"]) .. " " .. Signed(prices) .. FT.C("dim", "  ·  ")
             .. FT.C("accent", (you >= 0 and L["you picked up"] or L["you spent"])) .. " " .. Signed(you))
     else
-        T.split:Hide()
         T.splitText:SetText(FT.C("dim", L["where it changed shows from the next prices"]))
     end
+    return now
 end
 
 function T.Refresh()
     if not built then return end
     T.FillWorth()
-    T.FillComing()
+    T.Middle()
+    if T.calOpen then T.FillComing() end
     T.FillMoves()
     local bags, total = BagRows()
     T.bags.list:SetItems(bags, true)
     T.bagsTotal:SetText(total > 0 and FT.Money(total, "gold") or "")
-    local movers, up, down = T.YourMovers()
-    T.down.list:SetItems(movers, true)
-    T.moversTotal:SetText(#movers > 0 and (FT.C("up", "+" .. FT.Money(math.floor(up), "gold")) .. FT.C("dim", "  ") .. FT.C("down", "-" .. FT.Money(math.floor(-down), "gold"))) or "")
     local rows, title, right, empty = T.Third()
     T.up.title:SetText(title)
     T.up.list:SetEmptyText(empty)
@@ -862,14 +1061,14 @@ T.OnShow = T.Refresh
 
 function T.OnItems()
     if not built then return end
-    for _, l in ipairs({ T.bags.list, T.down.list, T.up.list, T.moves.list, T.coming.list }) do l:Refresh() end
+    for _, l in ipairs({ T.bags.list, T.up.list, T.moves.list, T.coming.list }) do l:Refresh() end
 end
 
-local function IfShown() if built and T.cards[1]:IsVisible() then T.Refresh() end end
-FT.On("FT_COMING_UP", function() if built and T.cards[1]:IsVisible() then T.FillComing() end end)
-FT.On("FT_WORTH_CHANGED", function() if built and T.cards[1]:IsVisible() then T.FillWorth() end end)
+local function IfShown() if built and T.bags:IsVisible() then T.Refresh() end end
+FT.On("FT_COMING_UP", function() if built and T.bags:IsVisible() then T.FillComing() end end)
+FT.On("FT_WORTH_CHANGED", function() if built and T.bags:IsVisible() then T.FillWorth() end end)
 FT.On("FT_DEALS_READY", IfShown)
 FT.On("FT_CRAFTS_READY", IfShown)
 FT.On("FT_MOVERS_READY", IfShown)
 FT.On("FT_INVENTORY_CHANGED", function() FT.Debounce("todayBags", 1, IfShown) end)
-FT.On("PLAYER_MONEY", function() if built and T.cards[1]:IsVisible() then FT.Debounce("todayWorth", 1, T.FillWorth) end end)
+FT.On("PLAYER_MONEY", function() if built and T.bags:IsVisible() then FT.Debounce("todayWorth", 1, T.FillWorth) end end)

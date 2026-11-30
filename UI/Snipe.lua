@@ -297,7 +297,12 @@ local function Move(x, pos)
     if fair and x.price >= fair * 1.08 then
         return "SELL", x.reason or L["above its usual"], post and string.format(L["post %s today"], FT.Num(post))
     end
-    return "UNDERCUT", x.reason or L["about its usual"], string.format(L["post at %s"], FT.Money(math.max(1, x.price - 1), "short"))
+    -- (Update 74, the rulebook 11) never post under what you paid (after the cut): wait for the cheap ones to sell
+    local at = math.max(1, x.price - 1)
+    if pos and pos.unit and at * (1 - FT.Cut()) < pos.unit then
+        return "HOLD", string.format(L["posting now loses against the %s you paid: wait"], FT.Money(math.floor(pos.unit), "short"))
+    end
+    return "UNDERCUT", x.reason or L["about its usual"], string.format(L["post at %s"], FT.Money(at, "short"))
 end
 
 -- { { id, qty, price, value, pos, move, why, how }, ... } the most valuable first; the total

@@ -304,7 +304,8 @@ local function FromHoldings(out, p)
                     why = h.reason,
                     value = "+" .. FT.Money(math.floor(math.max(gain, 0)), "short"),
                 }
-            elseif s.ch7 and s.ch7 <= -0.15 and (s.falling or (s.ch1 or 0) < 0) then
+            -- (Update 74) the one call: a panic dump of yours is a hold, not "dropping, sell"
+            elseif s.ch7 and s.ch7 <= -0.15 and (s.falling or (s.ch1 or 0) < 0) and FT.Verdict(h.signal) ~= "HOLD" then
                 local loss = h.value * math.min(-s.ch7, 0.3)
                 out[#out + 1] = {
                     id = h.id, kind = "SLIDING", label = L["DROPPING"], gold = loss * 0.6,
@@ -333,7 +334,8 @@ end
 local function FromWatch(out)
     for id in pairs(FT.db.watch or {}) do
         local s = FT.An.Stats(id)
-        if s.price and s.avg and s.avg > 0 and s.price <= s.avg * 0.85 and FT.An.Health(s) ~= "dumping" then
+        -- (Update 74) the one call decides: a buy window only when the item's call is a buy (as on its page)
+        if s.price and s.avg and s.avg > 0 and s.price <= s.avg * 0.85 and FT.An.BuySignal(s) == "BUY" then
             local rate = FT.Sales.Rate(id)
             if rate and (rate.perDay or 0) >= 1 then
                 local n = math.min(math.ceil(rate.perDay), 20)

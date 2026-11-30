@@ -12,11 +12,18 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.74"] = {
+            { L["Your gold, first"], L["Today opens on what you own and how it moved today and this week, then at most three next moves. New to flipping? Your first flip walks you through one small, safe flip."], function() FT.SelectTab("today") end },
+            { L["One call, everywhere"], L["The item page, tooltips and lists say the same thing. A dump on something that really sells is a buy now; every buy says how many."], nil },
+            { L["Calmer"], L["Big Back and Forward, one search box, no ticker, plain words, and Details on an item page when you want them."], nil },
+            { L["More ways to make gold"], L["Disenchant in Make gold, your cooldowns and Waylaid Crates as next moves on Today, and items reputation grinders or crates buy say so."], function() FT.ShowSub("make", "de") end },
+        },
         ["v0.73"] = {
             { L["Raids and PvP: tabs of their own"], L["Raids: consumables by raid, Onyxia's fire, a raid night kit by role with one shopping list, the phase and the basket. PvP: the kit by level, twinks, holiday weeks, engineering."], function() FT.SelectTab("radar") end },
             { L["Sales over listings"], L["Nothing is a buy unless it sells. What you don't hold says BUY, WAIT or PASS; SELL and HOLD are for what you hold. Vendor mats stay out."], nil },
             { L["Your AH tab, two tabs"], L["Yours: what you hold beside your watchlist. Buy next: its own tab, with your watched dips, leveling-mat dips and raid demand."], nil },
-            { L["Leveling mats: the best dips"], L["Only what's under its usual price and selling, best first, 15 at most."], function() FT.ShowSub("make", "levelmats") end },
+            { L["Leveling mats: the best dips"], L["Only what's under its usual price and selling, best first, 15 at most. The line on top says why the rest aren't there."], function() FT.ShowSub("make", "levelmats") end },
+            { L["Spots: Show"], L["Mob grinding, herbs, mining or skinning, for the character you pick: only its level and its professions."], function() FT.ShowSub("make", "spots") end },
         },
         ["v0.72"] = {
             { L["Craft: its own tab"], L["Level it up first: pick a character and a way to 300 - the guide, cheapest today, trainer recipes only, or least gold out - with the cost and one shopping list. Then Best crafts, Worth learning, the queue."], function() FT.SelectTab("craft") end },

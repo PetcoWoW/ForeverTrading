@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.73"
+local RELEASE = "v0.74"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -232,7 +232,7 @@ FT.DEFAULTS = {
     windowSize = "min",     -- (v0.52) compact by default; standard and full screen in Settings
     font = "game",          -- game (Friz Quadrata, wide) / condensed (Sofia Sans Condensed), after a reload
     textSize = 1,           -- added to every text's size: 0 normal, 1 large, 2 larger (after a reload)
-    ticker = true,
+    ticker = false,         -- (Update 74) off: nothing moves that you didn't ask for (Settings turns it on)
     ahButton = true,
     replaceAH = false,      -- talking to an auctioneer opens Wolf in place of the game's window
     sellDuration = 2,       -- posting: 1 short, 2 medium, 3 long (WoW Forever: 2, 8, 24 hours)
@@ -394,6 +394,8 @@ local function InitDB()
         db.settings.showMA = false
         if db.settings.chartTF == "1H" or db.settings.chartTF == "4H" then db.settings.chartTF = "1D" end
     end
+    -- (Update 74) the ticker goes off once for everyone (the UI study: motion nobody acts on); Settings turns it on
+    if not db.tickerOff74 then db.settings.ticker, db.tickerOff74 = false, true end
     db.version = 6
     FT.db = db
     FT.S = db.settings

@@ -257,6 +257,14 @@ function C.Eval(r)
         e.revenue, e.via = vendorRevenue, "vendor"
     end
     e.vendorRevenue = vendorRevenue
+    -- (Update 74, the rulebook 7) a slow seller loses its deposit each time it comes back unsold: an estimate of
+    -- those (about 15% of what a vendor pays, a listing) comes off what it earns
+    local rate = e.via == "ah" and FT.Sales and FT.Sales.Rate(r.output)
+    if rate and rate.perDay and rate.perDay < 1 and vendorUnit and vendorUnit > 0 then
+        local relists = math.min(3, math.max(0, math.ceil(1 / math.max(rate.perDay, 0.05)) - 1))
+        e.depositLoss = math.floor(vendorUnit * qty * 0.15 * relists)
+        if e.revenue then e.revenue = e.revenue - e.depositLoss end
+    end
     if e.complete and e.revenue then
         e.profit = e.revenue - e.cost
         e.margin = e.revenue > 0 and e.profit / e.revenue or nil
@@ -455,11 +463,45 @@ end
 local profitList, profitBusy, profitAt
 
 -- crafts with a cooldown (Classic's; Blizzard's recipe data doesn't say): days between two crafts
-local COOLDOWN_ITEMS = { [14342] = 4, [12360] = 2, [15409] = 3 } -- Mooncloth, Arcanite Bar, Refined Deeprock Salt
+-- (Update 74) WoW Forever's timers, an hour shorter each: Mooncloth 95h, Arcanite 47h, the Salt Shaker 71h, the
+-- essence transmutes 23h (Iron to Gold and Mithril to Truesilver: 1h, no real cap)
+local COOLDOWN_ITEMS = { [14342] = 95 / 24, [12360] = 47 / 24, [15409] = 71 / 24 } -- Mooncloth, Arcanite Bar, Refined Deeprock Salt
+local SHORT_TRANSMUTE = { ["transmute: iron to gold"] = true, ["transmute: mithril to truesilver"] = true }
 function C.CooldownDays(r)
     if COOLDOWN_ITEMS[r.output] then return COOLDOWN_ITEMS[r.output] end
-    if type(r.name) == "string" and r.name:find("^Transmute") then return 1 end
+    if type(r.name) == "string" and r.name:find("^Transmute") and not SHORT_TRANSMUTE[r.name:lower()] then return 23 / 24 end
     return nil
+end
+
+-- (Update 74, the methods study) your cooldowns: when each character's is ready again (read from its profession
+-- window: { [charKey] = { [recipe name] = readyAt } }), and the ones ready now that pay - Today's first moves
+function C.NoteCooldown(r, seconds)
+    if not (r and r.name and FT.db and FT.charKey and C.CooldownDays(r)) then return end
+    FT.db.cooldowns = FT.db.cooldowns or {}
+    local mine = FT.db.cooldowns[FT.charKey] or {}
+    FT.db.cooldowns[FT.charKey] = mine
+    mine[r.name] = time() + math.max(0, seconds or 0)
+end
+function C.ReadyCooldowns(now)
+    now = now or time()
+    local out = {}
+    for key, list in pairs(FT.db and FT.db.cooldowns or {}) do
+        local c = FT.db.chars and FT.db.chars[key]
+        if c and FT.SameSide(c.side) then
+            for name, at in pairs(list) do
+                if at <= now then
+                    local r
+                    for _, x in ipairs(C.AllRecipes() or {}) do if x.name == name then r = x break end end
+                    local e = r and C.Eval(r)
+                    if e and e.profit and e.profit > 0 then
+                        out[#out + 1] = { who = c.name or "?", name = name, recipe = r, profit = e.profit, days = C.CooldownDays(r) or 1 }
+                    end
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.profit / a.days > b.profit / b.days end)
+    return out
 end
 -- a material with a timer: { days, how } - Mooncloth (Tailoring), Arcanite Bar (a transmute), Refined Deeprock Salt
 -- (a Salt Shaker), and anything a transmute makes; nil when it has none
@@ -737,7 +779,9 @@ local function ReadSkill()
             if key == "Enchanting" then c.enchanting = rank end
         end
     end
-    if next(profs) then c.profs = profs end
+    -- (Update 73.1) the skill list read (it always has weapons and languages): no profession at all is an answer
+    -- too - kept as {} so Spots leaves the profession loops out (Dane's Gollum showed every mining loop)
+    if next(profs) or GetNumSkillLines() > 0 then c.profs = profs end
 end
 
 -- "Jay: Mining 300, Engineering 285 · Bankalt: Enchanting 300" (nil: none seen yet)

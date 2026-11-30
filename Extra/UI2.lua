@@ -159,13 +159,20 @@ local function BuildDrop(box)
 end
 
 local function Verdict(id)
-    local ok, call = pcall(function() return FT.An.Call(FT.An.Stats(id)) end)
+    local ok, call = pcall(FT.Call, id)
     if not ok or not call or not call.kind then return "" end
-    local kind = FT.ForYou(call.kind, id)
+    local kind = call.kind
     return FT.C(FT.SIGNAL_COLORS[kind] or "muted", FT.SignalText(kind))
 end
 
+-- (Update 74) one search: on a page with a list (Make gold, Craft) it filters that list too
+function FT.PageFilter(text)
+    local t = FT.currentTab and FT.Tabs[FT.currentTab]
+    if t and t.HeaderFilter then t.HeaderFilter(text) end
+end
+
 function FT.QuickSearchTyped(box, text)
+    FT.PageFilter((text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
     FT.Debounce("quickSearch", 0.15, function()
         local d = drop or BuildDrop(box)
         local q = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -203,10 +210,18 @@ end
 -- The buttons, once the window is made (UI\Main.lua calls this)
 ---------------------------------------------------------------------------
 function FT.BuildNav(header, search, win)
-    back = UI.Button(header, "<", 24, 24, "default", FT.NavBack)
-    fwd = UI.Button(header, ">", 24, 24, "default", FT.NavForward)
-    fwd:SetPoint("RIGHT", search, "LEFT", -8, 0)
-    back:SetPoint("RIGHT", fwd, "LEFT", -3, 0)
+    -- (Update 74, the UI study) Back and Forward: big, at the start of the tab row, where the eye and the mouse
+    -- already are - not two small arrows by the search box
+    back = UI.Button(header, "<", 34, 28, "default", FT.NavBack)
+    fwd = UI.Button(header, ">", 34, 28, "default", FT.NavForward)
+    for _, b in ipairs({ back, fwd }) do if b.label then b.label:SetFont(UI.FONT, UI.Size(16), "") end end
+    local refs = FT.MainRefs or {}
+    back:SetPoint("LEFT", refs.pill or header, "RIGHT", 12, 0)
+    fwd:SetPoint("LEFT", back, "RIGHT", 4, 0)
+    if refs.nav then
+        refs.nav:ClearAllPoints()
+        refs.nav:SetPoint("LEFT", fwd, "RIGHT", 12, 0)
+    end
     back:HookScript("OnEnter", function(self) Tip(self, L["Back"], steps[at - 1]) end)
     fwd:HookScript("OnEnter", function(self) Tip(self, L["Forward"], steps[at + 1]) end)
     back:HookScript("OnLeave", function() GameTooltip:Hide() end)

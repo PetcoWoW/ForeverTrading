@@ -177,6 +177,7 @@ function T.Build(p)
     kitShop:SetTip(L["Shopping list"], L["One raid night of this kit as an Auctionator shopping list (a tenth over today's price at most)."])
     sub:ClearAllPoints()
     sub:SetPoint("TOPLEFT", 14, -38)
+    sub.allBits = true -- (a page's strip)
     sub:SetPoint("RIGHT", -8, 0)
     if sub.SetWordWrap then sub:SetWordWrap(false) end
     if sub.SetMaxLines then sub:SetMaxLines(1) end

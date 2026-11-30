@@ -479,13 +479,14 @@ local function TipLines(itemID, detail)
     if not s.price and not rs and not de then return false end
     local out = {}
     -- 1: our price, like Auctionator's line it sits under: "Wolf API      8g 05s  1h"
-    local sig, _, reason = FT.An.SellSignal(s)
+    -- (Update 74) the one call (the item page's), not the sell side alone
+    local call = FT.Call(itemID)
+    local sig, reason = call and call.kind or "NODATA", call and call.text
     if s.price then
         local _, name, age = FT.PriceTag(s.source, s.t)
         out[#out + 1] = { "|cfff0b90bWolf|r " .. name, FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or "") }
         -- 2: what to do with it (CASH OUT, HODL...), today's move beside it
         if sig ~= "NODATA" then
-            sig = FT.ForYou(sig, s.id) -- (Update 73) about selling only when it's yours
             out[#out + 1] = { FT.C(FT.SIGNAL_COLORS[sig] or "muted", FT.SignalText(sig)),
                 s.ch1 and (FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"])) or "" }
         end
