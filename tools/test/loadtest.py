@@ -2406,6 +2406,36 @@ step("realm merge", function()
   FT.Fire("FT_DATA_CLEARED")
 end)
 
+-- (Update 71.1) Jay's Bank and Aggrend: log-ins on Forever that filed a character under its own name as the realm
+-- ("Petco-Alliance", "Greenfield-Alliance"). The server's number in the GUID says they're yours: they come home,
+-- with their piles; the side stays the same whatever the realm's name says next time
+step("realm by the guid", function()
+  local db = FT.db
+  local real = FT.sideKey
+  local faction = real:match("%-(%a+)$")
+  local wrong = "Greenfield-" .. faction
+  db.realms[wrong] = { days = { [999002] = "1y3,10,10,10,10,1,;" }, scans = {} }
+  db.chars["Player-366-0WRONG01"] = { name = "Aggrend", side = wrong, realm = "Greenfield", server = "Greenfield", level = 1, faction = faction }
+  db.chars["Player-9999-0OTHER1"] = { name = "Elsewhere", side = "Other-" .. faction, realm = "Other", server = "Other", level = 1, faction = faction }
+  db.realms["Other-" .. faction] = { days = {}, scans = {} }
+  db.inv["Player-366-0WRONG01"] = { bags = { [2449] = 40 }, t = time() }
+  local count0 = FT.Port.Count(2449)
+  assert(FT.MergeUnknownRealm(), "merged")
+  assert(db.chars["Player-366-0WRONG01"].side == real, "the alt came home: " .. tostring(db.chars["Player-366-0WRONG01"].side))
+  assert(db.realms[wrong] == nil and db.realms[real].days[999002], "its pile joined yours")
+  assert(db.chars["Player-9999-0OTHER1"].side == "Other-" .. faction and db.realms["Other-" .. faction], "another server's stays")
+  FT.Fire("FT_INVENTORY_CHANGED")
+  assert(FT.Port.Count(2449) == count0 + 40, "its bags count in Holdings")
+  -- the realm's name comes out different at the next log-in: the same pile
+  local realName = GetRealmName
+  GetRealmName = function() return "Bogus" end
+  assert(FT.SideKey() == real, "the same side whatever the name: " .. FT.SideKey())
+  GetRealmName = realName
+  db.chars["Player-366-0WRONG01"], db.inv["Player-366-0WRONG01"], db.chars["Player-9999-0OTHER1"] = nil, nil, nil
+  db.realms["Other-" .. faction], db.realms[real].days[999002] = nil, nil
+  FT.Fire("FT_INVENTORY_CHANGED")
+end)
+
 -- (Update 70) Spots for a picked character: the spots needing a profession it hasn't are left out, one click shows them
 step("spots for one character", function()
   local saved = FT.db.farmFor

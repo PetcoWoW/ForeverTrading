@@ -274,24 +274,55 @@ function FT.ServerOf(realm)
     end
 end
 
--- (Update 69) the realm's name, from wherever the game has it: some log-ins have GetRealmName() empty for a moment
--- (Wolf then kept everything under "?-Horde"); nil: none yet
+-- (Update 71.1) the server's number in a character's GUID ("Player-6926-004E3BDF": 6926) - the one thing about a
+-- character's realm WoW Forever never gets wrong
+local function RealmID(guid)
+    return type(guid) == "string" and tonumber(guid:match("^Player%-(%d+)%-")) or nil
+end
+FT.RealmID = RealmID
+
+-- the realm's name (nil: none yet). (Update 71.1) Only GetRealmName(), and the name it gave before on this server:
+-- the other ways of asking gave a character's own name at some log-ins on Forever ("Petco", "Greenfield"), and
+-- Wolf filed alts under realms that don't exist
 function FT.RealmName()
     local r = GetRealmName and GetRealmName()
-    if type(r) == "string" and r ~= "" then return r end
-    r = GetNormalizedRealmName and GetNormalizedRealmName()
-    if type(r) == "string" and r ~= "" then return r end
-    if UnitFullName then
-        local _, rr = UnitFullName("player")
-        if type(rr) == "string" and rr ~= "" then return rr end
+    local rid = RealmID(UnitGUID and UnitGUID("player"))
+    if type(r) == "string" and r ~= "" then
+        if rid and FT.db then
+            FT.db.realmByID = type(FT.db.realmByID) == "table" and FT.db.realmByID or {}
+            FT.db.realmByID[rid] = r
+        end
+        return r
     end
-    return nil
+    return rid and FT.db and type(FT.db.realmByID) == "table" and FT.db.realmByID[rid] or nil
 end
 
+-- the pile of data your side of this server keeps (FT.db.realms[key]). (Update 71.1) Decided once per server and
+-- faction (by the GUID's server number) and kept: the pile your characters there already use (the highest level
+-- one's), else the realm's name. A realm name that comes out different at a log-in no longer starts a new pile.
 function FT.SideKey()
-    local realm = FT.RealmName() or "?"
-    local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
-    return FT.ServerOf(realm) .. "-" .. tostring(faction)
+    local faction = tostring(UnitFactionGroup and UnitFactionGroup("player") or "?")
+    local rid = RealmID(UnitGUID and UnitGUID("player"))
+    local k = rid and (rid .. "-" .. faction)
+    local home = FT.db and type(FT.db.homeSide) == "table" and FT.db.homeSide or nil
+    if k and home and home[k] then return home[k] end
+    local side
+    if k and FT.db and type(FT.db.chars) == "table" then
+        local bestLv
+        for guid, c in pairs(FT.db.chars) do
+            local s = c.side
+            if RealmID(guid) == rid and type(s) == "string" and s:sub(1, 2) ~= "?-" and s:match("%-(%a+)$") == faction then
+                local lv = tonumber(c.level) or 0
+                if not side or lv > bestLv then side, bestLv = s, lv end
+            end
+        end
+    end
+    side = side or (FT.ServerOf(FT.RealmName() or "?") .. "-" .. faction)
+    if k and FT.db and side:sub(1, 2) ~= "?-" then
+        FT.db.homeSide = home or {}
+        FT.db.homeSide[k] = side
+    end
+    return side
 end
 
 -- the data key of an auction house: your faction's is the server and side (as always); Blackwater, the neutral
@@ -549,8 +580,15 @@ end
 ---------------------------------------------------------------------------
 local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
--- the game's item info, whichever this client has (WoW Forever has only the C_Item ones)
-FT.GetItemInfo = function(id) if GetInfo then return GetInfo(id) end end
+local IsCached = C_Item and C_Item.IsItemDataCachedByID
+-- the game's item info, whichever this client has (WoW Forever has only the C_Item ones). (Update 71.1) Only for an
+-- item the game has loaded: asking about one it hasn't sends the server a request, and a list of alts' bank items
+-- did that dozens at a time ("You're doing that too fast"). Not loaded: nil now, asked for slowly (FT.RequestItem).
+FT.GetItemInfo = function(id)
+    if not (GetInfo and id) then return nil end
+    if IsCached and not IsCached(id) then FT.RequestItem(id, true) return nil end
+    return GetInfo(id)
+end
 FT.GetItemInfoInstant = function(id) if GetInstant then return GetInstant(id) end end
 
 -- Item names we have seen, saved per game language: searching thousands of items needs their names
@@ -631,7 +669,6 @@ end
 
 -- the name of an item without asking the server (nil when the game hasn't loaded it and we never saw it).
 -- GetItemInfo itself asks the server for an item it doesn't have: only called for items the game has.
-local IsCached = C_Item and C_Item.IsItemDataCachedByID
 function FT.Name(itemID)
     if not itemID then return nil end
     if IsCached and not IsCached(itemID) then return NameBook()[itemID] end
@@ -684,7 +721,11 @@ end
 -- name, quality, icon, sellPrice, link (name from our book while the game hasn't loaded the item yet)
 function FT.Item(itemID)
     if not itemID then return nil end
-    local name, link, quality, _, _, _, _, _, _, icon, sellPrice = GetInfo(itemID)
+    -- (Update 71.1) not loaded yet: what we know, and the game asked slowly
+    local name, link, quality, icon, sellPrice, _
+    if not IsCached or IsCached(itemID) then
+        name, link, quality, _, _, _, _, _, _, icon, sellPrice = GetInfo(itemID)
+    end
     if not icon and GetInstant then
         icon = select(5, GetInstant(itemID))
     end
@@ -852,14 +893,16 @@ FT.On("PLAYER_LOGIN", function()
     FT.house = "faction"
     FT.houseKey = FT.HouseKey(FT.house)
     c.name = UnitName("player")
-    c.realm = FT.RealmName()
-    c.server = FT.ServerOf(c.realm)
+    c.realm = FT.RealmName() or c.realm
+    c.server = FT.sideKey:match("^(.-)%-%a+$") or FT.ServerOf(c.realm)
     c.faction = UnitFactionGroup("player")
     c.classFile = select(2, UnitClass("player"))
     c.level = UnitLevel("player")
+    local was = c.side
     c.side = FT.sideKey
-    -- (Update 69 fix) one pile of data per realm: what was kept under "?" joins it
-    FT.MergeUnknownRealm()
+    -- (Update 69 fix) one pile of data per realm: what was kept under "?" joins it (Update 71.1: and the pile this
+    -- character used before, when a log-in filed it under a wrong realm name)
+    FT.MergeUnknownRealm(was)
     FT.Fire("FT_LOGIN")
     -- the realm wasn't known yet: again in a moment, and when the world's in
     if FT.sideKey:sub(1, 2) == "?-" then C_Timer.After(3, FT.FixSide) end
@@ -958,19 +1001,20 @@ FT.MergeRealmData = function(dst, src) MergeInto(dst, src, 0) end
 
 -- the "?" piles of this realm (your faction's and the neutral one) into the realm's own; your characters from "?"
 -- with them. true: something moved
-function FT.MergeUnknownRealm()
+function FT.MergeUnknownRealm(was)
     if not (FT.db and FT.sideKey) or FT.sideKey:sub(1, 2) == "?-" then return false end
-    local realm = FT.RealmName()
-    if not realm then return false end
-    local server = FT.ServerOf(realm)
+    local server = FT.sideKey:match("^(.-)%-%a+$") or FT.sideKey
+    local realm = FT.RealmName() or server
     local realms, moved = FT.db.realms, false
+    local function Into(old, new)
+        if old == new or not realms[old] then return end
+        if realms[new] then MergeInto(realms[new], realms[old], 0) else realms[new] = realms[old] end
+        realms[old] = nil
+        moved = true
+    end
     for _, side in ipairs({ "Alliance", "Horde", "Neutral" }) do
         local old, new = "?-" .. side, server .. "-" .. side
-        if realms[old] then
-            if realms[new] then MergeInto(realms[new], realms[old], 0) else realms[new] = realms[old] end
-            realms[old] = nil
-            moved = true
-        end
+        Into(old, new)
         for _, c in pairs(FT.db.chars) do
             if c.side == old then
                 c.side, c.realm, c.server = new, realm, server
@@ -982,7 +1026,34 @@ function FT.MergeUnknownRealm()
             if x.side == old then x.side = new end
         end
     end
-    if moved then FT.Debug("realm: the \"?\" data merged into", server) end
+    -- (Update 71.1) your characters on this server (the same number in their GUID), filed under a realm name a
+    -- log-in got wrong: their pile joins yours, and they come home
+    local rid = RealmID(FT.charKey)
+    local faction = FT.sideKey:match("%-(%a+)$")
+    local function Shared(old)
+        for g2, c2 in pairs(FT.db.chars) do
+            if c2.side == old and RealmID(g2) ~= rid then return true end
+        end
+        return false
+    end
+    if rid and faction and type(was) == "string" and was ~= FT.sideKey and was:match("%-(%a+)$") == faction and not Shared(was) then
+        Into(was, FT.sideKey)
+    end
+    if rid and faction then
+        for guid, c in pairs(FT.db.chars) do
+            local old = c.side
+            if RealmID(guid) == rid and type(old) == "string" and old ~= FT.sideKey and old:match("%-(%a+)$") == faction then
+                -- (a pile a character of another server uses stays as it is)
+                if not Shared(old) then Into(old, FT.sideKey) end
+                for _, x in ipairs(FT.db.transit or {}) do
+                    if x.side == old then x.side = FT.sideKey end
+                end
+                c.side, c.realm, c.server = FT.sideKey, realm, server
+                moved = true
+            end
+        end
+    end
+    if moved then FT.Debug("realm: data merged into", FT.sideKey) end
     return moved
 end
 

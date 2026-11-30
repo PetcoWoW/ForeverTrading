@@ -1300,6 +1300,18 @@ function T.RefreshFarm()
         f.note:SetText(L["Gold and times are estimates at today's prices; hover a row for how each is made."])
     end
     f.box:SetPoint("BOTTOMRIGHT", 0, 16)
+    -- (Update 71.1) Hot right now says where it stands under Spots and Drops, rows or not
+    local estimates = L["Gold and times are estimates at today's prices; hover a row for how each is made."]
+    if (farmMode == "spots" or farmMode == "drops") and FT.Hot and not FT.LITE then
+        local n = #FT.Hot.List()
+        local watching = FT.Hot.Watching()
+        local hot = n > 0 and FT.C("orange", string.format(L["Hot right now: %d on top"], n))
+            or (watching > 0 and (FT.C("orange", L["Hot right now"]) .. FT.C("dim", ": " .. string.format(L["%d items rising - a farm shows on top once a rise holds on the next prices"], watching))))
+            or (FT.C("orange", L["Hot right now"]) .. FT.C("dim", ": " .. L["nothing's jumped - a farm shows on top when one does"]))
+        UI.FitBits(f.note, hot .. FT.C("dim", "  ·  ") .. FT.C("dim", estimates))
+    else
+        UI.FitBits(f.note, estimates)
+    end
     f.count:SetText("")
     if f.more and farmMode ~= "spots" then f.more:Hide() end
     if farmMode == "spots" then

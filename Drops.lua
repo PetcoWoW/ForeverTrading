@@ -528,6 +528,13 @@ function Hot.Build()
 end
 
 function Hot.Busy() return hotJob ~= nil end
+-- (Update 71.1) how many items it's watching rise (seen up once, waiting on the next prices)
+function Hot.Watching()
+    if not (FT.db and type(FT.db.hot) == "table" and type(FT.db.hot.seen) == "table") then return 0 end
+    local n = 0
+    for _ in pairs(FT.db.hot.seen) do n = n + 1 end
+    return n
+end
 
 -- the list ({} while it's being made, or none hot)
 function Hot.List()

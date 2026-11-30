@@ -16,6 +16,14 @@
 - **Two lines at log-in:** your portfolio (with your biggest holding), and the one thing that matters most today.
 - **Mail between your characters** stays yours in Holdings, alts on either side of the realm-name split included.
 - **No "~" on every number:** one quiet line under a list says they're estimates; hover a row for how it's made.
+- **Fix (same day): Holdings and gold whole again, for good.** Some Forever log-ins gave a character's own name as the
+  realm's ("Petco", "Greenfield"), so alts were filed under realms that don't exist. Wolf now knows your characters
+  by the server number in their ID and keeps one pile per server and faction, whatever name a log-in gives;
+  the stray piles are merged back.
+- **Fix: "doing that too fast" while gathering:** Holdings no longer asks the game about alts' items it hasn't
+  loaded; those asks go out slowly.
+- **Hot right now says where it stands:** the bottom line of Spots and Drops - how many items it's watching rise,
+  until a farm shows on top.
 
 ## Update 70 - your Holdings back, Spots for the character you pick
 
