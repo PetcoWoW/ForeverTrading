@@ -192,6 +192,23 @@ local function UpdateFilters()
         state.prof = "all"
         profChips[1]:SetOn(true)
     end
+    -- (Update 77) Level it up has no "Next to level" chip: it opens on your profession (the one you're leveling),
+    -- its own chip lit, so the page always says which route it shows
+    if state.view == "level" then
+        profChips[1]:Hide()
+        table.remove(items, 1)
+        if state.prof == "all" then
+            local best
+            for _, set in ipairs({ FT.Me and FT.Me.MyProfs() or {}, FT.Me and FT.Me.Profs() or {} }) do
+                for k, n in pairs(set) do
+                    if n < 300 and FT.Level and FT.Level.HasRoute(k) and (not best or n < best[2]) then best = { k, n } end
+                end
+                if best then break end
+            end
+            state.prof = best and best[1] or profs[1] or "all"
+            for _, ch in ipairs(profChips) do ch:SetOn(ch.key == state.prof) end
+        end
+    end
     UI.RowLayout(T.bar, items, 0, -2, 6)
 
     local names, seen = {}, {}

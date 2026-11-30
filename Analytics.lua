@@ -844,8 +844,54 @@ end
 -- The engine's call, for this item and you: what to do (a signal kind and strength), the reason, and a second line
 -- (the other side: if you have it, buying more; if not, nothing). Health comes first: a market being pushed up,
 -- dumped or that hardly sells is no place to buy, whatever the price says.
+-- (Update 77) the brain's call (Extra/Logic5), said to you: who has it gets the selling side, who doesn't the buying
+-- side; the other side rides in the hover. Health still guards a buy: a market pushed up by a few listings or one
+-- that hardly sells is no place to buy, whatever the brain's reasons.
+local RuleConfFor
+local function SureWord(c)
+    return (c >= 0.8 and "sure") or (c >= 0.5 and "likely") or "guess"
+end
+local BRAIN_SIZE = { small = 3, half = 2, full = 1 }
+local function BrainCall(s, own, b, health)
+    local notHeld, held = FT.Brain.Kinds(b)
+    local call = { rule = b.rule, brain = b }
+    local rconf = RuleConfFor and RuleConfFor(b.rule)
+    call.conf = rconf or (b.imp and SureWord(b.imp.conf or 0)) or "guess"
+    call.detail = (#(b.why or {}) > 0) and table.concat(b.why, "\n") or nil
+    if own and own > 0 then
+        call.kind, call.strength = held, b.strength or 1
+        if b.verdict == "SELL" then call.text = b.say
+        else call.text = b.have .. "  ·  " .. (b.plain or "") end
+        call.other = L["Don't have it?"] .. " " .. (b.verdict == "BUY" and b.act and (b.none .. " " .. L["under"] .. " " .. FT.Money(b.act, "short")) or b.none)
+    else
+        call.kind, call.strength = notHeld, b.strength or 1
+        if b.verdict == "SELL" then call.text = L["Don't buy"] .. "  ·  " .. (b.plain or "")
+        elseif b.entry or b.verdict == "HOLD" then call.text = b.none .. "  ·  " .. (b.plain or "")
+        else call.text = b.say end
+        call.other = L["Have some?"] .. " " .. b.have
+        if call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
+            call.kind, call.strength, call.conf = "AVOID", 2, "likely"
+            call.text = health == "pumped" and L["Don't buy: the price is being pushed up and may not hold."] or L["Don't buy to resell: it hardly sells."]
+        end
+    end
+    call.record = An.RecordText(b.rule)
+    if call.kind == "BUY" then
+        local qty, days = An.BuySize(s)
+        if qty then
+            local k = BRAIN_SIZE[b.size] or 1
+            qty = math.max(1, math.floor(qty / k))
+            call.size, call.sizeDays = qty, days and days / k
+        end
+    end
+    call.entry = b.entry or b.act or An.Entry(s)
+    call.when = An.WhenText(s)
+    return call
+end
+
 function An.Call(s, own)
     local health = An.Health(s)
+    local b = FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
+    if b and b.verdict ~= "SKIP" then return BrainCall(s, own, b, health) end
     local sell, sStr, sWhy, sDetail = An.SellSignal(s)
     local sConf, sRule = s.conf, s.rule
     local buy, bStr, bWhy, bDetail = An.BuySignal(s)
@@ -944,6 +990,7 @@ function An.RuleRecord(rule)
     return (r.r or 0) + (r.sr or 0), (r.n or 0) + (r.sn or 0), r.r or 0, r.n or 0
 end
 
+RuleConfFor = function(rule) return RuleConf and RuleConf(rule) end
 -- a rule that keeps being wrong is left out (its branch isn't taken)
 Allowed = function(rule)
     if not OPTIONAL[rule] then return true end
@@ -954,6 +1001,7 @@ end
 -- how sure, from the rule's own record (nil: too few calls graded)
 RuleConf = function(rule)
     local right, n = An.RuleRecord(rule)
+    -- (Update 77) (RuleConfFor: the brain's calls use the same record)
     if n < 10 then return nil end
     local rate = right / n
     return (rate >= 0.65 and "sure") or (rate >= 0.45 and "likely") or "guess"
@@ -970,6 +1018,8 @@ end
 local SELL_RULES = { spike = true, crack = true, fade = true, high = true, hype = true }
 local HOLD_UP = { rising = true, stick = true, week = true, trend = true, demand = true }
 local function Right(rule, p, later)
+    local br = FT.Brain and FT.Brain.Right(rule, p, later)
+    if br ~= nil then return br end
     if SELL_RULES[rule] then return later <= p end
     if rule == "trim" then return later <= p * 1.05 end
     -- sell a third, hold the rest (an endgame material, a young economy): right when holding the rest didn't lose
@@ -1112,6 +1162,15 @@ function An.ConfText(c) return c and L[CONF_TEXT[c]] or "" end
 -- For something you have or make: sell now? Returns kind, strength (1-3), a short reason anyone gets, and the
 -- numbers behind it (for a hover). How sure it is goes in s.conf.
 function An.SellSignal(s)
+    -- (Update 77) the selling side from the brain too: a sell needs a reason, not only a three-week chart
+    local b = FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
+    if b then
+        local _, held = FT.Brain.Kinds(b)
+        s.rule = b.rule
+        s.conf = (b.imp and ((b.imp.conf or 0) >= 0.8 and "sure" or (b.imp.conf or 0) >= 0.5 and "likely")) or "guess"
+        local text = (b.verdict == "SELL") and b.say or (b.have .. "  ·  " .. (b.plain or ""))
+        return held, b.strength or 1, text, (#(b.why or {}) > 0) and table.concat(b.why, "\n") or nil
+    end
     s.conf, s.rule = nil, nil
     -- a buyout: worth selling a little under it now - it won't last
     if s.spike then
@@ -1296,6 +1355,23 @@ local BuySignalCore
 -- price, after the cut (a 5c item "normally" 7c isn't a buy). Below that it's FAIR.
 local MIN_GAIN = 10000
 function An.BuySignal(s)
+    -- (Update 77) the brain decides the buying side; a buy of a few copper's worth still isn't worth the trip
+    local b = FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
+    if b then
+        local kind = FT.Brain.Kinds(b)
+        s.rule = b.rule
+        s.conf = (b.imp and ((b.imp.conf or 0) >= 0.8 and "sure" or (b.imp.conf or 0) >= 0.5 and "likely")) or "guess"
+        if kind == "BUY" and s.price then
+            local qty = An.BuySize(s) or 1
+            if qty * s.price < 2 * MIN_GAIN then
+                s.rule = "small"
+                return "FAIR", 1, L["Too small to be worth the trip"], nil
+            end
+        end
+        local text = (kind == "EXPENSIVE") and (L["Don't buy"] .. "  ·  " .. (b.plain or ""))
+            or ((b.entry or b.verdict == "HOLD") and (b.none .. "  ·  " .. (b.plain or ""))) or b.say
+        return kind, b.strength or 1, text, (#(b.why or {}) > 0) and table.concat(b.why, "\n") or nil
+    end
     local kind, str, why, detail = BuySignalCore(s)
     if kind == "BUY" and s.price and s.avg and s.avg > s.price then
         local qty = An.BuySize(s) or 1

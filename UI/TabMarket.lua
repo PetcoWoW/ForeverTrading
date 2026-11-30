@@ -476,6 +476,9 @@ local function BuildList(parent)
         end)
     end)
     search:SetPoint("TOPLEFT", 10, -10)
+    -- (Update 77) one search box for the whole window, in the header (the mouse travelled corner to corner between two):
+    -- this one stays only as the list's memory of what it's filtered by
+    search:Hide()
     T.searchBox = search
     T.filterBtn = UI.Button(panel, L["Filter"], 78, 24, "default", function(self) T.ToggleFilters(self) end)
     T.filterBtn:SetPoint("LEFT", search, "RIGHT", 6, 0)
@@ -511,7 +514,14 @@ local function BuildList(parent)
         T.RefreshList()
     end
     local row2 = {}
-    local Y1, Y2 = -42, -42 - RH - GAP
+    local Y1, Y2 = -10, -10 - RH - GAP
+    -- (Update 77) the Filter button joins the chips' row where the search box was
+    do
+        local x, w = Cell(3, 2)
+        T.filterBtn:ClearAllPoints()
+        T.filterBtn:SetPoint("TOPLEFT", x, Y1)
+        T.filterBtn:SetSize(w, RH)
+    end
     for i, c in ipairs(row1) do
         local x, w = Cell(i, 1)
         c:SetSize(w, RH)
@@ -1879,12 +1889,34 @@ function T.Focus(id)
     state.search = name and ('"' .. name .. '"') or ""
     state.only, state.onlySearch = name and id or nil, state.search
     if T.searchBox then T.searchBox:SetValue(state.search) end
+    T.MirrorHeader()
     T.RefreshList()
     T.Select(id)
 end
 
--- typing began in the search box at the top of the window (another page): the list searches it, from all items,
--- and the typing goes on in Market's own box
+-- (Update 77) the header's box shows what the list is filtered by (its x clears it), and typing there filters it
+function T.MirrorHeader()
+    local box = FT.MainRefs and FT.MainRefs.search
+    if not box or box:HasFocus() then return end
+    T.mirroring = true
+    box:SetValue(state.search or "")
+    T.mirroring = nil
+    if FT.PageFilterSet then FT.PageFilterSet("market", state.search or "") end
+end
+
+function T.HeaderFilter(text)
+    if T.mirroring then return end
+    text = text or ""
+    if text ~= state.onlySearch then state.only = nil end
+    state.search, state.focusFor = text, nil
+    if T.searchBox then T.searchBox:SetValue(text) end
+    FT.Debounce("marketSearch", 0.25, function()
+        T.RefreshList()
+        if state.search ~= "" then T.LoadMissingNames() elseif T.ShowSelectedInList then T.ShowSelectedInList() end
+    end)
+end
+
+-- typing began in the search box at the top of the window (another page): the list searches it, from all items
 function T.TypeIn(text)
     state.filter, state.cls, state.sub = "all", "all", "all"
     if FiltersOn() then
@@ -1896,11 +1928,9 @@ function T.TypeIn(text)
     end
     if T.clsDD then T.clsDD:SetValue("all") end
     state.search, state.focusFor, state.only = text or "", nil, nil
-    if T.searchBox then
-        T.searchBox:SetValue(state.search)
-        T.searchBox:SetFocus()
-        if T.searchBox.SetCursorPosition then T.searchBox:SetCursorPosition(#state.search) end
-    end
+    if T.searchBox then T.searchBox:SetValue(state.search) end
+    local box = FT.MainRefs and FT.MainRefs.search
+    if box then box:SetFocus() end
     T.RefreshList()
     if state.search ~= "" then T.LoadMissingNames() end
 end

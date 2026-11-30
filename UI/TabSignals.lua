@@ -316,8 +316,11 @@ function ShownDeals()
     do
         -- (Update 74) a leveling material on a buy has its home in Sells to levelers: not here again
         local lvl = {}
-        if not FT.LITE and FT.Level and FT.Level.Mats then
-            for _, x in ipairs(FT.Level.Mats()) do if x.call == "BUY" then lvl[x.id] = true end end
+        if not FT.LITE and FT.Brain then
+            for _, id in ipairs(FT.Brain.Candidates()) do
+                local b = FT.Brain.Call(id, FT.An.Stats(id))
+                if b and b.verdict == "BUY" then lvl[id] = true end
+            end
         end
         local merged = {}
         for _, d in ipairs(list or {}) do if not (d.kind == "RESELL" and lvl[d.id]) then merged[#merged + 1] = d end end
@@ -500,57 +503,54 @@ local function YourProfs()
     return out
 end
 
--- (Update 69) Leveling mats: what the leveling routes eat (FT.Level.Mats). (Update 73) The best dips to buy into
--- and nothing else: under usual, really selling, ranked by how deep the dip is times the demand behind it, 15 at most
-local LEVEL_MAX = 15
+-- (Update 77) Sells to levelers is the investing list: every material the leveling routes burn, what raid potions and
+-- flasks are made of, turn-ins and smelting skill-ups - each with the brain's call and a price. Buys first, then the
+-- ones with a price to buy in at, then the rest; one route's materials when Level it up sent you here. Before 77 it
+-- showed only dips and came up nearly empty (a vendor mix-up also left out ~500 items).
+local LEVEL_MAX = 80
+local RANK = { BUY = 0, WAIT = 2, HOLD = 3, SELL = 4 }
 local function LevelMatRows()
     local match = FT.NameMatcher(T.search)
     local out = {}
-    -- (Update 76) from Level it up: one route's materials, every one of them - a buy, or the price to get in at
     local prof = T.levelProf
-    for _, x in ipairs(FT.Level and FT.Level.Mats() or {}) do
-        if prof and x.profs[prof] and x.call ~= "BUY" and (not match or match(x.id)) then
-            local st = FT.An.Stats(x.id)
-            local entry = FT.An.Entry(st)
-            out[#out + 1] = {
-                id = x.id, fit = true, lvl = x,
-                reason = FT.C("dim", (x.dev >= 0 and string.format(L["%d%% over last week"], math.floor(x.dev * 100 + 0.5))
-                    or string.format(L["%d%% under last week"], math.floor(-x.dev * 100 + 0.5))) .. "  ·  ")
-                    .. (entry and string.format(L["buy under %s"], FT.Money(entry, "short")) or "") .. FT.C("dim", "  ·  " .. (x.steps[1] or "")),
-                value = FT.Money(x.price, "short") .. FT.C("dim", "  " .. string.format(L["last week %s"], FT.Money(math.floor(x.usual), "short"))),
-                signal = "WATCH", label = L["NOT YET"], strength = 1, score = -1 - math.abs(x.dev),
-            }
-        end
-        if x.call == "BUY" and (not prof or x.profs[prof]) and (not match or match(x.id)) then
-            -- (Update 74, the rulebook 6) how many: a fifth of three days' sales, a slice of your gold at most
-            -- (the same size the item's page says: one call)
-            local qty = FT.An.BuySize(FT.An.Stats(x.id)) or math.max(1, math.floor(x.perDay * 0.6))
-            x.buyQty = qty
-            -- (Update 74) why it's a buy now, in a few words
-            local pct = math.floor(-x.dev * 100 + 0.5)
-            local first = (x.why == "dump" and string.format(L["dumped %d%% under last week, sells fast"], pct))
-                or (x.why == "comeback" and string.format(L["%d%% under last week, dips here come back"], pct))
-                or (x.why == "flips" and string.format(L["%d%% under last week, cheap ones resell"], pct))
-                or (x.why == "climb" and string.format(L["demand climbing, still %d%% under"], pct))
-                or (x.why == "weekday" and string.format(L["its cheapest day of the week (%d%% under)"], pct))
-                or (x.why == "slide" and string.format(L["%d%% under last week, sliding: buy small"], pct))
-                or string.format(L["%d%% under last week"], pct)
-            local bits = { FT.C("up", first),
-                string.format(L["buy about %s"], FT.Num(qty)) .. FT.C("dim", " (" .. string.format(L["sells %s a day"], FT.Num(math.floor(x.perDay + 0.5))) .. ")"),
-                (x.demand == "crates" and FT.C("accent", L["Waylaid Crates ask for it too"]))
-                    or (x.demand == "turnin" and FT.C("accent", L["reputation grinders buy it too"]))
-                    or (x.routes > 1 and string.format(L["in %d leveling routes"], x.routes)) or FT.C("dim", x.steps[1] or "") }
-            if x.climbing and x.why ~= "climb" then bits[#bits + 1] = FT.C("up", L["rush building"]) end
-            out[#out + 1] = {
-                id = x.id, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")), lvl = x,
-                -- (Update 76) what you'd pay now, and last week's typical price beside it, named as such
-                value = FT.C("up", FT.Money(x.price, "short")) .. FT.C("dim", "  " .. string.format(L["last week %s"], FT.Money(math.floor(x.usual), "short"))),
-                signal = "BUY", label = L["BUY THE DIP"], strength = 3, score = x.score,
-            }
+    local B = FT.Brain
+    if not B then return out end
+    for _, id in ipairs(B.Candidates()) do
+        local profs = B.Profs(id)
+        if (not prof or profs[prof]) and (not match or match(id)) then
+            local s = FT.An.Stats(id)
+            local b = s and s.price and B.Call(id, s)
+            -- the item's own call has the last word (a buy of a few copper isn't worth the trip)
+            local kind = b and FT.An.BuySignal(s)
+            if b and b.verdict ~= "SKIP" and b.market and not FT.VendorSkip(id, s.price) then
+                local mk = b.market
+                local verdict = (b.verdict == "BUY" and kind ~= "BUY") and "HOLD" or b.verdict
+                local rank = RANK[verdict] or 3
+                if verdict ~= "BUY" and b.entry then rank = 1 end
+                local names = {}
+                for p in pairs(profs) do names[#names + 1] = p end
+                table.sort(names)
+                local who = #names > 0 and table.concat(names, ", ", 1, math.min(2, #names)) .. (#names > 2 and " +" .. (#names - 2) or "")
+                    or L["raid crafting"]
+                local line = (verdict == "BUY" and b.say) or (verdict ~= b.verdict and L["Too small to be worth the trip"])
+                    or ((b.entry or b.verdict == "HOLD") and (b.none .. "  ·  " .. (b.plain or "")))
+                    or (b.verdict == "SELL" and (L["Don't buy"] .. "  ·  " .. (b.plain or ""))) or b.say
+                local perDay = mk.perDay or 0
+                out[#out + 1] = {
+                    id = id, fit = true,
+                    reason = (verdict == "BUY" and FT.C("up", line) or line) .. FT.C("dim", "  ·  " .. who .. "  ·  " ..
+                        string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
+                    value = FT.C(verdict == "BUY" and "up" or "text", FT.Money(mk.now, "short")) .. FT.C("dim", "  " ..
+                        string.format(L["normal %s"], FT.Money(math.floor(mk.normal), "short"))),
+                    signal = (verdict == "BUY" and "BUY") or (verdict == "SELL" and "EXPENSIVE") or (verdict == "WAIT" and "WATCH") or "FAIR",
+                    strength = b.strength or 1, why = b.why,
+                    rank = rank, score = -rank * 1e6 + (b.imp and b.imp.conf or 0) * 1e5 + math.min(perDay * (mk.now or 0) / 10000, 99999),
+                }
+            end
         end
     end
-    table.sort(out, function(a, b) return (a.score or 0) > (b.score or 0) end)
-    for i = #out, (prof and 40 or LEVEL_MAX) + 1, -1 do out[i] = nil end
+    table.sort(out, function(a, b) return a.score > b.score end)
+    for i = #out, (prof and 80 or LEVEL_MAX) + 1, -1 do out[i] = nil end
     return out
 end
 
@@ -634,15 +634,14 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    f.list:SetEmptyText(matsShow == "level" and L["No leveling mats worth buying now: the list fills when one drops under its usual while it's selling."]
+    f.list:SetEmptyText(matsShow == "level" and L["No prices for leveling materials yet: they come with the next price update."]
         or L["No materials with prices yet."])
     f.list:SetItems(rows, true)
     local now = 0
     for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
-    f.count:SetText(now > 0 and FT.C("up", string.format(matsShow == "level" and L["%d on a dip"] or L["%d under their buy-below now"], now)) or "")
-    -- (Update 73.1) Leveling mats: why the list is as long as it is - each player's auction house, scans and feed
-    -- differ, so two friends can see different lists (the count beside it would say the same: hidden)
-    local line = FT.Level and FT.Level.MatsWhy and FT.Level.MatsWhy()
+    f.count:SetText(now > 0 and FT.C("up", string.format(matsShow == "level" and L["%d to buy now"] or L["%d under their buy-below now"], now)) or "")
+    -- (Update 77) the old line counting why each material wasn't a dip went with the dip-only list
+    local line
     -- (Update 76) one route's materials (from Level it up)
     if T.levelProf then
         line = string.format(L["%s's route: what it eats - a buy now, or the price to get in at."], L[T.levelProf] or T.levelProf)
@@ -1549,7 +1548,15 @@ function T.Build(p)
     -- (v0.62) Flip it > Materials
     do
         local f = ListView(p, function(x) if x.id then FT.OpenItem(x.id) end end, function(row, x)
-            if x and x.id then UI.TipItem(row, x.id) end
+            if x and x.id then
+                UI.TipItem(row, x.id)
+                -- (Update 77) the brain's reasons, short
+                if x.why and #x.why > 0 then
+                    GameTooltip:AddLine(" ")
+                    for _, w in ipairs(x.why) do GameTooltip:AddLine(w, 0.85, 0.87, 0.9, true) end
+                    GameTooltip:Show()
+                end
+            end
         end)
         f:Hide()
         if f.kind then f.kind:Hide() end
@@ -1571,12 +1578,13 @@ function T.Build(p)
         f.hint:ClearAllPoints()
         f.hint:SetPoint("TOPLEFT", 0, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
-        f.hint:SetText(L["What the leveling guides use. Everyone follows the same route, so these rise when people level: buy the dips, sell into the rush."])
+        f.hint:SetText(L["What levelers and raiders burn, each with Wolf's call: buys first, then the price to buy in at."])
         f.box:ClearAllPoints()
         f.box:SetPoint("TOPLEFT", 0, -28)
         f.box:SetPoint("BOTTOMRIGHT", 0, 0)
         T.matsView = f
         f:HookScript("OnShow", function() T.RefreshMats() end)
+        FT.On("FT_BRAIN_READY", function() if f:IsShown() then T.RefreshMats() end end)
     end
     craftView = BuildCraftView(p)
     -- (Update 75) Enchanting: its own page (investing / disenchanting), UI\Enchanting.lua

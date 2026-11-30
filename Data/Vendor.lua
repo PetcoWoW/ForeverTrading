@@ -32,15 +32,42 @@ local VENDOR_GOODS = {
 FT.VENDOR_GOODS = VENDOR_GOODS
 
 -- price per item at a vendor, and how sure we are ("seen" / "estimate")
+-- (Update 77) a vendor the sources name counts only when the market agrees: if it sells briskly on the auction
+-- house for well over what that vendor would charge, the vendor isn't a real way to get it (a Darkmoon Faire or
+-- quartermaster stock, a far-off limited seller). Before 77 Dreamfoil was costed at 3s 52 from such a vendor (35s on
+-- the AH), and ~500 items were dropped from every buy list as "vendor items".
+local fakeMemo = {}
+FT.On("FT_SCAN_DONE", function() wipe(fakeMemo) end)
+local function NotReallyVendor(itemID, estimate)
+    local m = fakeMemo[itemID]
+    if m == nil then
+        m = false
+        local p = FT.Price and FT.Price(itemID)
+        if not p then return false end -- no price yet (the feed still loading): ask again later
+        if estimate and p > estimate * 1.5 then
+            local rate = FT.Feed and FT.Feed.Rate and FT.Feed.Rate(itemID)
+            local sold = rate and rate.perDay or (FT.Sales and FT.Sales.Rate(itemID) or {}).perDay or 0
+            m = sold >= 10
+        end
+        fakeMemo[itemID] = m
+    end
+    return m
+end
+FT.NotReallyVendor = NotReallyVendor
+
 function FT.VendorBuy(itemID)
     if not itemID then return nil end
     local own = FT.db and FT.db.vendor[itemID]
     if own then return own, "seen" end
     -- (v0.50: and anything a vendor of your side sells, from the sources - vendors charge about four times what
-    -- they pay)
-    if VENDOR_REAGENTS[itemID] or VENDOR_GOODS[itemID] or (FT.Where and FT.Where.VendorSold(itemID)) then
+    -- they pay; Update 77: when the market agrees)
+    local everyday = VENDOR_REAGENTS[itemID] or VENDOR_GOODS[itemID]
+    if everyday or (FT.Where and FT.Where.VendorSold(itemID)) then
         local _, _, _, sellPrice = FT.Item(itemID)
-        if sellPrice and sellPrice > 0 then return sellPrice * 4, "estimate" end
+        if sellPrice and sellPrice > 0 then
+            local est = sellPrice * 4
+            if everyday or not NotReallyVendor(itemID, est) then return est, "estimate" end
+        end
     end
     return nil
 end
@@ -49,6 +76,7 @@ end
 -- vendor (by a tenth) and it actually sells (3 a day) - else every list leaves it out (a craft's breakdown still
 -- shows it, from the vendor)
 local vendorMemo = {}
+FT.On("FT_SCAN_DONE", function() wipe(vendorMemo) end)
 function FT.VendorItem(id)
     if not id then return false end
     if VENDOR_REAGENTS[id] or VENDOR_GOODS[id] then return true end
@@ -57,6 +85,11 @@ function FT.VendorItem(id)
         -- (only items the sources say a vendor sells are looked up: cheap for the thousands that aren't)
         local src = FT.SRC and FT.SRC[id]
         m = type(src) == "string" and src:find("v=", 1, true) ~= nil and FT.Where and FT.Where.VendorSold(id) or false
+        -- (Update 77) and the market agrees (see NotReallyVendor)
+        if m then
+            local _, _, _, sellPrice = FT.Item(id)
+            if sellPrice and sellPrice > 0 and NotReallyVendor(id, sellPrice * 4) then m = false end
+        end
         vendorMemo[id] = m and true or false
     end
     return m and true or false

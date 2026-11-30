@@ -16,6 +16,8 @@ node --test tools/feed/build.test.mjs >"$T/fd.txt" 2>&1 && line "price robot" ok
 # every item that trades has a source (tools/sources/build.py writes the list of the ones it can't place)
 g=$(head -1 tools/sources/gaps.txt 2>/dev/null | grep -oE "[0-9]+$")
 if [[ "$g" == "0" ]]; then line "item sources: no gaps" ok; else line "item sources: no gaps" FAIL; sed -n 2,20p tools/sources/gaps.txt; fail=1; fi
+# (Update 77) the numbers against the market: vendor items, craft costs, the brain, lists not near-empty
+python3 tools/test/truth.py . "$T/hourly.lua" >"$T/tr.txt" 2>&1 && line "truth checks" ok || { line "truth checks" FAIL; grep -E "TRUTH FAIL|^truth" "$T/tr.txt" | head -12; fail=1; }
 load() { # look text feed label
   WOLF_LOOK=$1 WOLF_TEXT=$2 python3 tools/test/loadtest.py . "$3" >"$T/lt.txt" 2>&1
   local e l

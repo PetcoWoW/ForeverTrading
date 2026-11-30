@@ -1,5 +1,32 @@
 # Wolf
 
+## Update 77 - Wolf's brain
+
+- **Every call knows why an item matters.** Wolf used to judge an item only against its own last three weeks, so it
+  helped only players who already knew how a Classic launch plays out. Now it reads two things and joins them: the
+  market (where the price sits against normal, which way it moves, whether buyers come or go) and why it matters
+  (raid prep, what the leveling routes burn, turn-ins, everything it goes into and which way those are moving, what
+  crafters make on it, stronger and weaker versions of the same potion, new Forever recipes nobody makes yet). Tested
+  on Forever's own history before it went in: raid prep bought on a dip beat the market 75% of the time over ten days;
+  a spike with real buyers behind it, 67%; any dip with no knowledge, 50%.
+- **One short call, said to you:** buy, buy a few, hold, wait, sell or don't buy, a price and a two- or three-word
+  reason ("Buy a few under 1g 08s · raids soon"). If you have it you get the selling side, if not the buying side; the
+  other is in the hover, with the reasons.
+- **Sells need a reason.** A spike with nothing behind it is a sell (74% fell back); a spike with real buyers is "buy a
+  few and hold", and "add more" while the price and the buyers keep rising. When an item could go higher for a reason
+  nobody can price yet and sits near what it costs to make, it's a small buy rather than a wait.
+- **Sells to levelers is the investing list:** every material the leveling routes burn, what raid potions and flasks
+  are made of, turn-ins and smelting skill-ups, each with Wolf's call. Buys first, then the price to buy in at.
+- **Fixed: ~500 items treated as sold by a vendor.** Wolf priced anything some vendor sells at four times its vendor
+  value, Darkmoon Faire and quartermaster stock included: Dreamfoil was costed at 3s 52 (35s on the AH), so craft
+  costs came out far too low, and Dreamfoil, Thick and Rugged Leather, Gromsblood, Major Mana and the rest were left
+  off every buy list. A vendor now counts only when the market agrees. New "truth checks" run Wolf on a real price feed
+  before every release and fail on mistakes like this one.
+- **Crafting:** Level it up starts at your skill (or your alt's who levels it), opens on your profession (no "Next to
+  level" chip), and prices big material lists up the listings for the full amount.
+- **One search box:** the header's stays on every page, Market included (its own second box went); opening an item
+  shows it there and the x clears it. Clicking an item in Enchanting opens its page, as everywhere else.
+
 ## Update 76.1 - updates without a restart again
 
 - The game reads an addon's file list only when it starts. Wolf keeps spare, empty files in its list so new code can

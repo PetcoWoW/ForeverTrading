@@ -47,7 +47,10 @@ Lv.Cost = Cost
 -- your skill in a profession (the character you're on; nil: not learned or not seen yet)
 function Lv.Skill(prof)
     local p = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs()
-    return p and p[prof]
+    if p and p[prof] then return p[prof] end
+    -- (Update 77) not on this character: the one of yours who's leveling it (highest under 300)
+    local who = Lv.Who and Lv.Who(prof)
+    return who and who[1] and who[1].skill or nil
 end
 
 -- The route from `skill` (default: yours) to 300: { steps = { {st, crafts, cost, complete, better = {st, cost,

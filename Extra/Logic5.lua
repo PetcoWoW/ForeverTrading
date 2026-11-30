@@ -1,5 +1,665 @@
--- Wolf: a spare file (Update 76.1). The game reads the addon's file list only when it starts, so a new file makes
--- every player restart the game to update. These empty slots are in the list already: new code goes in here, and an
--- update needs only a /reload. Fill them in order; when they run low, add a fresh set in an update that already
--- needs a restart.
+-- Wolf: a spare file (Update 76.1). Holds (Update 77): the brain. Two reads of every item, joined at the call:
+--   the market read     - Forever's own prices and sales: where the price sits against normal, which way it moves,
+--                         whether buyers come or go;
+--   the importance read - why it matters: raid prep, leveling burn, turn-ins, its web of uses, stronger and weaker
+--                         versions, what crafters make on it, new Forever recipes nobody makes yet;
+--   the reconcile       - the study's table: both in, one call out (verdict, price, size, a two- or three-word reason),
+--                         said one way to who has it and another to who doesn't.
+-- Tested on Forever's own history before it went in (the brain test run, 30 Nov 2026): raid prep bought on a dip was
+-- right 75% of the time over 10 days, a spike with real buyers 67%, any dip with no knowledge 50%.
 local _, FT = ...
+local L = FT.L
+
+local B = {}
+FT.Brain = B
+
+local floor, abs, max, min = math.floor, math.abs, math.max, math.min
+
+local function Med(t)
+    local n = #t
+    if n == 0 then return nil end
+    local c = {}
+    for i = 1, n do c[i] = t[i] end
+    table.sort(c)
+    if n % 2 == 1 then return c[(n + 1) / 2] end
+    return (c[n / 2] + c[n / 2 + 1]) / 2
+end
+B.Med = Med
+
+---------------------------------------------------------------------------
+-- The cards' groundwork: built once (recipes, raid lists, leveling routes), the first time a call is asked for
+---------------------------------------------------------------------------
+local madeFrom, goesInto, raid, gear, pressure, feeds, burn, burnProf, byproduct, raidish
+local PROF = { [171] = "Alchemy", [164] = "Blacksmithing", [202] = "Engineering", [165] = "Leatherworking",
+    [197] = "Tailoring", [333] = "Enchanting", [185] = "Cooking", [129] = "First Aid", [186] = "Mining", [755] = "Jewelcrafting" }
+local CONF_WORD = { confirmed = 1, likely = 0.6, unknown = 0.3 }
+
+local function Listed(id)
+    local h = FT.Feed and FT.Feed.House and FT.Feed.House()
+    return h and h.raw and h.raw[id] ~= nil
+end
+
+local function Build()
+    madeFrom, goesInto, raid, gear, pressure, feeds, raidish = {}, {}, {}, {}, {}, {}, {}
+    burn, burnProf, byproduct = {}, {}, {}
+    local VR = FT.VENDOR_REAGENTS or {}
+    for rid, d in pairs(FT.RECIPE_DB or {}) do
+        local dead = FT.Where and FT.Where.Dead and FT.Where.Dead(rid)
+        if not dead then
+            local prof, out, n = PROF[d[1]] or "?", d[2], (d[3] and d[3] > 0) and d[3] or 1
+            local mats = {}
+            for k = 5, #d - 1, 2 do mats[#mats + 1] = { d[k], d[k + 1] } end
+            if not madeFrom[out] then madeFrom[out] = { prof = prof, n = n, mats = mats } end
+            for _, m in ipairs(mats) do
+                local g = goesInto[m[1]] or {}
+                goesInto[m[1]] = g
+                g[#g + 1] = { item = out, n = m[2] / n, prof = prof }
+            end
+        end
+    end
+    local FUT = FT.FUTURES or {}
+    for _, c in ipairs(FUT.consumables or {}) do
+        raid[c.id] = { w = (35 - c.rank) / 34 * c.uses / 2, conf = CONF_WORD[c.conf] or 0.3, rank = c.rank, raids = c.raids }
+        raidish[c.id] = true
+    end
+    for id, c in pairs((FT.BRAIN_KB or {}).extra or {}) do
+        if not raid[id] then raid[id] = { w = (35 - c.rank) / 34 * c.uses / 2, conf = c.conf, rank = c.rank } end
+    end
+    for _, g in ipairs(FUT.gear or {}) do gear[g.id] = g end
+    -- raid pressure: a consumable's weight shared out over what it's made of, one and two steps down; a consumable
+    -- nobody can make yet (none on the market) puts little demand on its parts
+    local function Push(item, w, via, depth)
+        local rec = madeFrom[item]
+        if not rec then return end
+        for _, m in ipairs(rec.mats) do
+            local id, n = m[1], m[2]
+            if not VR[id] then
+                pressure[id] = (pressure[id] or 0) + w * min(n, 4) / max(rec.n, 1) * (depth > 0 and 0.6 or 1)
+                local f = feeds[id] or {}
+                feeds[id] = f
+                f[via] = true
+                if depth == 0 then Push(id, w * 0.5, via, 1) end
+            end
+        end
+    end
+    for id, r in pairs(raid) do Push(id, r.w * r.conf * (Listed(id) and 1 or 0.15), id, 0) end
+    for id, g in pairs(gear) do Push(id, (g.specs or 1) / 8 * 0.4, id, 0) end
+    local top = 0
+    for _, v in pairs(pressure) do top = max(top, v) end
+    if top > 0 then for k, v in pairs(pressure) do pressure[k] = math.sqrt(v / top) end end
+    for prof, rt in pairs(FT.LEVEL_ROUTES or {}) do
+        for kind, k in pairs({ main = 1, alt = 0.3 }) do
+            for _, st in ipairs(rt[kind] or {}) do
+                local mats = st[9] or {}
+                for j = 1, #mats - 1, 2 do
+                    burn[mats[j]] = (burn[mats[j]] or 0) + mats[j + 1] * k
+                    local bp = burnProf[mats[j]] or {}
+                    burnProf[mats[j]] = bp
+                    bp[prof] = true
+                end
+                if kind == "main" and st[5] and st[5] > 0 then byproduct[st[5]] = prof .. " " .. st[1] .. "-" .. st[2] end
+            end
+        end
+    end
+end
+
+local function ProfList(id)
+    local out = {}
+    for p in pairs(burnProf[id] or {}) do out[#out + 1] = p end
+    table.sort(out)
+    return out
+end
+
+---------------------------------------------------------------------------
+-- The market read
+---------------------------------------------------------------------------
+local hourCache = {}
+-- the lowest listing's median over the last 24 hours, and over the 24 before (nil: no hourly prices)
+local function Typical(id)
+    local c = hourCache[id]
+    if c == nil then
+        c = false
+        local hr = FT.Feed and FT.Feed.Hourly and FT.Feed.Hourly(id)
+        if hr and hr.hours then
+            local a, b = {}, {}
+            local n = #hr.hours
+            for i = 1, n do
+                local p = hr.hours[i].p
+                if p then if i > n - 24 then a[#a + 1] = p else b[#b + 1] = p end end
+            end
+            c = { Med(a), Med(b) }
+        end
+        hourCache[id] = c
+    end
+    if not c then return nil end
+    return c[1], c[2]
+end
+B.Typical = Typical
+
+local lowCache = {}
+local function Lows(id)
+    local c = lowCache[id]
+    if c == nil then
+        c = FT.Feed and FT.Feed.Daily and FT.Feed.Daily(id, FT.Day() - 21) or false
+        lowCache[id] = c
+    end
+    return c or nil
+end
+
+local function LowsIn(lows, from, to)
+    local t = {}
+    for d = from, to do if lows[d] and lows[d].low then t[#t + 1] = lows[d].low end end
+    return t
+end
+
+-- price trend of the last days against the days before: +0.10 = 10% up
+local function Trend(id)
+    local lows = Lows(id)
+    if not lows then return 0 end
+    local today = FT.Day()
+    local recent, before = Med(LowsIn(lows, today - 2, today)), Med(LowsIn(lows, today - 7, today - 4))
+    return (recent and before) and recent / before - 1 or 0
+end
+
+local function Rate(id)
+    return FT.Feed and FT.Feed.Rate and FT.Feed.Rate(id)
+end
+
+function B.Market(id, s)
+    local now = s and s.price or FT.Price(id)
+    local rate = Rate(id)
+    local normal = rate and rate.sold >= 7 and rate.avgPrice or (s and s.avg)
+    if not (now and normal and normal > 0) then return nil end
+    local today = FT.Day()
+    local lows = Lows(id) or {}
+    local trend = Trend(id)
+    -- buyers: the last three days' sales against the four before
+    local vol
+    local sd = FT.Feed and FT.Feed.SoldDays and FT.Feed.SoldDays(id)
+    if sd then
+        local days = {}
+        for d in pairs(sd) do days[#days + 1] = d end
+        table.sort(days)
+        local a, b, na, nb = 0, 0, 0, 0
+        for i = #days, 1, -1 do
+            local k = #days - i
+            if k < 3 then a, na = a + sd[days[i]], na + 1 elseif k < 7 then b, nb = b + sd[days[i]], nb + 1 end
+        end
+        if na > 0 and nb > 0 and b > 0 then vol = (a / na) / (b / nb) - 1 end
+    end
+    -- a normal day's swing, so a dip is a dip for this item
+    local rets = {}
+    for d = today - 10, today do
+        local x, y = lows[d] and lows[d].low, lows[d - 1] and lows[d - 1].low
+        if x and y and x > 0 and y > 0 then rets[#rets + 1] = abs(math.log(x / y)) end
+    end
+    local noise = #rets >= 4 and min(0.6, Med(rets) * 1.4) or 0.15
+    local t24, t48 = Typical(id)
+    local step = (t24 and t48 and min(t24, t48) >= normal * 1.06) and (t24 + t48) / 2 or nil
+    local dev = now / normal - 1
+    local m = { now = now, normal = normal, dev = dev, trend = trend, vol = vol, noise = noise, typical = t24 or now,
+        perDay = rate and rate.perDay, step = step }
+    m.state = dev <= -0.10 and "dip" or dev >= 0.15 and "spike" or "normal"
+    m.move = trend <= -0.07 and "falling" or trend >= 0.07 and "rising" or "flat"
+    m.growing = trend >= 0.07 and (vol or 0) >= 0.10 and dev >= 0
+    return m
+end
+
+---------------------------------------------------------------------------
+-- What crafters pay and make
+---------------------------------------------------------------------------
+local function BuyPrice(m)
+    local v = FT.VendorBuy and FT.VendorBuy(m)
+    if v then return v end
+    return Typical(m) or FT.Price(m)
+end
+
+local econCache = {}
+function B.Econ(id)
+    local c = econCache[id]
+    if c ~= nil then return c or nil end
+    c = false
+    local rec = madeFrom[id]
+    if rec and rec.prof ~= "Mining" and rec.prof ~= "Enchanting" then
+        local parts, tot, ok = {}, 0, true
+        for _, m in ipairs(rec.mats) do
+            local p = BuyPrice(m[1])
+            if not p then ok = false break end
+            local cost = p * m[2] / rec.n
+            parts[#parts + 1] = { m[1], m[2], cost }
+            tot = tot + cost
+        end
+        local sell = Typical(id) or FT.Price(id)
+        if ok and tot > 0 and sell then
+            local big = parts[1]
+            for _, p in ipairs(parts) do if p[3] > big[3] then big = p end end
+            -- last week's cost (its parts at last week's average sale)
+            local wk, wok = 0, true
+            for _, m in ipairs(rec.mats) do
+                local v = FT.VendorBuy and FT.VendorBuy(m[1])
+                local r = Rate(m[1])
+                local p = v or (r and r.avgPrice)
+                if not p then wok = false break end
+                wk = wk + p * m[2] / rec.n
+            end
+            c = { cost = tot, sell = sell, margin = sell - tot, pct = sell / tot - 1, parts = parts, big = big,
+                week = wok and wk or nil }
+        end
+    end
+    econCache[id] = c
+    return c or nil
+end
+
+-- a drop that mostly comes from mobs (Elemental Fire): its recipe doesn't set its price
+local function MostlyDropped(id)
+    local src = FT.SRC and FT.SRC[id]
+    if type(src) ~= "string" then return false end
+    local d = src:match("d=([^;]*)")
+    if not d then return false end
+    for ch in d:gmatch(":(%d+)") do if tonumber(ch) >= 2000 then return true end end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- The web: everything it's used for, how much each use eats and which way it's moving
+---------------------------------------------------------------------------
+local webCache = {}
+function B.Web(id)
+    local c = webCache[id]
+    if c then return c end
+    local out, seen = {}, {}
+    for _, g in ipairs(goesInto[id] or {}) do
+        local pid = g.item
+        if not seen[pid] and pid ~= id then
+            seen[pid] = true
+            local r = Rate(pid)
+            if r and r.sold >= 7 then
+                local t = Trend(pid)
+                out[#out + 1] = { id = pid, prof = g.prof, perDay = r.perDay * g.n, trend = t,
+                    dir = t >= 0.07 and "up" or t <= -0.07 and "down" or "flat" }
+            elseif not Listed(pid) and pid >= 200000 then
+                local nm = FT.Name(pid) or ""
+                local req = GetItemInfo and select(5, GetItemInfo(pid)) or 0
+                if gear[pid] or raidish[pid] or nm:find("Flask") or (tonumber(req) or 0) >= 55 then
+                    out[#out + 1] = { id = pid, prof = g.prof, perDay = 0, trend = 0, dir = "future" }
+                end
+            end
+        end
+    end
+    for _, p in ipairs(ProfList(id)) do out[#out + 1] = { prof = p, kind = "leveling", perDay = 0, dir = "flat", trend = 0 } end
+    table.sort(out, function(a, b) return (a.perDay or 0) > (b.perDay or 0) end)
+    c = out
+    webCache[id] = c
+    return c
+end
+
+---------------------------------------------------------------------------
+-- The importance read
+---------------------------------------------------------------------------
+local function M(c) return FT.Money(c, "short") end
+
+function B.Importance(id, mk)
+    local KB = FT.BRAIN_KB or {}
+    local why, tags = {}, {}
+    local score, steady, conf = 0, 0, 0
+    local today = FT.Day()
+    local opens = FT.FUTURES and FT.FUTURES.opens
+    local toEvent = opens and (FT.Day(opens) - today) or 99
+    local function Ramp()
+        if toEvent > 28 then return 0.3 end
+        if toEvent > 14 then return 0.5 + 0.5 * (28 - toEvent) / 14 end
+        if toEvent >= 0 then return 1 end
+        if toEvent >= -14 then return 0.6 end
+        return -0.5
+    end
+    local r = raid[id]
+    local rep = KB.replaced and KB.replaced[id]
+    if r then
+        local s = min(1, 0.35 + r.w * 0.7) * Ramp()
+        why[#why + 1] = toEvent >= 0 and string.format(L["raiders use it, raids in %d days"], toEvent) or L["raiders use it"]
+        if rep then
+            s = s * rep.share
+            why[#why + 1] = L["new flasks share its job in the new raids"]
+            tags[#tags + 1] = "split"
+        end
+        score = score + s
+        conf = max(conf, r.conf)
+        tags[#tags + 1] = "raid"
+    end
+    local pr = pressure[id] or 0
+    if pr >= 0.12 and not r then
+        score = score + min(1, pr * 1.2) * 0.7 * Ramp()
+        why[#why + 1] = L["goes into raid potions and flasks"]
+        conf = max(conf, 0.6)
+        tags[#tags + 1] = "input"
+    end
+    local b = burn[id] or 0
+    if b >= 40 then
+        steady = steady + min(0.6, 0.2 + b / 600)
+        why[#why + 1] = string.format(L["levelers use it (%s)"], table.concat(ProfList(id), ", "))
+        conf = max(conf, 0.75)
+        tags[#tags + 1] = "staple"
+    end
+    if FT.TURNINS and FT.TURNINS[id] then
+        steady = steady + 0.1
+        why[#why + 1] = L["reputation grinders hand it in"]
+        conf = max(conf, 0.6)
+        tags[#tags + 1] = "turnin"
+    end
+    if KB.skillSkip and KB.skillSkip[id] then
+        steady = steady + 0.25
+        why[#why + 1] = L["miners smelt it to skill up"]
+        conf = max(conf, 0.6)
+        tags[#tags + 1] = "skill"
+    end
+    local sub = KB.substitutes and KB.substitutes[id]
+    local weaker = sub and sub.wins == "other"
+    if weaker then
+        score = score * 0.3
+        why[#why + 1] = string.format(L["players buy %s instead"], FT.Name(sub.other) or "?")
+        tags[#tags + 1] = "weaker"
+    end
+    if byproduct[id] and not r and pr < 0.12 then
+        why[#why + 1] = L["levelers keep making it"]
+        conf = max(conf, 0.7)
+        tags[#tags + 1] = "byproduct"
+    end
+    -- its web, weighed by how much each use eats
+    local web = B.Web(id)
+    local tot, up, down, waiting = 0, 0, 0, {}
+    for _, w in ipairs(web) do
+        tot = tot + (w.perDay or 0)
+        if w.dir == "up" then up = up + w.perDay elseif w.dir == "down" then down = down + w.perDay end
+        if w.dir == "future" and not (feeds[id] and feeds[id][w.id]) then waiting[#waiting + 1] = w.id end
+    end
+    if tot > 0 and up / tot >= 0.35 then
+        score = score + 0.15 * min(1, (up / tot) / 0.6)
+        why[#why + 1] = string.format(L["%d%% of its recipe use is rising"], floor(up / tot * 100 + 0.5))
+        tags[#tags + 1] = "pull"
+    elseif tot > 0 and down / tot >= 0.5 then
+        score = score - 0.1
+        why[#why + 1] = string.format(L["%d%% of its recipe use is falling"], floor(down / tot * 100 + 0.5))
+    end
+    -- what crafters make on it
+    local ec = not MostlyDropped(id) and B.Econ(id) or nil
+    if ec then
+        why[#why + 1] = string.format(ec.margin >= 0 and L["crafters make %s on one (cost %s)"] or L["crafters lose %s on one (cost %s)"],
+            M(abs(ec.margin)), M(ec.cost))
+        if ec.week and ec.cost > ec.week * 1.15 and ec.pct < 0.25 then
+            score = score + 0.15
+            why[#why + 1] = L["its parts got pricier: it needs a higher price"]
+            tags[#tags + 1] = "squeeze"
+        end
+        if ec.pct < -0.05 and weaker then
+            why[#why + 1] = L["cheap for a reason: few want the weaker one"]
+        elseif ec.pct < -0.05 then
+            local good = 0
+            for _, g in ipairs(goesInto[ec.big[1]] or {}) do
+                if g.item ~= id then
+                    local r2 = Rate(g.item)
+                    local e2 = r2 and r2.sold >= 14 and B.Econ(g.item)
+                    if e2 and e2.pct > 0 then good = good + 1 end
+                end
+            end
+            if good > 0 then
+                score = score + 0.4
+                why[#why + 1] = string.format(L["sells under its cost, and %s pays elsewhere: not a real price"], FT.Name(ec.big[1]) or "?")
+                tags[#tags + 1] = "undercost"
+            else
+                score = score + 0.1
+            end
+            conf = max(conf, 0.6)
+        elseif ec.pct >= 0.6 and score < 0.3 then
+            score = score - 0.3
+            why[#why + 1] = L["crafters will undercut it"]
+            conf = max(conf, 0.6)
+            tags[#tags + 1] = "overcost"
+        end
+    end
+    -- an upside nobody can price yet
+    local upside
+    local newmeta = {}
+    for via in pairs(feeds[id] or {}) do if via >= 200000 and raidish[via] then newmeta[#newmeta + 1] = via end end
+    if #newmeta > 0 or #waiting > 0 then
+        upside = true
+        why[#why + 1] = string.format(L["goes into new %s: could go higher"], FT.Name(newmeta[1] or waiting[1]) or "?")
+    elseif id >= 200000 then
+        upside = true
+        why[#why + 1] = L["new in Forever: no history to lean on"]
+        conf = conf * 0.6
+    end
+    if KB.cornerable and KB.cornerable[id] then conf = conf * 0.7 end
+    local role = r or pr >= 0.12 or b >= 40 or (FT.TURNINS and FT.TURNINS[id]) or (KB.skillSkip and KB.skillSkip[id])
+    if not role then
+        return { dir = "none", score = 0, conf = 0, why = why, tags = tags, upside = upside }
+    end
+    if (rep or weaker) and score >= 0.3 then score = 0.29 end
+    local d = score >= 0.3 and "up" or (score + steady * 0.5 <= -0.25) and "down" or "steady"
+    return { dir = d, score = score + steady * 0.5, conf = min(conf, 1), why = why, tags = tags, upside = upside,
+        cornerable = KB.cornerable and KB.cornerable[id], toEvent = toEvent }
+end
+
+local function Has(t, k) for _, v in ipairs(t) do if v == k then return true end end return false end
+
+---------------------------------------------------------------------------
+-- Reconcile: the study's table
+---------------------------------------------------------------------------
+-- tags (rule names for the scorecard) and their plain words (what the player reads)
+local PLAIN = {
+    raidprep = "raids soon", raiddip = "raids soon, cheap now", input = "goes into raid potions", inputdip = "raid potions need it",
+    undercost = "cheaper than it costs to make", stapledip = "levelers need it, cheap now", staple = "levelers need it",
+    split = "new flasks share its job", pricedin = "already up a lot", upside = "could go higher", pushed = "pricier than usual",
+    growing = "buyers keep coming", realbuyers = "up, and people are buying", fair = "fair price", noedge = "nothing to do",
+    swing = "normal ups and downs", byproduct = "levelers keep making it", overcost = "crafters will undercut",
+    cheapbet = "cheap, could go higher", fading = "demand is fading",
+}
+B.PLAIN = PLAIN
+
+function B.Reconcile(imp, mk)
+    local d, s, dev = imp.dir, mk.state, mk.dev
+    local small = imp.cornerable or imp.conf < 0.5
+    local o = { verdict = "HOLD", size = "", tag = "fair" }
+    local first = imp.tags[1]
+    local main = (first == "raid" or first == "split") and "raidprep" or "input"
+    if d == "up" then
+        if s == "spike" and dev >= 0.30 then
+            o.verdict, o.tag = "WAIT", "pricedin"
+        elseif s == "spike" then
+            o.verdict, o.size, o.tag = "BUY", "small", main
+        elseif s == "dip" or mk.move == "falling" then
+            o.verdict, o.size, o.tag = "BUY", small and "half" or "full", s == "dip" and (main == "raidprep" and "raiddip" or "inputdip") or main
+        else
+            o.verdict, o.size, o.tag = "BUY", small and "half" or "small", main
+        end
+    elseif d == "steady" then
+        if Has(imp.tags, "undercost") and imp.score >= 0.3 and s ~= "spike" then
+            o.verdict, o.size, o.tag = "BUY", "half", "undercost"
+        elseif s == "dip" and Has(imp.tags, "staple") then
+            o.verdict, o.size, o.tag = "BUY", "half", "stapledip"
+        elseif s == "dip" then
+            o.verdict, o.tag = "HOLD", "noedge"
+        elseif s == "spike" and imp.upside then
+            o.verdict, o.tag = "HOLD", "upside"
+        elseif s == "spike" and Has(imp.tags, "split") then
+            o.verdict, o.tag = "SELL", "split"
+        elseif s == "spike" then
+            -- real buyers behind a spike: buy a few and hold until it proves itself (kept climbing, 67% in 10 days)
+            o.verdict, o.size, o.tag = "BUY", "small", mk.growing and "growing" or "realbuyers"
+        end
+    elseif d == "down" then
+        if s == "dip" then o.verdict, o.tag = "HOLD", "fading"
+        else o.verdict, o.tag = "SELL", Has(imp.tags, "overcost") and "overcost" or "fading" end
+    else
+        -- no known buyer: the market alone (spikes like that fell back 74% of the time; a dip alone is a coin flip)
+        if s == "spike" then o.verdict, o.tag = "SELL", "pushed" else o.verdict, o.tag = "HOLD", "noedge" end
+    end
+    if o.verdict == "BUY" and (o.tag == "input" or o.tag == "inputdip") and not mk.growing then o.size = "small" end
+    if o.verdict == "BUY" and mk.growing then
+        o.growing = true
+        if o.size == "small" or o.size == "" then o.size = "half" end
+    end
+    if o.verdict == "SELL" and imp.upside then o.verdict, o.tag = "HOLD", "upside" end
+    if Has(imp.tags, "byproduct") and (o.verdict == "BUY" or o.verdict == "SELL") then o.verdict, o.size, o.tag = "HOLD", "", "byproduct" end
+    -- a move inside its normal daily swing isn't a dip or a spike
+    if (o.verdict == "BUY" or o.verdict == "SELL") and d ~= "up" and s ~= "normal" and abs(dev) < mk.noise * 0.8 then
+        o.verdict, o.size, o.tag = "HOLD", "", "swing"
+    end
+    return o
+end
+
+---------------------------------------------------------------------------
+-- Why is it up? There's almost always a reason for a spike
+---------------------------------------------------------------------------
+function B.SpikeReason(id, imp, mk)
+    local r = {}
+    if Has(imp.tags, "raid") and (imp.toEvent or 99) <= 21 then r[#r + 1] = L["raids are close"] end
+    if Has(imp.tags, "input") and (imp.toEvent or 99) <= 21 then r[#r + 1] = L["raid potions need it"] end
+    if Has(imp.tags, "pull") then r[#r + 1] = L["a recipe it goes into is rising"] end
+    if Has(imp.tags, "squeeze") then r[#r + 1] = L["its parts got pricier"] end
+    if Has(imp.tags, "turnin") then r[#r + 1] = L["reputation grinders"] end
+    if imp.upside then r[#r + 1] = L["stocking for new recipes"] end
+    if (mk.vol or 0) >= 0.3 then r[#r + 1] = string.format(L["buyers up %d%% this week"], floor(mk.vol * 100 + 0.5)) end
+    if #r == 0 then return L["no reason found: spikes like this usually fall back"] end
+    return table.concat(r, ", ")
+end
+
+---------------------------------------------------------------------------
+-- The call
+---------------------------------------------------------------------------
+local callCache, callDay = {}, nil
+local function Invalidate()
+    wipe(callCache); wipe(hourCache); wipe(lowCache); wipe(econCache); wipe(webCache)
+end
+B.Invalidate = Invalidate
+
+-- worked out ahead, a little each frame, so the lists that ask hundreds of calls open at once
+local warming
+local function Warm()
+    if FT.LITE or warming or not (FT.An and FT.An.Stats) then return end
+    local ids = B.Candidates()
+    warming = true
+    FT.Job("brain", #ids, function(k) local id = ids[k]; B.Call(id, FT.An.Stats(id)) end,
+        function() warming = false; FT.Fire("FT_BRAIN_READY") end, 2)
+end
+B.Warm = Warm
+FT.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(12, Warm) end)
+FT.On("FT_SCAN_DONE", function() Invalidate(); FT.Debounce("brainWarm", 3, Warm) end)
+
+local SIZE_STR = { full = 3, half = 2, small = 1 }
+
+-- { verdict BUY/SELL/HOLD/WAIT, size, tag (scorecard rule), act (price to act at), entry (a buy-in price when holding),
+--   have / none (the call said to who has it and who doesn't), say (the plain line), why { short reasons } }
+function B.Call(id, s)
+    if not id or FT.LITE then return nil end
+    local today = FT.Day()
+    if callDay ~= today then Invalidate(); callDay = today end
+    local c = callCache[id]
+    if c ~= nil then return c or nil end
+    if not madeFrom then Build() end
+    c = false
+    if FT.VendorItem and FT.VendorItem(id) then
+        c = { verdict = "SKIP", tag = "vendor", say = L["Sold by vendors"], why = {}, have = L["Sell"], none = L["Skip"] }
+        callCache[id] = c
+        return c
+    end
+    local mk = B.Market(id, s)
+    if mk then
+        local imp = B.Importance(id, mk)
+        local stepped
+        if imp.dir == "up" and mk.step and mk.step > mk.normal * 1.08 then
+            -- a raid item that stepped up and held: last week's price won't come back this close to raids
+            stepped = mk.normal
+            mk.normal = mk.step
+            mk.dev = mk.now / mk.normal - 1
+            mk.state = mk.dev <= -0.10 and "dip" or mk.dev >= 0.15 and "spike" or "normal"
+        end
+        local o = B.Reconcile(imp, mk)
+        -- the floor check: an upside nobody can price, sitting near what it costs to make (or its three-week low)
+        local entry
+        if imp.upside and o.verdict ~= "BUY" then
+            local ec = B.Econ(id)
+            local fl = ec and ec.cost
+            if not fl then
+                local lows = Lows(id)
+                local t = lows and LowsIn(lows, today - 21, today - 1)
+                if t and #t > 0 then
+                    table.sort(t)
+                    local wk = Med(LowsIn(lows, today - 7, today - 1))
+                    fl = wk and wk > 0 and t[1] * (mk.normal / wk) or nil
+                end
+            end
+            if fl and fl > 0 then
+                if mk.typical / fl - 1 <= 0.12 then
+                    o.verdict, o.size, o.tag = "BUY", "small", "cheapbet"
+                    o.act = fl * 1.08
+                else
+                    entry = fl * 1.08
+                end
+            end
+        end
+        if o.verdict == "BUY" and not o.act then
+            local target = mk.normal * ((imp.dir == "up") and ((imp.toEvent or 99) <= 14 and 1.05 or 0.97) or 0.90)
+            o.act = mk.state == "dip" and mk.now or min(mk.now, target)
+        elseif o.verdict == "SELL" then
+            o.act = max(mk.now, mk.normal)
+        end
+        local why = {}
+        for i = 1, min(3, #imp.why) do why[i] = imp.why[i] end
+        if mk.state == "spike" or (mk.move == "rising" and mk.dev > 0.05) then
+            why[#why + 1] = L["why it's up: "] .. B.SpikeReason(id, imp, mk)
+        end
+        if stepped then why[#why + 1] = string.format(L["stepped up from %s and held: %s is normal now"], M(stepped), M(mk.normal)) end
+        local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Wait"], HOLD = L["Hold"] })[o.verdict]
+        local price = (o.verdict == "BUY" and o.act) and (" " .. L["under"] .. " " .. M(o.act))
+            or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
+        local plain = L[PLAIN[o.tag] or o.tag]
+        local have = ({ BUY = o.growing and L["Add more"] or L["Hold, add more"], SELL = L["Sell"], WAIT = L["Hold"], HOLD = L["Hold"] })[o.verdict]
+        local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Wait"],
+            HOLD = o.tag == "upside" and L["No buy yet"] or L["No buy now"] })[o.verdict]
+        if entry then none = string.format(L["Buy a few under %s"], M(entry)) end
+        c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
+            say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,
+            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag }
+    end
+    callCache[id] = c
+    return c or nil
+end
+
+-- (Update 77) what's worth a look for an investor: every material the leveling routes burn, what raid potions and
+-- flasks are made of, turn-ins and smelting skill-ups (ids)
+function B.Candidates()
+    if not madeFrom then Build() end
+    local out, seen = {}, {}
+    local function Add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
+    for id, n in pairs(burn) do if n >= 10 then Add(id) end end
+    for id, v in pairs(pressure) do if v >= 0.12 then Add(id) end end
+    for id in pairs(FT.TURNINS or {}) do Add(id) end
+    for id in pairs((FT.BRAIN_KB or {}).skillSkip or {}) do Add(id) end
+    return out
+end
+
+-- the professions whose leveling routes use it ({ name = true })
+function B.Profs(id)
+    if not madeFrom then Build() end
+    return burnProf[id] or {}
+end
+
+-- the brain's call as the engine's signal kinds: for who doesn't have it (buying side) and who does (selling side)
+local NOT_HELD = { BUY = "BUY", SELL = "EXPENSIVE", WAIT = "WATCH", HOLD = "FAIR", SKIP = "AVOID" }
+local HELD = { BUY = "HOLD", SELL = "SELL", WAIT = "HOLD", HOLD = "HOLD", SKIP = "SELL" }
+function B.Kinds(c)
+    return NOT_HELD[c.verdict] or "FAIR", HELD[c.verdict] or "HOLD"
+end
+
+-- the scorecard: a brain rule's call was right when... (p: the price called at, later: 5-9 days on)
+local BRAIN_BUY = { raidprep = true, raiddip = true, input = true, inputdip = true, undercost = true, stapledip = true,
+    growing = true, realbuyers = true, cheapbet = true }
+local BRAIN_SELL = { split = true, pushed = true, overcost = true, fading = true }
+function B.Right(rule, p, later)
+    local t = rule:match("^b_(.+)")
+    if not t then return nil end
+    if BRAIN_BUY[t] then return later >= p * 1.03 end
+    if BRAIN_SELL[t] then return later <= p end
+    if t == "pricedin" then return later < p * 1.03 end
+    return nil
+end

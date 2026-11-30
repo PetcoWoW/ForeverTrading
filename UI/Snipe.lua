@@ -527,19 +527,25 @@ function P.BuyNext(max)
                 tip = L["On your watchlist and under its usual price while it's selling: a good time to buy."] })
         end
     end
-    -- 5. the leveling routes' materials on a dip (the best three)
-    if FT.Level and FT.Level.Mats and not FT.LITE then
-        local n = 0
-        for _, x in ipairs(FT.Level.Mats()) do
-            if x.call == "BUY" then
-                n = n + 1
-                if n > 3 then break end
-                Add({ id = x.id, kind = "LEVEL", qty = Sellable(x.perDay) - Has(x.id), max = math.floor(x.usual * DIP_UNDER), price = x.price,
-                    gain = (x.usual * cut - x.price) * Sellable(x.perDay) * 0.5,
-                    why = string.format(L["%d%% under usual"], math.floor(-x.dev * 100 + 0.5)) .. FT.C("dim", "  ·  ")
-                        .. (x.routes > 1 and string.format(L["in %d leveling routes"], x.routes) or (x.steps[1] or "")),
-                    tip = L["Everyone levels on the same few recipes: this one is cheap today, and the leveling rush buys it back."] })
+    -- 5. (Update 77) the brain's best three buys among what levelers and raiders burn
+    if FT.Brain and not FT.LITE then
+        local picks = {}
+        for _, id in ipairs(FT.Brain.Candidates()) do
+            local st = FT.An.Stats(id)
+            local b = st and st.price and FT.Brain.Call(id, st)
+            if b and b.verdict == "BUY" and b.market and FT.An.BuySignal(st) == "BUY" then
+                local mk = b.market
+                picks[#picks + 1] = { id = id, b = b, mk = mk, score = (b.strength or 1) * 1e6 + (mk.perDay or 0) * (mk.now or 0) / 1e4 }
             end
+        end
+        table.sort(picks, function(x, y) return x.score > y.score end)
+        for i = 1, math.min(3, #picks) do
+            local x = picks[i]
+            local perDay = x.mk.perDay or 0
+            Add({ id = x.id, kind = "LEVEL", qty = Sellable(perDay) - Has(x.id), max = math.floor(x.b.act or x.mk.now), price = x.mk.now,
+                gain = (x.mk.normal * cut - x.mk.now) * Sellable(perDay) * 0.5,
+                why = (x.b.plain or "") .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5))),
+                tip = table.concat(x.b.why or {}, "\n") })
         end
     end
     -- 6. raid and battleground demand ahead: a consumable at or under its usual with its demand coming

@@ -160,10 +160,9 @@ function V.Build(page)
         end,
         onClick = function(x)
             if UI.ItemClick(x.id) then return end
-            if x.src then return FT.OpenItem(x.id) end
-            -- a material: where it comes from by disenchanting
-            state.side, state.mat = "de", x.id
-            V.Refresh()
+            -- (Update 77) a click opens the item's page, as everywhere else (it jumped to the disenchanting side);
+            -- where a material comes from by disenchanting: I'm disenchanting and its dropdown
+            FT.OpenItem(x.id)
         end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
@@ -175,7 +174,7 @@ function V.Build(page)
                 if x.call and x.call.text then GameTooltip:AddLine(x.call.text, 0.4, 0.9, 0.4, true) end
                 local w = FT.Enchant.Wants(x.id)
                 if w and w.any then GameTooltip:AddLine(string.format(L["Goes into %s and other enchants."], w.raid or w.pvp or w.any), 0.85, 0.87, 0.9, true) end
-                GameTooltip:AddLine(L["Click: where it comes from by disenchanting."], 0.6, 0.64, 0.7)
+                GameTooltip:AddLine(L["Click: its page. Where it comes from by disenchanting: I'm disenchanting."], 0.6, 0.64, 0.7)
             end
             GameTooltip:Show()
         end,

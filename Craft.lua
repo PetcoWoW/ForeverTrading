@@ -221,9 +221,10 @@ RecipeCost = function(r, depth, visiting)
     return total, complete, parts, missing
 end
 
-function C.UnitCost(itemID)
+function C.UnitCost(itemID, qty)
     if not recipes then Build() end
-    return UnitCost(itemID, 0, {})
+    -- (Update 77) the quantity too: Level it up asks for 40 at once, and 40 cost more than the cheapest one
+    return UnitCost(itemID, 0, {}, qty)
 end
 
 -- (v0.66) what a sale leaves after the auction house's cut: always (a profit before it isn't one)
@@ -803,6 +804,8 @@ function C.CraftersText()
 end
 FT.On("FT_READY", function() C_Timer.After(3, ReadSkill) end)
 FT.On("SKILL_LINES_CHANGED", function() FT.Debounce("enchSkill", 2, ReadSkill) end)
+-- (Update 77) read at login too: Level it up started at 1 until the skill list happened to change
+FT.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, ReadSkill) end)
 
 -- Buy it to disenchant: armor and weapons listed under what they break into, for your enchanter's skill.
 -- Shaped like FT.Deals' entries (kind "DE") so Make gold lists them with the rest.

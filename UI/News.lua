@@ -12,6 +12,12 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.77"] = {
+            { L["Wolf knows why"], L["Every call now weighs why an item matters - raids coming, what levelers burn, what it goes into, what crafters make on it - against what the market is doing. One short line: buy, buy a few, hold, wait or don't buy, with a price and the reason. Hover for more."], function() FT.Show("market") end },
+            { L["Sells to levelers, full"], L["Everything levelers and raiders burn, with Wolf's call on each: buys first, then the price to buy in at. It came up nearly empty before."], function() FT.ShowSub("make", "levelmats") end },
+            { L["Fixed: craft costs and vendor items"], L["Wolf thought a vendor sold Dreamfoil, leathers and ~500 more items cheaply: their craft costs were far too low and the buy lists left them out. Level it up now starts at your skill."], function() FT.SelectTab("craft") end },
+            { L["One search box"], L["The search at the top stays on every page, Market too, and clicking an item anywhere opens its page."], nil },
+        },
         ["v0.76"] = {
             { L["Buys you can actually get into"], L["Cheap now means cheap against last week, not against launch prices. Wolf stopped waiting on everything that's still sliding: tested on Forever's own prices, those dips came back. Every item has a price to get in at."], function() FT.ShowSub("make", "levelmats") end },
             { L["Your route's mats"], L["Craft > Level it up > This route's mats: everything the route eats, a buy now or the price to get in at."], function() FT.SelectTab("craft") end },

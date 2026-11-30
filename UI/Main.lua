@@ -483,7 +483,8 @@ end
 
 function FT.UpdateQuickSearch()
     if not quickSearch then return end
-    local show = FT.currentTab ~= "market" and not (FT.Scanner and FT.Scanner.mode ~= nil)
+    -- (Update 77) on every page, Market included: one search box, always in the same place
+    local show = not (FT.Scanner and FT.Scanner.mode ~= nil)
     if not show and quickSearch:HasFocus() then quickSearch:ClearFocus() end
     quickSearch:SetShown(show)
 end

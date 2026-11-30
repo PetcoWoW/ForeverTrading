@@ -60,6 +60,18 @@ FT = ns
 script = r'''
 local FT = ...
 local function step(name, fn) mock.call("step " .. name, fn) end
+-- (Update 77) the old rule engine's own tests: it stays as the fallback (Lite, the brain off), so they run with the
+-- brain switched off
+local function oldEngine(name, fn)
+  step(name, function()
+    FT.S.brain = false
+    if FT.Brain then FT.Brain.Invalidate() end
+    local ok, err = pcall(fn)
+    FT.S.brain = nil
+    if FT.Brain then FT.Brain.Invalidate() end
+    if not ok then error(err, 0) end
+  end)
+end
 collectgarbage("collect")
 print(string.format("memory after login: %d KB (the test's world included)", collectgarbage("count")))
 step("slash", function() SlashCmdList["WOLFOFBOOTYBAY"]("") end)
@@ -1023,7 +1035,7 @@ step("farm", function()
   assert(not all:find("Wowhead", 1, true) and not all:find("Where to farm", 1, true) and all:find("Long hold", 1, true), all)
 end)
 -- the sell / hold model: its trendline, the raids ahead, an endgame material in a young economy
-step("sell model", function()
+oldEngine("sell model", function()
   local An = FT.An
   -- 20 days climbing 2% a day: on its line
   local daily, today = {}, FT.Day()
@@ -1914,7 +1926,7 @@ step("v0.43", function()
   FT.QuickSearchEnter(qs)
   mock.run(0.1)
   assert(FT.currentTab == "market" and FT.Tabs.market.CurrentItem() == first, "Enter opens the first")
-  assert(not qs:IsShown(), "the top search hides on Market")
+  assert(qs:IsShown(), "the top search stays on Market (Update 77: one search box)")
   FT.NavBack()
   mock.run(0.1)
   assert(FT.currentTab == "today", "Back: Today again: " .. tostring(FT.currentTab))
@@ -2322,26 +2334,24 @@ step("v0.51", function()
     assert(not FT.VendorSkip(13463, 1), "not a vendor item: kept")
   end
 
-  -- (Update 73) Leveling mats: only dips, best first, 15 at most
+  -- (Update 77) Sells to levelers: the investing list - buys first, 80 at most, no vendor mats, the list and the
+  -- item's own call agree
   do
     local S = FT.Tabs.signals
     if S.LevelMatRows and not FT.LITE then -- (Lite: no leveling routes)
       local rows = S.LevelMatRows()
-      assert(#rows <= 15, "leveling mats: 15 at most: " .. #rows)
+      assert(#rows <= 80, "leveling mats: 80 at most: " .. #rows)
+      local buys, seenOther = 0, false
       for i, x in ipairs(rows) do
-        assert(x.signal == "BUY", "leveling mats: only dips: " .. tostring(x.signal))
         assert(not FT.VendorSkip(x.id, FT.Price(x.id)), "leveling mats: no vendor mats")
-        assert(FT.An.BuySignal(FT.An.Stats(x.id)) == "BUY", "the list and the item's call agree: " .. x.id)
-        if i > 1 then assert((rows[i - 1].score or 0) >= (x.score or 0), "leveling mats: best dip first") end
+        if x.signal == "BUY" then
+          buys = buys + 1
+          assert(not seenOther, "leveling mats: buys first")
+          assert(FT.An.BuySignal(FT.An.Stats(x.id)) == "BUY", "the list and the item's call agree: " .. x.id)
+        else seenOther = true end
+        if i > 1 then assert((rows[i - 1].score or 0) >= (x.score or 0), "leveling mats: in order") end
       end
-      print("leveling mats: " .. #rows .. " dips")
-      -- (Update 73.1) the line that says why: every material counted once
-      local line, w = FT.Level.MatsWhy()
-      assert(line and w, "the Leveling mats line")
-      local sum = (w.BUY or 0) + (w.FAIR or 0) + (w.WAIT or 0) + (w.SELL or 0) + (w.sliding or 0) + w.slow + w.vendor + w.noPrice
-      assert(sum == w.total, "every leveling mat counted once: " .. sum .. " of " .. w.total)
-      assert(#rows == math.min(15, w.BUY or 0) or (S.search or "") ~= "", "the list is the dips (15 at most): " .. #rows .. " of " .. (w.BUY or 0))
-      print("leveling mats line: " .. line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+      print("leveling mats: " .. #rows .. " rows, " .. buys .. " buys")
     end
   end
 
@@ -2740,7 +2750,7 @@ step("spots for one character", function()
   FT.Me.SetFarmFor(saved)
 end)
 -- (Update 74) Wolf's brain: the rulebook from the auction-house study, one call everywhere
-step("the brain", function()
+oldEngine("the brain", function()
   local An = FT.An
   local function S(t)
     -- (Update 76: gold-scale prices - a buy must make a gold back)

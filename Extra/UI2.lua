@@ -190,6 +190,10 @@ function FT.PageFilter(text)
         pageFilter.tab, pageFilter.text = nil, ""
     end
 end
+-- (Update 77) a page that filters itself (Market opening one item) says so, so the header's x clears it
+function FT.PageFilterSet(tab, text)
+    pageFilter.tab, pageFilter.text = tab, text or ""
+end
 function FT.ClearPageFilter()
     if pageFilter.text == "" then return end
     local was = pageFilter.tab and FT.Tabs[pageFilter.tab]
