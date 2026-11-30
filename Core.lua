@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.70"
+local RELEASE = "v0.71"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -725,13 +725,31 @@ local requested = {}
 local quietAsk = {}
 -- a search is on: what was asked quietly redraws the list when it arrives after all
 function FT.LoudItems() wipe(quietAsk) end
+-- (Update 71) asking the server about items, paced: at most 4 a second, each item once a session. A burst of
+-- hundreds (a background list working out values) made the game say "you're doing that too fast" out of nowhere.
+local askQueue, askTicker = {}, nil
+local function AskNext()
+    local id = table.remove(askQueue, 1)
+    if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    if #askQueue == 0 and askTicker then askTicker:Cancel(); askTicker = nil end
+end
 function FT.RequestItem(itemID, quiet)
-    if requested[itemID] then return end
+    if not itemID or requested[itemID] then return end
     requested[itemID] = true
     if quiet then quietAsk[itemID] = true end
-    if C_Item and C_Item.RequestLoadItemDataByID then
-        pcall(C_Item.RequestLoadItemDataByID, itemID)
+    askQueue[#askQueue + 1] = itemID
+    if #askQueue > 200 then table.remove(askQueue, 1) end -- (the newest are what's on screen now)
+    if not askTicker and C_Timer and C_Timer.NewTicker then askTicker = C_Timer.NewTicker(0.25, AskNext) end
+end
+-- (Update 71) the game knows this item already (asking it about one it doesn't sends a request to the server: a
+-- list working through hundreds mustn't)
+function FT.Cached(itemID)
+    if not itemID then return false end
+    if C_Item and C_Item.IsItemDataCachedByID then
+        local ok, c = pcall(C_Item.IsItemDataCachedByID, itemID)
+        return ok and c and true or false
     end
+    return true
 end
 
 FT.On("GET_ITEM_INFO_RECEIVED", function(itemID, ok)
@@ -849,6 +867,54 @@ FT.On("PLAYER_LOGIN", function()
     C_Timer.After(0.5, function() FT.Fire("FT_READY") end)
 end)
 
+-- (Update 71) Login says two lines at most: your portfolio, and the one most important other thing. A line that
+-- would come at login is offered (FT.Say) and the login picks the best (lowest prio): a new Wolf 1, raids soon 2,
+-- a big move in what you hold 3, today's best move 4, coming up tomorrow 5, the week's recap 6. What wasn't picked
+-- isn't marked said: it can come another time, and it's on Today. Called any other time, FT.Say just says it.
+local collecting
+function FT.Say(prio, text, mark)
+    if not text then return end
+    if collecting then
+        collecting[#collecting + 1] = { prio = prio or 9, text = text, mark = mark, n = #collecting }
+        return
+    end
+    if mark then mark() end
+    FT.Print(text)
+end
+local producers = {}
+function FT.LoginOffer(fn) producers[#producers + 1] = fn end
+local loginBrokered = false
+function FT.LoginSecondLine()
+    if loginBrokered then return end
+    loginBrokered = true
+    collecting = {}
+    for _, fn in ipairs(producers) do
+        local ok, err = pcall(fn)
+        if not ok then FT.Debug("login line:", err) end
+    end
+    local list = collecting
+    collecting = nil
+    table.sort(list, function(a, b) if a.prio ~= b.prio then return a.prio < b.prio end return a.n < b.n end)
+    local x = list[1]
+    if x then
+        if x.mark then x.mark() end
+        FT.Print(x.text)
+    end
+end
+-- (with the portfolio line, or by itself when that one's off)
+FT.On("FT_READY", function() C_Timer.After(120, FT.LoginSecondLine) end)
+
+-- (Update 71) a character's side is yours: the same, or your faction's on a pile kept under "?" (the realm's name
+-- not given at that log-in) - so an alt there is still yours for Holdings, mail, professions
+function FT.SameSide(side)
+    if side == FT.sideKey then return true end
+    if type(side) ~= "string" or not FT.sideKey then return false end
+    local server, faction = side:match("^(.-)%-(%a+)$")
+    local myServer, myFaction = FT.sideKey:match("^(.-)%-(%a+)$")
+    if not (faction and faction == myFaction) then return false end
+    return server == myServer or server == "?" or myServer == "?"
+end
+
 -- (Update 69 fix) WoW Forever gives the realm's name at some log-ins and not at others: Wolf kept two piles of
 -- data per faction ("?-Alliance" and "Forever-Alliance") and characters landed in either, so Holdings and the
 -- price history saw half. Now there's one: the realm's own name, and the "?" pile is merged into it - every field:
@@ -910,6 +976,10 @@ function FT.MergeUnknownRealm()
                 c.side, c.realm, c.server = new, realm, server
                 moved = true
             end
+        end
+        -- (Update 71) mail on its way between your characters goes with them
+        for _, x in ipairs(FT.db.transit or {}) do
+            if x.side == old then x.side = new end
         end
     end
     if moved then FT.Debug("realm: the \"?\" data merged into", server) end

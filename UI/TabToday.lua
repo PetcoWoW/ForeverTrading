@@ -41,7 +41,7 @@ function FT.TopMoves(n)
     local f1 = farm and farm[1]
     if #cards < n and f1 and not shown[f1.id] then
         cards[#cards + 1] = { id = f1.id, kind = "FARM", label = "FARM IT", gold = FT.Money(f1.price or 0, "short") .. FT.C("dim", " " .. L["each"]),
-            what = string.format(L["%s: sells ~%s a day"], FT.ItemText(f1.id, 24), FT.Num(math.floor((f1.perDay or 0) + 0.5))),
+            what = string.format(L["%s: sells %s a day"], FT.ItemText(f1.id, 24), FT.Num(math.floor((f1.perDay or 0) + 0.5))),
             tip = string.format(L["One farmer selling a share of each day's sales makes about %s a day from it."], FT.Money(math.floor(f1.yours or 0), "gold")) }
         shown[f1.id] = true
     end
@@ -519,15 +519,15 @@ local function SayTodaysMove()
         if c.amount and c.amount >= 10000 then m = c break end
     end
     if not m then return end
-    FT.db.moveSaid = FT.Day()
     if FT.ChatAction then FT.ChatAction("today", function() FT.Show("today") end) end
     local what = (m.what or FT.ItemText(m.id) or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    FT.Print(string.format(L["Today's best move: %s%s"], (m.label and (FT.C("accent", m.label) .. " ") or "") .. what,
+    local day = FT.Day()
+    FT.Say(4, string.format(L["Today's best move: %s%s"], (m.label and (FT.C("accent", m.label) .. " ") or "") .. what,
         m.gold and m.gold ~= "" and (" (" .. m.gold .. ")") or "")
-        .. "  " .. (FT.ChatLink and FT.ChatLink("today", L["See all"], "") or ""))
+        .. "  " .. (FT.ChatLink and FT.ChatLink("today", L["See all"], "") or ""), function() FT.db.moveSaid = day end)
 end
 T.SayTodaysMove = SayTodaysMove
-FT.On("FT_MARKET_READY", function() C_Timer.After(25, SayTodaysMove) end)
+FT.LoginOffer(function() SayTodaysMove() end)
 
 -- three equal columns of a row
 local function Thirds(row, frames)

@@ -275,15 +275,15 @@ function A.Remind(now)
         local key = ev.kind .. ":" .. ev.t
         local soon = ev.t - now
         if soon > 0 and soon <= DAY + 6 * 3600 and not FT.db.reminded[key] then
-            FT.db.reminded[key] = now
             local items = A.EventItems(ev.kind)
             local names = {}
             for i = 1, math.min(3, #items) do names[#names + 1] = FT.ItemText(items[i], 22) end
             local what = #names > 0 and string.format(L[" - %s climb, stock up today."], table.concat(names, ", ")) or ""
-            FT.Print(string.format(L["Coming up tomorrow: %s%s"], ev.name .. (ev.where and (" (" .. ev.where .. ")") or ""), what))
+            FT.Say(5, string.format(L["Coming up tomorrow: %s%s"], ev.name .. (ev.where and (" (" .. ev.where .. ")") or ""), what),
+                function() FT.db.reminded[key] = now end)
         end
     end
     -- forget reminders older than a month
     for k, t in pairs(FT.db.reminded) do if now - t > 30 * DAY then FT.db.reminded[k] = nil end end
 end
-FT.On("FT_READY", function() C_Timer.After(40, function() pcall(A.Remind) end) end)
+FT.LoginOffer(function() A.Remind() end)

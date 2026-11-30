@@ -1,10 +1,11 @@
--- Wolf: the auction house tab. Four views:
---  * This visit: what you bought, posted and took off since you opened the auction house - each with its price
---    and how it compares with usual - and the totals (FT.AHVisit).
---  * Watchlist: your watched items as the live searches see them - price now, usual, how many under it - and Buy.
---  * Deals: right after a scan, what's listed under its snipe price (with how sure, and Buy), and the items worth
---    searching again and again. Re-check searches them again without a new full scan.
---  * Past visits: the last 30, each with what it came to.
+-- Wolf: the auction house tab (Update 71). Three views:
+--  * Yours: on the left what you hold, the auction house's way - how many, its price now against what you got it at,
+--    and the move (SELL INTO IT, UNDERCUT, HOLD); click searches it. On the right Buy next: at most five buys tied
+--    to what you hold - what your stock goes into when its demand climbs (raids, battlegrounds), the same family
+--    on a dip, a Dip on something of yours - each with how many and the most to pay, and a Shopping list.
+--    Nothing on it that isn't about your holdings: the market-wide finds stay on Wolf's own tabs.
+--  * This visit: what you bought, posted and took off since you opened the auction house (FT.AHVisit).
+--  * Watchlist: your watched items as the live searches see them.
 local ADDON, FT = ...
 local UI = FT.UI
 local L = FT.L
@@ -17,7 +18,7 @@ local MAX_RECHECK = 30
 
 local function Chip(parent)
     local c = CreateFrame("Frame", nil, parent)
-    c:SetSize(58, 16)
+    c:SetSize(80, 16)
     c.bg = UI.RoundTex(c, "BACKGROUND", "muted", 0.2)
     c.bg:SetAllPoints()
     c.text = UI.Text(c, 10, "muted", "CENTER")
@@ -37,10 +38,10 @@ local function RowSetup(row)
     row.icon:SetPoint("LEFT", 8, 0)
     row.name = UI.Text(row, 12, "text")
     row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -6)
-    row.name:SetPoint("RIGHT", row, "RIGHT", -140, 0)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -150, 0)
     row.line = UI.Text(row, 11, "dim")
     row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 6)
-    row.line:SetPoint("RIGHT", row, "RIGHT", -140, 0)
+    row.line:SetPoint("RIGHT", row, "RIGHT", -150, 0)
     row.chip = Chip(row)
     row.chip:SetPoint("RIGHT", row, "RIGHT", -64, 0)
     row.buy = UI.Button(row, L["Buy"], 50, 20, "primary", function() end)
@@ -60,7 +61,10 @@ local function Box(parent, title)
     return b
 end
 
-local VIEWS = { { "visit", L["This visit"] }, { "watch", L["Watchlist"] }, { "deals", L["Deals"] }, { "past", L["Past visits"] } }
+local VIEWS = { { "mine", L["Yours"] }, { "visit", L["This visit"] }, { "watch", L["Watchlist"] } }
+local MOVE_COLOR = { SELL = "up", UNDERCUT = "accent", HOLD = "muted" }
+local MOVE_TEXT = { SELL = "SELL INTO IT", UNDERCUT = "UNDERCUT", HOLD = "HOLD" }
+local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK" }
 
 local function Build(parent)
     local f = CreateFrame("Frame", "WolfOfBootyBaySnipe", parent)
@@ -77,106 +81,115 @@ local function Build(parent)
     f.open = UI.Button(f, L["Open Wolf"], 10, 22, "default", function() FT.Show("market") end)
     f.open:FitText(20)
     f.open:SetPoint("TOPRIGHT", -10, -32)
-    f.toAtr = UI.Button(f, L["To Auctionator"], 10, 22, "default", function()
-        local ids = {}
+    f.toAtr = UI.Button(f, L["Shopping list"], 10, 22, "default", function()
         if P.view == "watch" then
+            local ids = {}
             for id in pairs(FT.db.watch or {}) do ids[#ids + 1] = id end
             FT.ToAuctionator(L["Wolf: Watchlist"], ids)
             return
         end
-        for _, x in ipairs((FT.Snipe.Now())) do ids[#ids + 1] = x.id end
-        for _, x in ipairs(FT.Snipe.Often()) do ids[#ids + 1] = x.id end
-        FT.ToAuctionator(L["Wolf: Snipe"], ids)
+        local list = {}
+        for _, x in ipairs(P.BuyNext()) do list[#list + 1] = { id = x.id, qty = x.qty, max = x.max } end
+        FT.ToAuctionator(L["Wolf: Buy next"], list)
     end)
     f.toAtr:FitText(20)
     f.toAtr:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
-    f.toAtr:SetTip(L["To Auctionator"], L["The list on screen as an Auctionator shopping list."])
-    f.recheck = UI.Button(f, L["Re-check"], 10, 22, "primary", function() P.Recheck() end)
+    f.toAtr:SetTip(L["Shopping list"], L["The list on screen as an Auctionator shopping list: each stops at its most to pay and counts down to how many."])
+    f.sub:SetPoint("RIGHT", f.toAtr, "LEFT", -12, 0)
     f.views = {}
-    f.recheck:FitText(20)
-    f.recheck:SetPoint("RIGHT", f.toAtr, "LEFT", -6, 0)
-    f.recheck:SetTip(L["Re-check"], L["Searches just the items in both lists again (no full scan): what's cheap right now."])
-    f.sub:SetPoint("RIGHT", f.recheck, "LEFT", -12, 0)
 
-    -- Deals
-    local deals = CreateFrame("Frame", nil, f)
-    f.views.deals = deals
-    f.now = Box(deals, L["Underpriced now"])
-    f.often = Box(deals, L["Often underpriced"])
-    f.now.list = UI.List(f.now, {
+    -- Yours: holdings | Buy next
+    local mine = CreateFrame("Frame", nil, f)
+    f.views.mine = mine
+    f.held = Box(mine, L["What you hold"])
+    f.next = Box(mine, L["Buy next"])
+    f.held.list = UI.List(f.held, {
         rowHeight = UI.RowH(44), setup = RowSetup,
         update = function(row, x)
             row.icon:SetItem(x.id)
-            row.name:SetText(FT.ItemText(x.id, 40))
-            -- (a narrow column: the last parts go before the line is cut)
-            UI.FitBits(row.line, FT.C("up", FT.Money(x.price, "short")) .. FT.C("dim", "  ·  " .. L["normally"] .. " ")
-                .. FT.Money(math.floor(x.fair), "short") .. FT.C("dim", "  ·  ") .. FT.Pct(x.off)
-                .. (x.listed and FT.C("dim", "  ·  " .. string.format(L["%s listed"], FT.Num(x.listed))) or ""))
-            row.chip:Set(x.conf)
-            row.buy:Show()
-            row.buy:SetLabel((x.qty or 1) > 1 and string.format(L["Buy %s"], FT.Num(x.qty)) or L["Buy"])
-            row.buy:FitText(14)
-            row.buy.onClick = function() FT.Buy.Start(x.id, x.qty or 1, x.price) end
+            row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  x" .. FT.Num(x.qty)))
+            local bits = { FT.Money(x.price, "short") }
+            if x.pos and x.pos.unit then
+                bits[#bits + 1] = FT.C("dim", L["you got it at"] .. " ") .. FT.Money(math.floor(x.pos.unit), "short")
+                if x.pos.pct then bits[#bits + 1] = FT.C(x.pos.pct >= 0 and "up" or "down", FT.Pct(x.pos.pct, true)) end
+            end
+            if x.how then bits[#bits + 1] = FT.C("dim", x.how) end
+            UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
+            UI.SetTexColor(row.chip.bg, MOVE_COLOR[x.move], 0.22)
+            UI.SetTextColor(row.chip.text, MOVE_COLOR[x.move])
+            row.chip.text:SetText(L[MOVE_TEXT[x.move]])
+            row.buy:Hide()
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x, button)
+            if button == "RightButton" then FT.OpenItem(x.id) return end
+            if not UI.ItemClick(x.id) then FT.SearchItems({ x.id }) end
+        end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(string.format(L["Buy at or under %s (its real price %s, less %d%%)."], FT.Money(x.under), FT.Money(math.floor(x.fair)),
-                FT.S.dealBelow or 30), 0.85, 0.87, 0.9, true)
-            GameTooltip:AddLine(L[FT.Snipe.CONF_TEXT[x.conf]] .. ": " .. x.why, 0.85, 0.87, 0.9, true)
-            GameTooltip:AddLine(string.format(L["Sold again at its real price: about %s each after the cut."], FT.Money(math.floor(x.gain))), 0.4, 0.85, 0.5, true)
-            GameTooltip:AddLine(L["Buy: the server's exact price first, then your OK. Click: the item's page."], 0.6, 0.64, 0.7, true)
+            GameTooltip:AddLine(L[MOVE_TEXT[x.move]] .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
+            for _, l in ipairs(FT.PositionLines(x.pos)) do GameTooltip:AddDoubleLine(l[1], l[2], 0.6, 0.64, 0.7, 0.85, 0.87, 0.9) end
+            GameTooltip:AddLine(L["Click: search it here || Right-click: its page"], 0.6, 0.64, 0.7)
             GameTooltip:Show()
         end,
     })
-    f.now.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
-    f.often.list = UI.List(f.often, {
-        rowHeight = UI.RowH(44), setup = RowSetup,
+    f.next.list = UI.List(f.next, {
+        rowHeight = UI.RowH(58) + 2 * (FT.S and tonumber(FT.S.textSize) or 0), setup = function(row)
+            RowSetup(row)
+            row.note = UI.Text(row, 10, "dim")
+            row.note:SetPoint("TOPLEFT", row.line, "BOTTOMLEFT", 0, -2)
+            row.note:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+            row.line:ClearAllPoints()
+            row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+            row.line:SetPoint("RIGHT", row, "RIGHT", -140, 0)
+        end,
         update = function(row, x)
             row.icon:SetItem(x.id)
             row.name:SetText(FT.ItemText(x.id, 30))
-            UI.FitBits(row.line, x.under and (L["under"] .. " " .. FT.Money(x.under, "short") .. FT.C("dim", "  ·  "
-                .. string.format(L["back %d/%d"], x.ok, x.n))) or string.format(L["back %d/%d"], x.ok, x.n))
-            row.chip:Set(x.hit and "safe" or "good")
-            row.chip.text:SetText(x.hit and L["CHEAP NOW"] or (x.price and FT.Money(x.price, "short") or "—"))
-            row.buy:SetShown(x.hit and true or false)
-            row.buy:SetLabel(L["Buy"])
+            UI.FitBits(row.line, string.format(L["buy %s, up to %s each"], FT.Num(x.qty), FT.Money(math.floor(x.max), "short"))
+                .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or ""))
+            UI.FitBits(row.note, x.why .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
+            UI.SetTexColor(row.chip.bg, x.kind == "DIP" and "up" or "blue", 0.22)
+            UI.SetTextColor(row.chip.text, x.kind == "DIP" and "up" or "blue")
+            row.chip.text:SetText(L[KIND_TEXT[x.kind]])
+            row.buy:Show()
+            row.buy:SetLabel(L["Search"])
             row.buy:FitText(14)
-            row.buy.onClick = function() FT.Buy.Start(x.id, 1, x.price) end
+            row.buy.onClick = function() FT.SearchItems({ x.id }) end
         end,
         onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(string.format(L["Dipped 30%%+ under its usual price %d times; came back within 3 days %d times. Worth searching often."], x.n, x.ok), 0.85, 0.87, 0.9, true)
+            GameTooltip:AddLine(x.tip or x.why, 0.85, 0.87, 0.9, true)
+            if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end
+            GameTooltip:AddLine(string.format(L["Up to %s each: past that, it stops paying for itself."], FT.Money(math.floor(x.max))), 0.6, 0.64, 0.7, true)
+            GameTooltip:AddLine(L["Search: it here, at today's listings. Shopping list: all of them, each stopping at its price."], 0.6, 0.64, 0.7, true)
             GameTooltip:Show()
         end,
     })
-    f.often.list:SetTaste(3)
-    f.now.list:SetEmptyText(L["Scan first (Auctionator's Full Scan or ours): what's listed under its price shows here."])
-    f.often.list:SetEmptyText(L["Fills after a day: the items whose deep dips came back most times."])
-
-    UI.OnSize(deals, function(self, w, h)
+    f.next.list:SetTaste(2) -- (Wolf Lite: a taste)
+    f.held.list:SetEmptyText(L["Nothing priced in your bags, bank or mail yet."])
+    f.next.list:SetEmptyText(L["Nothing to add to what you hold right now: no demand climbing for what your stock goes into, no dip in its family."])
+    UI.OnSize(mine, function(self, w, h)
         local lw = math.floor((w - 10) * 0.5)
-        f.now:ClearAllPoints()
-        f.now:SetPoint("TOPLEFT", 0, 0)
-        f.now:SetPoint("BOTTOMLEFT", 0, 0)
-        f.now:SetWidth(lw)
-        f.often:ClearAllPoints()
-        f.often:SetPoint("TOPLEFT", f.now, "TOPRIGHT", 10, 0)
-        f.often:SetPoint("BOTTOMRIGHT", 0, 0)
+        f.held:ClearAllPoints()
+        f.held:SetPoint("TOPLEFT", 0, 0)
+        f.held:SetPoint("BOTTOMLEFT", 0, 0)
+        f.held:SetWidth(lw)
+        f.next:ClearAllPoints()
+        f.next:SetPoint("TOPLEFT", f.held, "TOPRIGHT", 10, 0)
+        f.next:SetPoint("BOTTOMRIGHT", 0, 0)
     end)
 
     P.BuildVisit(f)
     P.BuildWatch(f)
-    P.BuildPast(f)
     for _, v in pairs(f.views) do
         v:SetPoint("TOPLEFT", 10, -62)
         v:SetPoint("BOTTOMRIGHT", -10, 10)
         v:Hide()
     end
-    for _, b in ipairs({ f.now, f.often }) do
+    for _, b in ipairs({ f.held, f.next }) do
         b.list:SetPoint("TOPLEFT", 1, -30)
         b.list:SetPoint("BOTTOMRIGHT", -1, 4)
     end
@@ -319,36 +332,240 @@ function P.WatchRows()
 end
 
 ---------------------------------------------------------------------------
--- Past visits
+-- (Update 71) Yours: your holdings, each with its move at the counter
 ---------------------------------------------------------------------------
-function P.BuildPast(f)
-    local v = CreateFrame("Frame", nil, f)
-    f.views.past = v
-    v.list = UI.List(v, {
-        rowHeight = UI.RowH(44), setup = RowSetup,
-        update = function(row, x)
-            row.icon:SetItem(x.events[1] and x.events[1].id)
-            local mins = math.max(1, math.floor(((x.stop or time()) - x.start) / 60 + 0.5))
-            row.name:SetText(date("%a %m/%d  %H:%M", x.start) .. FT.C("dim", "  " .. string.format(L["%d min"], mins)))
-            row.line:SetText(SumText(FT.AHVisit.Sum(x), x))
-            row.chip:Hide()
-            row.buy:Hide()
-        end,
-        onClick = function(x) P.ShowVisit(x) end,
-        onEnter = function(row, x)
-            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(L["Click: what you did on that visit"], 1, 1, 1)
-            GameTooltip:Show()
-        end,
-    })
-    v.list:SetAllPoints()
-    v.list:SetEmptyText(L["Your last 30 auction house visits show here: what you bought and posted, and your gold."])
+-- SELL INTO IT: its signal says sell and it's above its usual - post at the going price, it's paying more now.
+-- UNDERCUT: sell, at about usual - post just under the cheapest. HOLD: everything else (a raid ahead, a climb, under
+-- what you paid, no signal).
+local function Move(x, pos)
+    local s = x.stats or {}
+    if pos and pos.raid and pos.raid.days and pos.raid.days > 7 then
+        return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], pos.raid.days)
+    end
+    if FT.Verdict(x.signal) ~= "SELL" then
+        if pos and pos.unit and x.price < pos.unit * 0.9 then return "HOLD", L["under what you got it at"], nil end
+        return "HOLD", x.reason or L["nothing says sell"]
+    end
+    local fair = s.fair or s.avg
+    local post = pos and pos.postToday and math.min(x.qty, pos.postToday)
+    if fair and x.price >= fair * 1.08 then
+        return "SELL", x.reason or L["above its usual"], post and string.format(L["post %s today"], FT.Num(post))
+    end
+    return "UNDERCUT", x.reason or L["about its usual"], string.format(L["post at %s"], FT.Money(math.max(1, x.price - 1), "short"))
 end
 
--- a past visit in the This visit view (its log), until you pick This visit again
-function P.ShowVisit(x)
-    P.shownVisit = x
-    P.SetView("visit")
+-- { { id, qty, price, value, pos, move, why, how }, ... } the most valuable first; the total
+function P.HoldRows()
+    if P.cache and P.cache.held then return P.cache.held, P.cache.total end
+    local rows, total = FT.Port.Rows()
+    local out = {}
+    for _, x in ipairs(rows) do
+        local pos = FT.Position(x.id, x.qty)
+        local move, why, how = Move(x, pos)
+        out[#out + 1] = { id = x.id, qty = x.qty, price = x.price, value = x.value, pos = pos, move = move, why = why, how = how }
+    end
+    P.cache = P.cache or {}
+    P.cache.held, P.cache.total = out, total or 0
+    return out, total or 0
+end
+
+---------------------------------------------------------------------------
+-- (Update 71) Buy next: at most five, each tied to what you hold
+---------------------------------------------------------------------------
+local BUY_NEXT, DIP_UNDER, CLIMB = 5, 0.85, 0.08
+local SHARE, DAYS_MAX = 0.2, 7 -- one seller: a fifth of a day's sales, for at most a week
+local BUDGET = 0.15 -- one buy: at most a sixth of your gold or so
+
+-- the raid and battleground items (id -> "RAID"/"PVP")
+local function Wanted()
+    local w = {}
+    for _, c in ipairs(FT.FUTURES and FT.FUTURES.consumables or {}) do w[c.id] = "RAID" end
+    for _, x in ipairs(FT.SRC_PVP or {}) do w[x[1]] = w[x[1]] or "PVP" end
+    return w
+end
+
+-- an item's demand climbing: why (nil: it isn't)
+local function Climbing(id, kind)
+    local F = FT.Futures
+    if kind == "RAID" and F and F.DemandAhead then
+        local d = F.DemandAhead(id)
+        if d and d.days then return string.format(L["the raids open in %d days"], d.days) end
+    end
+    local s = FT.An.Stats(id)
+    local rate = FT.Sales.Rate(id)
+    if s and s.ch7 and s.ch7 >= CLIMB and rate and (rate.perDay or 0) >= 1 then
+        return string.format(L["demand %s this week"], FT.Pct(s.ch7))
+    end
+    if kind == "PVP" and FT.Ahead and FT.Ahead.Events then
+        for _, e in ipairs(FT.Ahead.Events(10, time())) do
+            if e.kind == "bg" and e.t > time() then return string.format(L["%s on %s"], e.short or e.name or L["battlegrounds"], date("%b %d", e.t)) end
+        end
+    end
+    return nil
+end
+
+local function Known(r) return r and next(r.knownBy or {}) ~= nil end
+-- an item's recipe: one of yours (the best), else any
+local allBy, allFor
+local function RecipeFor(id)
+    local r = FT.Craft.Best(id)
+    if r then return r end
+    local all = FT.Craft.AllRecipes() or {}
+    if allFor ~= all then
+        allBy, allFor = {}, all
+        for _, x in ipairs(all) do allBy[x.output] = allBy[x.output] or x end
+    end
+    return allBy[id]
+end
+local function Usual(id)
+    local s = FT.An.Stats(id)
+    return s and ((s.avg and s.fair and math.min(s.avg, s.fair)) or s.fair or s.avg), s
+end
+
+-- the mats against the finished item: a cheaper way in, or the mats worth holding too (nil: neither)
+local function MatsCheck(id, r, price)
+    if not r then return nil end
+    local e = FT.Craft.Eval(r)
+    local q = math.max(r.outputQty or 1, 1)
+    if Known(r) and e and e.complete and e.cost and price and e.cost / q < price * 0.9 then
+        local each = e.cost / q
+        return string.format(L["cheaper as mats: %s each made"], FT.Money(math.floor(each), "short")),
+            string.format(L["%s makes it: its mats come to %s each against %s for the finished one (%s less). Buy the mats instead."],
+                FT.Craft.KnownByText(r), FT.Money(math.floor(each)), FT.Money(price), string.format("%d%%", math.floor((1 - each / price) * 100 + 0.5))), "mats"
+    end
+    -- its main material climbing too: a hold either way
+    local best, bestV
+    for _, rg in ipairs(r.reagents or {}) do
+        if rg.itemID and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[rg.itemID]) then
+            local s = FT.An.Stats(rg.itemID)
+            local v = (s and s.price or 0) * (rg.qty or 1)
+            if s and s.ch7 and s.ch7 >= CLIMB and (not bestV or v > bestV) then best, bestV = rg.itemID, v end
+        end
+    end
+    if best then
+        local s = FT.An.Stats(best)
+        return string.format(L["its mats climb too: %s %s"], FT.Name(best) or "?", FT.Pct(s.ch7)),
+            string.format(L["%s, what it's made of, is up %s this week: worth holding as well."], FT.Name(best) or "?", FT.Pct(s.ch7)), "hold"
+    end
+    return nil
+end
+
+function P.BuyNext()
+    if P.cache and P.cache.next then return P.cache.next end
+    local out, by = {}, {}
+    local holdings = FT.Port.Holdings()
+    local function Has(id) local h = holdings[id] return h and h.total or 0 end
+    local gold = FT.Port.Gold() or 0
+    -- how many one seller can move in the days there are (a week at most)
+    local function Sellable(perDay, days) return math.floor((perDay or 0) * SHARE * math.min(days or DAYS_MAX, DAYS_MAX)) end
+    local function Add(x)
+        if x.qty and x.max and x.max > 0 then x.qty = math.min(x.qty, math.floor(gold * BUDGET / x.max)) end
+        if not (x.qty and x.qty > 0 and x.max and x.max > 0) then return end
+        if x.price and x.price > x.max then return end -- (not at a price that pays today)
+        local cur = by[x.id]
+        if cur and cur.gain >= x.gain then return end
+        if cur then for i, y in ipairs(out) do if y == cur then table.remove(out, i) break end end end
+        by[x.id] = x
+        out[#out + 1] = x
+    end
+    local wanted = Wanted()
+    local cut = 1 - FT.Cut()
+    -- 1. what your stock goes into, when its demand climbs: the other mats to make it all
+    for id, h in pairs(holdings) do
+        for _, r in ipairs((FT.Craft.UsedIn(id)) or {}) do
+            local kind = wanted[r.output]
+            local why = kind and Known(r) and Climbing(r.output, kind)
+            if why then
+                local e = FT.Craft.Eval(r)
+                local need
+                for _, rg in ipairs(r.reagents) do if rg.itemID == id then need = rg.qty or 1 end end
+                local rate = FT.Sales.Rate(r.output)
+                local q = math.max(r.outputQty or 1, 1)
+                local crafts = math.floor((h.total or 0) / (need or 1))
+                local ahead = FT.Futures.DemandAhead and FT.Futures.DemandAhead(r.output)
+                if rate and (rate.perDay or 0) > 0 then crafts = math.min(crafts, math.max(1, math.floor(Sellable(rate.perDay, ahead and ahead.days) / q))) end
+                if e and e.revenue and crafts > 0 then
+                    for _, part in ipairs(e.parts or {}) do
+                        local m = part.itemID
+                        if m ~= id and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[m]) then
+                            local want = crafts * part.qty - Has(m)
+                            -- the most to pay: the craft still earns a fifth of what it sells for
+                            local others = e.cost - (part.total or 0)
+                            local max = (e.revenue * 0.8 - others) / part.qty
+                            local usual = Usual(m)
+                            if usual then max = math.min(max, usual * 1.15) end
+                            local price = FT.Price(m)
+                            if want > 0 and max > 0 then
+                                Add({ id = m, kind = kind, qty = want, max = max, price = price,
+                                    gain = (max - (price or max)) * want + (e.profit or 0) * crafts * 0.5,
+                                    why = string.format(L["with your %s"], FT.Name(id) or "?") .. FT.C("dim", "  ·  ") .. string.format(L["into %s x%d"], FT.Name(r.output) or "?", crafts * q) .. FT.C("dim", "  ·  ") .. why,
+                                    tip = string.format(L["You hold %s %s: with this, %s makes %d %s, and %s."], FT.Num(h.total or 0), FT.Name(id) or "?", FT.Craft.KnownByText(r), crafts * q, FT.Name(r.output) or "?", why) })
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        -- 2. a finished raid or battleground item you hold, its demand climbing: more of it, at or under usual
+        local kind = wanted[id]
+        local why = kind and Climbing(id, kind)
+        if why then
+            local usual = Usual(id)
+            local price = FT.Price(id)
+            local rate = FT.Sales.Rate(id)
+            if usual and price and price <= usual and rate and (rate.perDay or 0) > 0 then
+                local ahead = FT.Futures.DemandAhead and FT.Futures.DemandAhead(id)
+                local want = Sellable(rate.perDay, ahead and ahead.days) - (h.total or 0)
+                local r = RecipeFor(id)
+                local mats, matsTip, how = MatsCheck(id, r, price)
+                Add({ id = id, kind = "MORE", qty = want, max = usual, price = price, gain = (usual * 1.1 * cut - price) * math.max(want, 0),
+                    why = string.format(L["you hold %s"], FT.Num(h.total or 0)) .. FT.C("dim", "  ·  ") .. why, mats = mats, matsTip = matsTip, matsHow = how,
+                    tip = string.format(L["You hold %s, and %s: at or under its usual price, a restock you can sell into the demand."], FT.Num(h.total or 0), why) })
+            end
+        end
+    end
+    -- 3. Dips tied to yours: the item itself, what it goes into or comes from, its family
+    local families = {}
+    local top = 0
+    for _, x in ipairs((FT.Port.Rows())) do
+        top = top + 1
+        if top > 20 then break end
+        families[FT.Market.AutoGroup(x.id)] = families[FT.Market.AutoGroup(x.id)] or x.id
+    end
+    for _, d in ipairs((FT.Deals.List()) or {}) do
+        if d.id and d.unit and d.kind == "RESELL" then
+            local tie, tip
+            if Has(d.id) > 0 then
+                tie = string.format(L["you hold %s"], FT.Num(Has(d.id)))
+                tip = string.format(L["You hold %s of it; it's on a dip, a good time to add."], FT.Num(Has(d.id)))
+            else
+                for _, r in ipairs((FT.Craft.UsedIn(d.id)) or {}) do
+                    if Has(r.output) > 0 then
+                        tie = string.format(L["into your %s"], FT.Name(r.output) or "?")
+                        tip = string.format(L["It goes into %s, which you hold."], FT.Name(r.output) or "?")
+                        break
+                    end
+                end
+                if not tie then
+                    local fam = families[FT.Market.AutoGroup(d.id)]
+                    if fam then
+                        tie = string.format(L["like your %s"], FT.Name(fam) or "?")
+                        tip = string.format(L["The same family as your %s (%s), on a dip."], FT.Name(fam) or "?", FT.Market.AutoGroup(d.id))
+                    end
+                end
+            end
+            local usual = Usual(d.id)
+            if tie and usual and d.unit <= usual * DIP_UNDER then
+                Add({ id = d.id, kind = "DIP", qty = d.qty or 1, max = math.floor(usual * DIP_UNDER), price = d.unit,
+                    gain = d.profit or 0, tip = tip, why = tie .. FT.C("dim", "  ·  ") .. string.format(L["%d%% under usual"], math.floor((1 - d.unit / usual) * 100 + 0.5)) })
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.gain > b.gain end)
+    for i = #out, BUY_NEXT + 1, -1 do out[i] = nil end
+    P.cache = P.cache or {}
+    P.cache.next = out
+    return out
 end
 
 -- the panel inside the auction house (parent: the tab's frame), or beside it
@@ -358,34 +575,27 @@ function P.Get(parent)
 end
 
 function P.SetView(view)
+    if view ~= "mine" and view ~= "visit" and view ~= "watch" then view = "mine" end
     P.view = view
     if not panel then return end
-    if view ~= "visit" then P.shownVisit = nil end
     panel.seg:SetValue(view)
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
-    local deals = view == "deals"
-    panel.recheck:SetShown(deals)
-    panel.toAtr:SetShown(deals or view == "watch")
+    panel.toAtr:SetShown(view ~= "visit")
     P.Refresh()
 end
 
 function P.Refresh()
     if not (panel and panel:IsShown()) then return end
-    if not P.view then
-        -- at the auction house: this visit once something happened, else your watchlist (deals first)
-        P.view = (FT.AHVisit.Current() and #FT.AHVisit.Current().events > 0) and "visit" or (next(FT.db.watch or {}) and "watch" or "deals")
-        return P.SetView(P.view)
-    end
+    if not P.view then return P.SetView("mine") end
     if P.view == "visit" then
-        local v = P.shownVisit or FT.AHVisit.Current()
+        local v = FT.AHVisit.Current()
         local events = {}
         for i = #(v and v.events or {}), 1, -1 do events[#events + 1] = v.events[i] end
         panel.views.visit.list:SetItems(events, true)
         if not v then
             UI.FitBits(panel.sub, L["Open the auction house: this visit starts then."])
         else
-            local when = P.shownVisit and date("%a %m/%d %H:%M", v.start) or string.format(L["Since %s"], date("%H:%M", v.start))
-            UI.FitBits(panel.sub, when .. FT.C("dim", ":  ") .. SumText(FT.AHVisit.Sum(v), v))
+            UI.FitBits(panel.sub, string.format(L["Since %s"], date("%H:%M", v.start)) .. FT.C("dim", ":  ") .. SumText(FT.AHVisit.Sum(v), v))
         end
         return
     elseif P.view == "watch" then
@@ -396,49 +606,35 @@ function P.Refresh()
         UI.FitBits(panel.sub, FT.ahOpen and (deals > 0 and string.format(L["%d of your watched items listed well under usual: Buy."], deals)
             or L["Your watched items, searched live while you're here. A deal is said in chat."]) or L["Open the auction house to search them live."])
         return
-    elseif P.view == "past" then
-        panel.views.past.list:SetItems(FT.AHVisit.Past(), true)
-        UI.FitBits(panel.sub, L["Your last auction house visits: click one for what you did."])
-        return
     end
-    local list, at, busy = FT.Snipe.Now()
-    local scan = FT.ScanTime and FT.ScanTime()
-    UI.FitBits(panel.sub, busy and L["Looking..."] or (scan and string.format(L["From your scan %s: buy what's under its price, the surest first."], FT.Ago(scan))
-        or L["Scan the auction house first."]))
-    panel.now.list:SetItems(list, true)
-    panel.now.count:SetText(#list > 0 and tostring(#list) or "")
-    local often = FT.Snipe.Often()
-    panel.often.list:SetItems(often, true)
-    local hits = 0
-    for _, x in ipairs(often) do if x.hit then hits = hits + 1 end end
-    panel.often.count:SetText(hits > 0 and string.format(L["%d cheap now"], hits) or "")
-end
-
--- both lists searched again, no full scan
-function P.Recheck()
-    if not FT.ahOpen then
-        FT.Print(FT.House.Why(L["Talk to an auctioneer to check the order books."]))
-        return
-    end
-    local ids, seen = {}, {}
-    for _, x in ipairs((FT.Snipe.Now())) do if not seen[x.id] then seen[x.id] = true; ids[#ids + 1] = x.id end end
-    for _, x in ipairs(FT.Snipe.Often()) do if not seen[x.id] then seen[x.id] = true; ids[#ids + 1] = x.id end end
-    while #ids > MAX_RECHECK do table.remove(ids) end
-    if #ids == 0 then return end
-    FT.Scanner.StartMine(false, ids)
+    local held, total = P.HoldRows()
+    panel.held.list:SetItems(held, true)
+    local sell = 0
+    for _, x in ipairs(held) do if x.move ~= "HOLD" then sell = sell + 1 end end
+    panel.held.count:SetText(sell > 0 and FT.C("up", string.format(L["%d to sell"], sell)) or "")
+    local buys = P.BuyNext()
+    panel.next.list:SetItems(buys, true)
+    panel.next.count:SetText(#buys > 0 and tostring(#buys) or "")
+    local v = FT.AHVisit.Current()
+    local sum = v and #v.events > 0 and SumText(FT.AHVisit.Sum(v), v)
+    UI.FitBits(panel.sub, sum and (L["This visit"] .. FT.C("dim", ":  ") .. sum)
+        or (string.format(L["%s in %d items"], FT.Money(math.floor(total), "short"), #held) .. FT.C("dim", "  ·  " .. L["click one to search it"])))
 end
 
 -- the panel if it was made (nil: never opened)
 function P.Panel() return panel end
 
--- how many are underpriced now (the tab's label)
-function P.Count()
-    return #(FT.Snipe.Now())
-end
 
-FT.On("FT_SNIPE_READY", function() P.Refresh() end)
 FT.On("FT_AH_VISIT", function() P.Refresh() end)
 FT.On("FT_WATCH_CHANGED", function() P.Refresh() end)
-FT.On("FT_LIVE_UPDATED", function(id) if P.view == "watch" and FT.db.watch[id] then FT.Debounce("ahWatch", 0.5, P.Refresh) end end)
-FT.On("FT_SCAN_DONE", function(kind) if kind == "mine" then FT.Snipe.Build() end end)
-FT.On("FT_LEARNED", function() P.Refresh() end)
+FT.On("FT_LIVE_UPDATED", function(id)
+    if P.view == "watch" and FT.db.watch[id] then FT.Debounce("ahWatch", 0.5, P.Refresh) end
+    if P.view == "mine" and panel and panel:IsShown() then P.cache = nil; FT.Debounce("ahMine", 1, P.Refresh) end
+end)
+FT.On("FT_MARKET_READY", function() P.cache = nil end)
+for _, e in ipairs({ "FT_INVENTORY_CHANGED", "FT_DEALS_READY", "FT_PRICES_CHANGED", "FT_PAID_CHANGED" }) do
+    FT.On(e, function()
+        P.cache = nil
+        if panel and panel:IsShown() and P.view == "mine" then FT.Debounce("ahMine", 1, P.Refresh) end
+    end)
+end

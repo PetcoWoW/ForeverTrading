@@ -10,7 +10,7 @@ FT.Me = M
 function M.Profs()
     local out = {}
     for _, c in pairs(FT.db and FT.db.chars or {}) do
-        if c.side == FT.sideKey and type(c.profs) == "table" then
+        if FT.SameSide(c.side) and type(c.profs) == "table" then
             for p, rank in pairs(c.profs) do
                 if type(rank) == "number" then out[p] = math.max(out[p] or 0, rank) end
             end
@@ -40,7 +40,7 @@ FT.On("PLAYER_LEVEL_UP", function(lv) local c = FT.db and FT.charKey and FT.db.c
 function M.Chars()
     local out = {}
     for key, c in pairs(FT.db and FT.db.chars or {}) do
-        if c.side == FT.sideKey and c.name and c.level then out[#out + 1] = { key = key, name = c.name, level = c.level, class = c.classFile } end
+        if FT.SameSide(c.side) and c.name and c.level then out[#out + 1] = { key = key, name = c.name, level = c.level, class = c.classFile } end
     end
     table.sort(out, function(a, b) if a.level ~= b.level then return a.level > b.level end return a.name < b.name end)
     return out

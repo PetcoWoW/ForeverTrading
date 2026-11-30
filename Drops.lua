@@ -201,7 +201,7 @@ local function Entry(r)
         e.perHour = sellHour * net + (dropsHour - sellHour) * vendor
         e.dropsHour, e.sellHour, e.capped = dropsHour, sellHour, sellHour < dropsHour * 0.95 or nil
         -- the row's why, in a few words
-        local why = { kills >= 1.5 and string.format(L["~%s kills an hour"], FT.Num(math.floor(kills + 0.5)))
+        local why = { kills >= 1.5 and string.format(L["%s kills an hour"], FT.Num(math.floor(kills + 0.5)))
             or L["one spawn: a kill now and then"] }
         if e.capped then
             why[#why + 1] = string.format(L["drops %s, the market takes %s"], D.Count(dropsHour), D.Count(sellHour))
@@ -219,10 +219,10 @@ end
 -- how many an hour, said simply: "~3 an hour", "~0.4 an hour", "1 every ~5 hours"
 function D.Count(n)
     local x
-    if n >= 10 then x = "~" .. FT.Num(math.floor(n + 0.5))
-    elseif n >= 0.95 then x = "~" .. string.format("%.0f", n)
-    elseif n >= 0.2 then x = "~" .. string.format("%.1f", n)
-    else return string.format(L["1 every ~%s hours"], FT.Num(math.floor(1 / math.max(n, 0.001) + 0.5))) end
+    if n >= 10 then x = FT.Num(math.floor(n + 0.5))
+    elseif n >= 0.95 then x = string.format("%.0f", n)
+    elseif n >= 0.2 then x = string.format("%.1f", n)
+    else return string.format(L["1 every %s hours"], FT.Num(math.floor(1 / math.max(n, 0.001) + 0.5))) end
     return string.format(L["%s an hour"], x)
 end
 
@@ -412,3 +412,129 @@ function D.WarmDungeons()
     end)
 end
 FT.On("FT_MARKET_READY", function() FT.Debounce("warmDungeons", 6, D.WarmDungeons) end)
+
+---------------------------------------------------------------------------
+-- (Update 71) Hot right now: farms the market made, this hour. Once per new prices, in the background: what rose
+-- (its real sales, 25% or more over its usual two weeks, and still up on the price read after - one odd hour isn't
+-- a trend), then where it comes from (the mobs that drop it, the herb and ore loops it's on), each priced whole at
+-- today's prices and against the same at the usual ones, the riser capped by what its market takes. A farm shows
+-- only when the rise lifted it clearly (40%+ over its usual hour, and worth the trip) - so it's never the Spots or
+-- Drops list again, only what moved. FT.db.hot = { feed = the price time it was made of, seen = { [item] = since } }
+---------------------------------------------------------------------------
+local Hot = {}
+FT.Hot = Hot
+local RISE, LIFT, HOT_MIN, HOT_MAX = 0.25, 1.4, 150000, 3
+local hotList, hotFor, hotJob
+
+local function HotDB()
+    FT.db.hot = type(FT.db.hot) == "table" and FT.db.hot or { seen = {} }
+    FT.db.hot.seen = FT.db.hot.seen or {}
+    return FT.db.hot
+end
+
+-- an item's rise now: { now, usual, rise, since } or nil
+local function Rising(id, feedT, seen)
+    local rate = FT.Sales.Rate(id)
+    if not (rate and (rate.sold or 0) >= 3) then seen[id] = nil return nil end
+    -- (now: what it really sold for, not above what it's listed at - a sale is the evidence; the worth ladder's own
+    -- cap at three times usual would hide a real jump)
+    local listed = FT.Price(id)
+    local now = rate.avgPrice and listed and math.min(rate.avgPrice, listed) or rate.avgPrice or listed
+    local usual = FT.Hist.Typical(id, 14)
+    if not (now and usual and usual > 0) then return nil end
+    local rise = now / usual - 1
+    if rise < RISE then seen[id] = nil return nil end
+    local s = seen[id]
+    if not s then seen[id] = { t = feedT, at = time() } return nil end -- (first read: wait for the next)
+    if s.t >= feedT then return nil end
+    return { id = id, now = now, usual = usual, rise = rise, since = s.at, perDay = rate.perDay }
+end
+
+-- a mob's hour now and at usual prices, the risers capped by what their market takes
+local function MobLift(who, risers)
+    local kills = D.KillsAnHour(who)
+    local nowH, usualH = (who.floor or 0) * kills, (who.floor or 0) * kills
+    local what = {}
+    for id, e in (who.trades or ""):gmatch("(%d+)%*(%d+)") do
+        id = tonumber(id)
+        local per = tonumber(e) / 10000 * kills
+        local r = risers[id]
+        local w = D.Worth(id)
+        if r then
+            local cut = 1 - FT.Cut()
+            local sell = math.min(per, math.max(0.2, (r.perDay or 0) * SELL_SHARE) / FARM_HOURS)
+            nowH = nowH + sell * r.now * cut + (per - sell) * (FT.VendorSell(id) or 0)
+            usualH = usualH + per * r.usual * cut
+            what[#what + 1] = r
+        else
+            nowH, usualH = nowH + per * w, usualH + per * w
+        end
+    end
+    return nowH, usualH, what, kills
+end
+
+function Hot.Build()
+    if FT.LITE or hotJob or not (FT.db and FT.Feed and FT.Feed.On and FT.Feed.On()) then return end
+    local feedT = FT.Feed.Time() or 0
+    local db = HotDB()
+    local rows = FT.Market.Rows()
+    if not rows then return end
+    -- the items any farm gives (the mobs' trade loot), once
+    local ids, idList = {}, {}
+    for n, s in pairs(FT.SRC_N or {}) do
+        local t = s:match("|([^|]*)$")
+        for id in (t or ""):gmatch("(%d+)%*") do
+            id = tonumber(id)
+            if not ids[id] then ids[id] = {}; idList[#idList + 1] = id end
+            ids[id][#ids[id] + 1] = n
+        end
+    end
+    local risers = {}
+    hotJob = FT.Job("hot", #idList, function(k)
+        local r = Rising(idList[k], feedT, db.seen)
+        if r then risers[r.id] = r end
+    end, function()
+        hotJob = nil
+        db.feed = feedT
+        -- the mobs the risers come from, each once
+        local mobs, out = {}, {}
+        local me = FT.Me and FT.Me.MainLevel() or 60
+        for id in pairs(risers) do
+            for _, n in ipairs(ids[id]) do mobs[n] = true end
+        end
+        for n in pairs(mobs) do
+            local who = FT.Where.Npc(n)
+            local lo = who and LowLevel(who.lv)
+            if who and Killable(who) and not Rare(who) and not FewKills(who) and lo and lo <= me + 3 then
+                local nowH, usualH, what, kills = MobLift(who, risers)
+                if nowH >= HOT_MIN and nowH >= usualH * LIFT then
+                    table.sort(what, function(a, b) return a.rise > b.rise end)
+                    out[#out + 1] = { who = who, now = nowH, usual = usualH, what = what, kills = kills,
+                        dungeon = DungeonOf(who.zones), group = Elite(who) }
+                end
+            end
+        end
+        table.sort(out, function(a, b) return a.now - a.usual > b.now - b.usual end)
+        -- one row a riser: the best mob for it
+        local seenItem, kept = {}, {}
+        for _, x in ipairs(out) do
+            local key = x.what[1] and x.what[1].id
+            if key and not seenItem[key] then seenItem[key] = true; kept[#kept + 1] = x end
+            if #kept >= HOT_MAX then break end
+        end
+        hotList, hotFor = kept, rows
+        FT.Fire("FT_HOT_READY")
+    end, 3)
+end
+
+function Hot.Busy() return hotJob ~= nil end
+
+-- the list ({} while it's being made, or none hot)
+function Hot.List()
+    if hotFor ~= FT.Market.Rows() then
+        if not hotJob then C_Timer.After(1, Hot.Build) end
+        return hotList or {}
+    end
+    return hotList or {}
+end
+FT.On("FT_MARKET_READY", function() C_Timer.After(15, Hot.Build) end)

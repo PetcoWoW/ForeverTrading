@@ -69,7 +69,7 @@ local function Build()
     end
     for guid, profs in pairs(FT.db.recipes) do
         local c = FT.db.chars[guid]
-        if c and c.side == FT.sideKey and type(profs) == "table" then
+        if c and FT.SameSide(c.side) and type(profs) == "table" then
             for prof, data in pairs(profs) do
                 for _, r in ipairs(type(data) == "table" and data.list or {}) do Add(prof, r, c.name) end
             end
@@ -713,7 +713,7 @@ end
 function E.Skill()
     local best
     for _, c in pairs(FT.db.chars or {}) do
-        if c.side == FT.sideKey and type(c.enchanting) == "number" then best = math.max(best or 0, c.enchanting) end
+        if FT.SameSide(c.side) and type(c.enchanting) == "number" then best = math.max(best or 0, c.enchanting) end
     end
     return best
 end
@@ -741,7 +741,7 @@ end
 function C.CraftersText()
     local parts = {}
     for _, c in pairs(FT.db.chars or {}) do
-        if c.side == FT.sideKey and type(c.profs) == "table" then
+        if FT.SameSide(c.side) and type(c.profs) == "table" then
             local list = {}
             for p, rank in pairs(c.profs) do list[#list + 1] = { p, rank } end
             table.sort(list, function(a, b) return a[2] > b[2] end)

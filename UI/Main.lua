@@ -861,8 +861,8 @@ FT.On("FT_LOGIN", function()
     end
     if ui.lastTab == "calc" then ui.lastTab = "today" end
     if FT.freshInstall then return end
-    C_Timer.After(12, function()
-        FT.Print(L["Wolf moved a few things: You is now Holdings (Trades is the old Journal, Characters a view in Holdings), the Calculator is Sell math on an item's page, and Rising / Falling are Market mood's movers."]
+    FT.LoginOffer(function()
+        FT.Say(1, L["Wolf moved a few things: You is now Holdings (Trades is the old Journal, Characters a view in Holdings), the Calculator is Sell math on an item's page, and Rising / Falling are Market mood's movers."]
             .. " " .. (FT.ChatLink and FT.ChatLink("news", L["What's new"], "/wolf news") or "/wolf news"))
     end)
 end)

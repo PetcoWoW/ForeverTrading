@@ -121,7 +121,7 @@ local function Model(id)
         card.meta = string.format(L["About 1 in %s kills, from any mob of that level: no spot is better than another. Farm what pays anyway, and this is a bonus."], FT.Num(worldOne))
         local best = Dr.BestSpot(level)
         if best then
-            chips[#chips + 1] = { string.format(L["your level's best farm: %s, %s · ~%s an hour"], best.who.name,
+            chips[#chips + 1] = { string.format(L["your level's best farm: %s, %s · %s an hour"], best.who.name,
                 best.who.zones and best.who.zones:match("^[^,]+") or "?", FT.Money(math.floor(best.steady), "gold")) }
         end
     elseif vendor and not gathered then
@@ -139,14 +139,14 @@ local function Model(id)
             local meta = {}
             if answer.lv then meta[#meta + 1] = string.format(L["Level %s"], answer.lv) .. (answer.elite and (" " .. L["elite"]) or "") end
             meta[#meta + 1] = Dr.Odds(answer.chance) or L["the odds aren't known yet (new Forever loot)"]
-            if answer.steady then meta[#meta + 1] = FT.C("up", "~" .. FT.Money(math.floor(answer.steady), "gold") .. " " .. L["an hour"]) .. " " .. L["steady, all its loot counted"] end
+            if answer.steady then meta[#meta + 1] = FT.C("up", FT.Money(math.floor(answer.steady), "gold") .. " " .. L["an hour"]) .. " " .. L["steady, all its loot counted"] end
             card.meta = table.concat(meta, "  ·  ")
             chips[#chips + 1] = answer.rare and { L["RARE SPAWN · up now and then"], "warn" } or (solo and { L["SOLO"], "solo" } or { L["GROUP"] .. (answer.elite and (" · " .. L["elite"]) or ""), "group" })
             if answer.who.spawns and answer.who.spawns > 0 then
                 chips[#chips + 1] = { string.format(L["%d spawns · respawn %d min"], answer.who.spawns, math.floor((answer.who.respawn or 300) / 60 + 0.5)) }
             end
             if answer.perHour and answer.perHour >= 0.05 then
-                chips[#chips + 1] = { string.format(L["~%s of it an hour"], answer.perHour >= 1 and FT.Num(math.floor(answer.perHour + 0.5)) or string.format("%.1f", answer.perHour)) }
+                chips[#chips + 1] = { string.format(L["%s of it an hour"], answer.perHour >= 1 and FT.Num(math.floor(answer.perHour + 0.5)) or string.format("%.1f", answer.perHour)) }
             end
             for _, z in ipairs(cands) do
                 if z.kind == "zone" and z.skill then
@@ -155,7 +155,7 @@ local function Model(id)
                 end
             end
             if answer.jackpot and answer.jackpot >= 10000 then
-                chips[#chips + 1] = { "+ " .. string.format(L["rare drops ~%s an hour"], FT.Money(math.floor(answer.jackpot), "gold")) }
+                chips[#chips + 1] = { "+ " .. string.format(L["rare drops %s an hour"], FT.Money(math.floor(answer.jackpot), "gold")) }
             end
         elseif answer and (answer.kind == "skin" or answer.kind == "node" or answer.kind == "herb") and answer.can then
             card.k = string.format(L["BEST FOR YOU (LEVEL %d)"], level)
@@ -163,9 +163,9 @@ local function Model(id)
             local meta = {}
             meta[#meta + 1] = L[answer.needs]
             if answer.lv then meta[#meta + 1] = string.format(L["Level %s"], answer.lv) end
-            if answer.perHour then meta[#meta + 1] = string.format(L["~%s of it an hour"], answer.perHour >= 1 and FT.Num(math.floor(answer.perHour + 0.5)) or string.format("%.1f", answer.perHour)) end
+            if answer.perHour then meta[#meta + 1] = string.format(L["%s of it an hour"], answer.perHour >= 1 and FT.Num(math.floor(answer.perHour + 0.5)) or string.format("%.1f", answer.perHour)) end
             local gph = (answer.perHour or 0) * unit + (answer.steady or 0)
-            if gph > 0 then meta[#meta + 1] = FT.C("up", "~" .. FT.Money(math.floor(gph), "gold") .. " " .. L["an hour"]) end
+            if gph > 0 then meta[#meta + 1] = FT.C("up", FT.Money(math.floor(gph), "gold") .. " " .. L["an hour"]) end
             card.meta = table.concat(meta, "  ·  ")
             chips[#chips + 1] = { string.format(L["needs %s"], L[answer.needs]), "solo" }
         elseif answer and answer.kind == "zone" then
@@ -579,7 +579,7 @@ function FT.ShowDungeon(info, mode)
     local solo = info.solo
     d.title:SetText(info.name)
     UI.FitBits(d.sum, string.format(L["Level %s"], info.lv) .. FT.C("dim", "  ·  ") .. string.format(L["the door is in %s"], L[info.door] or info.door)
-        .. FT.C("dim", "  ·  ") .. string.format(L["~%d min a run"], info.min))
+        .. FT.C("dim", "  ·  ") .. string.format(L["%d min a run"], info.min))
     local top = PAD + 34 + 14
     -- the answer
     local c = d.card
@@ -587,9 +587,9 @@ function FT.ShowDungeon(info, mode)
     c:SetPoint("TOPLEFT", PAD, -top)
     c:SetPoint("RIGHT", d, "RIGHT", -PAD, 0)
     c.k:SetText((solo and L["ON YOUR OWN"]) or (mode == "trash" and L["A GROUP OF 5, THE TRASH ONLY"]) or L["A GROUP OF 5, A FULL CLEAR"])
-    c.big:SetText(string.format(solo and L["~%s a run"] or L["~%s each a run"], FT.Money(math.floor(info.each), "gold")))
+    c.big:SetText(string.format(solo and L["%s a run"] or L["%s each a run"], FT.Money(math.floor(info.each), "gold")))
     local runs = math.floor(60 / math.max(info.min, 1) + 0.5)
-    c.meta:SetText(string.format(solo and L["~%s an hour"] or L["~%s an hour each"], FT.Money(math.floor(info.hour), "gold"))
+    c.meta:SetText(string.format(solo and L["%s an hour"] or L["%s an hour each"], FT.Money(math.floor(info.hour), "gold"))
         .. FT.C("dim", "  ·  " .. (runs >= 1 and string.format(L["%d runs an hour"], math.min(runs, 5)) or string.format(L["one run in %d min"], info.min))))
     local note = nil
     local how = FT.DUNGEON_FARMS and FT.DUNGEON_FARMS[info.name]

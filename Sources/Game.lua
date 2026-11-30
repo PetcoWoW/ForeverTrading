@@ -465,11 +465,15 @@ end
 -- take up to an hour, so a mailbox opened before that keeps it on the way; after 30 days (it would have come back)
 -- it's dropped. Mail to anyone else leaves what you own, as before. FT.db.transit = { { to, toName, from, fromName,
 -- side, items = { [itemID] = n }, gold, t } }
+-- (Update 71) one of yours by name, on your side - whichever pile of data it was kept in (a realm name the game
+-- didn't give at one log-in made Bank and Aggrend look like strangers, and mail to them left your portfolio)
+local SameSide = function(side) return FT.SameSide(side) end
+G.SameSide = SameSide
 local function OwnChar(name)
     if not name or name == "" then return nil end
     local short = name:gsub("%-.*$", ""):lower()
     for guid, c in pairs(FT.db.chars) do
-        if guid ~= FT.charKey and c.side == FT.sideKey and c.name and c.name:lower() == short then return guid, c end
+        if guid ~= FT.charKey and SameSide(c.side) and c.name and c.name:lower() == short then return guid, c end
     end
 end
 G.OwnChar = OwnChar

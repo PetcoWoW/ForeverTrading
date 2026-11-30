@@ -105,7 +105,7 @@ function E.Profile()
     local p = { gather = {}, craft = {}, kinds = {}, chars = 0 }
     -- professions, every character of this side: the best rank of each, and who has it
     for _, c in pairs(FT.db.chars or {}) do
-        if c.side == FT.sideKey then
+        if FT.SameSide(c.side) then
             p.chars = p.chars + 1
             for prof, rank in pairs(type(c.profs) == "table" and c.profs or {}) do
                 local into = GATHER[prof] and p.gather or (CRAFT[prof] and p.craft) or nil
@@ -660,54 +660,49 @@ local function TellChanges(changes, max)
     end
 end
 
--- nothing moved: your three biggest, so you still see where your gold sits
-local function Steady()
-    local bits = {}
-    for _, c in ipairs(Cared()) do
-        if c.qty then
-            bits[#bits + 1] = Link(c.id) .. " " .. FT.Money(math.floor(c.value), "short")
-            if #bits >= 3 then break end
-        end
-    end
-    if #bits == 0 then return nil end
-    return FT.C("dim", L["steady:"] .. " ") .. table.concat(bits, FT.C("dim", "  ·  "))
-end
-
--- after login and /reload: the portfolio since last time, what it sees of you (once a day), what moved in what you
--- hold and watch, and up to three moves
+-- (Update 71) after login and /reload: one line - your portfolio, since last time, your biggest holding, and the
+-- prices' age when they're old - then the login's second line (FT.LoginSecondLine: the one most important thing).
+-- What moved and the moves are on Today.
+local BIG_MOVE, BIG_GOLD = 0.10, 250000
 function E.LoginNote()
-    if FT.S.eyeChat == false then return end
+    if FT.S.eyeChat == false then FT.LoginSecondLine() return end
     local p = E.Profile()
     local r = FT.db.recap or {}
     FT.db.recap = r
     local worth = p.worth + p.gold
-    local head = string.format(L["Portfolio %s"], FT.Money(math.floor(worth), "short"))
+    local bits = { string.format(L["Portfolio %s"], FT.Money(math.floor(worth), "short")) }
     if r.worth and r.worth > 0 and math.abs(worth / r.worth - 1) >= 0.001 then
-        local ch = worth / r.worth - 1
-        head = head .. " " .. FT.Pct(ch) .. FT.C("dim", " " .. L["since last time"])
+        bits[1] = bits[1] .. " " .. FT.Pct(worth / r.worth - 1) .. FT.C("dim", " " .. L["since last time"])
     end
     r.worth, r.t = worth, time()
-    local said = Said()
-    if not said.profile then
-        said.profile = true
-        head = head .. FT.C("dim", "  ·  ") .. E.ProfileText()
+    -- your biggest holding
+    local top
+    for _, c in ipairs(Cared()) do
+        if c.qty and c.value and (not top or c.value > top.value) then top = c end
     end
-    local moves = Fresh(E.Moves(6))
-    local skip = {}
-    for i, m in ipairs(moves) do if i <= 3 then skip[m.id] = true end end
-    local changes = E.Changes(skip)
-    if #moves == 0 and #changes == 0 then
-        local steady = Steady()
-        FT.Print(steady and (head .. FT.C("dim", "  ·  ") .. steady) or head)
-    else
-        -- five lines at most: what moved first (up to three), then the moves
-        FT.Print(head)
-        local shown = math.min(#changes, 3)
-        TellChanges(changes, shown)
-        if #moves > 0 then Tell(moves, nil, math.max(2, 5 - shown)) end
+    if top then
+        bits[#bits + 1] = FT.C("dim", L["biggest:"] .. " ") .. Link(top.id) .. " x" .. Thousand(top.qty)
+            .. FT.C("dim", " (" .. FT.Money(math.floor(top.value), "short") .. ")")
     end
+    -- the prices' age, only when old
+    local t = FT.Feed and FT.Feed.On and FT.Feed.On() and FT.Feed.Time()
+    if t and time() - t > 2 * 3600 then
+        bits[#bits + 1] = FT.C("orange", string.format(L["prices %dh old"], math.floor((time() - t) / 3600)))
+    end
+    FT.Print(table.concat(bits, FT.C("dim", "  ·  ")))
+    FT.LoginSecondLine()
     E.Remember()
 end
+
+-- (Update 71) the login's second line can be a big move in what you hold since last time (10% and 25g or more)
+FT.LoginOffer(function()
+    if FT.S.eyeChat == false then return end
+    local changes = E.Changes()
+    local x = changes[1]
+    if x and x.c.qty and math.abs(x.ch) >= BIG_MOVE and math.abs(x.gold or 0) >= BIG_GOLD then
+        FT.Say(3, string.format(L["Moved: %s"], ChangeLine(x)))
+    end
+end)
 
 -- after a scan of yours (fresh auction house prices): what moved in what you hold and watch, if anything did
 function E.AfterScan()

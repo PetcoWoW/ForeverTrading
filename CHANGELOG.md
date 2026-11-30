@@ -1,5 +1,22 @@
 # Wolf
 
+## Update 71 - your AH tab, Hot right now, a quieter Wolf
+
+- **The Wolf tab at the auction house is about you now.** Left: what you hold, the auction house's way - how many,
+  its price against what you got it at, and the move (SELL INTO IT, UNDERCUT with the price to post at, HOLD); click
+  one to search it. Right: **Buy next**, five at most, each tied to your stock - the other mats for what your
+  holdings go into when its raid or battleground demand climbs, the same family on a dip, a Dip on something you
+  hold - with how many and the most to pay, and one Shopping list. A finished item gets its mats checked: "cheaper
+  as mats" when someone of yours makes it for less, "its mats climb too" when they're worth holding. Past visits and
+  the after-scan deals are gone (Flip it has the market-wide finds); This visit and the Watchlist stay.
+- **Hot right now:** Farm it's top rows (Spots, Drops), up to three - farms whose loot the market lifted 25% and
+  more, held on two price reads in a row, counting only what the market takes. Gone when the rise is.
+- **No more "You're doing that too much"** while flying around: Wolf's background work never asks the server about
+  items any more, and the asks it needs are paced.
+- **Two lines at log-in:** your portfolio (with your biggest holding), and the one thing that matters most today.
+- **Mail between your characters** stays yours in Holdings, alts on either side of the realm-name split included.
+- **No "~" on every number:** one quiet line under a list says they're estimates; hover a row for how it's made.
+
 ## Update 70 - your Holdings back, Spots for the character you pick
 
 - **Holdings and price history whole again:** WoW Forever gives addons the realm's name at some log-ins and not at

@@ -77,9 +77,8 @@ function V.Tell(theirs)
     if not (n and mine) or n <= mine then return false end
     local was = MM(FT.db.told.version)
     if was and was >= n then return false end
-    FT.db.told.version = string.format("%d.%d", math.floor(n / 1000), n % 1000)
-    FT.db.told.versionAt = time()
-    FT.Print(V.HowToGet(FT.db.told.version))
+    local v = string.format("%d.%d", math.floor(n / 1000), n % 1000)
+    FT.Say(1, V.HowToGet(v), function() FT.db.told.version, FT.db.told.versionAt = v, time() end)
     return true
 end
 
@@ -165,8 +164,8 @@ function V.Remind()
     if rel and V.ReleaseNewer(rel, FT.VERSION) then V.Tell(rel) end
     local want, have = FT.FEED.companion, FT.COMPANION and FT.COMPANION.version
     if want and have and V.Newer(want, have) and FT.db.told.companion ~= want .. today then
-        FT.db.told.companion = want .. today
-        FT.Print(string.format(L["The prices companion is behind: %s (you have %s). It updates itself: quit it in the tray and start it again for it now."], want, have))
+        FT.Say(1, string.format(L["The prices companion is behind: %s (you have %s). It updates itself: quit it in the tray and start it again for it now."], want, have),
+            function() FT.db.told.companion = want .. today end)
     end
 end
 
@@ -176,10 +175,10 @@ function V.RemindAgain()
     if not (t and t.version and t.versionAt) then return end
     if not (V.Newest() or (FT.FEED and FT.FEED.release and V.ReleaseNewer(FT.FEED.release, FT.VERSION))) then return end
     if (MM(t.version) or 0) <= (MM(FT.VERSION) or 0) or t.again == t.version or time() - t.versionAt < 3 * 86400 then return end
-    t.again = t.version
-    if FT.Companion and FT.Companion.Updates() then FT.Print(V.HowToGet(t.version)) return end
-    FT.Print(string.format(L["Still on %s: %s is out. Update it in the CurseForge app or WowUp (Wolf's prices and pages are made for the newest)."],
-        FT.VERSION_NAME, FT.UpdateName(t.version)))
+    local mark = function() t.again = t.version end
+    if FT.Companion and FT.Companion.Updates() then FT.Say(1, V.HowToGet(t.version), mark) return end
+    FT.Say(1, string.format(L["Still on %s: %s is out. Update it in the CurseForge app or WowUp (Wolf's prices and pages are made for the newest)."],
+        FT.VERSION_NAME, FT.UpdateName(t.version)), mark)
 end
 
 -- (v0.58) the prices companion put this version in: one line, once a version
@@ -190,9 +189,8 @@ function V.SelfUpdated()
     if not mine or MM(n.updated) ~= mine then return end
     FT.db.told = FT.db.told or {}
     if FT.db.told.self == mine then return end
-    FT.db.told.self = mine
-    FT.Print(string.format(L["Wolf %s is in: the prices companion updated it. What's new: %s"], FT.VERSION_NAME,
-        FT.ChatLink and FT.ChatLink("news", L["See it"], "/wolf news") or "/wolf news"))
+    FT.Say(1, string.format(L["Wolf %s is in: the prices companion updated it. What's new: %s"], FT.VERSION_NAME,
+        FT.ChatLink and FT.ChatLink("news", L["See it"], "/wolf news") or "/wolf news"), function() FT.db.told.self = mine end)
 end
 
 -- the newest version known (heard, or the price file's), when newer than ours
@@ -203,4 +201,5 @@ function V.Outdated()
     return n
 end
 
-FT.On("FT_READY", function() C_Timer.After(25, V.Remind); C_Timer.After(40, V.RemindAgain); C_Timer.After(8, V.SelfUpdated) end)
+-- (Update 71) offered to the login's second line
+FT.LoginOffer(function() V.SelfUpdated(); V.Remind(); V.RemindAgain() end)

@@ -592,6 +592,20 @@ step("mail to a bank alt", function()
   print("mail: ore " .. FT.Port.Count(10620) .. ", gold ok")
   FT.db.chars[altGuid], FT.db.inv[altGuid] = nil, nil
   FT.Fire("FT_INVENTORY_CHANGED")
+  -- (Update 71) an alt kept on the "?" pile (a log-in without the realm's name): still yours - mail to it stays
+  -- in your portfolio before, on the way and after it opens it
+  local q = "?-" .. FT.sideKey:match("%-(%a+)$")
+  FT.db.chars[altGuid] = { name = "Bankalt", side = q, money = 0 }
+  FT.Fire("FT_INVENTORY_CHANGED")
+  local total0, gold0 = FT.Port.Count(10620), FT.Port.Gold()
+  mock.sendItems, mock.sendMoney = { { 10620, 50 } }, 200000
+  SendMail("Bankalt", "stuff", ""); mock.sendItems, mock.sendMoney = {}, 0
+  mock.fire("MAIL_SEND_SUCCESS"); FT.Fire("FT_INVENTORY_CHANGED")
+  assert(#FT.db.transit == 1, "mail to the alt on the other pile is on the way")
+  assert(FT.Port.Count(10620) == total0 + 50 and FT.Port.Gold() == gold0 + 200000, "still in your portfolio on the way")
+  FT.db.transit = {}
+  FT.db.chars[altGuid] = nil
+  FT.Fire("FT_INVENTORY_CHANGED")
 end)
 step("companion", function()
   local C = FT.Companion
@@ -647,7 +661,7 @@ step("ah visit", function()
   local v = FT.AHVisit.Current()
   print("ah visit: " .. #v.events .. " events")
   FT.SnipePanel.Get(UIParent):Show()
-  for _, view in ipairs({ "visit", "watch", "deals", "past" }) do FT.SnipePanel.SetView(view) end
+  for _, view in ipairs({ "mine", "visit", "watch" }) do FT.SnipePanel.SetView(view) end
   -- a watched item with a book under its usual price: a deal
   FT.db.watch[12360] = FT.db.watch[12360] or { added = time() }
   local s = FT.An.Stats(12360)
@@ -666,7 +680,7 @@ step("ah visit", function()
   FT.ahOpen = false
   mock.fire("AUCTION_HOUSE_CLOSED")
   assert(#FT.AHVisit.Past() >= 1, "the visit kept")
-  FT.SnipePanel.SetView("past")
+  FT.SnipePanel.SetView("mine")
   FT.SnipePanel.Get():Hide()
 end)
 -- The millisecond test: what the heavy things cost in one go. Over its budget: an error - a hitch you'd feel.
@@ -759,7 +773,7 @@ step("ms test", function()
   Check("when it sells (window)", 15, function() FT.ShowWhenSells(12360); _G.WolfOfBootyBayWhenSells:Hide() end)
   local ah = FT.SnipePanel.Get(UIParent)
   ah:SetSize(800, 440); ah:Show()
-  for _, view in ipairs({ "visit", "watch", "deals", "past" }) do
+  for _, view in ipairs({ "mine", "visit", "watch" }) do
     Check("ah tab: " .. view, 20, function() FT.SnipePanel.SetView(view) end)
   end
   ah:Hide()
@@ -1422,7 +1436,7 @@ step("layout", function()
   mock.fire("AUCTION_HOUSE_SHOW")
   FT.Fire("FT_AH_BOUGHT", 12360, 20, 20 * 30000)
   FT.Fire("FT_AH_POSTED", 7080, 5, 80000)
-  for _, view in ipairs({ "visit", "watch", "deals", "past" }) do
+  for _, view in ipairs({ "mine", "visit", "watch" }) do
     FT.SnipePanel.SetView(view)
     mock.layout.Settle(ah)
     local found, texts = mock.layout.Overlaps(ah)
@@ -1513,17 +1527,46 @@ end)
 mock.run(30)
 step("snipe panel", function()
   local now = FT.Snipe.Now()
-  local often = FT.Snipe.Often()
-  local p = FT.SnipePanel.Get(UIParent)
-  p:SetSize(660, 440); p:Show(); FT.SnipePanel.Refresh()
-  FT.SnipePanel.Recheck()
   local by = {}
   for _, x in ipairs(now) do by[x.conf] = (by[x.conf] or 0) + 1 end
-  local whys = {}
-  for i = 1, math.min(8, #now) do whys[#whys + 1] = now[i].conf .. ": " .. now[i].why .. string.format(" (%.0f%%)", now[i].off * 100) end
-  print("snipe reasons: " .. table.concat(whys, " | "))
-  print("snipe now:", #now, "safe", by.safe or 0, "good", by.good or 0, "gamble", by.gamble or 0, "often:", #often,
-    now[1] and ("first: " .. now[1].id .. " " .. now[1].conf .. " " .. now[1].why) or "")
+  print("snipe now:", #now, "safe", by.safe or 0, "good", by.good or 0, "gamble", by.gamble or 0)
+end)
+-- (Update 71) the auction house tab: your holdings with their move, Buy next (five at most, each tied to what you
+-- hold, each with how many and the most to pay), the shopping list
+step("ah tab: yours", function()
+  local P = FT.SnipePanel
+  local p = P.Get(UIParent)
+  p:SetSize(800, 440); p:Show(); P.cache = nil; P.SetView("mine")
+  local held = P.HoldRows()
+  local moves = {}
+  for _, x in ipairs(held) do moves[x.move] = (moves[x.move] or 0) + 1 end
+  assert(#held > 0, "your holdings")
+  for _, x in ipairs(held) do assert(x.move == "SELL" or x.move == "UNDERCUT" or x.move == "HOLD", "a move") end
+  -- a holding that goes into a raid consumable someone of yours makes, with its demand climbing: the other mats
+  local made
+  for _, c in ipairs(FT.FUTURES.consumables) do
+    local r = FT.Craft.Best(c.id)
+    if r and next(r.knownBy or {}) and #r.reagents >= 2 then made = made or { c = c, r = r } end
+  end
+  local realDA = FT.Futures.DemandAhead
+  if made then
+    FT.Futures.DemandAhead = function(id) if id == made.c.id then return { days = 9, into = id, n = 1 } end return realDA(id) end
+  end
+  P.cache = nil
+  local next5 = P.BuyNext()
+  assert(#next5 <= 5, "five at most")
+  local holdings = FT.Port.Holdings()
+  for _, x in ipairs(next5) do
+    assert(x.qty > 0 and x.max > 0 and x.why and x.why ~= "", "how many, the most, why")
+    assert(not x.price or x.price <= x.max, "at a price that pays")
+  end
+  print(string.format("ah tab: %d held (%s), buy next %d%s", #held, (function() local t = {} for k, n in pairs(moves) do t[#t + 1] = k .. " " .. n end return table.concat(t, ", ") end)(),
+    #next5, next5[1] and (": " .. next5[1].kind .. " " .. (FT.Name(next5[1].id) or "?") .. " x" .. next5[1].qty .. " | " .. next5[1].why:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or ""))
+  P.Refresh()
+  p.toAtr.onClick()
+  FT.Futures.DemandAhead = realDA
+  P.cache = nil
+  p:Hide()
 end)
 -- Radar, with made-up daily sales (the release's price file has none yet): one item selling 5x faster lately with
 -- its price flat, one slowing down - and what the rising one is made of
@@ -2225,7 +2268,8 @@ step("honest numbers", function()
   -- sales: under a day watched, what sold - not stretched to a day
   local short = { sold = 5, hours = 2, perDay = 5, short = true }
   assert(FT.Sales.PerDayText(short) == "sold 5 in the last 2h", FT.Sales.PerDayText(short))
-  assert(FT.Sales.SellsText({ sold = 40, hours = 72, perDay = 13.3, est = true }):find("est.", 1, true), "an estimate says so")
+  -- (Update 71) no estimate marks on the numbers (one footnote line on the page says it)
+  assert(not FT.Sales.SellsText({ sold = 40, hours = 72, perDay = 13.3, est = true }):find("~", 1, true), "no ~ on a number")
   local fr = FT.Feed.Rate(id)
   if fr and fr.hours < 24 then assert(fr.perDay == fr.sold, "the feed under a day: not stretched") end
   -- a gray from Wolf's own item data, without the game's cache
@@ -2387,6 +2431,52 @@ step("spots for one character", function()
   assert(hasNodes, "a miner sees the ore loops")
   c.profs = savedProfs
   FT.Me.SetFarmFor(saved)
+end)
+-- (Update 71) Hot right now: a rise held on two price reads lifts the mobs that drop it; one read isn't enough
+step("hot right now", function()
+  -- a mob Hot would farm (killable, not rare, your level), the one whose best trade drop is most of its hour
+  local D = FT.Drops
+  local me = FT.Me and FT.Me.MainLevel() or 60
+  local who, best, share = nil, nil, 0
+  for n in pairs(FT.SRC_N) do
+    local w = FT.Where.Npc(n)
+    local lo = w and D.LowLevel(w.lv)
+    if w and w.trades and D.Killable(w) and not D.Rare(w) and not D.FewKills(w) and lo and lo <= me + 3 then
+      local total, top, topV = (w.floor or 0), nil, 0
+      for id, e in w.trades:gmatch("(%d+)%*(%d+)") do
+        id = tonumber(id)
+        local v = (FT.Price(id) or D.Worth(id) or 0) * tonumber(e) / 10000
+        total = total + v
+        if v > topV and FT.Price(id) then top, topV = id, v end
+      end
+      -- (an hour of 30g and more at the risen price: clear of Hot's 15g floor)
+      if top and total > 0 and topV / total > share and topV * D.KillsAnHour(w) > 300000 then who, best, share = w, top, topV / total end
+    end
+  end
+  assert(who, "a mob with trade loot")
+  local realT, realR = FT.Hist.Typical, FT.Sales.Rate
+  local px = FT.Price(best)
+  FT.Hist.Typical = function(id, n) if id == best then return px / 4 end return realT(id, n) end
+  FT.Sales.Rate = function(id, ...) if id == best then return { sold = 50, perDay = 400, hours = 72, avgPrice = px } end return realR(id, ...) end
+  local hot = function() local n = 0 for _ in pairs(FT.Hot.List()) do n = n + 1 end return n end
+  FT.db.hot = nil
+  FT.Hot.Build(); for _ = 1, 400 do if not FT.Hot.Busy() then break end mock.run(10, 0.05) end
+  assert(not FT.Hot.Busy(), "made")
+  local first = FT.db.hot.seen[best]
+  assert(first, "the rise seen on the first read")
+  local found = false
+  for _, x in ipairs(FT.Hot.List()) do if x.what[1].id == best then found = true end end
+  assert(not found, "one read isn't a trend")
+  FT.db.hot.seen[best].t = first.t - 3600 -- (the read before)
+  FT.Hot.Build(); for _ = 1, 400 do if not FT.Hot.Busy() then break end mock.run(10, 0.05) end
+  local list = FT.Hot.List()
+  print("hot right now: " .. #list .. " rows" .. (list[1] and (", top " .. list[1].who.name .. " " .. math.floor(list[1].now / 10000) .. "g an hour, usually " .. math.floor(list[1].usual / 10000) .. "g") or ""))
+  assert(#list >= 1, "the lifted farm shows")
+  for _, x in ipairs(list) do assert(x.now >= x.usual * 1.4, "lifted clearly") end
+  FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots"); mock.run(1)
+  assert(type(FT.Tabs.signals.HotRows()) == "table", "its rows")
+  FT.Hist.Typical, FT.Sales.Rate = realT, realR
+  FT.db.hot = nil
 end)
 step("logout", function() mock.fire("PLAYER_LOGOUT") end)
 '''

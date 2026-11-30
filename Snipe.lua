@@ -113,12 +113,7 @@ function S.Build()
     end, 3)
 end
 
--- after a scan of the whole market (yours, Auctionator's, or one shared with you): the list again
-FT.On("FT_SCAN_DONE", function(kind)
-    if kind == "full" or kind == "auctionator" or kind == "peer" or kind == "feed" then
-        C_Timer.After(2, S.Build)
-    end
-end)
+-- (Update 71) not built on its own any more: the auction house tab shows your holdings and Buy next instead
 
 -- Often underpriced: { { id, ok, n, price, under, fair } }, the most comebacks first (from the daily learning)
 function S.Often()

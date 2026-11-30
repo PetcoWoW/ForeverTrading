@@ -273,7 +273,7 @@ function Sa.PerDayText(rate)
     end
     local v = rate.perDay
     local n = v >= 10 and FT.Num(math.floor(v + 0.5)) or string.format("%.1f", v)
-    return string.format(FT.L[rate.est and "~%s a day (est.)" or "~%s a day"], n)
+    return string.format(FT.L["%s a day"], n)
 end
 
 -- the same in a sentence: "sells ~12 a day", "sold 5 in the last 7h", "sells ~12 a day (est.)"
@@ -282,7 +282,7 @@ function Sa.SellsText(rate)
     if rate.short then return Sa.PerDayText(rate) end
     local v = rate.perDay
     local n = v >= 10 and FT.Num(math.floor(v + 0.5)) or string.format("%.1f", v)
-    return string.format(FT.L[rate.est and "sells ~%s a day (est.)" or "sells ~%s a day"], n)
+    return string.format(FT.L["sells %s a day"], n)
 end
 
 FT.On("FT_DATA_CLEARED", function()

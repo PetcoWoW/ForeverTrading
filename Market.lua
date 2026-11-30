@@ -256,7 +256,8 @@ end
 local GetQuality = (C_Item and C_Item.GetItemQualityByID) or function(id) return select(3, GetItemInfo(id)) end
 local WHITE_JUNK = { [2] = true, [4] = true, [15] = true } -- weapons, armor, miscellaneous
 function M.Quality(r)
-    if r.q == nil then
+    -- (Update 71) not asked of the server for an item the game hasn't loaded (that's FT.RequestItem's, paced)
+    if r.q == nil and FT.Cached(r.id) then
         local ok, q = pcall(GetQuality, r.id)
         if ok and type(q) == "number" then r.q = q end
     end

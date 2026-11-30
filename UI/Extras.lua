@@ -267,16 +267,15 @@ end
 local function TipAH(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("|cfff0b90bWolf|r")
-    GameTooltip:AddLine(L["This visit (what you bought and posted, against usual), your watchlist live, deals after a scan, past visits."], 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(L["What you hold with its move (sell into it, undercut, hold), what to buy next for it, this visit, your watchlist live."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
 end
 
--- the text of the tab: Snipe, how far a scan got, how many are underpriced now
+-- the text of the tab: Wolf, and how far a scan got while one runs (Update 71: no count - the tab itself says)
 local function AHLabel()
     local frac = FT.Scanner.Running() and FT.Scanner.Progress()
     if frac then return string.format("%s  %d%%", L["Wolf"], math.floor(frac * 100)) end
-    local n = FT.SnipePanel and FT.SnipePanel.Count() or 0
-    return n > 0 and string.format("%s (%d)", L["Wolf"], n) or L["Wolf"]
+    return L["Wolf"]
 end
 
 -- The modern auction house: a tab in the row of its tabs, the game's own look. With Auctionator its tab

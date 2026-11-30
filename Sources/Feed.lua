@@ -493,12 +493,8 @@ local function Report()
     local last = tonumber(seen[key])
     seen[key] = h.t
     FT.db.feedBuilt = FT.FEED.built
-    if last and h.t > last then
-        FT.Print(string.format(L["New prices loaded: Blizzard, %s (%s items)."], FT.TimeOfDay(h.t), FT.Num(h.count)))
-    elseif last and h.t == last and time() - h.t > 75 * 60 then
-        -- only when newer ones could exist: a reload for anything else says nothing
-        FT.Print(FT.C("dim", string.format(L["Same prices as last time (%s): nothing newer had downloaded yet."], FT.TimeOfDay(h.t))))
-    end
+    -- (Update 71) no line of its own: the login's portfolio line says the prices' age when they're old
+    F.loadedNew = last and h.t > last or nil
 end
 
 FT.On("FT_READY", function() C_Timer.After(4, Report) end)

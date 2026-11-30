@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.71"] = {
+            { L["Your AH tab, about you"], L["At the auction house, Wolf's tab shows what you hold with its move (sell into it, undercut, hold) and Buy next: five buys tied to your stock, each with how many and the most to pay, mats checked too."], nil },
+            { L["Hot right now"], L["Farm it's top rows: farms the market just lifted, held on two price reads, only while they last."], function() FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots") end },
+            { L["Quieter"], L["Two chat lines at log-in, no \"~\" on every number (hover for how one's made), mail between your characters still counts as yours, and no more \"doing that too fast\" while flying around."], nil },
+        },
         ["v0.70"] = {
             { L["Your Holdings, whole"], L["Some log-ins didn't get the realm's name, so Wolf kept two piles of data and alts' items went missing from Holdings. Now there's one: everything is merged back, nothing lost."], function() FT.ShowSub("you", "portfolio") end },
             { L["Spots for who you pick"], L["Pick a character in Farm it > Spots' \"For\": spots that need a profession it hasn't are left out (one click shows them), and skins only count for a skinner."], function() FT.ShowSub("make", "farm") end },

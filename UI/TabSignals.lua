@@ -49,8 +49,8 @@ local function SellsIn(d)
     if not (perDay and perDay > 0) then return nil end
     local days = (d.qty or 1) / perDay
     if days < 1 then return FT.C("up", L["sells within a day"]) end
-    if days <= 3 then return string.format(L["sells in ~%d days"], math.ceil(days)) end
-    return FT.C("down", string.format(L["slow: ~%d days to sell"], math.ceil(days)))
+    if days <= 3 then return string.format(L["sells in %d days"], math.ceil(days)) end
+    return FT.C("down", string.format(L["slow: %d days to sell"], math.ceil(days)))
 end
 T.SellsIn = SellsIn
 
@@ -78,16 +78,16 @@ local function DealText(d)
     local text
     if d.kind == "HOUSES" then
         if d.carried then
-            return string.format(L["In your carry list: sell at %s for ~%s"], H.Name(d.sellHouse), Money(d.target))
+            return string.format(L["In your carry list: sell at %s for %s"], H.Name(d.sellHouse), Money(d.target))
                 .. FT.C("dim", "  ·  " .. string.format(L["since %s"], FT.Ago(d.t)))
         end
-        text = string.format(L["Buy at %s for %s, sell at %s for ~%s"], H.Name(d.buyHouse), Money(d.unit), H.Name(d.sellHouse), Money(d.target))
+        text = string.format(L["Buy at %s for %s, sell at %s for %s"], H.Name(d.buyHouse), Money(d.unit), H.Name(d.sellHouse), Money(d.target))
     elseif d.kind == "VENDOR" then
         text = string.format(L["Buy for %s, a vendor pays %s"], Money(d.unit), Money(d.target))
     elseif d.kind == "DE" then
-        text = string.format(L["Buy for %s and disenchant it: worth ~%s in its materials"], Money(d.unit), Money(d.target))
+        text = string.format(L["Buy for %s and disenchant it: worth %s in its materials"], Money(d.unit), Money(d.target))
     else
-        text = string.format(L["Buy for %s (usually ~%s), list at %s"], Money(d.unit), Money(d.fair), Money(d.target))
+        text = string.format(L["Buy for %s (usually %s), list at %s"], Money(d.unit), Money(d.fair), Money(d.target))
     end
     local bits = { text, FT.C("up", "+" .. Money(d.perUnit) .. " " .. L["each"]) }
     -- the risk: what you'd lose at worst, and how flipping it went before
@@ -486,7 +486,7 @@ local function LevelMatRows()
     local out = {}
     for _, x in ipairs(FT.Level and FT.Level.Mats() or {}) do
         if not match or match(x.id) then
-            local bits = { string.format(L["%s, usually ~%s"], FT.Pct(x.dev), FT.Money(math.floor(x.usual), "short")) }
+            local bits = { string.format(L["%s, usually %s"], FT.Pct(x.dev), FT.Money(math.floor(x.usual), "short")) }
             if x.climbing then bits[#bits + 1] = FT.C("up", L["demand climbing"]) end
             local steps = {}
             for i = 1, math.min(3, #x.steps) do steps[#steps + 1] = x.steps[i] end
@@ -602,7 +602,13 @@ function T.SetView(view)
         dealsView.hint:SetPoint("RIGHT", 0, 0)
         dealsView.box:ClearAllPoints()
         dealsView.box:SetPoint("TOPLEFT", 0, -58)
-        dealsView.box:SetPoint("BOTTOMRIGHT", 0, 0)
+        dealsView.box:SetPoint("BOTTOMRIGHT", 0, 16)
+        if not dealsView.note then
+            dealsView.note = UI.Text(dealsView, 10, "dim", "LEFT")
+            dealsView.note:SetPoint("BOTTOMLEFT", 2, 0)
+            dealsView.note:SetPoint("RIGHT", 0, 0)
+            dealsView.note:SetText(L["Profits are estimates at today's prices, after the AH's cut; hover a row for how."])
+        end
     end
     if T.matsView then T.matsView:SetShown((deals and T.flipMode == "mats") or false) end
     if sellView then sellView:SetShown(view == "sell") end
@@ -752,7 +758,7 @@ local function FarmEntry(r)
     local bits = {}
     if rate then bits[#bits + 1] = FT.Sales.PerDayText(rate) else bits[#bits + 1] = L["sales not seen yet"] end
     if r.ch7 then bits[#bits + 1] = FT.Pct(r.ch7) .. " " .. L["this week"] end
-    if yours > 0 then bits[#bits + 1] = string.format(L["you could sell ~%s a day"], FT.Money(math.floor(yours), "short")) end
+    if yours > 0 then bits[#bits + 1] = string.format(L["you could sell %s a day"], FT.Money(math.floor(yours), "short")) end
     return {
         id = r.id, reason = table.concat(bits, FT.C("dim", "  ·  ")), sortV = FarmRank(r.price, perDay), yours = yours,
         price = r.price, perDay = perDay,
@@ -859,7 +865,7 @@ function T.RefreshCraft()
             local qty = c.recipe.outputQty or 1
             local how
             if c.mode == "de" then
-                how = string.format(L["Costs %s to make, disenchants for ~%s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
+                how = string.format(L["Costs %s to make, disenchants for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
                 if not ench or (c.deSkill and ench < c.deSkill) then how = how .. FT.C("accent", "  ·  " .. string.format(L["needs an enchanter (%d)"], c.deSkill or 1)) end
             else
                 how = string.format(L["Costs %s to make, sells for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"))
@@ -964,6 +970,16 @@ local function BuildFarmView(p)
         if x.drop and x.drop.others > 0 then
             GameTooltip:AddLine(string.format(L["%d more mobs drop it: its page lists them."], x.drop.others), 0.75, 0.78, 0.82, true)
         end
+        -- (Update 71) a hot farm: how its hour is made, today against usual
+        if x.hot then
+            local h = x.hot
+            GameTooltip:AddLine(string.format(L["Hot right now: %s. About %d kills an hour, all its loot at today's prices: about %s an hour, against %s at the usual ones."],
+                h.who.name, math.floor(h.kills + 0.5), FT.Money(math.floor(h.now), "gold"), FT.Money(math.floor(h.usual), "gold")), 0.4, 0.9, 0.4, true)
+            for _, r in ipairs(h.what) do
+                GameTooltip:AddDoubleLine(FT.ItemText(r.id, 26), string.format("%s %s", FT.Money(math.floor(r.now), "short"), FT.Pct(r.rise)), 0.85, 0.87, 0.9, 0.4, 0.9, 0.4)
+            end
+            GameTooltip:AddLine(L["Held on two price reads in a row; what you'd drop past what the market takes is counted at a vendor's price. Rises can fade by the time you get there."], 0.6, 0.64, 0.7, true)
+        end
         GameTooltip:AddLine(L["Click: where to farm it || Right-click: watchlist"], 0.6, 0.64, 0.7)
         GameTooltip:Show()
     end)
@@ -1059,7 +1075,7 @@ local function DropRows()
         if e.why then bits[#bits + 1] = FT.C("dim", e.why) end
         local value
         if dropSort == "hour" then
-            value = e.perHour and (FT.C(e.jackpot and "accent" or "up", "~" .. FT.Money(math.floor(e.perHour + 0.5), "short"))
+            value = e.perHour and (FT.C(e.jackpot and "accent" or "up", FT.Money(math.floor(e.perHour + 0.5), "short"))
                 .. FT.C("dim", " " .. L["an hour"]))
                 or FT.C("dim", FT.Money(e.price, "short") .. " " .. L["each"])
         else
@@ -1097,14 +1113,49 @@ local function DungeonRows()
             out[#out + 1] = {
                 id = d.top[1] and d.top[1].id, title = FT.C("text", d.name), dungeonInfo = d, fit = true,
                 reason = table.concat(bits, FT.C("dim", "  ·  ")),
-                value = FT.C("up", "~" .. FT.Money(math.floor(d.each), "gold")) .. FT.C("dim", " " .. (d.solo and L["a run"] or L["each"])),
-                signal = "FARM", label = d.hardSolo and L["HARD SOLO"] or string.format(L["~%d MIN"], d.min), strength = d.high and 1 or 2,
+                value = FT.C("up", FT.Money(math.floor(d.each), "gold")) .. FT.C("dim", " " .. (d.solo and L["a run"] or L["each"])),
+                signal = "FARM", label = d.hardSolo and L["HARD SOLO"] or string.format(L["%d MIN"], d.min), strength = d.high and 1 or 2,
             }
         end
     end
     return out
 end
 T.DropRows, T.DungeonRows = DropRows, DungeonRows
+
+-- (Update 71) Hot right now: the farms the market lifted since the last prices (FT.Hot), on top of Spots and Drops
+local function HotRows()
+    if (T.search or "") ~= "" or not FT.Hot then return {} end
+    local out = {}
+    for _, x in ipairs(FT.Hot.List()) do
+        local w = x.who
+        local r = x.what[1]
+        local bits = { L[x.dungeon or (w.zones and w.zones:match("^[^,]+")) or ""] or "", w.lv and string.format(L["level %s"], w.lv) or nil }
+        local kept = {}
+        for _, b in ipairs(bits) do if b and b ~= "" then kept[#kept + 1] = b end end
+        kept[#kept + 1] = FT.C("up", string.format(L["%s %s since %s"], FT.Name(r.id) or "?", FT.Pct(r.rise), FT.TimeOfDay(r.since)))
+        kept[#kept + 1] = FT.C("dim", string.format(L["usually %s an hour"], FT.Money(math.floor(x.usual), "gold")))
+        if r.perDay then kept[#kept + 1] = FT.C("dim", string.format(L["it sells %s a day"], FT.Num(math.floor(r.perDay + 0.5)))) end
+        out[#out + 1] = {
+            id = r.id, title = FT.C("text", w.name), fit = true, hot = x,
+            reason = table.concat(kept, FT.C("dim", "  ·  ")),
+            value = FT.C("accent", FT.Money(math.floor(x.now), "gold")) .. FT.C("dim", " " .. L["an hour"]),
+            signal = "BUY", label = L["HOT NOW"], strength = 3, sortV = 1e12,
+        }
+    end
+    return out
+end
+T.HotRows = HotRows
+local function WithHot(rows)
+    local hot = HotRows()
+    if #hot == 0 then return rows end
+    local out = {}
+    for _, r in ipairs(hot) do out[#out + 1] = r end
+    for _, r in ipairs(rows or {}) do out[#out + 1] = r end
+    return out
+end
+FT.On("FT_HOT_READY", function()
+    if farmView and farmView:IsShown() and (farmMode == "spots" or farmMode == "drops") and T.RefreshFarm then T.RefreshFarm() end
+end)
 
 function T.RefreshSell()
     if not (sellView and sellView:IsShown()) then return end
@@ -1165,7 +1216,7 @@ local function SpotRows()
                 id = x.parts[1] and x.parts[1].id or (x.skinParts[1] and x.skinParts[1].id), title = FT.C("text", L[sp.n] or sp.n),
                 spotInfo = x, fit = not missing, sortV = missing and hour * 0.01 or hour,
                 reason = table.concat(bits, FT.C("dim", "  ·  ")),
-                value = FT.C(missing and "dim" or "up", "~" .. FT.Money(math.floor(hour), "gold")) .. FT.C("dim", " " .. L["an hour"]),
+                value = FT.C(missing and "dim" or "up", FT.Money(math.floor(hour), "gold")) .. FT.C("dim", " " .. L["an hour"]),
                 signal = "FARM", label = L[KIND_LABEL[need or ""] or (sp.elite and "ELITE" or "SOLO")], strength = missing and 1 or 2,
             }
         end
@@ -1241,7 +1292,14 @@ function T.RefreshFarm()
     f.hint:SetPoint("RIGHT", 0, 0)
     f.box:ClearAllPoints()
     f.box:SetPoint("TOPLEFT", 0, -50 - top)
-    f.box:SetPoint("BOTTOMRIGHT", 0, 0)
+    -- (Update 71) the numbers carry no "~": one quiet line under the list says they're estimates
+    if not f.note then
+        f.note = UI.Text(f, 10, "dim", "LEFT")
+        f.note:SetPoint("BOTTOMLEFT", 2, 0)
+        f.note:SetPoint("RIGHT", 0, 0)
+        f.note:SetText(L["Gold and times are estimates at today's prices; hover a row for how each is made."])
+    end
+    f.box:SetPoint("BOTTOMRIGHT", 0, 16)
     f.count:SetText("")
     if f.more and farmMode ~= "spots" then f.more:Hide() end
     if farmMode == "spots" then
@@ -1268,7 +1326,7 @@ function T.RefreshFarm()
         f.hint:SetPoint("RIGHT", moreText and f.more or f, moreText and "LEFT" or "RIGHT", moreText and -10 or 0, 0)
         f.list:SetEmptyText(L["No spot for that level yet."])
         f.count:SetText(string.format(L["%d spots"], #rows))
-        f.list:SetItems(rows, true)
+        f.list:SetItems(WithHot(rows), true)
         return
     end
     if farmMode == "drops" then
@@ -1277,7 +1335,7 @@ function T.RefreshFarm()
             or L["Drops you can farm, and the mob. No world drops: any mob can give those."])
         f.list:SetEmptyText(rows and L["No drop sells for a gold or more yet: the price feed fills this over a few hours."] or L["Working out the drops..."])
         f.count:SetText(rows and #rows > 0 and string.format(L["%d drops"], #rows) or "")
-        f.list:SetItems(rows or {}, true)
+        f.list:SetItems(rows and WithHot(rows) or {}, true)
         return
     end
     if farmMode == "dungeons" then

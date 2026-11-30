@@ -32,7 +32,7 @@ function P.Holdings()
     -- our own reading (soulbound items left out)
     for guid, inv in pairs(FT.db.inv) do
         local c = FT.db.chars[guid]
-        if c and c.side == FT.sideKey and type(inv) == "table" then
+        if c and FT.SameSide(c.side) and type(inv) == "table" then
             seen[guid] = true
             for id, n in pairs(inv.bags or {}) do Add(c.name or "?", id, n, "bags") end
             for id, n in pairs(inv.bank or {}) do Add(c.name or "?", id, n, "bank") end
@@ -44,7 +44,7 @@ function P.Holdings()
     end
     -- sent to one of your characters and not in its mailbox reading yet: still yours
     for _, x in ipairs(FT.db.transit or {}) do
-        if x.side == FT.sideKey then
+        if FT.SameSide(x.side) then
             for id, n in pairs(x.items or {}) do Add(x.toName or "?", id, n, "post") end
         end
     end
@@ -79,14 +79,14 @@ function P.Gold()
         seen[FT.charKey] = true
     end
     for guid, c in pairs(FT.db.chars) do
-        if not seen[guid] and c.side == FT.sideKey and type(c.money) == "number" then
+        if not seen[guid] and FT.SameSide(c.side) and type(c.money) == "number" then
             total = total + c.money
             seen[guid] = true
         end
     end
     -- in mailboxes and on the way between your characters (a bank alt's gold before it opens the mailbox)
     for guid, c in pairs(FT.db.chars) do
-        if c.side == FT.sideKey then total = total + P.MailGold(guid) end
+        if FT.SameSide(c.side) then total = total + P.MailGold(guid) end
     end
     return total
 end
@@ -180,7 +180,7 @@ local function Readings()
     local k = 0
     for guid, inv in pairs(FT.db.inv or {}) do
         local c = FT.db.chars[guid]
-        if c and c.side == FT.sideKey and type(inv) == "table" then
+        if c and FT.SameSide(c.side) and type(inv) == "table" then
             k = k + 1 + (inv.bankT and 1000 or 0) + (inv.mailT and 1000000 or 0)
         end
     end
@@ -334,7 +334,7 @@ function P.Characters()
     end
     local out = {}
     for guid, c in pairs(FT.db.chars) do
-        if c.side == FT.sideKey then
+        if FT.SameSide(c.side) then
             local inv = FT.db.inv[guid] or {}
             local current = guid == FT.charKey
             local gold = (current and GetMoney() or (type(c.money) == "number" and c.money or 0)) + P.MailGold(guid)
@@ -458,9 +458,12 @@ FT.On("FT_PRICES_CHANGED", function() worthFor = nil end)
 -- (v0.63) a gray (poor quality) item: vendor trash, whatever it's listed at. (Update 69) Known from Wolf's own item
 -- data first (the game's cache doesn't know an item you haven't seen), then a gray the game told us about before,
 -- then the game - asked to load what it doesn't know yet, so the next look knows
-local GetQ = (C_Item and C_Item.GetItemQualityByID) or function(id) return select(3, GetItemInfo(id)) end
-local Load = C_Item and C_Item.RequestLoadItemDataByID
-local asked = {}
+-- (Update 71) never asks the server: an item the game hasn't loaded is judged by the rest of the ladder
+local RawQ = (C_Item and C_Item.GetItemQualityByID) or function(id) return select(3, GetItemInfo(id)) end
+local function GetQ(id)
+    if not FT.Cached(id) then return nil end
+    return RawQ(id)
+end
 function FT.IsGray(itemID)
     if not itemID then return false end
     if FT.SRC_GRAY and FT.SRC_GRAY[itemID] then return true end
@@ -472,10 +475,6 @@ function FT.IsGray(itemID)
         local ok, x = pcall(GetQ, itemID)
         q = ok and x or nil
         if r and type(q) == "number" then r.q = q end
-        if q == nil and Load and not asked[itemID] then
-            asked[itemID] = true
-            pcall(Load, itemID)
-        end
     end
     if q == 0 and FT.db then
         FT.db.gray = FT.db.gray or {}
@@ -1175,12 +1174,12 @@ local function RaidWarning()
         end
     end
     if n == 0 or worth < 10000 then return end
-    FT.db.told.raidWarn = ev.t
     if FT.ChatAction then FT.ChatAction("holdings", function() FT.Show(); FT.ShowSub("you", "portfolio") end) end
-    FT.Print(string.format(FT.L["Raids open in %d days: you hold %d things raid consumables are made of (~%s, most in %s). They usually climb toward raid night: start posting about a week out."],
-        days, n, FT.Money(math.floor(worth), "gold"), FT.ItemText(best)) .. " " .. (FT.ChatLink and FT.ChatLink("holdings", FT.L["Holdings"]) or ""))
+    FT.Say(2, string.format(FT.L["Raids open in %d days: you hold %d things raid consumables are made of (%s, most in %s). They usually climb toward raid night: start posting about a week out."],
+        days, n, FT.Money(math.floor(worth), "gold"), FT.ItemText(best)) .. " " .. (FT.ChatLink and FT.ChatLink("holdings", FT.L["Holdings"]) or ""),
+        function() FT.db.told.raidWarn = ev.t end)
 end
-FT.On("FT_MARKET_READY", function() C_Timer.After(20, function() pcall(RaidWarning) end) end)
+FT.LoginOffer(function() RaidWarning() end)
 FT.RaidWarning = RaidWarning
 
 -- (Update 69) the weekly recap: once a week, the first time prices are in, one chat line - what the auction house
@@ -1190,9 +1189,7 @@ local function WeeklyRecap()
     FT.db.told = FT.db.told or {}
     local week = math.floor((time() - 4 * 86400) / (7 * 86400)) -- (weeks from a Monday)
     if FT.db.told.recap == week then return end
-    local first = FT.db.told.recap == nil
-    FT.db.told.recap = week
-    if first then return end -- (not on the first week Wolf counts: there's nothing to sum yet)
+    if FT.db.told.recap == nil then FT.db.told.recap = week return end -- (not the first week Wolf counts: nothing to sum yet)
     local tot, rows = FT.Journal.Summary(time() - 7 * 86400)
     local best
     for _, r in ipairs(rows) do if r.id and r.result > 0 and (not best or r.result > best.result) then best = r end end
@@ -1204,8 +1201,8 @@ local function WeeklyRecap()
     if best then bits[#bits + 1] = string.format(L["best: %s +%s"], FT.ItemText(best.id), FT.Money(best.result, "gold")) end
     if picked >= 10000 then bits[#bits + 1] = string.format(L["picked up ~%s"], FT.Money(math.floor(picked), "gold")) end
     if FT.ChatAction then FT.ChatAction("trades", function() FT.Show(); FT.ShowSub("you", "journal") end) end
-    FT.Print(string.format(L["Your week: %s."], table.concat(bits, ", ")) .. " "
-        .. (FT.ChatLink and FT.ChatLink("trades", L["Trades"], "") or ""))
+    FT.Say(6, string.format(L["Your week: %s."], table.concat(bits, ", ")) .. " "
+        .. (FT.ChatLink and FT.ChatLink("trades", L["Trades"], "") or ""), function() FT.db.told.recap = week end)
 end
-FT.On("FT_MARKET_READY", function() C_Timer.After(30, function() pcall(WeeklyRecap) end) end)
+FT.LoginOffer(function() WeeklyRecap() end)
 FT.WeeklyRecap = WeeklyRecap
