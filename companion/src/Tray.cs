@@ -1,7 +1,8 @@
 // Wolf prices: by the clock. A wolf in the tray, a check every 15 minutes, and nothing else: no notifications, no
 // sounds, no pop-ups (streams stay clean). (1.2) Its dot says how it's going - green all good, gold /reload in game,
-// red it needs you; a click on it: the status window (Update now). Right-click: the line, Update now, Start with
-// Windows, Open the addon folder, Quit. It updates itself quietly when a new version is out.
+// red it needs you. (1.3) A click, left or right: a small menu by the clock - two lines (your Wolf, your prices),
+// Update now, Start with Windows, Open the addon folder, Details (the status window), Quit. No window unless asked.
+// It updates itself quietly when a new version is out.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,7 +15,7 @@ namespace WolfPrices
     class Tray : ApplicationContext
     {
         readonly NotifyIcon icon;
-        readonly ToolStripMenuItem status, startup;
+        readonly ToolStripMenuItem wolfLine, pricesLine, startup;
         readonly System.Windows.Forms.Timer every, selfCheck, waitGame, seen;
         readonly Control ui; // for coming back to the window thread
         readonly Settings settings = Settings.Load();
@@ -35,10 +36,13 @@ namespace WolfPrices
             // (1.2) one line that says how it's going, one button that does everything (prices and Wolf)
             var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, Font = Theme.Body(9.5f) };
             var head = new ToolStripMenuItem(App.Name + " " + App.Version) { Enabled = false, Font = Theme.Semi(9.5f) };
-            status = new ToolStripMenuItem("checking...") { Font = Theme.Semi(9.5f), Tag = Theme.Muted };
-            status.Click += (s, e) => ShowWindow();
+            // (1.3) the two things it keeps track of: your Wolf, your prices
+            wolfLine = new ToolStripMenuItem("Wolf: checking...") { Font = Theme.Semi(9.5f), Tag = Theme.Muted };
+            pricesLine = new ToolStripMenuItem("Prices: checking...") { Font = Theme.Semi(9.5f), Tag = Theme.Muted };
             menu.Items.Add(head);
-            menu.Items.Add(status);
+            menu.Items.Add(wolfLine);
+            menu.Items.Add(pricesLine);
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Update now", null, (s, e) => Check());
             menu.Items.Add(new ToolStripSeparator());
             startup = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true };
@@ -46,12 +50,22 @@ namespace WolfPrices
             startup.Click += (s, e) => { try { Installer.StartsWithWindows = startup.Checked; } catch (Exception x) { Log.Write("startup: " + x.Message); } };
             menu.Items.Add(startup);
             menu.Items.Add("Open the addon folder", null, (s, e) => { if (found != null) Process.Start("explorer.exe", "\"" + found.Addon + "\""); });
+            menu.Items.Add("Details...", null, (s, e) => ShowWindow());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit", null, (s, e) => Quit());
 
             icon = new NotifyIcon { Icon = Status.IconOf(Level.Busy, SystemInformation.SmallIconSize.Width), Text = App.Name + ": starting", ContextMenuStrip = menu, Visible = true };
-            // (1.2) a click on the wolf: the status window
-            icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
+            // (1.3) a left click too: the small menu (the full window is under Details)
+            icon.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                try
+                {
+                    var m = typeof(NotifyIcon).GetMethod("ShowContextMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    if (m != null) m.Invoke(icon, null);
+                }
+                catch (Exception x) { Log.Write("menu: " + x.Message); }
+            };
 
             every = new System.Windows.Forms.Timer { Interval = App.EveryMinutes * 60 * 1000 };
             every.Tick += (s, e) => Check();
@@ -76,7 +90,9 @@ namespace WolfPrices
                 seen.Stop();
                 if (last == null || found == null || busy == 1) return;
                 last.InGame = Prices.InGame(found);
-                if (last.Updated != null && last.InGame >= last.Ready) last.Updated = null; // loaded with the reload
+                // (1.3) a new Wolf put in before this /reload: loaded with it
+                var at = AddonUpdate.Last.UpdatedAt;
+                if (last.Updated != null && at > 0 && Prices.LoadedSince(found, DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime)) last.Updated = null;
                 Show();
             };
 
@@ -118,8 +134,14 @@ namespace WolfPrices
             var real = Status.Of(found, last, out line);
             var lvl = busy == 1 ? Level.Busy : real;
             if (busy == 1) line = "checking...";
-            status.Text = Cap(line, 60);
-            status.Tag = Status.ColorOf(lvl);
+            // (1.3) the two lines
+            string w, p;
+            Level wl, pl;
+            Status.Lines(found, last, out w, out wl, out p, out pl);
+            wolfLine.Text = Cap(w, 60);
+            wolfLine.Tag = Status.ColorOf(busy == 1 ? Level.Busy : wl);
+            pricesLine.Text = Cap(p, 60);
+            pricesLine.Tag = Status.ColorOf(busy == 1 ? Level.Busy : pl);
             icon.Text = Cap(App.Name + ": " + line, 63); // the tray's hover takes 63 letters
             // (while checking, the dot keeps what it knew)
             icon.Icon = Status.IconOf(busy == 1 && last != null ? real : lvl, SystemInformation.SmallIconSize.Width);

@@ -100,7 +100,7 @@ local function AddMaterials(r)
 end
 
 -- the header's own caution tape: gold with black words, striped edges, beside the title (still being built)
-local SIGN_H = 0
+local SIGN_H = 20 -- (Update 72) the lead line has a row of its own under Make gold's (longer) section row
 local function Tape(parent)
     local t = CreateFrame("Frame", nil, parent)
     t:SetSize(150, 16)
@@ -157,8 +157,8 @@ function T.Build(p)
     T.bar:SetPoint("TOPLEFT", 12, -8)
     seg:SetPoint("TOPRIGHT", -8, -8)
     sub:ClearAllPoints()
-    sub:SetPoint("LEFT", T.bar, "RIGHT", 14, 0)
-    sub:SetPoint("RIGHT", seg, "LEFT", -12, 0)
+    sub:SetPoint("TOPLEFT", 14, -38)
+    sub:SetPoint("RIGHT", -8, 0)
     if sub.SetWordWrap then sub:SetWordWrap(false) end
     if sub.SetMaxLines then sub:SetMaxLines(1) end
     seg:SetValue(state.section)

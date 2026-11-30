@@ -530,8 +530,9 @@ function M.IsWatched(id)
     return FT.db.watch[id] ~= nil
 end
 
+-- (Update 72) one click: watched with everything that goes with it (M.WatchFamily), or off the list with it
 function M.ToggleWatch(id)
-    if FT.db.watch[id] then M.Unwatch(id) else M.Watch(id) end
+    if FT.db.watch[id] then M.UnwatchFamily(id) else M.WatchFamily(id, true) end
 end
 
 -- Groups: your own (named, in your order: FT.db.watchGroups), and for the rest one by what the item is (herbs,
@@ -618,6 +619,63 @@ function M.WatchWithMaterials(id)
         end
     end
     return name, n
+end
+
+-- (Update 72) Watch, one click: the item, what it's made of (not the vendor's) and its recipe or plan when one is
+-- sold, together in a group named after it (folds in the watchlist). Watched items feed the AH tab's live searches,
+-- the dip lines in chat and Wolf's picks, as before. say: one chat line of what came with it
+function M.WatchFamily(id, say)
+    if not id then return nil, 0 end
+    local r = FT.UI and FT.UI.RecipeOf and FT.UI.RecipeOf(id)
+    local members = {}
+    if r then
+        for _, rg in ipairs(r.reagents or {}) do
+            local mid = rg.itemID
+            if mid and mid ~= id and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[mid]) then members[#members + 1] = mid end
+        end
+        local src = FT.Craft.RecipeSource(r)
+        local plan = src and ((src.ah and src.ah.id) or (src.items and src.items[1]))
+        if plan and plan ~= id then members[#members + 1] = plan end
+    end
+    if #members == 0 then
+        M.Watch(id)
+        if say then FT.Print(string.format(L["Watching %s."], FT.ItemText(id))) end
+        return nil, 0
+    end
+    local name = M.NewGroup(FT.Name(id) or ("#" .. id))
+    M.Watch(id, name)
+    FT.db.watch[id].family = id
+    local n = 0
+    for _, mid in ipairs(members) do
+        if not FT.db.watch[mid] then
+            M.Watch(mid, name)
+            FT.db.watch[mid].family = id
+            n = n + 1
+        end
+    end
+    if say then
+        FT.Print(string.format(L["Watching %s, with %d more that go with it (its materials and recipe), together under its name in your watchlist."],
+            FT.ItemText(id), n))
+    end
+    FT.Fire("FT_WATCH_CHANGED", id)
+    return name, n
+end
+
+-- off the watchlist: the item, and what came on with it (not what you watched on its own)
+function M.UnwatchFamily(id)
+    local w = FT.db.watch[id]
+    if not w then return end
+    local group = w.family == id and w.group or nil
+    for mid, x in pairs(FT.db.watch) do
+        if mid ~= id and x.family == id then FT.db.watch[mid] = nil end
+    end
+    FT.db.watch[id] = nil
+    if group then
+        local still = false
+        for _, x in pairs(FT.db.watch) do if x.group == group then still = true end end
+        if not still then M.DeleteGroup(group) end
+    end
+    FT.Fire("FT_WATCH_CHANGED", id)
 end
 
 -- kind: "above" / "below"; value in copper or nil to clear

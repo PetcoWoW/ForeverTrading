@@ -71,6 +71,16 @@ namespace WolfPrices
                     if (sv.Exists && (newest == null || sv.LastWriteTimeUtc > newest.LastWriteTimeUtc)) newest = sv;
                 }
                 if (newest == null) return 0;
+                // (1.3) the game writes its saved data at the start of a /reload - before it loads the new files - so
+                // what it says it loaded is one /reload behind. Written after the prices came down (or the game
+                // started after): that /reload or start loaded them.
+                try
+                {
+                    var feed = f.FeedFile;
+                    if (File.Exists(feed) && LoadedSince(f, File.GetLastWriteTimeUtc(feed), newest.LastWriteTimeUtc))
+                        best = Math.Max(best, Times(feed).T);
+                }
+                catch { }
                 var text = File.ReadAllText(newest.FullName, Encoding.UTF8);
                 var m = Regex.Match(text, @"\[""feedLoaded""\]\s*=\s*\{([^}]*)\}", RegexOptions.Singleline);
                 if (m.Success)
@@ -80,6 +90,34 @@ namespace WolfPrices
                         long x = long.Parse(v.Groups[1].Value);
                         if (x > best) best = x;
                     }
+                }
+            }
+            catch { }
+            return best;
+        }
+
+        // (1.3) the game has taken in what came down at `fileUtc`: its saved data written after it (a /reload or a
+        // logout, then the files load), or the game started after it
+        public static bool LoadedSince(Found f, DateTime fileUtc, DateTime? savedUtc = null)
+        {
+            var saved = savedUtc ?? SavedAt(f);
+            if (saved > fileUtc.AddSeconds(2)) return true;
+            var started = AddonUpdate.GameStartedAt(f);
+            return started.HasValue && started.Value > fileUtc.AddSeconds(2);
+        }
+
+        // when the game last wrote Wolf's saved data (the newest of every account)
+        public static DateTime SavedAt(Found f)
+        {
+            var best = DateTime.MinValue;
+            try
+            {
+                var accounts = Path.Combine(f.Dir, "WTF", "Account");
+                if (!Directory.Exists(accounts)) return best;
+                foreach (var acc in Directory.GetDirectories(accounts))
+                {
+                    var sv = new FileInfo(Path.Combine(acc, "SavedVariables", "WolfOfBootyBay.lua"));
+                    if (sv.Exists && sv.LastWriteTimeUtc > best) best = sv.LastWriteTimeUtc;
                 }
             }
             catch { }

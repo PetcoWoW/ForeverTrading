@@ -153,7 +153,16 @@ function UI.Segmented(parent, options, onChange, h)
     end
     f.buttons = {}
     local x = classic and 0 or 2
-    for i, opt in ipairs(options) do
+    for _, opt in ipairs(options) do
+      if opt.label then
+        -- (Update 72) a quiet word before a run of buttons ("Flip", "Farm"), with room on its left
+        local t = UI.Text(f, 11, "dim")
+        x = x + (x > 4 and 10 or 2)
+        t:SetPoint("LEFT", x, 0)
+        t:SetText(opt.label)
+        x = x + math.ceil(t:GetStringWidth()) + 6
+      else
+        local i = #f.buttons + 1
         local b = UI.Button(f, opt[2], 10, classic and h or (h - 4), classic and "default" or "ghost")
         if not b.game then
             b.style = { bg = "bg3", bgA = 0, hover = "bg3", hoverA = 0.6, text = "muted", hoverText = "text",
@@ -168,6 +177,7 @@ function UI.Segmented(parent, options, onChange, h)
             if onChange then onChange(opt[1]) end
         end
         f.buttons[i] = b
+      end
     end
     f:SetSize(x, h)
     function f:SetValue(v)

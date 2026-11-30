@@ -12,6 +12,12 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.72"] = {
+            { L["Craft: its own tab"], L["Level it up first: pick a character and a way to 300 - the guide, cheapest today, trainer recipes only, or least gold out - with the cost and one shopping list. Then Best crafts, Worth learning, the queue."], function() FT.SelectTab("craft") end },
+            { L["Make gold in one row"], L["Flip: Dips, Leveling mats. Farm: Spots, Drops, Dungeons, Gathering. Raids, PvP. Everything two clicks away."], function() FT.ShowSub("make", "dips") end },
+            { L["Watch: one click"], L["Watch puts the item on your watchlist with its materials and recipe, under its name. Click again: all off."], function() FT.Show("market"); FT.Tabs.market.SetFilter("fav") end },
+            { L["A tracker that ends"], L["Farming sessions pause at your pace and end when you're done: town, a flight, your hearthstone, a dungeon. It shows active time of the whole."], nil },
+        },
         ["v0.71"] = {
             { L["Your AH tab, about you"], L["At the auction house, Wolf's tab shows what you hold with its move (sell into it, undercut, hold) and Buy next: five buys tied to your stock, each with how many and the most to pay, mats checked too."], nil },
             { L["Hot right now"], L["Farm it's top rows: farms the market just lifted, held on two price reads, only while they last."], function() FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots") end },

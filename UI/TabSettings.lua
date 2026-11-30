@@ -190,16 +190,11 @@ function T.Build(p)
             FT.Detail.Rescale(v)
         end)
     -- (v0.42: no Simple view switch - Wolf is simple, no Pro chart or indicators)
-    Check(g, "showCraft", L["Craft tab"],
-        L["Recipes your characters know, with their profit. Takes effect after a reload."],
-        function() FT.AskReload() end)
     Check(g, "ticker", L["Ticker tape under the header"], L["Your watchlist and the day's biggest movers, scrolling. Takes effect after /reload."],
         function() FT.AskReload() end)
     Check(g, "tickerMove", L["Keep the ticker moving under the mouse"], L["Off: the tape stops while you point at it, so an item is easy to click."])
-    Check(g, "rightClickWatch", L["Right-click adds to or removes from the watchlist"],
-        L["On the Market list: a right-click puts the item on your watchlist or takes it off, straight away. Off: a right-click opens the watchlist menu (watch it, its group, remove it)."])
     Check(g, "minimap", L["Minimap button"], nil, function() if FT.UpdateMinimap then FT.UpdateMinimap() end end)
-    Check(g, "ahButton", L["Wolf tab at the auction house"], L["A Wolf tab in the auction house window: this visit (what you bought and posted, against usual), your watchlist live with Buy, deals after a scan, past visits."])
+    Check(g, "ahButton", L["Wolf tab at the auction house"], L["A Wolf tab in the auction house window: what you hold with its move, what to buy next, this visit, your watchlist live."])
     Check(g, "replaceAH", L["Open Wolf instead of the auction house window"],
         L["Talking to an auctioneer opens Wolf; the game's window stays open behind it, unseen. The \"AH: online\" pill in the header brings it back for buying and selling (and Auctionator). Walking away: the terminal goes offline with the last known prices."])
     Check(g, "tooltip", L["Lines in item tooltips"], L["Price change, RSI, the signal and the craft profit of the item, and a material's best use."])

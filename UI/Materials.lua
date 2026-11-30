@@ -116,8 +116,7 @@ function UI.Materials(parent, onPick)
     f.recipe:SetTip(L["Recipe"], L["Open it on the Craft page"])
     f.watchAll = UI.Button(f, L["Watch all"], 10, 18, "default", function()
         if not f.itemID then return end
-        local g, n = FT.Market.WatchWithMaterials(f.itemID)
-        FT.Print(string.format(L["Watching %s and its %d materials, in the group %s."], FT.ItemText(f.itemID), n, g))
+        FT.Market.WatchFamily(f.itemID, true) -- (Update 72) with its recipe too
     end)
     f.watchAll.label:SetFont(UI.FONT, UI.Size(11), "")
     f.watchAll:FitText(16)

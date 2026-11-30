@@ -164,7 +164,8 @@ function V.Remind()
     if rel and V.ReleaseNewer(rel, FT.VERSION) then V.Tell(rel) end
     local want, have = FT.FEED.companion, FT.COMPANION and FT.COMPANION.version
     if want and have and V.Newer(want, have) and FT.db.told.companion ~= want .. today then
-        FT.Say(1, string.format(L["The prices companion is behind: %s (you have %s). It updates itself: quit it in the tray and start it again for it now."], want, have),
+        -- (Update 72) about the companion app, not Wolf: said so plainly, with the one step
+        FT.Say(1, string.format(L["Your prices companion app (the wolf by your clock, not this addon) has a new version, %s (you have %s). It updates itself when it starts: right-click it, Quit, then start Wolf prices again from the Start menu."], want, have),
             function() FT.db.told.companion = want .. today end)
     end
 end

@@ -91,6 +91,132 @@ function Lv.Plan(prof, skill)
     return { steps = out, total = total, best = best, skill = skill, notes = r.notes }
 end
 
+---------------------------------------------------------------------------
+-- (Update 72) Smart routes: whoever's looking, the ways from their skill to 300. Built from every step the guides
+-- know (the main path and the alternatives), each stretch of skill taken by the step that's best for the way asked:
+--   guide   - the main path, with today's cheaper steps offered (Lv.Plan as before)
+--   cheap   - the cheapest point by point at today's prices (a step whose recipe has to be found says so)
+--   trainer - only what a trainer teaches (or you know already): no recipe to hunt for; where none covers a stretch,
+--             the guide's step stays and says what recipe it needs
+--   back    - the least gold out of pocket: what a stretch's crafts sell for comes off its cost
+---------------------------------------------------------------------------
+Lv.WAYS = { "guide", "cheap", "trainer", "back" }
+
+-- your characters with this profession: { {key, name, skill} }, the highest skill under 300 first
+function Lv.Who(prof)
+    local out = {}
+    for key, c in pairs(FT.db and FT.db.chars or {}) do
+        local n = FT.SameSide(c.side) and type(c.profs) == "table" and tonumber(c.profs[prof])
+        if n then out[#out + 1] = { key = key, name = c.name or "?", skill = n, me = key == FT.charKey } end
+    end
+    table.sort(out, function(a, b)
+        if (a.skill >= 300) ~= (b.skill >= 300) then return b.skill >= 300 end
+        if a.me ~= b.me then return a.me end
+        return a.skill > b.skill
+    end)
+    return out
+end
+
+-- the recipes a character knows in a profession: { [recipe id] = true, [name] = true } (nil: never read)
+function Lv.Known(key, prof)
+    local mine = key and FT.db and FT.db.recipes and FT.db.recipes[key]
+    if type(mine) ~= "table" then return nil end
+    local out, any = {}, false
+    for pname, data in pairs(mine) do
+        if FT.ProfKey(pname) == prof and type(data) == "table" then
+            for _, x in ipairs(data.list or {}) do
+                any = true
+                local id = x.id or x.recipeID or x.spellID
+                if id then out[id] = true end
+                if x.name then out[x.name] = true end
+            end
+        end
+    end
+    return any and out or nil
+end
+
+-- how a step's recipe is had: "known", "trainer", "vendor", "hard" (limited supply, a drop, a pattern to buy)
+local function Access(st, known)
+    if st.how == "known" then return "known" end
+    if known and ((st.recipe and known[st.recipe]) or known[st.name]) then return "known" end
+    if st.how == "trainer" then return "trainer" end
+    local h = (st.how or ""):lower()
+    if h:find("^vendor") and not h:find("limited") then return "vendor" end
+    return "hard"
+end
+Lv.Access = Access
+
+-- what a whole step brings back when what it makes is sold (after the cut; nothing for an enchant)
+local function Back(st)
+    if not (st.output and st.output > 0) then return 0 end
+    local s = FT.An.Stats(st.output)
+    local u = s and (s.sale or s.price)
+    local rate = FT.Sales and FT.Sales.Rate(st.output)
+    if not (u and rate and (rate.perDay or 0) >= 1) then return 0 end -- (a market that doesn't buy them: nothing back)
+    local vendor = FT.VendorSell and FT.VendorSell(st.output) or 0
+    return math.max(u * (1 - FT.Cut()), vendor or 0) * st.crafts
+end
+
+-- The route a way asks for, from `skill` to 300. key: whose recipes count as known (nil: the character you're on)
+function Lv.PlanWay(prof, way, skill, key)
+    if way == nil or way == "guide" then return Lv.Plan(prof, skill) end
+    local r = Lv.Route(prof)
+    if not r then return nil end
+    key = key or FT.charKey
+    skill = skill or Lv.Skill(prof) or 1
+    local known = Lv.Known(key, prof)
+    local pool, mains = {}, {}
+    for _, s in ipairs(r.main) do local st = Step(s); st.main = true; pool[#pool + 1] = st; mains[#mains + 1] = st end
+    for _, s in ipairs(r.alt) do pool[#pool + 1] = Step(s) end
+    -- each step's whole cost, what it brings back, and how it's had - once
+    for _, st in ipairs(pool) do
+        st.cost, st.complete = Cost(st, 1)
+        st.back = way == "back" and Back(st) or 0
+        st.access = Access(st, known)
+        local span = math.max(st.to - st.from, 1)
+        st.perPoint = st.complete and (st.cost - st.back) / span or nil
+    end
+    -- the trainer way: a trainer's recipes or yours only; the others take any step (one whose recipe has to be
+    -- found says what it needs)
+    local function Allowed(st)
+        if st.access == "known" or st.access == "trainer" then return true end
+        return way ~= "trainer"
+    end
+    -- point by point: the best allowed step there (none: the guide's own, flagged)
+    local pick = {}
+    for p = math.max(1, skill), 299 do
+        local best
+        for _, st in ipairs(pool) do
+            if st.from <= p and p < st.to and st.perPoint and Allowed(st) and (not best or st.perPoint < best.perPoint) then best = st end
+        end
+        if not best then
+            for _, st in ipairs(mains) do if st.from <= p and p < st.to then best = st end end
+        end
+        pick[p] = best
+    end
+    -- runs of the same step: the rows
+    local out, total, back = {}, 0, 0
+    local p = math.max(1, skill)
+    while p <= 299 do
+        local st = pick[p]
+        local q = p
+        while q + 1 <= 299 and pick[q + 1] == st do q = q + 1 end
+        if st then
+            local span = math.max(st.to - st.from, 1)
+            local frac = st.to - st.from <= 1 and 1 or (q + 1 - p) / span
+            local cost, complete = Cost(st, frac)
+            local row = { st = st, from = p, to = q + 1, crafts = math.max(1, math.ceil(st.crafts * frac)), cost = cost,
+                complete = complete, back = st.back * frac, access = st.access,
+                needs = (st.access == "hard" or (way == "trainer" and st.access == "vendor")) and st.how or nil }
+            out[#out + 1] = row
+            total = total + cost
+            back = back + row.back
+        end
+        p = q + 1
+    end
+    return { steps = out, total = total, best = total, back = back, skill = skill, notes = r.notes, way = way }
+end
+
 -- the shopping list of a plan: { {id, qty, max} } - what the route needs that you don't hold (bags and bank) and
 -- don't make on the way, from the auction house (vendor materials: from the vendor, not on the list)
 function Lv.Shopping(plan)
@@ -101,7 +227,7 @@ function Lv.Shopping(plan)
     end
     for _, row in ipairs(plan.steps) do
         local span = math.max(row.st.to - row.st.from, 1)
-        local frac = row.st.to - row.st.from <= 1 and 1 or (row.st.to - row.from) / span
+        local frac = row.st.to - row.st.from <= 1 and 1 or ((row.to or row.st.to) - row.from) / span
         for _, m in ipairs(row.st.mats) do
             if not made[m.id] then need[m.id] = (need[m.id] or 0) + m.n * frac end
         end

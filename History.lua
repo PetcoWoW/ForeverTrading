@@ -656,9 +656,18 @@ end
 function H.CostToBuy(itemID, qty)
     local book = H.Book(itemID)
     if not book or #book.levels == 0 then return nil end
+    -- (Update 71.1) not the lots under the cheapest 5% of what's listed: the same line the price itself draws (one
+    -- stack of Frilled Lichen at 1s20 among hundreds at 35s made a 70s dye cost 2s to craft)
+    local total = 0
+    for _, lv in ipairs(book.levels) do total = total + (lv[2] or 0) end
+    local need, seen, floor = math.max(1, math.ceil(total * 0.05)), 0, nil
+    for _, lv in ipairs(book.levels) do
+        seen = seen + (lv[2] or 0)
+        if seen >= need then floor = lv[1] break end
+    end
     local left, cost = qty, 0
     for _, lv in ipairs(book.levels) do
-        local take = math.min(left, lv[2])
+        local take = (floor and lv[1] < floor) and 0 or math.min(left, lv[2])
         cost = cost + take * lv[1]
         left = left - take
         if left <= 0 then break end

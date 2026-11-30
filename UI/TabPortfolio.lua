@@ -887,8 +887,19 @@ function ST.Build(p)
     f.note:SetPoint("LEFT", f.toggle, "RIGHT", 12, 0)
     f.note:SetPoint("RIGHT", f, "RIGHT", -12, 0)
     if f.note.SetWordWrap then f.note:SetWordWrap(false) end
+    -- (Update 72) your week of farming at a glance: two lines over the list
+    f.stats = UI.Panel(f, "bg1", "line")
+    f.stats:SetPoint("TOPLEFT", 8, -40)
+    f.stats:SetPoint("TOPRIGHT", -8, -40)
+    f.stats:SetHeight(UI.RowH(48))
+    f.stats.line1 = UI.Text(f.stats, 12, "text")
+    f.stats.line1:SetPoint("TOPLEFT", 10, -8)
+    f.stats.line1:SetPoint("RIGHT", -10, 0)
+    f.stats.line2 = UI.Text(f.stats, 11, "dim")
+    f.stats.line2:SetPoint("TOPLEFT", f.stats.line1, "BOTTOMLEFT", 0, -6)
+    f.stats.line2:SetPoint("RIGHT", -10, 0)
     local panel = UI.Panel(f, "bg1", "line")
-    panel:SetPoint("TOPLEFT", 8, -40)
+    panel:SetPoint("TOPLEFT", f.stats, "BOTTOMLEFT", 0, -8)
     panel:SetPoint("BOTTOMRIGHT", -8, 8)
     local cols = {
         { key = "name", title = L["Session"], width = "fill" },
@@ -1004,6 +1015,30 @@ function ST.Refresh()
             sum.perHour and FT.Money(math.floor(sum.perHour), "short") or "..."))
     else
         sessView.note:SetText(usual and string.format(L["Your usual: %s an hour."], FT.Money(math.floor(usual), "short")) or "")
+    end
+    -- (Update 72) the week at a glance
+    local st = FT.Session.Stats(7)
+    if st then
+        local dot = FT.C("dim", "  ·  ")
+        UI.FitBits(sessView.stats.line1, FT.C("accent", L["Your week"]) .. dot .. string.format(L["%s farming"], FT.Duration(st.secs)) .. dot
+            .. FT.Money(math.floor(st.worth), "gold") .. (st.perHour and (dot .. string.format(L["%s an hour"], FT.Money(math.floor(st.perHour), "gold"))) or "")
+            .. dot .. string.format(L["%d sessions"], st.n))
+        local bits = {}
+        local all = st.dungeonSecs + st.worldSecs
+        if all > 0 then
+            local d = math.floor(st.dungeonSecs / all * 100 + 0.5)
+            bits[#bits + 1] = d >= 99 and L["all in dungeons"] or d <= 1 and L["all out in the world"]
+                or string.format(L["%d%% out in the world, %d%% in dungeons"], 100 - d, d)
+        end
+        local topKind, topSecs
+        for k, secs in pairs(st.kinds) do if not topSecs or secs > topSecs then topKind, topSecs = k, secs end end
+        if topKind and all > 0 then bits[#bits + 1] = string.format(L["mostly %s (%d%%)"], L[topKind], math.floor(topSecs / all * 100 + 0.5)) end
+        if st.best then bits[#bits + 1] = string.format(L["best: %s, %s an hour"], st.best.name or st.best.zone or "?", FT.Money(math.floor(st.bestRate), "gold")) end
+        if st.top and st.top.value > 0 then bits[#bits + 1] = string.format(L["top find: %s x%s"], FT.ItemText(st.top.id, 24), FT.Num(st.top.qty)) end
+        UI.FitBits(sessView.stats.line2, table.concat(bits, FT.C("dim", "  ·  ")))
+    else
+        sessView.stats.line1:SetText(FT.C("accent", L["Your week"]) .. FT.C("dim", "  ·  " .. L["no sessions yet: go farm something, it tracks itself"]))
+        sessView.stats.line2:SetText("")
     end
     local list = {}
     for _, s in ipairs(FT.Session.List()) do

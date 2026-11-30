@@ -82,13 +82,19 @@ namespace WolfPrices
                 {
                     bool startup = true;
                     try { startup = Installer.StartsWithWindows; } catch { }
+                    var was = Installer.InstalledVersion;
                     Installer.Install(startup);
-                    Installer.Launch(true);
+                    Installer.Launch();
+                    // (1.3) say so: which one you're on now, and that the old one is gone
+                    Ui.Tell("Wolf prices updated", "Version " + App.Version + " is installed and running by your clock." +
+                        (string.IsNullOrEmpty(was) ? " The old one is removed." : " The old one (" + was + ") is removed.") +
+                        " Nothing else to do.");
                     return 0;
                 }
-                System.Threading.EventWaitHandle show;
-                if (System.Threading.EventWaitHandle.TryOpenExisting(Tray.ShowName, out show)) { show.Set(); show.Dispose(); }
-                else Installer.Launch(true);
+                // (1.3) the same one again: no window, a line, and it keeps running
+                if (!System.Threading.EventWaitHandle.TryOpenExisting(Tray.ShowName, out var running)) Installer.Launch();
+                else running.Dispose();
+                Ui.Tell("Already installed", "Wolf prices " + App.Version + " is installed and running by your clock. Click the wolf there for how it's doing.");
                 return 0;
             }
             var s = Settings.Load();

@@ -174,7 +174,7 @@ function TR.Start()
         -- the Craft step only when the Craft tab is on
         STEPS = {}
         for _, s in ipairs(MakeSteps()) do
-            if not s.craft or FT.S.showCraft then STEPS[#STEPS + 1] = s end
+            STEPS[#STEPS + 1] = s -- (Update 72: the Craft tab is always there)
         end
     end
     FT.Show("market")

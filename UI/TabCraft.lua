@@ -8,7 +8,7 @@ local T = {}
 FT.Tabs.craft = T
 
 local state = { prof = "all", char = "all", profitable = false, search = "", sort = "profit", desc = true, selected = nil,
-    view = "recipes" }
+    view = "level" } -- (Update 72) the Craft tab opens on Level it up
 local queueView -- the craft queue (FT.Queue): what is queued, and what to buy for it
 local page, list, summary, detail, profChips, charDD
 local DETAIL_W = 350
@@ -133,8 +133,9 @@ local function BuildToolbar(p)
     charDD:SetValue("all")
 
     -- the recipes, or the craft queue
-    T.viewSeg = UI.Segmented(bar2, { { "recipes", L["Recipes"] }, { "queue", L["Craft queue"] }, { "level", L["Level it up"] },
-        { "learn", L["Worth learning"] } }, function(v) T.SetView(v) end, 22)
+    -- (Update 72) leveling first: the route to 300; then what to craft for profit, what to learn, the queue
+    T.viewSeg = UI.Segmented(bar2, { { "level", L["Level it up"] }, { "recipes", L["Best crafts"] }, { "learn", L["Worth learning"] },
+        { "queue", L["Craft queue"] } }, function(v) T.SetView(v) end, 22)
     T.viewSeg:SetPoint("LEFT", 0, 0)
     T.viewSeg:SetValue(state.view)
     T.bar2Filters = { charDD, T.profitable, T.search }
@@ -164,9 +165,20 @@ local function UpdateFilters()
         c:Show()
         items[#items + 1] = c
     end
-    Chip(1, "all", L["All"])
+    Chip(1, "all", state.view == "level" and L["Next to level"] or L["All"])
     local found = false
-    for i, prof in ipairs(FT.Craft.Professions()) do
+    local profs = FT.Craft.Professions()
+    -- (Update 72) Level it up: every profession with a route - one you haven't started too - yours first
+    if state.view == "level" and FT.Level and FT.LEVEL_ROUTES and not FT.LITE then
+        local mine = FT.Me and FT.Me.Profs() or {}
+        profs = {}
+        for k in pairs(FT.LEVEL_ROUTES) do profs[#profs + 1] = k end
+        table.sort(profs, function(a, b)
+            if (mine[a] ~= nil) ~= (mine[b] ~= nil) then return mine[a] ~= nil end
+            return ProfName(a) < ProfName(b)
+        end)
+    end
+    for i, prof in ipairs(profs) do
         Chip(i + 1, prof, ProfName(prof))
         if prof == state.prof then found = true end
     end
@@ -889,14 +901,22 @@ local function BuildPlans(p)
         { key = "today", title = L["Cheaper today"], width = 220 + 20 * (tonumber(FT.S and FT.S.textSize) or 0) },
     }, function(row, x)
         local st = x.st
-        row.cells.skill:SetText(string.format("%d-%d", x.from, st.to))
+        row.cells.skill:SetText(string.format("%d-%d", x.from, x.to or st.to))
         local c = row.cells.name
         c.icon:SetItem(st.output and st.output > 0 and st.output or (st.mats[1] and st.mats[1].id))
+        local tag
+        if x.access == "known" or st.how == "known" then tag = FT.C("up", L["you know it"])
+        elseif x.needs then tag = FT.C("orange", string.format(L["needs: %s"], x.needs))
+        elseif st.how ~= "trainer" then tag = FT.C("dim", st.how) end
         UI.FitBits(c.text, (st.output and st.output > 0 and FT.ItemText(st.output, 32) or L[st.name] or st.name)
-            .. (st.how ~= "trainer" and st.how ~= "known" and FT.C("dim", "  ·  " .. st.how) or ""))
+            .. (tag and (FT.C("dim", "  ·  ") .. tag) or ""))
         row.cells.crafts:SetText(FT.Num(x.crafts))
         row.cells.cost:SetText(x.complete and FT.Money(math.floor(x.cost + 0.5), "short") or FT.C("dim", L["no price yet"]))
         local b = x.better
+        if x.back and x.back > 0 then
+            UI.FitBits(row.cells.today, FT.C("up", string.format(L["sells back %s"], FT.Money(math.floor(x.back + 0.5), "short"))))
+            return
+        end
         UI.FitBits(row.cells.today, b and (FT.C("up", string.format(L["%s saves %s"], L[b.st.name] or b.st.name,
             FT.Money(math.floor(b.saves + 0.5), "short"))) .. FT.C("dim", string.format("  ·  %d-%d", b.from, b.to))) or "")
     end, function(row, x)
@@ -906,9 +926,13 @@ local function BuildPlans(p)
             GameTooltip:AddLine(L[st.name] or st.name, 1, 1, 1)
         end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(string.format(L["%d-%d: %d crafts. Learned from: %s"], x.from, st.to, x.crafts, st.how), 0.85, 0.87, 0.9, true)
+        GameTooltip:AddLine(string.format(L["%d-%d: %d crafts. Learned from: %s"], x.from, x.to or st.to, x.crafts, st.how), 0.85, 0.87, 0.9, true)
+        if x.needs then GameTooltip:AddLine(string.format(L["Its recipe isn't a trainer's: %s."], x.needs), 1, 0.6, 0.2, true) end
+        if x.back and x.back > 0 then
+            GameTooltip:AddLine(string.format(L["What it makes sells for about %s after the cut: that comes off its cost."], FT.Money(math.floor(x.back), "short")), 0.4, 0.9, 0.4, true)
+        end
         local span = math.max(st.to - st.from, 1)
-        local frac = st.to - st.from <= 1 and 1 or (st.to - x.from) / span
+        local frac = st.to - st.from <= 1 and 1 or ((x.to or st.to) - x.from) / span
         for _, m in ipairs(st.mats) do
             GameTooltip:AddDoubleLine(FT.ItemText(m.id, 30), FT.Num(math.ceil(m.n * frac)), 0.85, 0.87, 0.9, 1, 1, 1)
         end
@@ -928,6 +952,32 @@ local function BuildPlans(p)
     end)
     rf.shop:FitText(22)
     rf.shop:SetPoint("BOTTOMRIGHT", -10, 8)
+    -- (Update 72) whose route, and which way: the guide, the cheapest today, a trainer's recipes only, the least gold
+    -- out of pocket - above the route
+    rf:ClearAllPoints()
+    rf:SetPoint("TOPLEFT", 8, -100)
+    rf:SetPoint("BOTTOMRIGHT", -8, 34)
+    local ctrl = CreateFrame("Frame", nil, p)
+    ctrl:SetPoint("TOPLEFT", 8, -70)
+    ctrl:SetPoint("TOPRIGHT", -8, -70)
+    ctrl:SetHeight(24)
+    ctrl:Hide()
+    rf.ctrl = ctrl
+    ctrl.forLabel = UI.Text(ctrl, 12, "muted")
+    ctrl.forLabel:SetPoint("LEFT", 2, 0)
+    ctrl.forLabel:SetText(L["For"])
+    ctrl.who = UI.Dropdown(ctrl, 170, {}, function(v) state.routeFor = v; T.RefreshPlan() end)
+    ctrl.who:SetPoint("LEFT", ctrl.forLabel, "RIGHT", 8, 0)
+    ctrl.way = UI.Segmented(ctrl, { { "guide", L["The guide"] }, { "cheap", L["Cheapest today"] }, { "trainer", L["Trainer recipes only"] },
+        { "back", L["Least gold out"] } }, function(v) state.routeWay = v; T.RefreshPlan() end, 22)
+    ctrl.way:SetPoint("LEFT", ctrl.who, "RIGHT", 16, 0)
+    ctrl.way:SetValue(state.routeWay or "guide")
+    ctrl.mats = UI.Button(ctrl, L["Leveling mats"], 10, 22, "default", function()
+        FT.ShowSub("make", "levelmats")
+    end)
+    ctrl.mats:FitText(20)
+    ctrl.mats:SetPoint("RIGHT", 0, 0)
+    ctrl.mats:SetTip(L["Leveling mats"], L["Everyone levels on the same few recipes: what they eat, and whether today is the day to buy it or to sell into the rush."])
     rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, as an Auctionator shopping list: how many, and the most to pay (30% over today's price). Vendor materials aren't on it."])
     rf.shop:Hide()
     rf.foot:ClearAllPoints()
@@ -968,29 +1018,61 @@ function T.RefreshPlan()
     if v == "level" then
         local prof = state.prof
         if prof == "all" and FT.Level then
+            -- the next to level: the one you're on's lowest under 300, else any of your characters'
             local best
-            for k, n in pairs(FT.Me and FT.Me.MyProfs() or {}) do
-                if n < 300 and FT.Level.HasRoute(k) and (not best or n < best[2]) then best = { k, n } end
+            for _, set in ipairs({ FT.Me and FT.Me.MyProfs() or {}, FT.Me and FT.Me.Profs() or {} }) do
+                for k, n in pairs(set) do
+                    if n < 300 and FT.Level.HasRoute(k) and (not best or n < best[2]) then best = { k, n } end
+                end
+                if best then break end
             end
             prof = best and best[1]
         end
         local route = planViews.route
         if prof and FT.Level and FT.Level.HasRoute(prof) then
-            -- (Update 69) the route to 300 from your skill
+            -- (Update 69) the route to 300 from your skill. (Update 72) for whichever of your characters you pick
+            -- (the one you're on, or the next one to level), the way you pick
             f:Hide(); f.foot:Hide()
-            route:Show(); route.foot:Show(); route.shop:Show()
-            local plan = FT.Level.Plan(prof)
+            route:Show(); route.foot:Show(); route.shop:Show(); route.ctrl:Show()
+            local who = FT.Level.Who(prof)
+            local opts, pickKey, pickSkill = {}, nil, nil
+            for _, c in ipairs(who) do
+                opts[#opts + 1] = { c.key, string.format("%s  %d", c.name, c.skill) }
+                if c.key == state.routeFor then pickKey, pickSkill = c.key, c.skill end
+            end
+            if not pickKey and who[1] then pickKey, pickSkill = who[1].key, who[1].skill end
+            opts[#opts + 1] = { "new", L["Starting from 1"] }
+            if state.routeFor == "new" then pickKey, pickSkill = nil, 1 end
+            route.ctrl.who:SetOptions(opts)
+            route.ctrl.who:SetValue(pickKey or "new")
+            local way = state.routeWay or "guide"
+            route.ctrl.way:SetValue(way)
+            local plan = FT.Level.PlanWay(prof, way, pickSkill or 1, pickKey)
             T.routePlan = plan
             route.list:SetItems(plan and plan.steps or {}, true)
             local skill = plan and plan.skill or 1
-            UI.FitBits(summary, string.format(L["%d to 300: %s"], skill, FT.Money(math.floor((plan and plan.total or 0) + 0.5), "gold"))
-                .. ((plan and plan.best < plan.total - 1) and FT.C("up", "  ·  " .. string.format(L["%s with today's cheaper steps"],
-                FT.Money(math.floor(plan.best + 0.5), "gold"))) or ""))
-            UI.FitBits(route.foot, ProfName(prof) .. FT.C("dim", "  ·  ") .. L["Materials at today's prices, crafts not sold back"]
-                .. FT.C("dim", "  ·  ") .. L["Routes: wow-professions.com, cheaper steps: Wowhead"])
+            local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end
+            local line = string.format(L["%d to 300: %s"], skill, money(plan and plan.total))
+            if plan and way == "guide" and plan.best < plan.total - 1 then
+                line = line .. FT.C("up", "  ·  " .. string.format(L["%s with today's cheaper steps"], money(plan.best)))
+            elseif plan and way == "back" and (plan.back or 0) > 0 then
+                line = line .. FT.C("up", "  ·  " .. (plan.back >= plan.total
+                    and string.format(L["%s back selling what you make: %s ahead"], money(plan.back), money(plan.back - plan.total))
+                    or string.format(L["%s back selling what you make: %s out of pocket"], money(plan.back), money(plan.total - plan.back))))
+            end
+            local needs = 0
+            for _, row in ipairs(plan and plan.steps or {}) do if row.needs then needs = needs + 1 end end
+            if needs > 0 then line = line .. FT.C("orange", "  ·  " .. string.format(L["%d need a recipe found first"], needs)) end
+            UI.FitBits(summary, line)
+            local how = way == "cheap" and L["Each stretch on the cheapest recipe today (orange: its recipe has to be found)"]
+                or way == "trainer" and L["Only recipes a trainer teaches or you already know"]
+                or way == "back" and L["Each stretch on what costs least once what you make is sold"]
+                or L["The guide's path, with today's cheaper steps"]
+            UI.FitBits(route.foot, ProfName(prof) .. FT.C("dim", "  ·  ") .. how .. FT.C("dim", "  ·  ")
+                .. L["Materials at today's prices"] .. FT.C("dim", "  ·  ") .. L["Routes: wow-professions.com, Wowhead"])
             return
         end
-        if route then route:Hide(); route.foot:Hide(); route.shop:Hide() end
+        if route then route:Hide(); route.foot:Hide(); route.shop:Hide(); route.ctrl:Hide() end
         f = planViews.level
         f:Show()
         local rows = FT.Craft.LevelUp(state.prof)
@@ -1023,9 +1105,14 @@ function T.SetView(view)
         f:SetShown(k == view)
         f.foot:SetShown(k == view)
         if f.shop then f.shop:SetShown(false) end
+        if f.ctrl then f.ctrl:SetShown(false) end
     end
     if T.bar then T.bar:SetShown(not q) end
     for _, x in ipairs(T.bar2Filters or {}) do x:SetShown(view == "recipes") end
+    -- (Update 72) the summary takes the room the recipe filters leave
+    if summary and charDD then
+        summary:SetPoint("RIGHT", view == "recipes" and charDD or summary:GetParent(), view == "recipes" and "LEFT" or "RIGHT", view == "recipes" and -16 or 0, 0)
+    end
     if q then T.RefreshQueue() elseif plan then UpdateFilters(); T.RefreshPlan() else T.Refresh() end
 end
 

@@ -470,7 +470,7 @@ local sellView, farmView, craftView -- the Sell yours, Farm Board and Craft for 
 -- paid on the item's page).
 ---------------------------------------------------------------------------
 T.flipMode = "deals"
-local matsShow = "all" -- (v0.63) all by default; what your professions use when you ask
+local matsShow = "level" -- (Update 72) Flip's materials are the leveling ones (what your professions use: the Craft tab)
 local MAT_SUBS = { [9] = true, [7] = true, [5] = true, [6] = true, [12] = true, [10] = true }
 
 local function YourProfs()
@@ -555,7 +555,12 @@ function T.SetMatsShow(v)
 end
 
 function T.SetFlipMode(v)
+    -- (Update 72) "level": Leveling mats, Flip's second section
+    if v == "level" then v = "mats" end
+    if FT.LITE then v = "deals" end
+    matsShow = "level"
     T.flipMode = v
+    if FT.GroupShows then FT.GroupShows("make", v == "mats" and "levelmats" or "dips") end
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
     if T.matsView and T.matsView.mode then T.matsView.mode:SetValue(v) end
     T.SetView("make")
@@ -567,11 +572,7 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    f.list:SetEmptyText(matsShow == "yours" and L["None your professions use that trade enough yet. Show: All."] or L["No materials with prices yet."])
-    if f.hint then
-        f.hint:SetText(matsShow == "level" and L["What the leveling guides use. Everyone follows the same route, so these rise when people level: buy the dips, sell into the rush."]
-            or L["Buy below its line and it's cheap for that item: under its usual by your Buy-below setting. Click one: its page."])
-    end
+    f.list:SetEmptyText(L["No materials with prices yet."])
     f.list:SetItems(rows, true)
     local now = 0
     for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
@@ -588,7 +589,8 @@ function T.SetView(view)
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
-    if FT.GroupShows and (view == "make" or view == "craft" or view == "farm") then FT.GroupShows("make", view) end
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", T.flipMode == "mats" and "levelmats" or "dips") end
+    if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[farmMode] or "spots") end
     local deals = DEAL_VIEWS[view]
     if deals then dstate.kind = "all" end
     if dealsView then
@@ -597,11 +599,13 @@ function T.SetView(view)
         -- (Update 69) no age choice: Dips, its hint, the list
         dealsView.ageLabel:Hide()
         dealsView.age:Hide()
+        -- (Update 72) the section row above picks Dips: no row of its own here
+        dealsView.mode:Hide()
         dealsView.hint:ClearAllPoints()
-        dealsView.hint:SetPoint("TOPLEFT", 0, -40)
-        dealsView.hint:SetPoint("RIGHT", 0, 0)
+        dealsView.hint:SetPoint("TOPLEFT", 0, -6)
+        dealsView.hint:SetPoint("RIGHT", dealsView.count, "LEFT", -12, 0)
         dealsView.box:ClearAllPoints()
-        dealsView.box:SetPoint("TOPLEFT", 0, -58)
+        dealsView.box:SetPoint("TOPLEFT", 0, -28)
         dealsView.box:SetPoint("BOTTOMRIGHT", 0, 16)
         if not dealsView.note then
             dealsView.note = UI.Text(dealsView, 10, "dim", "LEFT")
@@ -993,17 +997,26 @@ local function BuildFarmView(p)
     end, 22)
     f.kind:SetPoint("TOPLEFT", 0, -1)
     f.kind:SetValue(farmMode)
+    f.kind:Hide() -- (Update 72) the section row above picks the mode
     T.farmKindBar = f.kind
     -- (v0.61) a dungeon's drops (its card's All its drops)
     function T.ShowDungeonDrops(name)
         dropDungeon, farmMode = name, "drops"
         f.kind:SetValue("drops")
+        if FT.GroupShows then FT.GroupShows("make", "drops") end
         T.RefreshFarm()
         if FT.NavNote then FT.NavNote() end
     end
     -- (v0.61) Farm it's mode, for Back and Forward
     function T.FarmMode() return farmMode end
-    function T.SetFarmMode(v) farmMode = v; if v ~= "drops" then dropDungeon = nil end; f.kind:SetValue(v); T.RefreshFarm(); if FT.NavNote then FT.NavNote() end end
+    function T.SetFarmMode(v)
+        farmMode = v
+        if v ~= "drops" then dropDungeon = nil end
+        f.kind:SetValue(v)
+        if FT.GroupShows and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[v] or "spots") end
+        T.RefreshFarm()
+        if FT.NavNote then FT.NavNote() end
+    end
     function T.FarmModeName(v) for _, k in ipairs(FARM_MODES) do if k[1] == v then return L[k[2]] end end return v end
     -- next to it, the choice of the mode: the kind of material / how drops sort / full clears or the trash
     local mats = {}
@@ -1019,7 +1032,7 @@ local function BuildFarmView(p)
         FT.Me.SetFarmFor(v ~= "all" and v or nil)
         T.RefreshFarm()
     end)
-    f.forPick:SetPoint("TOPRIGHT", 0, -34)
+    f.forPick:SetPoint("TOPRIGHT", 0, 0)
     f.forLabel:SetPoint("RIGHT", f.forPick, "LEFT", -8, 0)
     f.forLabel:SetText(L["For"])
     function f.FillFor()
@@ -1030,7 +1043,7 @@ local function BuildFarmView(p)
     end
     -- (v0.61) the mode's own choice on a second row, with its label: the sections stay alone on the first
     f.row2 = UI.Text(f, 12, "muted")
-    f.row2:SetPoint("TOPLEFT", 2, -36)
+    f.row2:SetPoint("TOPLEFT", 2, -2)
     f.mat:SetPoint("LEFT", f.row2, "RIGHT", 10, 0)
     f.mat:SetValue(farmKind)
     f.sort = UI.Segmented(f, { { "price", L["Priciest"] }, { "hour", L["Per hour"] } }, function(v)
@@ -1282,11 +1295,16 @@ function T.RefreshFarm()
     -- (v0.63) For: where a level matters (Dungeons, Spots)
     local forOn = farmMode == "dungeons" or farmMode == "spots"
     f.forPick:SetShown(forOn); f.forLabel:SetShown(forOn)
+    -- (Update 72) the count beside For (they share the first row now)
+    f.count:ClearAllPoints()
+    if forOn then f.count:SetPoint("RIGHT", f.forLabel, "LEFT", -16, 0) else f.count:SetPoint("TOPRIGHT", 0, -6) end
     if forOn then f.FillFor() end
     -- (v0.61) two rows: the sections, then this mode's own choice (Spots has only For, on the right)
     f.row2:SetShown(farmMode ~= "spots")
     f.row2:SetText((farmMode == "all" and L["What you gather"]) or (farmMode == "drops" and L["Sort by"]) or L["How you run it"])
-    local top = 34
+    -- (Update 72) the mode's own choice (and For) on the first row - the sections are the row above - the hint
+    -- under it
+    local top = 0
     f.hint:ClearAllPoints()
     f.hint:SetPoint("TOPLEFT", 0, -32 - top)
     f.hint:SetPoint("RIGHT", 0, 0)
@@ -1436,27 +1454,22 @@ function T.Build(p)
         end)
         f:Hide()
         if f.kind then f.kind:Hide() end
-        f.mode = UI.Segmented(f, { { "deals", L["Dips"] }, { "mats", L["Materials"] } }, function(v) T.SetFlipMode(v) end, 22)
-        f.mode:SetPoint("TOPLEFT", 0, -1)
-        f.mode:SetValue("mats")
-        f.row2 = UI.Text(f, 12, "muted")
-        f.row2:SetPoint("TOPLEFT", 2, -40)
-        f.row2:SetText(L["Show"])
-        local shows = { { "yours", L["What your professions use"] }, { "all", L["All"] } }
-        -- (Update 69) what the leveling guides eat (full Wolf)
-        if not FT.LITE then shows[#shows + 1] = { "level", L["Leveling mats"] } end
-        f.show = UI.Segmented(f, shows, function(v)
-            matsShow = v
-            T.RefreshMats()
-        end, 22)
-        f.show:SetPoint("LEFT", f.row2, "RIGHT", 10, 0)
-        f.show:SetValue(matsShow)
+        -- (Update 72) Leveling mats only (what your professions use is in the Craft tab; the long "All" list went),
+        -- picked from the section row: nothing of its own on top but its hint, and a way to the routes
+        f.toRoutes = UI.Button(f, L["Level it up"], 10, 22, "default", function()
+            FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end
+        end)
+        f.toRoutes:FitText(20)
+        f.toRoutes:SetPoint("TOPRIGHT", 0, -2)
+        f.toRoutes:SetTip(L["Level it up"], L["The routes these come from: each profession to 300 at today's prices, in the Craft tab."])
+        f.count:ClearAllPoints()
+        f.count:SetPoint("RIGHT", f.toRoutes, "LEFT", -12, 0)
         f.hint:ClearAllPoints()
-        f.hint:SetPoint("TOPLEFT", 0, -66)
-        f.hint:SetPoint("RIGHT", 0, 0)
-        f.hint:SetText(L["Buy below its line and it's cheap for that item: under its usual by your Buy-below setting. Click one: its page."])
+        f.hint:SetPoint("TOPLEFT", 0, -6)
+        f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
+        f.hint:SetText(L["What the leveling guides use. Everyone follows the same route, so these rise when people level: buy the dips, sell into the rush."])
         f.box:ClearAllPoints()
-        f.box:SetPoint("TOPLEFT", 0, -84)
+        f.box:SetPoint("TOPLEFT", 0, -28)
         f.box:SetPoint("BOTTOMRIGHT", 0, 0)
         T.matsView = f
         f:HookScript("OnShow", function() T.RefreshMats() end)

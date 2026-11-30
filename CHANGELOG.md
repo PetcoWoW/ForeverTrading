@@ -1,5 +1,30 @@
 # Wolf
 
+## Update 72 - Craft gets its own tab, Make gold in one row, one-click Watch, a tracker that ends
+
+- **Craft is its own tab**, always there, and opens on **Level it up**: pick a profession (every one with a route,
+  one you haven't started too), pick **for** which of your characters (with their skill) or from 1, and a **way to
+  300** - the guide (with today's cheaper steps), **cheapest today** (each stretch on the cheapest recipe a trainer
+  or vendor sells, or one you know), **trainer recipes only** (what needs a recipe says so), or **least gold out**
+  (what your crafts sell back comes off). Each step says "you know it" or what it needs; one shopping list; a link
+  to Leveling mats. Then **Best crafts** (what was Make gold > Craft it), **Worth learning**, the **Craft queue**.
+- **Make gold in one row, two clicks to anything:** Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons,
+  Gathering · Raids · PvP. Flip it's "what your professions use" and "All" are gone (the Craft tab has the first);
+  Leveling mats has a way to the routes.
+- **Watch is one click:** the item with its materials and its recipe or plan, together under its name (folds in
+  the watchlist); again, all of it off (what you watched on its own stays). Right-clicking a Market row does the
+  same.
+- **The farming tracker ends when you're done:** it pauses at your own pace (four of your usual gaps between loots,
+  3 to 10 minutes), one stray loot doesn't wake it (two within 3 minutes do), and it ends after 15 minutes paused,
+  2 minutes in a city or inn, a flight, your hearthstone, a dungeon or battleground, or 10 minutes logged out. After
+  a pause, loot in another zone or of another kind starts a new session. It shows "active 48m of 2h30".
+- **Craft it's costs:** one odd cheap stack (Frilled Lichen at 1s20 among hundreds at 35s) no longer sets what a
+  craft's materials cost - the same rule the prices use (Dane's Cerulean Dye).
+- **The companion's chat line** says it's about the prices companion app, not Wolf, and how to restart it.
+- **Prices companion 1.3:** a click (left or right) is a small menu by the clock - "Wolf: Update 72, the newest" and
+  "Prices: 3:05 pm, in game" - with the window under Details; its "/reload" dot clears once you have; installing
+  says which version replaced which. Older companions update themselves.
+
 ## Update 71 - your AH tab, Hot right now, a quieter Wolf
 
 - **The Wolf tab at the auction house is about you now.** Left: what you hold, the auction house's way - how many,

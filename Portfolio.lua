@@ -657,8 +657,10 @@ function Ses.Start(auto)
     if cur and not (cur.auto and not auto) then return end
     -- (v0.57) your own session takes over from a farming one: that one is saved first
     if cur then Ses.Stop() end
+    local inside, ikind = false, nil
+    if IsInInstance then inside, ikind = IsInInstance() end
     FT.db.session = { start = time(), since = time(), secs = 0, items = {}, money = 0, zone = Zone(), auto = auto or nil,
-        lastAt = time(), loots = 0 }
+        lastAt = time(), loots = 0, instance = inside and ikind or nil }
     if not auto then
         FT.Print(L["Session started: everything you loot counts. Stop it with a right-click on the minimap button, or /wolf farm."])
     end
@@ -782,6 +784,37 @@ end
 
 function Ses.List() return FT.db.sessions or {} end
 
+-- (Update 72) your farming at a glance, the last `days` (7): { n, secs, worth, perHour, dungeonSecs, worldSecs,
+-- kinds = { [kind] = secs }, best (the session with the best gold an hour, 20 minutes or more), top = { id, qty,
+-- value } (what brought the most) }; nil when there's none
+function Ses.Stats(days)
+    local since = time() - (days or 7) * 86400
+    local out = { n = 0, secs = 0, worth = 0, dungeonSecs = 0, worldSecs = 0, kinds = {} }
+    local found = {}
+    for _, s in ipairs(FT.db.sessions or {}) do
+        if (s.stop or s.start or 0) >= since and (s.secs or 0) > 0 then
+            out.n = out.n + 1
+            out.secs = out.secs + s.secs
+            out.worth = out.worth + (s.worth or 0)
+            local dungeon = s.instance == "party" or s.instance == "raid"
+                or (s.instance == nil and FT.Drops and FT.Drops.DungeonOf and FT.Drops.DungeonOf(s.zone)) and true or false
+            if dungeon then out.dungeonSecs = out.dungeonSecs + s.secs else out.worldSecs = out.worldSecs + s.secs end
+            local k = s.kind or KindOf(s)
+            out.kinds[k] = (out.kinds[k] or 0) + s.secs
+            local rate = s.secs >= 1200 and (s.worth or 0) / s.secs * 3600 or nil
+            if rate and (not out.best or rate > out.bestRate) then out.best, out.bestRate = s, rate end
+            for id, qty in pairs(s.items or {}) do found[id] = (found[id] or 0) + qty end
+        end
+    end
+    if out.n == 0 then return nil end
+    out.perHour = out.secs >= 600 and out.worth / out.secs * 3600 or nil
+    for id, qty in pairs(found) do
+        local v = (Ses.UnitValue(id) or 0) * qty
+        if not out.top or v > out.top.value then out.top = { id = id, qty = qty, value = v } end
+    end
+    return out
+end
+
 -- a saved session renamed (empty: its zone and length again), or deleted
 function Ses.Rename(s, name)
     name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
@@ -818,12 +851,21 @@ end
 
 ---------------------------------------------------------------------------
 -- (v0.57) The farming tracker: a session that runs itself. Your first gather or loot out of town (not resting in a
--- city or inn, not in a battleground) starts one, quietly - nothing on screen; 5 minutes without loot pauses it and
--- those minutes don't count; the next loot goes on; 30 minutes paused (or logged out) ends it. Kept in You >
--- Sessions with where and what ("Felwood · herbs"), one line in chat; one under 5 minutes or 3 loots isn't kept.
--- Starting your own session saves it and takes over. Settings > Alerts.
+-- city or inn, not in a battleground) starts one, quietly - nothing on screen. Kept in Holdings > Sessions with where
+-- and what ("Felwood · herbs"), one line in chat; one under 5 minutes or 3 loots isn't kept. Starting your own
+-- session saves it and takes over. Settings > Alerts.
+-- (Update 72) It ends when you're done, and only then:
+--  * quiet for a while: paused, and those minutes don't count. "A while" is your own pace: four of your usual gaps
+--    between loots (fast herbing: a few minutes; slow nodes: longer), 3 to 10 minutes
+--  * paused 15 minutes, or logged out 10: over
+--  * a city or an inn for two minutes, a flight, your hearthstone, a dungeon or a battleground: over at once
+--  * after a pause, loot somewhere else (another zone) or of another kind (mobs after herbs): a new session
+--  * after a pause one stray loot doesn't wake it (a mob on your way somewhere): two within 3 minutes do
 ---------------------------------------------------------------------------
-local AUTO_IDLE, AUTO_END = 300, 1800
+local AUTO_END, OUT_END, REST_END = 900, 600, 120
+local IDLE_MIN, IDLE_MAX, IDLE_GAPS, IDLE_FIRST = 180, 600, 4, 300
+local WAKE_WITHIN = 180
+local HEARTH = { [8690] = true, [556] = true } -- Hearthstone, Astral Recall
 local function OutInTheWorld()
     if IsResting and IsResting() then return false end
     if IsInInstance then
@@ -848,57 +890,142 @@ function Ses.AutoMaybe(msg, money)
     Ses.Start(true)
 end
 
--- the idle check: paused after 5 quiet minutes (the quiet ones taken back off), ended after 30 paused
+-- your pace: how long without loot means you've stopped (four of your usual gaps, 3 to 10 minutes)
+function Ses.IdleAfter(s)
+    local g = s and s.gaps
+    if type(g) ~= "table" or #g < 4 then return IDLE_FIRST end
+    local t = {}
+    for i, v in ipairs(g) do t[i] = v end
+    table.sort(t)
+    return math.max(IDLE_MIN, math.min(IDLE_MAX, t[math.ceil(#t / 2)] * IDLE_GAPS))
+end
+local function NoteGap(s, now)
+    if not (s.lastAt and not s.paused) then return end
+    s.gaps = type(s.gaps) == "table" and s.gaps or {}
+    s.gaps[#s.gaps + 1] = now - s.lastAt
+    while #s.gaps > 20 do table.remove(s.gaps, 1) end
+end
+
+-- a farming session over, for a reason you'd agree with
+local function AutoEnd(why)
+    local s = FT.db and FT.db.session
+    if not (s and s.auto) then return end
+    FT.Debug("farming session over:", why)
+    Ses.Stop()
+end
+Ses.AutoEnd = AutoEnd
+
+-- the idle check (every 30 seconds): paused after your quiet stretch (taken back off), over after 15 minutes
+-- paused; a city or an inn for two minutes, or a flight: over
 function Ses.AutoTick(now)
     local s = FT.db.session
     if not (s and s.auto) then return end
     now = now or time()
-    if not s.paused and now - (s.lastAt or s.start) > AUTO_IDLE then
+    if UnitOnTaxi and UnitOnTaxi("player") then return AutoEnd("flight") end
+    if IsResting and IsResting() then
+        s.restAt = s.restAt or now
+        if now - s.restAt >= REST_END then return AutoEnd("resting") end
+    else
+        s.restAt = nil
+    end
+    local idle = Ses.IdleAfter(s)
+    if not s.paused and now - (s.lastAt or s.start) > idle then
         s.secs = math.max(0, Ses.Elapsed(s) - (now - (s.lastAt or s.start)))
         s.since, s.paused, s.idle, s.pausedAt = nil, true, true, s.lastAt or now
         FT.Fire("FT_SESSION_CHANGED")
     elseif s.paused and now - (s.pausedAt or now) > AUTO_END then
-        Ses.Stop()
+        AutoEnd("paused")
     end
 end
 C_Timer.NewTicker(30, function() if FT.db then pcall(Ses.AutoTick) end end)
 
--- a loot after an idle pause: on again
-local function Wake(s)
-    if s and s.paused and s.idle then
-        s.since, s.paused, s.idle, s.pausedAt = time(), nil, nil, nil
-        FT.Fire("FT_SESSION_CHANGED")
+-- your hearthstone: done here
+FT.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit == "player" and HEARTH[spellID] then AutoEnd("hearth") end
+end)
+-- a dungeon or a battleground: done out there (one inside starts on its own)
+FT.On("PLAYER_ENTERING_WORLD", function()
+    local s = FT.db and FT.db.session
+    if not (s and s.auto and IsInInstance) then return end
+    local inside = IsInInstance()
+    if inside and s.zone ~= Zone() then AutoEnd("instance") end
+end)
+
+-- what a loot is, for a session's kind: herbs, mining, skinning, cloth, or mobs
+local function LootKind(id)
+    local k = id and FT.Farm and FT.Farm.KindOf(id)
+    return k and AUTO_KIND[k] or "mobs"
+end
+
+-- a loot after an idle pause: somewhere else or something else - a new session; the same, twice within 3 minutes -
+-- on again (from the first). true: this loot goes on to be counted (in the session there is now)
+local function Wake(s, id, n, msg)
+    if not (s and s.paused and s.idle) then return true end
+    local now = time()
+    if s.zone ~= Zone() or ((s.loots or 0) >= 3 and id and LootKind(id) ~= KindOf(s)) then
+        AutoEnd("somewhere else")
+        Ses.AutoMaybe(msg)
+        return true
     end
+    local w = s.waking
+    -- (a second loot line in the same second is the same node or corpse: not a second loot)
+    if w and now > w.t and now - w.t <= WAKE_WITHIN then
+        s.since, s.paused, s.idle, s.pausedAt, s.waking = w.t, nil, nil, nil, nil
+        for wid, wn in pairs(w.items or {}) do s.items[wid] = (s.items[wid] or 0) + wn end
+        s.money = (s.money or 0) + (w.money or 0)
+        s.loots = (s.loots or 0) + (w.loots or 0)
+        FT.Fire("FT_SESSION_CHANGED")
+        return true
+    end
+    -- the first: held until a second shows you're back (more of it in the same second: added to it)
+    if not (w and w.t == now) then s.waking = { t = now, items = {}, money = 0, loots = 0 } end
+    if id then s.waking.items[id] = (s.waking.items[id] or 0) + (n or 1); s.waking.loots = s.waking.loots + 1 end
+    return false
 end
 
 FT.On("CHAT_MSG_LOOT", function(msg)
     if not FT.db.session and type(msg) == "string" then Ses.AutoMaybe(msg) end
     local s = FT.db.session
+    local id, n = Ses.ParseLoot(msg)
     if s and s.auto then
         -- only your own loot keeps a farming session going (an item handed to you doesn't)
-        if OwnLoot(msg) then Wake(s) else return end
+        if not OwnLoot(msg) then return end
+        if s.paused and s.idle then
+            if not Wake(s, id, n, msg) then return end
+            s = FT.db.session
+        end
     end
     if not s or s.paused then return end
-    local id, n = Ses.ParseLoot(msg)
     if id then
+        local now = time()
+        if s.auto then NoteGap(s, now) end
         s.items[id] = (s.items[id] or 0) + n
         -- what it was worth when found (the session's page shows then against now)
         s.found = s.found or {}
         s.found[id] = (s.found[id] or 0) + math.floor((Ses.UnitValue(id) or 0) * n)
-        s.lastLoot, s.lastN, s.lastT = id, n, time()
-        s.lastAt, s.loots = time(), (s.loots or 0) + 1
+        s.lastLoot, s.lastN, s.lastT = id, n, now
+        s.lastAt, s.loots = now, (s.loots or 0) + 1
         FT.Fire("FT_SESSION_LOOT", id, n)
     end
 end)
 FT.On("CHAT_MSG_MONEY", function(msg)
     if not FT.db.session and Ses.ParseMoney(msg) > 0 then Ses.AutoMaybe(msg, true) end
     local s = FT.db.session
-    if s and s.auto then Wake(s) end
+    if s and s.auto and s.paused and s.idle then
+        -- (coin wakes it the same way: twice; the coin of the first is held with it)
+        if not Wake(s, nil, nil, msg) then
+            if s.waking then s.waking.money = (s.waking.money or 0) + Ses.ParseMoney(msg); s.waking.loots = (s.waking.loots or 0) + 1 end
+            return
+        end
+        s = FT.db.session
+    end
     if not s or s.paused then return end
     local c = Ses.ParseMoney(msg)
     if c > 0 then
+        local now = time()
+        if s.auto then NoteGap(s, now) end
         s.money = (s.money or 0) + c
-        s.lastAt, s.loots = time(), (s.loots or 0) + 1
+        s.lastAt, s.loots = now, (s.loots or 0) + 1
         FT.Fire("FT_SESSION_LOOT")
     end
 end)
@@ -933,14 +1060,15 @@ FT.On("FT_READY", function()
         local last = s.lastAt or s.start
         if s.resume then
             s.resume = nil
-            if now - last <= AUTO_IDLE then
+            if now - last <= Ses.IdleAfter(s) then
                 s.since = now
             else
                 s.secs = math.max(0, (s.secs or 0) - math.max(0, (s.outAt or now) - last))
                 s.paused, s.idle, s.pausedAt = true, true, last
             end
         end
-        if now - last > AUTO_END then Ses.Stop() else FT.Fire("FT_SESSION_CHANGED") end
+        -- (Update 72) logged out 10 minutes, or 15 since the last loot: over
+        if now - last > AUTO_END or (s.outAt and now - s.outAt > OUT_END) then Ses.Stop() else FT.Fire("FT_SESSION_CHANGED") end
         return
     end
     if s and s.resume then

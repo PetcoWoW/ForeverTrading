@@ -64,6 +64,28 @@ namespace WolfPrices
         // (1.1.2) the game is open: a program running from inside its game version's folder (...\_forever_\). By
         // where it runs from, not its name: WowUp, Battle.net and the like aren't the game (1.1.0 took anything
         // called "Wow..." for it, WowUp too, and waited for ever)
+        // (1.3) when the game running from this folder started (UTC; null: it isn't running, or it can't be told)
+        public static DateTime? GameStartedAt(Found f)
+        {
+            if (f == null || string.IsNullOrEmpty(f.Dir)) return null;
+            var dir = Path.GetFullPath(f.Dir).TrimEnd('\\') + "\\";
+            try
+            {
+                using (var q = new System.Management.ManagementObjectSearcher("SELECT ExecutablePath, CreationDate FROM Win32_Process"))
+                {
+                    foreach (System.Management.ManagementObject p in q.Get())
+                    {
+                        var exe = p["ExecutablePath"] as string;
+                        var made = p["CreationDate"] as string;
+                        if (!string.IsNullOrEmpty(exe) && exe.StartsWith(dir, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(made))
+                            return System.Management.ManagementDateTimeConverter.ToDateTime(made).ToUniversalTime();
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
         public static bool GameRunning(Found f)
         {
             if (f == null || string.IsNullOrEmpty(f.Dir)) return false;

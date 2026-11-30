@@ -16,8 +16,13 @@ local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make =
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
 FT.GROUPS = {
-    make = { { "make", "Flip it", "signals", "make" }, { "craft", "Craft it", "signals", "craft" }, { "farm", "Farm it", "signals", "farm" },
-        { "raid", "Raids", "radar" }, { "pvp", "PvP", "pvp" } },
+    -- (Update 72) one row, two clicks to anything: Flip (Dips, Leveling mats), Farm (Spots, Drops, Dungeons,
+    -- Gathering), Raids, PvP. Crafting is its own tab.
+    make = { { "dips", "Dips", "signals", "make", flip = "deals", label = "Flip" },
+        { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
+        { "spots", "Spots", "signals", "farm", farm = "spots", label = "Farm" }, { "drops", "Drops", "signals", "farm", farm = "drops" },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" }, { "gather", "Gathering", "signals", "farm", farm = "all" },
+        { "raid", "Raids", "radar", label = "" }, { "pvp", "PvP", "pvp" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
         { "sessions", "Sessions", "sessions" } },
@@ -25,7 +30,11 @@ FT.GROUPS = {
 -- the group a page belongs to (the tab that lights up for it)
 local GROUP_OF = { signals = "make", radar = "make", pvp = "make", portfolio = "you", sessions = "you", sell = "you" }
 local groupBars = { make = {}, you = {} }
-local groupLast = { make = "make", you = "portfolio" }
+local groupLast = { make = "dips", you = "portfolio" }
+-- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
+local OLD_MAKE = { make = "dips", farm = "spots", craft = "craft" }
+local FARM_KEY = { spots = "spots", drops = "drops", dungeons = "dungeons", all = "gather" }
+FT.FARM_KEY = FARM_KEY
 
 local win, nav, content, ticker, statusLeft, statusRight, scanDot, scanText, sizeBox, gearBtn, brand
 local lastPage = "today"
@@ -535,7 +544,8 @@ local function Build()
     local items = {}
     for _, key in ipairs(TAB_ORDER) do
         -- the Craft tab only when it's on (Settings > General)
-        if key ~= "settings" and (key ~= "craft" or FT.S.showCraft) then
+        -- (Update 72) the Craft tab always: leveling, what to craft, what to learn
+        if key ~= "settings" then
             items[#items + 1] = { key, L[TAB_LABELS[key]] }
         end
     end
@@ -706,6 +716,15 @@ end
 
 -- a section of a group: its page, then its view; every bar of the group shows it
 function FT.ShowSub(group, key)
+    if group == "make" and OLD_MAKE[key] then
+        if key == "craft" then FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end return end
+        if key == "farm" then
+            local m = FT.Tabs.signals and FT.Tabs.signals.FarmMode and FT.Tabs.signals.FarmMode()
+            key = FARM_KEY[m or ""] or "spots"
+        elseif key == "make" then
+            key = (FT.Tabs.signals and FT.Tabs.signals.flipMode == "mats" and not FT.LITE) and "levelmats" or "dips"
+        end
+    end
     for _, e in ipairs(FT.GROUPS[group] or {}) do
         if e[1] == key then
             if FT.Net and FT.Net.CountPage then FT.Net.CountPage(TAB_LABELS[group] .. " > " .. e[2]) end
@@ -714,6 +733,9 @@ function FT.ShowSub(group, key)
             FT.SelectTab(e[3])
             local tab = FT.Tabs[e[3]]
             if e[4] and tab and tab.SetView then tab.SetView(e[4]) end
+            -- (Update 72) the section is a mode of its page: Flip's Dips or Leveling mats, Farm's four
+            if e.flip and tab and tab.SetFlipMode then tab.SetFlipMode(e.flip) end
+            if e.farm and tab and tab.SetFarmMode and (not tab.FarmMode or tab.FarmMode() ~= e.farm) then tab.SetFarmMode(e.farm) end
             for _, b in ipairs(groupBars[group]) do b:SetValue(key) end
             return
         end
@@ -723,7 +745,12 @@ end
 -- the row of section buttons of a group, for a page of it (its value follows whichever section shows)
 function UI.GroupBar(parent, group)
     local opts = {}
-    for _, e in ipairs(FT.GROUPS[group]) do opts[#opts + 1] = { e[1], L[e[2]] } end
+    for _, e in ipairs(FT.GROUPS[group]) do
+        if not (e.full and FT.LITE) then
+            if e.label then opts[#opts + 1] = { label = e.label ~= "" and L[e.label] or " " } end
+            opts[#opts + 1] = { e[1], L[e[2]] }
+        end
+    end
     local bar = UI.Segmented(parent, opts, function(v) FT.ShowSub(group, v) end, 22)
     bar:SetValue(groupLast[group])
     table.insert(groupBars[group], bar)
@@ -742,8 +769,7 @@ function FT.Place(evenHidden)
     local g = GROUP_OF[tab]
     if g then p.group, p.sub = g, groupLast[g] end
     if tab == "market" and FT.Tabs.market and FT.Tabs.market.CurrentItem then p.item = FT.Tabs.market.CurrentItem() end
-    if tab == "signals" and p.sub == "farm" and FT.Tabs.signals.FarmMode then p.farm = FT.Tabs.signals.FarmMode() end
-    if tab == "signals" and p.sub == "make" and FT.Tabs.signals.flipMode == "mats" then p.farm = "mats" end
+
     -- (Update 69) the page's own view: Craft it's (recipes, queue, Level it up...), Holdings' by character
     if tab == "craft" and FT.Tabs.craft and FT.Tabs.craft.View then p.view = FT.Tabs.craft.View() end
     if tab == "portfolio" and FT.Tabs.portfolio and FT.Tabs.portfolio.View and FT.Tabs.portfolio.View() == "chars" then p.view = "chars" end
@@ -775,6 +801,10 @@ function FT.SelectTab(name)
         local saved = FT.db and FT.db.ui and FT.db.ui.groupLast
         -- (v0.51: Coming up came apart - its farms are Farm it's Next week, its raids Raids)
         if saved then for g, k in pairs(saved) do groupLast[g] = (k == "coming") and "raid" or k end end
+        -- (Update 72) a section from before: its new name
+        if name == "make" and OLD_MAKE[groupLast.make or ""] then
+            groupLast.make = groupLast.make == "farm" and "spots" or "dips"
+        end
         return FT.ShowSub(name, groupLast[name])
     end
     if not FT.Tabs[name] then name = "today" end

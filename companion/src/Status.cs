@@ -24,6 +24,24 @@ namespace WolfPrices
             return Level.Good;
         }
 
+        // (1.3) the menu's two lines: your Wolf, your prices - each what it is and, when there's something to do,
+        // the one thing
+        public static void Lines(Found f, CheckResult r, out string wolf, out Level wl, out string prices, out Level pl)
+        {
+            if (f == null) { wolf = "Wolf: can't find it (Details to fix)"; wl = Level.Problem; prices = "Prices: -"; pl = Level.Problem; return; }
+            var v = AddonUpdate.InstalledWolf(f);
+            var m = v == null ? null : System.Text.RegularExpressions.Regex.Match(v, @"^\d+\.(\d+)");
+            var name = m != null && m.Success ? "Update " + m.Groups[1].Value : (v ?? "?");
+            if (r == null) { wolf = "Wolf: " + name; wl = Level.Busy; prices = "Prices: checking..."; pl = Level.Busy; return; }
+            if (r.Pending != null) { wolf = "Wolf: a new one goes in when you close the game"; wl = Level.Good; }
+            else if (r.Updated != null) { wolf = "Wolf: " + name + " is in - /reload in game"; wl = Level.Reload; }
+            else if (AddonUpdate.Last.Error != null) { wolf = "Wolf: " + name + " (couldn't update, tries again)"; wl = Level.Problem; }
+            else { wolf = "Wolf: " + name + ", the newest"; wl = Level.Good; }
+            if (!r.Ok) { prices = "Prices: couldn't check (offline?)"; pl = Level.Problem; }
+            else if (r.InGame > 0 && r.InGame < r.Ready) { prices = "Prices: " + Fmt.Time(r.Ready) + " are in - /reload in game"; pl = Level.Reload; }
+            else { prices = "Prices: " + Fmt.Time(r.Ready) + ", in game"; pl = Level.Good; }
+        }
+
         public static Color ColorOf(Level l)
         {
             return l == Level.Good ? Theme.Good : l == Level.Reload ? Theme.Gold : l == Level.Problem ? Theme.Bad : Theme.Muted;

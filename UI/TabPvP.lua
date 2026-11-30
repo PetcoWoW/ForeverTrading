@@ -16,12 +16,13 @@ function T.Build(p)
     T.bar = UI.GroupBar(p, "make")
     T.bar:SetPoint("TOPLEFT", 12, -8)
     sub = UI.Text(p, 11, "dim")
-    sub:SetPoint("LEFT", T.bar, "RIGHT", 14, 0)
+    -- (Update 72) the lead line on a row of its own, under Make gold's section row
+    sub:SetPoint("TOPLEFT", 14, -38)
     sub:SetPoint("RIGHT", p, "RIGHT", -12, 0)
     if sub.SetWordWrap then sub:SetWordWrap(false) end
 
     matBox = UI.Panel(p, "bg1", "line")
-    matBox:SetPoint("TOPRIGHT", -8, -40)
+    matBox:SetPoint("TOPRIGHT", -8, -60)
     matBox:SetPoint("BOTTOMRIGHT", -8, 8)
     matBox:SetWidth(360)
     local matTitle = UI.Text(matBox, 12, "accent")
@@ -33,7 +34,7 @@ function T.Build(p)
     matSub:SetText(L["What most of the PvP kit is made of"])
 
     box = UI.Panel(p, "bg1", "line")
-    box:SetPoint("TOPLEFT", 8, -40)
+    box:SetPoint("TOPLEFT", 8, -60)
     box:SetPoint("BOTTOMLEFT", 8, 8)
     box:SetPoint("RIGHT", matBox, "LEFT", -8, 0)
     list = UI.List(box, {

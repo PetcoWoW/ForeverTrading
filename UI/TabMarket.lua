@@ -637,7 +637,8 @@ local function BuildList(parent)
             if UI.ItemClick(r.id) then return end
             if button == "RightButton" then
                 -- the watchlist: a click right on it straight away (Settings), or its menu
-                if FT.S.rightClickWatch then FT.Market.ToggleWatch(r.id) else UI.WatchMenu(r.id) end
+                -- (Update 72) one click: on (with what goes with it) or off
+                FT.Market.ToggleWatch(r.id)
                 return
             end
             T.Select(r.id)
@@ -663,11 +664,11 @@ local function BuildList(parent)
                     GameTooltip:AddLine(FT.Money(r.unit) .. "  " .. FT.C("dim", tag) .. "  =  " .. FT.Money(r.unit * r.qty), 0.85, 0.87, 0.9)
                 end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine((FT.S.rightClickWatch and L["Click: chart || Right-click: watchlist || Shift-click: link"] or L["Click: chart || Right-click: watchlist menu || Shift-click: link"]), 0.52, 0.56, 0.61)
+                GameTooltip:AddLine(L["Click: chart || Right-click: watch it (with its materials and recipe) or not || Shift-click: link"], 0.52, 0.56, 0.61)
             elseif state.filter == "mine" then
-                GameTooltip:AddLine((FT.S.rightClickWatch and L["Click: chart and materials || Right-click: watchlist || Shift-click: link"] or L["Click: chart and materials || Right-click: watchlist menu || Shift-click: link"]), 0.52, 0.56, 0.61)
+                GameTooltip:AddLine(L["Click: chart and materials || Right-click: watch it (with its materials and recipe) or not || Shift-click: link"], 0.52, 0.56, 0.61)
             else
-                GameTooltip:AddLine((FT.S.rightClickWatch and L["Click: chart || Right-click: watchlist || Shift-click: link"] or L["Click: chart || Right-click: watchlist menu || Shift-click: link"]), 0.52, 0.56, 0.61)
+                GameTooltip:AddLine(L["Click: chart || Right-click: watch it (with its materials and recipe) or not || Shift-click: link"], 0.52, 0.56, 0.61)
             end
             GameTooltip:Show()
         end,
@@ -1362,7 +1363,12 @@ local function BuildItemView(parent)
     v.wowhead:FitText(22)
     v.wowhead:SetPoint("RIGHT", v.share, "LEFT", -6, 0)
     v.wowhead:SetTip(L["Wowhead"], L["Its page on Wowhead (WoW Forever): a link to copy into your browser."])
-    v.watch = UI.Button(v, L["Watch"], 10, 24, "default", function(self) if state.selected then UI.WatchMenu(state.selected, self) end end)
+    -- (Update 72) one click: watched with its materials and recipe (or off the list); right-click: the menu
+    v.watch = UI.Button(v, L["Watch"], 10, 24, "default", function(self, button)
+        if not state.selected then return end
+        if button == "RightButton" then UI.WatchMenu(state.selected, self) return end
+        FT.Market.ToggleWatch(state.selected)
+    end)
     v.watch:SetPoint("RIGHT", v.wowhead, "LEFT", -6, 0)
     -- (v0.51) the calculator, on this item
     -- (Update 69) Sell math: the calculator, on this item, selling what you hold (it left the top bar)

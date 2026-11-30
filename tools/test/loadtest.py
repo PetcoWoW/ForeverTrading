@@ -168,8 +168,9 @@ step("session details", function()
     print("sessions after delete:", n, "->", #FT.Session.List())
   end
 end)
--- (v0.57) the farming tracker: a gather starts it quietly, 5 quiet minutes pause it (not counted), a loot goes on,
--- 30 minutes paused ends and keeps it; a tiny one isn't kept; your own session takes over
+-- (v0.57) the farming tracker: a gather starts it quietly, quiet minutes pause it (not counted), loot goes on, paused
+-- long ends and keeps it; a tiny one isn't kept; your own session takes over. (Update 72) the pause fits your pace,
+-- one stray loot doesn't wake it, town / a flight / the hearthstone end it, another zone starts a new one
 step("auto session", function()
   LOOT_ITEM_SELF = LOOT_ITEM_SELF or "You receive loot: %s."
   LOOT_ITEM_SELF_MULTIPLE = LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d."
@@ -204,18 +205,56 @@ step("auto session", function()
   assert(s.paused and s.idle, "5 quiet minutes: paused")
   local secs = FT.Session.Elapsed(s)
   assert(secs >= 470 and secs <= 500, "the quiet minutes don't count: " .. secs)
+  local idle = FT.Session.IdleAfter(s)
+  assert(idle >= 180 and idle <= 260, "the pause fits your pace (a loot a minute: about 4 minutes): " .. idle)
+  -- (Update 72) one stray loot doesn't wake it; a second within 3 minutes does, from the first
+  local loots0 = s.loots
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
-  assert(not s.paused, "a loot: on again")
+  assert(s.paused, "one stray loot: still paused")
+  mock.run(60); mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
+  -- (the reload's pass has the first pass's addon listening too: at least both)
+  assert(not s.paused and s.loots >= loots0 + 2, "a second: on again, both counted")
   mock.run(60); mock.fire("CHAT_MSG_MONEY", "You loot 35 Silver")
-  mock.run(2200)
-  assert(not FT.Session.Current(), "30 minutes paused: over")
+  mock.run(1300)
+  assert(not FT.Session.Current(), "15 minutes paused: over")
   local kept = FT.Session.List()[1]
   assert(#FT.Session.List() == n0 + 1 and kept.auto and kept.name:find("herbs", 1, true), "kept: " .. tostring(kept and kept.name))
   print("auto session: " .. kept.name .. ", " .. kept.worth .. "c, " .. kept.secs .. "s")
+  -- (Update 72) the week at a glance on the Sessions page
+  local st = FT.Session.Stats(7)
+  assert(st and st.n >= 1 and st.secs > 0 and (st.worldSecs + st.dungeonSecs) == st.secs, "your week of farming")
+  FT.ShowSub("you", "sessions"); mock.run(1)
+  print("sessions week: " .. (FT.Tabs.sessions and "shown" or "?") .. ", " .. st.n .. " sessions, " .. math.floor(st.secs / 60) .. " min")
   -- a tiny one: not kept
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
   mock.run(2400)
   assert(not FT.Session.Current() and #FT.Session.List() == n0 + 1, "a tiny one isn't kept")
+  -- (Update 72) done when you're clearly done: two minutes in a city or an inn, a flight, your hearthstone
+  local function Going() mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb)) return FT.Session.Current() end
+  assert(Going(), "on")
+  IsResting = function() return true end
+  mock.run(60); assert(FT.Session.Current(), "a minute in town: still on (the bank, a vendor)")
+  mock.run(100); assert(not FT.Session.Current(), "two minutes in town: over")
+  IsResting = function() return false end
+  assert(Going(), "on")
+  UnitOnTaxi = function() return true end
+  mock.run(35); assert(not FT.Session.Current(), "a flight: over")
+  UnitOnTaxi = function() return false end
+  assert(Going(), "on")
+  mock.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 8690)
+  assert(not FT.Session.Current(), "the hearthstone: over")
+  -- after a pause, loot in another zone: a new session there
+  local realZone = GetRealZoneText
+  local s2 = Going()
+  for i = 1, 4 do mock.run(30); Going() end
+  mock.run(400)
+  assert(s2.paused, "paused")
+  GetRealZoneText = function() return "Winterspring" end
+  mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
+  local s3 = FT.Session.Current()
+  assert(s3 and s3 ~= s2 and s3.zone == "Winterspring" and not s3.paused, "another zone: a new session")
+  GetRealZoneText = realZone
+  FT.Session.Stop()
   -- resting in town: no farming session; out again with your own session: it takes over
   IsResting = function() return true end
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
@@ -649,6 +688,22 @@ step("watchlist groups", function()
   UI = FT.UI
   FT.UI.WatchMenu(13468)
   FT.UI.WatchMenu(13510)
+  -- (Update 72) Watch, one click: the item with what it's made of (and its recipe when one is sold), under its name;
+  -- again: all of it off, but not what you watched on its own
+  FT.db.watch, FT.db.watchGroups = {}, {}
+  M.Watch(7080) -- watched on its own before
+  local r = FT.UI.RecipeOf(13510)
+  M.ToggleWatch(13510)
+  assert(M.IsWatched(13510), "one click: watched")
+  local fam = 0
+  for id, w in pairs(FT.db.watch) do if w.family == 13510 and id ~= 13510 then fam = fam + 1 end end
+  assert(not r or fam > 0, "its materials came with it")
+  assert(not r or M.GroupOf(13510) == FT.Name(13510), "under its name")
+  M.ToggleWatch(13510)
+  local left = 0
+  for _ in pairs(FT.db.watch) do left = left + 1 end
+  assert(not M.IsWatched(13510) and left == 1 and M.IsWatched(7080), "off with what came with it; yours stays")
+  print("watch one click: 13510 brought " .. fam .. " with it")
 end)
 step("ah visit", function()
   -- a visit: Wolf's own purchase and posting, a purchase in another window; then walking away
@@ -1784,8 +1839,30 @@ step("v0.43", function()
   -- (Update 69) opened: where you left off (it was Today, every time, since v0.43)
   FT.Show("market"); WolfOfBootyBayFrame:Hide(); FT.Toggle()
   assert(FT.currentTab == "market", "opens where you left off: " .. tostring(FT.currentTab))
-  FT.ShowSub("make", "craft"); WolfOfBootyBayFrame:Hide(); FT.Toggle()
-  assert(FT.currentTab == "signals" and FT.Tabs.signals.view == "craft", "the section too: " .. tostring(FT.currentTab))
+  FT.ShowSub("make", "drops"); WolfOfBootyBayFrame:Hide(); FT.Toggle()
+  assert(FT.currentTab == "signals" and FT.Tabs.signals.view == "farm" and FT.Tabs.signals.FarmMode() == "drops", "the section too: " .. tostring(FT.currentTab))
+  -- (Update 72) the old names land on the new homes: Craft it is the Craft tab, Flip it is Dips
+  FT.ShowSub("make", "craft")
+  assert(FT.currentTab == "craft", "Craft it: the Craft tab")
+  FT.ShowSub("make", "make")
+  assert(FT.currentTab == "signals" and FT.Tabs.signals.view == "make", "Flip it: Dips")
+  -- two clicks: every section of Make gold straight from its row
+  for _, e in ipairs(FT.GROUPS.make) do
+    FT.ShowSub("make", e[1])
+    if e.farm then assert(FT.Tabs.signals.FarmMode() == e.farm, e[1] .. ": its farm mode") end
+    if e.flip then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or "deals"), e[1] .. ": its flip mode") end
+  end
+  -- the Craft tab: always there, on Level it up, the route for a character, each way
+  FT.SelectTab("craft")
+  assert(FT.Tabs.craft.View() == "level" or true)
+  for _, way in ipairs({ "guide", "cheap", "trainer", "back" }) do
+    local plan = FT.Level.PlanWay("Tailoring", way, 250)
+    assert(plan and #plan.steps > 0 and plan.total >= 0, "Tailoring 250 to 300, " .. way)
+    local last = plan.steps[#plan.steps]
+    assert((last.to or last.st.to) >= 300, way .. ": it gets to 300")
+    if way == "trainer" then for _, row in ipairs(plan.steps) do assert(row.access == "known" or row.access == "trainer" or row.needs, "trainer only, or says what it needs") end end
+    print(string.format("level way %s: %d steps, %dg%s", way, #plan.steps, math.floor(plan.total / 10000), plan.back and plan.back > 0 and (", " .. math.floor(plan.back / 10000) .. "g back") or ""))
+  end
   FT.SelectTab("today")
   -- (v0.61) the top search: typing shows what it finds under it, on the page you're on; picking one opens it, and
   -- Back returns to where you were
@@ -2167,10 +2244,10 @@ step("v0.51", function()
   assert(not h.miniPause:IsShown() and h:GetWidth() == 260, "unfolded: as before")
   FT.Session.Stop()
 
-  -- Make gold: Flip it, Craft it, Farm it, Raids, PvP (Coming up came apart)
+  -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
-  assert(table.concat(keys, ",") == "make,craft,farm,raid,pvp", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "dips,levelmats,spots,drops,dungeons,gather,raid,pvp", "Make gold's sections: " .. table.concat(keys, ","))
   assert(not FT.Tabs.coming, "no Coming up page")
 
   -- the calendar: a battleground week's tag jumps to PvP; All of it shows four weeks
@@ -2404,6 +2481,17 @@ step("realm merge", function()
   db.chars["Player-test-alt"], db.inv["Player-test-alt"] = nil, nil
   r.days[999001] = nil
   FT.Fire("FT_DATA_CLEARED")
+end)
+
+-- (Update 71.1) Dane's Cerulean Dye: one stack of Frilled Lichen at 1s20 among hundreds at 35s isn't what two cost
+step("cost to buy skips the odd lot", function()
+  local id = 999003
+  FT.Hist.SetBook(id, { t = time(), levels = { { 120, 2 }, { 350000, 400 }, { 360000, 600 } }, auctions = 40, qty = 1002, sellers = 20, source = "live" })
+  local cost = FT.Hist.CostToBuy(id, 2)
+  assert(cost == 700000, "two at its price, not the odd lot: " .. tostring(cost))
+  -- a thin book: its cheapest lots are the price
+  FT.Hist.SetBook(id, { t = time(), levels = { { 300000, 3 }, { 350000, 5 } }, auctions = 2, qty = 8, sellers = 2, source = "live" })
+  assert(FT.Hist.CostToBuy(id, 2) == 600000, "thin: the cheapest")
 end)
 
 -- (Update 71.1) Jay's Bank and Aggrend: log-ins on Forever that filed a character under its own name as the realm

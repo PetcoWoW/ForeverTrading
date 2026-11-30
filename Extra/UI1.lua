@@ -97,7 +97,7 @@ function FT.ShowSessionCard(refresh, anchor)
     end
     local sum = S.Summary(s)
     d.kind:ClearAllPoints(); d.kind:SetPoint("TOPLEFT", PAD, y)
-    d.kind:SetText(s.paused and (s.idle and L["PAUSED: NO LOOT FOR 5 MINUTES"] or (s.afk and L["PAUSED (AFK)"] or L["PAUSED"]))
+    d.kind:SetText(s.paused and (s.idle and string.format(L["PAUSED: NO LOOT FOR %d MINUTES"], math.floor(S.IdleAfter(s) / 60 + 0.5)) or (s.afk and L["PAUSED (AFK)"] or L["PAUSED"]))
         or (s.auto and L["FARMING, TRACKED BY ITSELF"] or L["YOUR SESSION"]))
     UI.SetTextColor(d.kind, s.paused and "muted" or "accent")
     y = y - UI.Size(10) - 4
@@ -111,7 +111,10 @@ function FT.ShowSessionCard(refresh, anchor)
         or FT.C("dim", string.format(L["an hour from %d min"], math.ceil(sum.rateIn / 60))))
     y = y - math.ceil(UI.Size(22) * 1.4) - 4
     d.time:ClearAllPoints(); d.time:SetPoint("TOPLEFT", PAD, y)
-    d.time:SetText(string.format(L["%s of farming"], FT.Duration(sum.secs)) .. ((sum.money or 0) > 0 and (FT.C("dim", "  ·  ") .. string.format(L["%s of it coin"], FT.Money(sum.money, "gold"))) or ""))
+    -- (Update 72) the active time, and how long it's been in all when the pauses add up
+    local total = time() - (s.start or time())
+    d.time:SetText((total - sum.secs >= 120 and string.format(L["active %s of %s"], FT.Duration(sum.secs), FT.Duration(total))
+        or string.format(L["%s of farming"], FT.Duration(sum.secs))) .. ((sum.money or 0) > 0 and (FT.C("dim", "  ·  ") .. string.format(L["%s of it coin"], FT.Money(sum.money, "gold"))) or ""))
     y = y - UI.Size(11) - 10
     -- the best loot
     for i, r in ipairs(d.best) do
