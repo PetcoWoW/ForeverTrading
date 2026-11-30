@@ -588,6 +588,22 @@ function An.Stats(itemID)
     end
     s.avgN = n
     s.avg = n > 0 and sum / n or nil
+    -- (Update 76) normal is last week's typical price (the median of the last seven days), not the 14-day mean: on a
+    -- young server everything slides off its launch prices, so the long average called 72% of the market "cheap"
+    -- and that call was a coin flip. Tested on three weeks of Forever's prices: 15% under last week's typical was up
+    -- a median 11% five days later (56% of the time up 5%+), 15% under the long average 0%.
+    do
+        local week = {}
+        for _, c in ipairs(daily) do
+            local age = today - c.day
+            if age >= 1 and age <= 7 and c.c then week[#week + 1] = c.c end
+        end
+        if #week >= 3 then
+            table.sort(week)
+            local m = #week % 2 == 1 and week[(#week + 1) / 2] or (week[#week / 2] + week[#week / 2 + 1]) / 2
+            s.avgLong, s.avg, s.avgN = s.avg, m, #week
+        end
+    end
     -- Climbing for weeks, not a jump: this week's average 5%+ over the two weeks before, up 15%+ in 30 days,
     -- and this week's low above the lows before it (higher lows: buyers keep paying more). Needs 3 weeks.
     s.avgWeek = wN > 0 and wSum / wN or nil
@@ -852,6 +868,7 @@ function An.Call(s, own)
     call.record = call.rule and An.RecordText(call.rule) or nil
     -- (Update 74) a buy says how many and when
     if call.kind == "BUY" then call.size, call.sizeDays = An.BuySize(s) end
+    call.entry = An.Entry(s)
     call.when = An.WhenText(s)
     return call
 end
@@ -867,6 +884,8 @@ function An.BuySize(s)
     if s.listed and s.listed > 0 then qty = math.min(qty, math.max(1, math.floor(s.listed / 2))) end
     local gold = GetMoney and GetMoney() or 0
     if gold > 0 then qty = math.max(1, math.min(qty, math.floor(gold * SIZE_GOLD / s.price))) end
+    -- (Update 76) sliding for weeks: half as many
+    if s.sinking then qty = math.max(1, math.floor(qty / 2)) end
     return qty, qty / perDay
 end
 
@@ -906,7 +925,8 @@ local function BelowText(s, dev) return string.format(L["Cheaper than usual (%s)
 ---------------------------------------------------------------------------
 local Allowed, RuleConf
 local OPTIONAL = { stick = true, rising = true, week = true, comeback = true, nowait = true, buyback = true,
-    trend = true, demand = true, endgame = true, buydump = true, panic = true, buyflip = true, buyclimb = true, buyday = true }
+    trend = true, demand = true, endgame = true, buydump = true, panic = true, buyflip = true, buyclimb = true, buyday = true,
+    buysupply = true }
 
 local RUNUP = 4        -- days before an event: sell into its run-up
 local YOUNG_DAYS = 45  -- an item's prices younger than this: a young economy
@@ -957,12 +977,13 @@ local function Right(rule, p, later)
     if HOLD_UP[rule] then return later >= p end
     if rule == "comeback" or rule == "waitdip" then return later >= p * 1.05 end
     if rule == "nowait" then return later <= p * 1.02 end
-    if rule == "buy" or rule == "buyback" or rule == "buydump" or rule == "buyflip" or rule == "buyclimb" or rule == "buyday" then return later >= p * 1.03 end
+    if rule == "buy" or rule == "buyback" or rule == "buydump" or rule == "buyflip" or rule == "buyclimb" or rule == "buyday"
+        or rule == "buysupply" then return later >= p * 1.03 end -- (Update 76: buysupply is a small buy now)
     -- (Update 74) holding through a panic: right when it came back; the new price of more supply: when it didn't
     if rule == "panic" then return later >= p * 1.03 end
     if rule == "supply" then return later <= p * 1.02 end
     -- waiting was right when buying then wouldn't have paid (it didn't come back 3%)
-    if rule == "buyfalls" or rule == "buyslide" or rule == "buysupply" or rule == "bagspace" then return later < p * 1.03 end
+    if rule == "buyfalls" or rule == "buyslide" or rule == "bagspace" then return later < p * 1.03 end
     return nil
 end
 An.Right = Right
@@ -1270,12 +1291,37 @@ function An.Climbing(id)
     return nil
 end
 
+local BuySignalCore
+-- (Update 76) every buy is worth the trip: the suggested amount must make a gold or more back at last week's typical
+-- price, after the cut (a 5c item "normally" 7c isn't a buy). Below that it's FAIR.
+local MIN_GAIN = 10000
 function An.BuySignal(s)
+    local kind, str, why, detail = BuySignalCore(s)
+    if kind == "BUY" and s.price and s.avg and s.avg > s.price then
+        local qty = An.BuySize(s) or 1
+        local gain = qty * (s.avg - s.price) * (1 - FT.Cut())
+        if gain < MIN_GAIN then
+            s.rule = "small"
+            return "FAIR", 1, L["Cheaper than usual, but too small to be worth it: under a gold back"], nil
+        end
+    end
+    return kind, str, why, detail
+end
+
+-- (Update 76) the price to get in at: 15% (your buy-below setting) under last week's typical price. Every item has
+-- one, so a wait still says when to buy (nil: no typical price yet)
+function An.Entry(s)
+    if not (s and s.avg and s.avg > 0) then return nil end
+    return math.floor(s.avg * (1 - FT.S.buyBelow / 100))
+end
+
+BuySignalCore = function(s)
     s.conf, s.rule = nil, nil
     if not Enough(s) then return "NODATA", 0, L["Not enough price history yet"] end
     local th = FT.S.buyBelow / 100
     local dev = s.dev or 0
-    local cold = s.rsi and s.rsi <= 30
+    -- (Update 76) "nobody's buying" only counts under last week's price: quiet buying over it isn't cheap
+    local cold = s.rsi and s.rsi <= 30 and dev <= -0.05
     local b = s.behavior or {}
     -- (Update 73) sales over listings: anyone can list anything at any price; a buy needs it to actually sell
     local sold = s.sales
@@ -1292,21 +1338,16 @@ function An.BuySignal(s)
             if b.rebound >= 0.6 and Allowed("buyback") then
                 s.conf, s.rule = RuleConf("buyback") or s.conf, "buyback"
                 return "BUY", 3, string.format(L["Cheaper than usual (%s), and dips like this come back: good buy"], Pc(dev)), An.LowRecord(b)
-            elseif b.rebound <= 0.3 and not (dev <= -th and (function()
-                -- (Update 74) a flip doesn't need the old average back: when cheap lots of it resold before (its
-                -- replayed flips), the cheap ones now are a buy too
-                local ok, n = An.FlipRecord(b)
-                return ok and n > 0 and ok / n >= 0.5 and Allowed("buyflip")
-            end)()) then
-                -- most dips like this kept falling: cheap isn't a buy here (the market's own record says so)
-                s.rule = "buyfalls"
-                return "WATCH", 1, string.format(L["Cheaper than usual (%s), but dips like this kept falling: wait"], Pc(dev)), An.LowRecord(b)
             end
+            -- (Update 76) "dips like this kept falling: wait" went: on a young server every dip "kept falling" against
+            -- its launch price, so this waited on half the market; the days it waited on were up a median 7% five
+            -- days later
         end
-        -- (Update 74, the rulebook) cheaper for weeks with lower lows: more supply now - the drop is the new price
-        if s.sinking then
-            s.conf, s.rule = Conf(s, false, false), "buysupply"
-            return "WATCH", 1, L["Cheaper for weeks with lower lows: more supply now, not a dip - wait"], nil
+        -- (Update 76) cheaper for weeks with lower lows: still a buy (tested: +6% a median five days on), but a
+        -- smaller one - the slide can go on
+        if s.sinking and dev <= -th and Allowed("buysupply") then
+            s.conf, s.rule = RuleConf("buysupply") or Conf(s, false, false), "buysupply"
+            return "BUY", 1, string.format(L["%s under last week, but it's been sliding for weeks: buy small"], Pc(dev)), nil
         end
         -- a week of stock listed on something that sells slowly: buying it ties up gold and bags for weeks
         local perDay = sold.perDay or 0
@@ -1320,10 +1361,7 @@ function An.BuySignal(s)
             s.conf, s.rule = RuleConf("buydump") or Conf(s, false, false), "buydump"
             return "BUY", 2, string.format(L["Dumped %s under its usual and it sells %s a day: buy in pieces, it comes back"], Pc(dev), FT.Num(math.floor(perDay + 0.5))), nil
         end
-        if (s.ch7 or 0) <= -0.10 and not (b.knowsLows and b.rebound >= 0.6) then
-            s.conf, s.rule = Conf(s, false, false), "buyslide"
-            return "WATCH", 1, string.format(L["Cheaper than usual, but still falling (%s this week): wait for it to settle"], Pc(s.ch7)), nil
-        end
+        -- (Update 76: "still falling this week: wait" went too - the test says those days bounce)
         -- (Update 74) the dips kept sliding, but cheap lots of it resold before (above): that's the buy
         local fok, fn = An.FlipRecord(b)
         if b.knowsLows and b.rebound <= 0.3 and dev <= -th and fok and fn > 0 and fok / fn >= 0.5 then

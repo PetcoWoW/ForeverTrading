@@ -2736,7 +2736,8 @@ end)
 step("the brain", function()
   local An = FT.An
   local function S(t)
-    local s = { id = 999101, price = 80, avg = 100, fair = 100, avgN = 10, dev = -0.2, ch7 = -0.2, listed = 100, span = 14,
+    -- (Update 76: gold-scale prices - a buy must make a gold back)
+    local s = { id = 999101, price = 80000, avg = 100000, fair = 100000, avgN = 10, dev = -0.2, ch7 = -0.2, listed = 100, span = 14,
       sales = { hours = 72, perDay = 50, sold = 150 }, behavior = {} }
     for k, v in pairs(t or {}) do s[k] = v end
     return s
@@ -2748,12 +2749,20 @@ step("the brain", function()
   local c = An.Call(S({ dumping = true }), 0)
   assert(c.kind == "BUY" and c.size and c.size >= 1, "the call agrees: BUY, with a size")
   -- dumped but not cheap yet: wait
-  c = An.Call(S({ dumping = true, dev = -0.05, price = 95, ch7 = -0.05 }), 0)
+  c = An.Call(S({ dumping = true, dev = -0.05, price = 95000, ch7 = -0.05 }), 0)
   assert(FT.Verdict(c.kind) ~= "BUY", "dumped, not cheap yet: not a buy (" .. tostring(c.kind) .. ")")
-  -- 4: cheaper for weeks with lower lows: more supply, not a dip
+  -- 4 (Update 76): cheaper for weeks with lower lows: still a buy (Forever's prices say those dips come back), a
+  -- smaller one
   s = S({ dumping = true, sinking = true })
   k = An.BuySignal(s)
-  assert(k == "WATCH" and s.rule == "buysupply", "more supply for weeks: WAIT")
+  assert(k == "BUY" and s.rule == "buysupply", "sliding for weeks: a small buy (" .. tostring(k) .. " " .. tostring(s.rule) .. ")")
+  assert(An.BuySize(s) <= math.max(1, An.BuySize(S({ dumping = true }))), "half the size")
+  -- 76: a buy that can't make a gold back is FAIR
+  s = S({ price = 80, avg = 100, fair = 100 })
+  k = An.BuySignal(s)
+  assert(k == "FAIR" and s.rule == "small", "a copper flip: not worth the trip (" .. tostring(k) .. ")")
+  -- 76: every item has a price to get in at
+  assert(An.Entry(S({})) == math.floor(100000 * (1 - FT.S.buyBelow / 100)), "the entry price")
   -- 5: the bagspace trap
   s = S({ sales = { hours = 72, perDay = 1.5, sold = 5 }, listed = 50, ch7 = 0 })
   k = An.BuySignal(s)

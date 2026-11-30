@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.76"] = {
+            { L["Buys you can actually get into"], L["Cheap now means cheap against last week, not against launch prices. Wolf stopped waiting on everything that's still sliding: tested on Forever's own prices, those dips came back. Every item has a price to get in at."], function() FT.ShowSub("make", "levelmats") end },
+            { L["Your route's mats"], L["Craft > Level it up > This route's mats: everything the route eats, a buy now or the price to get in at."], function() FT.SelectTab("craft") end },
+            { L["A new look"], L["Flat tabs with a gold line under the one you're on, engraved buttons, and a coloured edge on every buy and sell."], nil },
+        },
         ["v0.75"] = {
             { L["Enchanting, for everyone"], L["Investing: the dust, essences and shards worth buying now, and who wants them. Disenchanting: what listed gear gives the material you want, cheapest first. No enchanter? Hand the list to a guildie."], function() FT.ShowSub("make", "de") end },
             { L["Raid & PvP, one tab"], L["Consumables and gear for raid night or battlegrounds. Click any item: how it's made, right there."], function() FT.SelectTab("raidpvp") end },

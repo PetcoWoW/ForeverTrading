@@ -506,20 +506,35 @@ local LEVEL_MAX = 15
 local function LevelMatRows()
     local match = FT.NameMatcher(T.search)
     local out = {}
+    -- (Update 76) from Level it up: one route's materials, every one of them - a buy, or the price to get in at
+    local prof = T.levelProf
     for _, x in ipairs(FT.Level and FT.Level.Mats() or {}) do
-        if x.call == "BUY" and (not match or match(x.id)) then
+        if prof and x.profs[prof] and x.call ~= "BUY" and (not match or match(x.id)) then
+            local st = FT.An.Stats(x.id)
+            local entry = FT.An.Entry(st)
+            out[#out + 1] = {
+                id = x.id, fit = true, lvl = x,
+                reason = FT.C("dim", (x.dev >= 0 and string.format(L["%d%% over last week"], math.floor(x.dev * 100 + 0.5))
+                    or string.format(L["%d%% under last week"], math.floor(-x.dev * 100 + 0.5))) .. "  ·  ")
+                    .. (entry and string.format(L["buy under %s"], FT.Money(entry, "short")) or "") .. FT.C("dim", "  ·  " .. (x.steps[1] or "")),
+                value = FT.Money(x.price, "short") .. FT.C("dim", "  " .. string.format(L["last week %s"], FT.Money(math.floor(x.usual), "short"))),
+                signal = "WATCH", label = L["NOT YET"], strength = 1, score = -1 - math.abs(x.dev),
+            }
+        end
+        if x.call == "BUY" and (not prof or x.profs[prof]) and (not match or match(x.id)) then
             -- (Update 74, the rulebook 6) how many: a fifth of three days' sales, a slice of your gold at most
             -- (the same size the item's page says: one call)
             local qty = FT.An.BuySize(FT.An.Stats(x.id)) or math.max(1, math.floor(x.perDay * 0.6))
             x.buyQty = qty
             -- (Update 74) why it's a buy now, in a few words
             local pct = math.floor(-x.dev * 100 + 0.5)
-            local first = (x.why == "dump" and string.format(L["dumped %d%% under usual, sells fast"], pct))
-                or (x.why == "comeback" and string.format(L["%d%% under usual, dips here come back"], pct))
-                or (x.why == "flips" and string.format(L["%d%% under usual, cheap ones resell"], pct))
+            local first = (x.why == "dump" and string.format(L["dumped %d%% under last week, sells fast"], pct))
+                or (x.why == "comeback" and string.format(L["%d%% under last week, dips here come back"], pct))
+                or (x.why == "flips" and string.format(L["%d%% under last week, cheap ones resell"], pct))
                 or (x.why == "climb" and string.format(L["demand climbing, still %d%% under"], pct))
                 or (x.why == "weekday" and string.format(L["its cheapest day of the week (%d%% under)"], pct))
-                or string.format(L["%d%% under usual"], pct)
+                or (x.why == "slide" and string.format(L["%d%% under last week, sliding: buy small"], pct))
+                or string.format(L["%d%% under last week"], pct)
             local bits = { FT.C("up", first),
                 string.format(L["buy about %s"], FT.Num(qty)) .. FT.C("dim", " (" .. string.format(L["sells %s a day"], FT.Num(math.floor(x.perDay + 0.5))) .. ")"),
                 (x.demand == "crates" and FT.C("accent", L["Waylaid Crates ask for it too"]))
@@ -528,13 +543,14 @@ local function LevelMatRows()
             if x.climbing and x.why ~= "climb" then bits[#bits + 1] = FT.C("up", L["rush building"]) end
             out[#out + 1] = {
                 id = x.id, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")), lvl = x,
-                value = FT.C("up", FT.Money(x.price, "short")) .. FT.C("dim", "  " .. string.format(L["usually %s"], FT.Money(math.floor(x.usual), "short"))),
+                -- (Update 76) what you'd pay now, and last week's typical price beside it, named as such
+                value = FT.C("up", FT.Money(x.price, "short")) .. FT.C("dim", "  " .. string.format(L["last week %s"], FT.Money(math.floor(x.usual), "short"))),
                 signal = "BUY", label = L["BUY THE DIP"], strength = 3, score = x.score,
             }
         end
     end
     table.sort(out, function(a, b) return (a.score or 0) > (b.score or 0) end)
-    for i = #out, LEVEL_MAX + 1, -1 do out[i] = nil end
+    for i = #out, (prof and 40 or LEVEL_MAX) + 1, -1 do out[i] = nil end
     return out
 end
 
@@ -592,11 +608,19 @@ function T.SetMatsShow(v)
     T.RefreshMats()
 end
 
+-- (Update 76) Sells to levelers for one profession's route: its materials, each a buy or the price to get in at
+function T.ShowRouteMats(prof)
+    FT.ShowSub("make", "levelmats")
+    T.levelProf = prof
+    T.RefreshMats()
+end
+
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
     if v == "level" then v = "mats" end
     if FT.LITE then v = "deals" end
     matsShow = "level"
+    T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v
     if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or "dips") end
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
@@ -619,6 +643,11 @@ function T.RefreshMats()
     -- (Update 73.1) Leveling mats: why the list is as long as it is - each player's auction house, scans and feed
     -- differ, so two friends can see different lists (the count beside it would say the same: hidden)
     local line = FT.Level and FT.Level.MatsWhy and FT.Level.MatsWhy()
+    -- (Update 76) one route's materials (from Level it up)
+    if T.levelProf then
+        line = string.format(L["%s's route: what it eats - a buy now, or the price to get in at."], L[T.levelProf] or T.levelProf)
+    end
+    if f.allRoutes then f.allRoutes:SetShown(T.levelProf ~= nil) end
     if line then
         f.hint.allBits = true -- (it explains the list: every count)
         UI.FitBits(f.hint, line)
@@ -1532,6 +1561,11 @@ function T.Build(p)
         f.toRoutes:FitText(20)
         f.toRoutes:SetPoint("TOPRIGHT", 0, -2)
         f.toRoutes:SetTip(L["Level it up"], L["The routes these come from: each profession to 300 at today's prices, in the Craft tab."])
+        -- (Update 76) back from one route's materials to every route's buys
+        f.allRoutes = UI.Button(f, L["Every route"], 10, 22, "default", function() T.levelProf = nil; T.RefreshMats() end)
+        f.allRoutes:FitText(20)
+        f.allRoutes:SetPoint("RIGHT", f.toRoutes, "LEFT", -8, 0)
+        f.allRoutes:Hide()
         f.count:ClearAllPoints()
         f.count:SetPoint("RIGHT", f.toRoutes, "LEFT", -12, 0)
         f.hint:ClearAllPoints()

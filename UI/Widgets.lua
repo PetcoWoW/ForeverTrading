@@ -7,9 +7,11 @@ local L = FT.L
 ---------------------------------------------------------------------------
 -- Buttons
 ---------------------------------------------------------------------------
+-- (Update 76, Jay's pick: B's buttons) engraved - a dark face with a gold edge and a faint top light; the main one
+-- red with gold, like the game's own
 local STYLES = {
-    default = { bg = "bg2", bgA = 1, hover = "bg3", hoverA = 1, text = "text", border = "line" },
-    primary = { bg = "accent", bgA = 1, hover = { 1, 0.80, 0.25 }, hoverA = 1, text = { 0.08, 0.08, 0.08 } },
+    default = { bg = "bg2", bgA = 1, hover = "bg3", hoverA = 1, text = { 0.88, 0.81, 0.61 }, hoverText = "text", border = "accent", borderA = 0.42, engraved = true },
+    primary = { bg = { 0.46, 0.09, 0.07 }, bgA = 1, hover = { 0.60, 0.13, 0.10 }, hoverA = 1, text = { 1, 0.90, 0.60 }, border = "accent", borderA = 0.85, engraved = true },
     ghost = { bg = "bg2", bgA = 0, hover = "bg2", hoverA = 1, text = "muted", hoverText = "text" },
     up = { bg = "up", bgA = 0.14, hover = "up", hoverA = 0.26, text = "up", border = "up", borderA = 0.45 },
     down = { bg = "down", bgA = 0.14, hover = "down", hoverA = 0.26, text = "down", border = "down", borderA = 0.45 },
@@ -63,7 +65,8 @@ end
 
 -- the game's red button (the classic look, every style but ghost); nil when the client hasn't the template
 local function GameButton(parent, style)
-    if not UI.Classic() or style == "ghost" then return nil end
+    -- (Update 76) only the main button is the game's red one; the rest are the engraved ones (B), in every look
+    if not UI.Classic() or style ~= "primary" then return nil end
     local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
     if not ok or not b then return nil end
     -- its own text stays empty: the label is ours (our font, our size)
@@ -82,6 +85,13 @@ function UI.Button(parent, text, w, h, style, onClick)
     b.bg:SetAllPoints()
     if b.game then b.bg:Hide() end
     if b.style.border and not b.game then UI.Border(b, b.style.border, b.style.borderA) end
+    -- the engraving: a faint light on the top half
+    if b.style.engraved and not b.game then
+        b.shine = UI.Tex(b, "BORDER", "text", 0.05)
+        b.shine:SetPoint("TOPLEFT", 1, -1)
+        b.shine:SetPoint("TOPRIGHT", -1, -1)
+        b.shine:SetHeight(math.floor(h / 2))
+    end
     b.label = UI.Text(b, 12, b.style.text, "CENTER")
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
@@ -145,14 +155,13 @@ end
 function UI.Segmented(parent, options, onChange, h)
     h = h or 22
     local f = CreateFrame("Frame", nil, parent)
-    -- the classic look: a row of the game's red buttons, the chosen one lit
-    local classic = UI.Classic()
-    if not classic then
-        UI.Fill(f, "bg2")
-        UI.Border(f, "line")
-    end
+    -- (Update 76, Jay's pick: A's tabs) every look: one flat bar, a thin gold edge, a hairline between the choices,
+    -- the chosen one in gold with a gold line under it (the classic look's row of red buttons went)
+    local classic = false
+    UI.Fill(f, "bg1")
+    UI.Border(f, "accent", 0.35)
     f.buttons = {}
-    local x = classic and 0 or 2
+    local x = 0
     for _, opt in ipairs(options) do
       if opt.label then
         -- (Update 72) a quiet word before a run of buttons ("Flip", "Farm"), with room on its left
@@ -163,14 +172,24 @@ function UI.Segmented(parent, options, onChange, h)
         x = x + math.ceil(t:GetStringWidth()) + 6
       else
         local i = #f.buttons + 1
-        local b = UI.Button(f, opt[2], 10, classic and h or (h - 4), classic and "default" or "ghost")
-        if not b.game then
-            b.style = { bg = "bg3", bgA = 0, hover = "bg3", hoverA = 0.6, text = "muted", hoverText = "text",
-                activeBg = "bg3", activeText = "accent" }
+        if #f.buttons > 0 then
+            local sep = UI.Tex(f, "ARTWORK", "accent", 0.18)
+            sep:SetWidth(1)
+            sep:SetPoint("TOP", f, "TOPLEFT", x, -4)
+            sep:SetPoint("BOTTOM", f, "BOTTOMLEFT", x, 4)
+            x = x + 1
         end
-        b:FitText(18)
+        local b = UI.Button(f, opt[2], 10, h, "ghost")
+        b.style = { bg = "bg3", bgA = 0, hover = "bg3", hoverA = 0.5, text = "muted", hoverText = "text",
+            activeBg = "bg3", activeText = "accent" }
+        b.under = UI.Tex(b, "OVERLAY", "accent", 1)
+        b.under:SetHeight(2)
+        b.under:SetPoint("BOTTOMLEFT", 1, 1)
+        b.under:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.under:Hide()
+        b:FitText(22)
         b:SetPoint("LEFT", x, 0)
-        x = x + b:GetWidth() + (classic and 1 or 2)
+        x = x + b:GetWidth()
         b.value = opt[1]
         b.onClick = function()
             f:SetValue(opt[1])
@@ -182,7 +201,10 @@ function UI.Segmented(parent, options, onChange, h)
     f:SetSize(x, h)
     function f:SetValue(v)
         self.value = v
-        for _, b in ipairs(self.buttons) do b:SetActive(b.value == v) end
+        for _, b in ipairs(self.buttons) do
+            b:SetActive(b.value == v)
+            if b.under then b.under:SetShown(b.value == v) end
+        end
     end
     return f
 end
@@ -1164,6 +1186,21 @@ function UI.Badge(parent, w, h)
         local color = FT.SIGNAL_COLORS[label and FT.Verdict(label) and label or kind] or "muted"
         UI.SetTexColor(self.bg, color, (strength and strength >= 3) and 0.30 or 0.15)
         UI.SetTextColor(self.text, color)
+        -- (Update 76, Jay's pick: A's rows) the row it sits on carries the verdict as an edge on its left: green for a
+        -- buy, red for a sell, nothing for the quiet ones
+        local row = self:GetParent()
+        if row and row.SetHeight then
+            if not row.verdictEdge then
+                row.verdictEdge = UI.Tex(row, "OVERLAY", "up", 1)
+                row.verdictEdge:SetWidth(3)
+                row.verdictEdge:SetPoint("TOPLEFT", 0, -3)
+                row.verdictEdge:SetPoint("BOTTOMLEFT", 0, 3)
+            end
+            local v = FT.Verdict(kind) or kind
+            local edge = (v == "BUY" and "up") or (v == "SELL" and "down") or nil
+            row.verdictEdge:SetShown(edge ~= nil)
+            if edge then UI.SetTexColor(row.verdictEdge, edge, 0.9) end
+        end
         if not label and strength and strength >= 3 and FT.S.meme then
             if kind == "BUY" then label = L["APE IN"] elseif kind == "HOLD" then label = L["DIAMOND HANDS"] end
         end

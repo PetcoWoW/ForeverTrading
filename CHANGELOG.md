@@ -1,5 +1,25 @@
 # Wolf
 
+## Update 76 - Buys you can get into, a classic-meets-modern look
+
+- **Normal is last week's typical price**, not the 14-day average. On a young server almost everything slides off its
+  launch prices (85% of what sells is down over 30 days), so the old normal called 72% of the market cheap, and that
+  call was a coin flip. Tested on three weeks of Forever's own prices: 15% under last week's typical price was up a
+  median 11% five days later; 15% under the old normal, 0%.
+- **No more waiting on everything that's still sliding.** "Dips like this kept falling: wait" and "still falling this
+  week: wait" held back half the market; on Forever's prices those days were up a median 7% five days later. Sliding
+  for weeks with lower lows is still a buy, a smaller one (half the amount).
+- **Every item has a price to get in at** ("buy under 1g 20s"): a wait says when it would be a buy.
+- **A buy has to be worth the trip:** the suggested amount must make a gold or more back, after the cut.
+- **"Nobody's buying" only counts under last week's price** (it called things over their normal a buy).
+- **Sells to levelers leaves out anything a vendor sells** (levelers buy it there).
+- **Level it up > This route's mats:** everything the route eats, each a buy now or the price to get in at.
+- **Craft lists crafting professions only:** Herbalism, Skinning and Mining level by gathering (Make gold > Farm).
+- **The buy rules' records start again** (they were graded on the old normal).
+- **A new look:** flat tabs with a thin gold edge and a gold line under the chosen one; engraved buttons (a dark face
+  with a gold edge; the main one red and gold); a green or red edge on rows that say buy or sell; items' icons edged
+  in their quality colour.
+
 ## Update 75 - Enchanting for everyone, Raid & PvP, a simpler Wolf
 
 Every feature added now names what it replaces; this one removes as much as it adds.

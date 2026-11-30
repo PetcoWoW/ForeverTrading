@@ -818,6 +818,10 @@ function UI.Icon(parent, size)
     function f:SetItem(itemID)
         local _, _, icon = FT.Item(itemID)
         self.tex:SetTexture(icon or 134400)
+        -- (Update 76, A's rows) the item's quality as the icon's edge (greens green, blues blue...)
+        local q = itemID and FT.GetItemInfo and select(3, FT.GetItemInfo(itemID))
+        local qc = q and q >= 2 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+        if qc then bg:SetColorTexture(qc.r, qc.g, qc.b, 0.9) else bg:SetColorTexture(0, 0, 0, 0.6) end
     end
     function f:SetIcon(icon)
         self.tex:SetTexture(icon or 134400)

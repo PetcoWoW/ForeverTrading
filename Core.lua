@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.75"
+local RELEASE = "v0.76"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -396,6 +396,14 @@ local function InitDB()
     end
     -- (Update 74) the ticker goes off once for everyone (the UI study: motion nobody acts on); Settings turns it on
     if not db.tickerOff74 then db.settings.ticker, db.tickerOff74 = false, true end
+    -- (Update 76) "normal" is last week's typical price now: the buy rules' old records were graded on the old
+    -- normal, so they start again
+    if not db.score76 then
+        if type(db.score) == "table" then
+            for _, rule in ipairs({ "buy", "buydump", "buyflip", "buyclimb", "buyday", "buyback", "buysupply", "buyfalls", "buyslide" }) do db.score[rule] = nil end
+        end
+        db.score76 = true
+    end
     db.version = 6
     FT.db = db
     FT.S = db.settings

@@ -143,9 +143,10 @@ function V.Build(page)
             local bits = {}
             local pct = math.floor(math.abs(x.dev) * 100 + 0.5)
             if math.abs(x.dev) >= 0.05 then
-                bits[#bits + 1] = FT.C(x.dev < 0 and "up" or "accent", string.format(x.dev < 0 and L["%d%% under normal"] or L["%d%% over normal"], pct))
+                bits[#bits + 1] = FT.C(x.dev < 0 and "up" or "accent", string.format(x.dev < 0 and L["%d%% under last week"] or L["%d%% over last week"], pct))
             end
-            if c.kind == "BUY" and c.size then bits[#bits + 1] = string.format(L["buy about %s"], FT.Num(c.size)) end
+            if c.kind == "BUY" and c.size then bits[#bits + 1] = string.format(L["buy about %s"], FT.Num(c.size))
+            elseif c.entry then bits[#bits + 1] = string.format(L["buy under %s"], FT.Money(c.entry, "short")) end
             if x.viaDE then
                 bits[#bits + 1] = FT.C("accent", x.viaDE < 1 and L["free by disenchanting: the rest pays"]
                     or string.format(L["%s each by disenchanting"], FT.Money(math.floor(x.viaDE), "short")))

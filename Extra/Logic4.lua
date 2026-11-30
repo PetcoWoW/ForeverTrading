@@ -281,9 +281,10 @@ function Lv.Mats()
         why.total = why.total + 1
         if not (p and usual and usual > 0) then why.noPrice = why.noPrice + 1
         elseif not (rate and (rate.sold or 0) >= 3 and (rate.perDay or 0) >= 3) then why.slow = why.slow + 1
-        elseif FT.VendorSkip(id, p) then why.vendor = why.vendor + 1 end
+        -- (Update 76) a vendor sells it: never a resell to levelers (they buy it there; the vendor caps the price)
+        elseif FT.VendorItem(id) then why.vendor = why.vendor + 1 end
         -- (Update 73) sales over listings (3 a day and more), and not what a vendor sells for less
-        if p and usual and usual > 0 and rate and (rate.sold or 0) >= 3 and (rate.perDay or 0) >= 3 and not FT.VendorSkip(id, p) then
+        if p and usual and usual > 0 and rate and (rate.sold or 0) >= 3 and (rate.perDay or 0) >= 3 and not FT.VendorItem(id) then
             local dev = p / usual - 1
             -- demand climbing: this week's sales speed against the month's (the robot's days)
             local climbing
@@ -293,7 +294,7 @@ function Lv.Mats()
             -- demand climbing ahead of the price, its cheapest day of the week; never more supply or slow stock
             local call, why
             local sig = FT.An.BuySignal(st)
-            local WHY = { buydump = "dump", buyback = "comeback", buyflip = "flips", buyclimb = "climb", buyday = "weekday" }
+            local WHY = { buydump = "dump", buyback = "comeback", buyflip = "flips", buyclimb = "climb", buyday = "weekday", buysupply = "slide" }
             if sig == "BUY" then
                 call, why = "BUY", WHY[st.rule] or "dip"
             elseif st.rule == "buysupply" or st.rule == "bagspace" or st.sinking or sig == "WATCH" then

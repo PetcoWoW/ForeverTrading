@@ -169,7 +169,11 @@ local function UpdateFilters()
     end
     Chip(1, "all", state.view == "level" and L["Next to level"] or L["All"])
     local found = false
-    local profs = FT.Craft.Professions()
+    -- (Update 76) crafting professions only: Herbalism, Skinning and Mining level by gathering (Make gold > Farm), and
+    -- their few crafts (a camp chair, smelting) aren't worth a tab each
+    local GATHERING = { Herbalism = true, Skinning = true, Mining = true, Fishing = true }
+    local profs = {}
+    for _, p in ipairs(FT.Craft.Professions()) do if not GATHERING[p] then profs[#profs + 1] = p end end
     -- (Update 72) Level it up: every profession with a route - one you haven't started too - yours first
     if state.view == "level" and FT.Level and FT.LEVEL_ROUTES and not FT.LITE then
         local mine = FT.Me and FT.Me.Profs() or {}
@@ -986,12 +990,14 @@ local function BuildPlans(p)
         { "back", L["Least gold out"] } }, function(v) state.routeWay = v; T.RefreshPlan() end, 22)
     ctrl.way:SetPoint("LEFT", ctrl.who, "RIGHT", 16, 0)
     ctrl.way:SetValue(state.routeWay or "guide")
-    ctrl.mats = UI.Button(ctrl, L["Leveling mats"], 10, 22, "default", function()
-        FT.ShowSub("make", "levelmats")
+    -- (Update 76) this route's materials, each a buy now or the price to get in at (not every route's buys)
+    ctrl.mats = UI.Button(ctrl, L["This route's mats"], 10, 22, "default", function()
+        local prof = state.prof ~= "all" and state.prof or nil
+        if prof and FT.Tabs.signals.ShowRouteMats then FT.Tabs.signals.ShowRouteMats(prof) else FT.ShowSub("make", "levelmats") end
     end)
     ctrl.mats:FitText(20)
     ctrl.mats:SetPoint("RIGHT", 0, 0)
-    ctrl.mats:SetTip(L["Leveling mats"], L["Everyone levels on the same few recipes: what they eat, and whether today is the day to buy it or to sell into the rush."])
+    ctrl.mats:SetTip(L["This route's mats"], L["What this route eats, each with its price now: a buy, or the price to get in at."])
     rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, as an Auctionator shopping list: how many, and the most to pay (30% over today's price). Vendor materials aren't on it."])
     rf.shop:Hide()
     rf.foot:ClearAllPoints()
