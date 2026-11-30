@@ -12,6 +12,12 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.75"] = {
+            { L["Enchanting, for everyone"], L["Investing: the dust, essences and shards worth buying now, and who wants them. Disenchanting: what listed gear gives the material you want, cheapest first. No enchanter? Hand the list to a guildie."], function() FT.ShowSub("make", "de") end },
+            { L["Raid & PvP, one tab"], L["Consumables and gear for raid night or battlegrounds. Click any item: how it's made, right there."], function() FT.SelectTab("raidpvp") end },
+            { L["A simpler item page"], L["Its price, how it's made and where it comes from on one page. Type a number in How many? to see what buying or selling that many comes to."], function() FT.Show("market") end },
+            { L["Fixed"], L["Searching then picking an item no longer leaves Make gold filtered. Sales numbers no longer count reposts. Vendor goods stay off the lists."], nil },
+        },
         ["v0.74"] = {
             { L["Your gold, first"], L["Today opens on what you own and how it moved today and this week, then at most three next moves. New to flipping? Your first flip walks you through one small, safe flip."], function() FT.SelectTab("today") end },
             { L["One call, everywhere"], L["The item page, tooltips and lists say the same thing. A dump on something that really sells is a buy now; every buy says how many."], nil },
@@ -366,12 +372,6 @@ local function Build()
     win.sub:SetText(L["Press Show to go there."])
 
     win.rows = {}
-    win.tour = UI.Button(win, L["Take the tour"], 10, 26, "default", function()
-        win:Hide()
-        FT.Tour.Start()
-    end)
-    win.tour:FitText(28)
-    win.tour:SetPoint("BOTTOMLEFT", 20, 16)
     win.ok = UI.Button(win, L["Got it"], 10, 26, "primary", function() win:Hide() end)
     win.ok:FitText(36)
     win.ok:SetPoint("BOTTOMRIGHT", -20, 16)
@@ -444,14 +444,7 @@ function N.OnWindow()
     if FT.freshInstall and not FT.db.tourOffered then
         FT.db.tourOffered = true
         FT.db.newsSeen = NewsKey()
-        UI.Confirm({
-            owner = "tourOffer",
-            title = L["Welcome to Wolf"],
-            text = L["A short tour: where everything is and how to use it (a couple of minutes). It can be taken again any time: Settings > About, /wolf tour."],
-            ok = L["Take the tour"],
-            cancel = L["Later"],
-            onOK = function() FT.Tour.Start() end,
-        })
+        -- (Update 75) no tour any more: Today's Your first flip teaches by doing
         return
     end
     if FT.db.newsSeen ~= NewsKey() then

@@ -11,32 +11,36 @@ FT.Tabs = {}
 -- (Update 69) Today · Market · Make gold · Holdings: You is Holdings (it opens on Holdings), the Calculator is the
 -- item page's Sell math
 -- (Update 73) Raids and PvP are tabs of their own; Holdings always last
-local TAB_ORDER = { "today", "market", "make", "craft", "radar", "pvp", "you", "settings" }
+-- (Update 75) Raids and PvP are one tab, Raid & PvP, with the two as its sections
+local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
-    calc = "Calculator", radar = "Raids", pvp = "PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings" }
+    calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings" }
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
 FT.GROUPS = {
     -- (Update 72) one row, two clicks to anything: Flip (Dips, Leveling mats), Farm (Spots, Drops, Dungeons,
     -- Gathering), Raids, PvP. Crafting is its own tab.
-    make = { { "dips", "Dips", "signals", "make", flip = "deals", label = "Flip" },
+    -- (Update 75) five sections: Spots, Drops and Gathering are one Farm (its Show picks herbs, mining, mob drops...)
+    make = { { "dips", "Dips", "signals", "make", flip = "deals" },
         { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
-        -- (Update 74, the methods study) greens worth more as their materials, for your enchanter
-        { "de", "Disenchant", "signals", "make", flip = "de" },
-        { "spots", "Spots", "signals", "farm", farm = "spots", label = "Farm" }, { "drops", "Drops", "signals", "farm", farm = "drops" },
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" }, { "gather", "Gathering", "signals", "farm", farm = "all" } },
+        -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
+        { "de", "Enchanting", "signals", "make", flip = "de" },
+        { "spots", "Farm", "signals", "farm", farm = "spots" },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
+    -- (Update 75) what to buy for raid night or PvP
+    raidpvp = { { "raid", "Raid", "radar" }, { "pvp", "PvP", "pvp" } },
     you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
         { "sessions", "Sessions", "sessions" } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", portfolio = "you", sessions = "you", sell = "you" }
-local groupBars = { make = {}, you = {} }
-local groupLast = { make = "dips", you = "portfolio" }
+local GROUP_OF = { signals = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
+local groupBars = { make = {}, you = {}, raidpvp = {} }
+local groupLast = { make = "dips", you = "portfolio", raidpvp = "raid" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
-local OLD_MAKE = { make = "dips", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp" }
-local FARM_KEY = { spots = "spots", drops = "drops", dungeons = "dungeons", all = "gather" }
+local OLD_MAKE = { make = "dips", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops", gather = "gather" }
+local FARM_KEY = { spots = "spots", drops = "spots", dungeons = "dungeons", all = "spots" }
 FT.FARM_KEY = FARM_KEY
 
 local win, nav, content, ticker, statusLeft, statusRight, scanDot, scanText, sizeBox, gearBtn, brand
@@ -573,6 +577,27 @@ local function Build()
         FT.SelectTab(key)
     end)
     nav:SetPoint("LEFT", pill, "RIGHT", 14, 0)
+    -- (Update 75) each tab says what it's for, on its hover: one line, so nobody has to open a tab to learn it
+    local PURPOSE = {
+        today = L["Your gold, what changed and your next three moves."],
+        market = L["Any item: its price, whether to buy, how it's made and where it comes from."],
+        make = L["Ways to make gold: cheap buys to resell, enchanting, farms and dungeons."],
+        craft = L["Level a profession for less, and the crafts that pay."],
+        raidpvp = L["What to buy for raid night or PvP, and what it costs."],
+        you = L["What you own, what you traded and your farming sessions."],
+    }
+    for _, b in ipairs(nav.tabs or {}) do
+        local line = b.key and PURPOSE[b.key]
+        if line then
+            b:HookScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                GameTooltip:AddLine(L[TAB_LABELS[self.key]] or self.key, 1, 0.82, 0)
+                GameTooltip:AddLine(line, 0.85, 0.87, 0.9, true)
+                GameTooltip:Show()
+            end)
+            b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+    end
 
     local close = UI.CloseButton(header, function() win:Hide() end)
     close:SetPoint("RIGHT", UI.Classic() and -4 or -8, 0)
@@ -617,6 +642,8 @@ local function Build()
         if FT.QuickSearchEnter then FT.QuickSearchEnter(quickSearch) end
     end)
     quickSearch:SetPoint("RIGHT", gearBtn, "LEFT", -12, 0)
+    -- (Update 75) an x while there's text: clears the box and the page it filters
+    UI.ClearButton(quickSearch, function() if FT.ClearPageFilter then FT.ClearPageFilter() end end)
 
     scanText = UI.Text(header, 11, "muted", "RIGHT")
     scanText:SetPoint("RIGHT", gearBtn, "LEFT", -14, 0)
@@ -743,6 +770,13 @@ function FT.ShowSub(group, key)
         if key == "craft" then FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end return end
         -- (Update 73) Raids and PvP: tabs of their own
         if key == "raid" or key == "pvp" then FT.SelectTab(key == "raid" and "radar" or "pvp") return end
+        -- (Update 75) Drops and Gathering: Farm, its Show on mob drops / everything
+        if key == "drops" or key == "gather" then
+            FT.ShowSub("make", "spots")
+            local S = FT.Tabs.signals
+            if S and S.SetFarmMode then S.SetFarmMode(key == "drops" and "drops" or "spots") end
+            return
+        end
         if key == "farm" then
             local m = FT.Tabs.signals and FT.Tabs.signals.FarmMode and FT.Tabs.signals.FarmMode()
             key = FARM_KEY[m or ""] or "spots"
@@ -760,7 +794,10 @@ function FT.ShowSub(group, key)
             if e[4] and tab and tab.SetView then tab.SetView(e[4]) end
             -- (Update 72) the section is a mode of its page: Flip's Dips or Leveling mats, Farm's four
             if e.flip and tab and tab.SetFlipMode then tab.SetFlipMode(e.flip) end
-            if e.farm and tab and tab.SetFarmMode and (not tab.FarmMode or tab.FarmMode() ~= e.farm) then tab.SetFarmMode(e.farm) end
+            -- (Update 75: Farm holds spots and mob drops; either one is Farm)
+            local cur = tab and tab.FarmMode and tab.FarmMode()
+            local same = cur == e.farm or (e.farm == "spots" and cur == "drops")
+            if e.farm and tab and tab.SetFarmMode and not same then tab.SetFarmMode(e.farm) end
             for _, b in ipairs(groupBars[group]) do b:SetValue(key) end
             return
         end
@@ -842,10 +879,9 @@ function FT.SelectTab(name)
     end
     nav:SetValue(GROUP_OF[name] or name)
     -- (Update 74) the one search filters the page it was typed on: a new page starts unfiltered
-    if quickSearch and FT.currentTabWas ~= name and (quickSearch:GetText() or "") ~= "" then
-        local was = FT.currentTabWas and FT.Tabs[FT.currentTabWas]
-        if was and was.HeaderFilter then was.HeaderFilter("") end
-        quickSearch:SetValue("")
+    if FT.currentTabWas ~= name then
+        if FT.ClearPageFilter then FT.ClearPageFilter() end
+        if quickSearch and (quickSearch:GetText() or "") ~= "" then quickSearch:SetValue("") end
     end
     FT.currentTabWas = name
     if gearBtn then gearBtn:Update() end

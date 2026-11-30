@@ -15,9 +15,12 @@ local state = { section = "kit", bracket = 6, twink = 19 }
 
 function T.Build(p)
     local R = FT.Tabs.radar
-    seg = UI.Segmented(p, { { "kit", L["The kit"] }, { "twinks", L["Twinks"] }, { "holiday", L["Holiday weeks"] },
-        { "eng", L["Engineering"] } }, function(v) state.section = v; T.Layout(); T.Refresh() end, 22)
-    seg:SetPoint("TOPLEFT", 12, -8)
+    -- (Update 75) Raid & PvP's PvP: Consumables (the kit and the engineering goods, one list) and Twinks. The holiday
+    -- weeks went to Today's calendar.
+    T.group = UI.GroupBar(p, "raidpvp")
+    T.group:SetPoint("TOPLEFT", 12, -8)
+    seg = UI.Segmented(p, { { "kit", L["Consumables"] }, { "twinks", L["Twinks"] } }, function(v) state.section = v; T.Layout(); T.Refresh() end, 22)
+    seg:SetPoint("LEFT", T.group, "RIGHT", 16, 0)
     seg:SetValue(state.section)
     local opts = {}
     for i, b in ipairs(FT.PVP_BRACKETS or {}) do opts[#opts + 1] = { i, b[1] == b[2] and string.format(L["Level %d"], b[1]) or string.format(L["Levels %d-%d"], b[1], b[2]) } end
@@ -52,6 +55,18 @@ function T.Build(p)
     list = UI.List(box, {
         rowHeight = UI.RowH(48), setup = R.RowSetup,
         update = function(row, x)
+            if x.notListed then
+                -- (Update 75) the kit nobody has listed: one line, not a row each
+                row.icon:SetItem(nil)
+                row.rank:SetText("")
+                UI.FitBits(row.name, FT.C("muted", L["Not on the auction house right now"]))
+                UI.FitBits(row.line, x.names)
+                UI.SetTextColor(row.line, "dim")
+                row.price:SetText("")
+                row.ch:SetText("")
+                row.chip:SetMove("NONE")
+                return
+            end
             row.icon:SetItem(x.id)
             if x.twink then
                 row.rank:SetText(tostring(x.level))
@@ -75,34 +90,23 @@ function T.Build(p)
                 row.chip:SetMove((x.profit or 0) > 0 and (x.known and "CRAFT" or "STEADY") or "LATE")
                 return
             end
-            row.rank:SetText("#" .. x.rank)
+            row.rank:SetText(x.rank and ("#" .. x.rank) or "")
             UI.FitBits(row.name, FT.ItemText(x.id, 34) .. FT.C("dim", "  ·  " .. x.roles))
             local c = FT.Ahead and FT.Ahead.Call(x.id)
             local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", FT.An.Pc(c.move))
                 .. FT.C("dim", " " .. L["next week"] .. ", " .. c.sure .. "% " .. L["sure"])) or ""
             -- (Update 69) the crafts of the kit: yours to make, and what one leaves
             local mark = FT.Craft and FT.Craft.Mark(x.id)
-            if state.section == "holiday" then
-                local h = FT.Futures.Holiday(x.id)
-                local bits = {}
-                for i, e in ipairs(h or {}) do
-                    if i > 3 then break end
-                    bits[#bits + 1] = FT.C(e.change >= 0 and "up" or "down", string.format("%s %s", e.name, FT.An.Pc(e.change)))
-                end
-                call, mark = "", nil
-                x.holidayText = h and table.concat(bits, FT.C("dim", "  ·  ")) or FT.C("dim", L["not enough holiday weeks seen yet"])
-                UI.FitBits(row.line, x.holidayText)
-            else
-                UI.FitBits(row.line, (x.moveText or "") .. call .. (mark and (FT.C("dim", "  ·  ") .. mark) or ""))
-            end
+            UI.FitBits(row.line, (x.moveText or "") .. call .. (mark and (FT.C("dim", "  ·  ") .. mark) or ""))
             UI.SetTextColor(row.line, (R.MOVES[x.move] or R.MOVES.STEADY)[2])
             local m = x.market
             row.price:SetText(m.price and FT.Money(m.price, "short") or FT.C("dim", L["none listed"]))
             row.ch:SetText(R.Change(m.ch7))
             row.chip:SetMove(x.move)
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x) if x.id and not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
         onEnter = function(row, x)
+            if x.notListed then return end
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
             if x.twink then
@@ -113,10 +117,6 @@ function T.Build(p)
                 GameTooltip:AddLine(L["Engineers make these for battlegrounds: what one costs to make against what it sells for, after the cut."], 0.85, 0.87, 0.9, true)
                 GameTooltip:Show()
                 return
-            end
-            if state.section == "holiday" then
-                GameTooltip:AddLine(L["How this item sold in each battleground's holiday week against the other weeks, from our own sales of the last 60 days."], 0.85, 0.87, 0.9, true)
-                GameTooltip:AddLine(" ")
             end
             GameTooltip:AddLine(string.format(L["#%d for battlegrounds: %s"], x.rank, x.roles), 1, 0.82, 0)
             GameTooltip:AddLine(x.note, 0.85, 0.87, 0.9, true)
@@ -167,7 +167,19 @@ function T.Build(p)
     matList:SetPoint("TOPLEFT", 1, -40)
     matList:SetPoint("BOTTOMRIGHT", -1, 4)
     matList:SetEmptyText(L["Working out the materials..."])
+    -- (Update 75) the craft card, where the key materials are
+    T.card = UI.CraftCard(p)
+    T.card:SetPoint("TOPRIGHT", -8, -60)
+    T.card:SetPoint("BOTTOMRIGHT", -8, 8)
+    T.card:SetWidth(360)
+    T.card.onClose = function() T.Layout() end
     built = true
+    T.Layout()
+end
+
+function T.ShowCard(id)
+    if not T.card then return FT.OpenItem(id) end
+    T.card:ShowItem(id)
     T.Layout()
 end
 
@@ -176,7 +188,10 @@ function T.Layout()
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", 8, -60)
     box:SetPoint("BOTTOMLEFT", 8, 8)
-    if state.section == "kit" then
+    if T.card and T.card:IsShown() then
+        matBox:Hide()
+        box:SetPoint("RIGHT", T.card, "LEFT", -8, 0)
+    elseif state.section == "kit" then
         matBox:Show()
         box:SetPoint("RIGHT", matBox, "LEFT", -8, 0)
     else
@@ -216,21 +231,29 @@ function T.Refresh()
             or L["Nothing of that level sells here yet."])
         list:SetItems(rows, true)
         return
-    elseif state.section == "eng" then
-        local rows = F.Engineering()
-        for _, x in ipairs(rows) do x.eng = true end
-        list:SetEmptyText(L["No engineering goods with sales yet."])
-        list:SetItems(rows, true)
-        return
     end
-    local bracket = state.section == "kit" and FT.PVP_BRACKETS and FT.PVP_BRACKETS[state.bracket] or nil
+    local bracket = FT.PVP_BRACKETS and FT.PVP_BRACKETS[state.bracket] or nil
     if bracket and bracket[2] >= 60 then bracket = nil end
+    -- (Update 75) one list: the kit (ranked, priced first, no vendor goods), then the engineering goods that pay;
+    -- what nobody has listed is one line at the end
+    local rows, seen, missing = {}, {}, {}
+    for _, x in ipairs(FT.Tabs.radar.Ranked(F.PvP(bracket))) do
+        seen[x.id] = true
+        if x.unpriced then missing[#missing + 1] = FT.Name(x.id) or tostring(x.id) else rows[#rows + 1] = x end
+    end
+    if not bracket then
+        for _, x in ipairs(F.Engineering()) do
+            if not seen[x.id] and (x.profit or 0) > 0 then x.eng = true; rows[#rows + 1] = x end
+        end
+    end
+    if #missing > 0 then rows[#rows + 1] = { notListed = true, names = table.concat(missing, ", ") } end
     list:SetEmptyText(L["The study's list is empty."])
-    list:SetItems(F.PvP(bracket), true)
-    if state.section == "kit" then matList:SetItems(F.PvPMaterials(10), true) end
+    list:SetItems(rows, true)
+    matList:SetItems(F.PvPMaterials(10), true)
 end
 T.OnShow = T.Refresh
 function T.SetSection(v)
+    if v == "eng" or v == "holiday" then v = "kit" end -- (Update 75) folded into Consumables / the calendar
     state.section = v
     if seg then seg:SetValue(v) end
     T.Layout()

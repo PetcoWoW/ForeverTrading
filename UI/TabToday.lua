@@ -714,10 +714,43 @@ function T.Build(p)
     T.update:SetPoint("TOPLEFT", T.worth, "TOPRIGHT", 18, -1)
     T.since = UI.Text(own, 11, "muted")
     T.since:SetPoint("TOPLEFT", T.update, "BOTTOMLEFT", 0, -4)
-    T.spark = UI.Sparkline(own, 220, 34)
-    T.spark:SetPoint("TOPRIGHT", -16, -12)
-    T.update:SetPoint("RIGHT", T.spark, "LEFT", -16, 0)
-    T.since:SetPoint("RIGHT", T.spark, "LEFT", -16, 0)
+    -- (Update 75) the 14-day line went (two days of data drew one meaningless diagonal); in its place the calendar's
+    -- next day, a tear-off page: the month, the day, what's on. A click opens the calendar.
+    T.tile = CreateFrame("Button", nil, own)
+    T.tile:SetPoint("TOPRIGHT", -12, -8)
+    T.tile:SetPoint("BOTTOMRIGHT", -12, 8)
+    T.tile:SetWidth(92)
+    UI.Border(T.tile, "line")
+    T.tile.band = UI.Tex(T.tile, "ARTWORK", "down", 0.35)
+    T.tile.band:SetPoint("TOPLEFT", 1, -1)
+    T.tile.band:SetPoint("TOPRIGHT", -1, -1)
+    T.tile.band:SetHeight(UI.RowH(16))
+    T.tile.month = UI.Text(T.tile, 10, "text", "CENTER")
+    T.tile.month:SetPoint("CENTER", T.tile.band, "CENTER", 0, 0)
+    T.tile.day = UI.Text(T.tile, 18, "text", "CENTER")
+    T.tile.day:SetPoint("TOP", T.tile.band, "BOTTOM", 0, -2)
+    T.tile.what = UI.Text(T.tile, 10, "muted", "CENTER")
+    T.tile.what:SetPoint("TOP", T.tile.day, "BOTTOM", 0, -1)
+    T.tile.what:SetPoint("LEFT", 4, 0)
+    T.tile.what:SetPoint("RIGHT", -4, 0)
+    if T.tile.what.SetWordWrap then T.tile.what:SetWordWrap(false) end
+    T.tile:SetScript("OnClick", function() T.ToggleCalendar() end)
+    T.tile:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(L["Coming up"], 1, 0.82, 0)
+        for i, e in ipairs(FT.Ahead and FT.Ahead.Events(14) or {}) do
+            if i > 5 then break end
+            GameTooltip:AddDoubleLine(e.name or e.short or "?", date("%a %b %d", e.t), 0.85, 0.87, 0.9, 0.6, 0.64, 0.7)
+        end
+        GameTooltip:AddLine(L["Click: the calendar, and what each day pulls on"], 0.6, 0.64, 0.7)
+        GameTooltip:Show()
+    end)
+    T.tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    T.spark = UI.Sparkline(own, 220, 34) -- (kept hidden for old callers)
+    T.spark:SetPoint("TOPRIGHT", T.tile, "TOPLEFT", -16, -4)
+    T.spark:Hide()
+    T.update:SetPoint("RIGHT", T.tile, "LEFT", -16, 0)
+    T.since:SetPoint("RIGHT", T.tile, "LEFT", -16, 0)
     -- (kept for the tests and the hover: where the day's change came from)
     T.split = UI.SplitBar(own, 220, 6)
     T.split:SetPoint("TOPRIGHT", T.spark, "BOTTOMRIGHT", 0, -6)
@@ -728,7 +761,7 @@ function T.Build(p)
     -- coming up, one line; a click opens the calendar where the moves are (and back)
     T.comingBtn = CreateFrame("Button", nil, own)
     T.comingBtn:SetHeight(18)
-    T.comingBtn:SetPoint("BOTTOMRIGHT", -16, 8)
+    T.comingBtn:SetPoint("BOTTOMRIGHT", T.tile, "BOTTOMLEFT", -16, 0)
     T.comingBtn.text = UI.Text(T.comingBtn, 11, "muted", "RIGHT")
     T.comingBtn.text:SetPoint("RIGHT", 0, 0)
     T.comingBtn:SetScript("OnClick", function() T.ToggleCalendar() end)
@@ -817,20 +850,20 @@ function T.Middle()
     T.moves:SetShown(which == "moves")
     if which == "first" then T.FillFirstFlip(ff, a, b, c) end
     T.middle = which
-    -- the line: what's coming (or the way back to your moves)
-    local text
-    if T.calOpen then
-        text = FT.C("accent", L["Back to your moves"]) .. FT.C("dim", "  ›")
+    -- (Update 75) the tile: the next day with something on; with the calendar open, the line back to your moves
+    local nextE = FT.Ahead and FT.Ahead.Events(14) or {}
+    nextE = nextE[1]
+    if nextE then
+        T.tile.month:SetText(date("%b", nextE.t):upper())
+        T.tile.day:SetText(date("%d", nextE.t))
+        UI.FitBits(T.tile.what, nextE.short or nextE.name or "")
     else
-        local bits = {}
-        for _, e in ipairs(FT.Ahead and FT.Ahead.Events(14) or {}) do
-            bits[#bits + 1] = (e.short or e.name or "?") .. " " .. date("%b %d", e.t)
-            if #bits >= 2 then break end
-        end
-        text = FT.C("muted", L["Coming up"] .. ": ") .. (#bits > 0 and table.concat(bits, FT.C("dim", "  ·  ")) or FT.C("dim", L["nothing this fortnight"]))
-            .. FT.C("dim", "  ›")
+        T.tile.month:SetText(date("%b"):upper())
+        T.tile.day:SetText(date("%d"))
+        T.tile.what:SetText(FT.C("dim", L["nothing on"]))
     end
-    T.comingBtn.text:SetText(text)
+    T.comingBtn:SetShown(T.calOpen and true or false)
+    T.comingBtn.text:SetText(FT.C("accent", L["Back to your moves"]) .. FT.C("dim", "  ›"))
     T.comingBtn:SetWidth(math.max(40, math.ceil(T.comingBtn.text:GetStringWidth() or 100) + 4))
 end
 
@@ -1022,14 +1055,7 @@ function T.FillWorth()
     local n, v = SoldToday()
     if n > 0 then parts[#parts + 1] = FT.C("up", string.format(L["sold %s today, +%s"], FT.Num(n), FT.Money(math.floor(v), "gold"))) end
     UI.FitBits(T.since, table.concat(parts, FT.C("dim", "  ·  ")))
-    local line = FT.Port.DailyWorth(14)
-    local now = FT.Port.Worth()
-    if #line >= 2 then
-        T.spark:Show()
-        T.spark:SetValues(line, line[#line] >= line[1] and "up" or "down")
-    else
-        T.spark:Hide()
-    end
+    T.spark:Hide() -- (Update 75) the calendar tile took its place
     local prices, you = Split()
     if prices and (prices ~= 0 or you ~= 0) then
         T.split:Set({ { math.abs(prices), "blue" }, { math.abs(you), "accent" } })
@@ -1038,7 +1064,7 @@ function T.FillWorth()
     else
         T.splitText:SetText(FT.C("dim", L["where it changed shows from the next prices"]))
     end
-    return now
+    return FT.Port.Worth()
 end
 
 function T.Refresh()

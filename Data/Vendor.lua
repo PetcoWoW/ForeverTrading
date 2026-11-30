@@ -25,6 +25,12 @@ local VENDOR_REAGENTS = {
 }
 FT.VENDOR_REAGENTS = VENDOR_REAGENTS
 
+-- (Update 75) finished goods a vendor sells that the sources miss: out of every buy list (Raid & PvP included)
+local VENDOR_GOODS = {
+    [8529] = true, -- Noggenfogger Elixir: Sprinkle Noggenfogger, Gadgetzan
+}
+FT.VENDOR_GOODS = VENDOR_GOODS
+
 -- price per item at a vendor, and how sure we are ("seen" / "estimate")
 function FT.VendorBuy(itemID)
     if not itemID then return nil end
@@ -32,7 +38,7 @@ function FT.VendorBuy(itemID)
     if own then return own, "seen" end
     -- (v0.50: and anything a vendor of your side sells, from the sources - vendors charge about four times what
     -- they pay)
-    if VENDOR_REAGENTS[itemID] or (FT.Where and FT.Where.VendorSold(itemID)) then
+    if VENDOR_REAGENTS[itemID] or VENDOR_GOODS[itemID] or (FT.Where and FT.Where.VendorSold(itemID)) then
         local _, _, _, sellPrice = FT.Item(itemID)
         if sellPrice and sellPrice > 0 then return sellPrice * 4, "estimate" end
     end
@@ -45,7 +51,7 @@ end
 local vendorMemo = {}
 function FT.VendorItem(id)
     if not id then return false end
-    if VENDOR_REAGENTS[id] then return true end
+    if VENDOR_REAGENTS[id] or VENDOR_GOODS[id] then return true end
     local m = vendorMemo[id]
     if m == nil then
         -- (only items the sources say a vendor sells are looked up: cheap for the thousands that aren't)

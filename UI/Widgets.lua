@@ -1050,7 +1050,11 @@ function UI.List(parent, opts)
             self.track:Hide()
         end
         self.empty:SetShown(total == 0 and self.emptyText ~= nil)
-        if self.emptyText then self.empty:SetText(self.emptyText) end
+        if self.emptyText then
+            -- (Update 75) a page filtered by the search box says so, never an invented reason ("No dungeon found")
+            local q = total == 0 and FT.ActiveFilter and FT.ActiveFilter() or ""
+            self.empty:SetText(q ~= "" and string.format(L["Nothing matches \"%s\". Clear the search box to see everything."], q) or self.emptyText)
+        end
     end
 
     -- the countdowns follow the searches (the circles animate by themselves; a new round restarts them)
@@ -1311,4 +1315,56 @@ function UI.EmptyState(parent, title, body)
     end
     f:Set(title, body)
     return f
+end
+
+-- (Update 75) the craft card: how an item is made (each material at today's price, the recipe), or where it comes
+-- from when it isn't crafted - shown in place on a list's page instead of opening Market. card:ShowItem(id);
+-- card.onClose runs when its x is pressed.
+function UI.CraftCard(parent)
+    local c = UI.Panel(parent, "bg1", "line")
+    c.icon = UI.Icon(c, 28)
+    c.icon:SetPoint("TOPLEFT", 10, -10)
+    c.name = UI.Text(c, 13, "text")
+    c.name:SetPoint("LEFT", c.icon, "RIGHT", 8, 0)
+    c.name:SetPoint("RIGHT", -34, 0)
+    c.close = UI.Button(c, "×", 20, 20, "ghost", function() c:Hide(); if c.onClose then c.onClose() end end)
+    c.close.label:SetFont(UI.FONT, UI.Size(15), "")
+    c.close:SetPoint("TOPRIGHT", -6, -8)
+    c.close:SetTip(FT.L["Close"])
+    c.title = UI.Text(c, 12, "accent")
+    c.title:SetPoint("TOPLEFT", c.icon, "BOTTOMLEFT", 0, -10)
+    c.sum = UI.Text(c, 12, "text")
+    c.sum:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5)
+    c.sum:SetPoint("RIGHT", -10, 0)
+    c.lines = {}
+    for k = 1, 10 do
+        local t = UI.Text(c, 11, "muted")
+        t:SetPoint("TOPLEFT", c.sum, "BOTTOMLEFT", 0, -6 - (k - 1) * UI.RowH(16))
+        t:SetPoint("RIGHT", -10, 0)
+        if t.SetWordWrap then t:SetWordWrap(false) end
+        c.lines[k] = t
+    end
+    c.page = UI.Button(c, FT.L["Item page"], 10, 22, "default", function() if c.id then FT.OpenItem(c.id) end end)
+    c.page:FitText(20)
+    c.page:SetPoint("BOTTOMLEFT", 10, 10)
+    function c:ShowItem(id)
+        self.id = id
+        local _, _, icon = FT.Item(id)
+        self.icon:SetIcon(icon)
+        UI.FitBits(self.name, FT.ItemText(id, 34))
+        local M = FT.Tabs.market
+        local crafted = FT.Craft.ByOutput(id) or (UI.RecipeOf and UI.RecipeOf(id))
+        local key = crafted and "make" or "farm"
+        self.title:SetText(crafted and FT.L["Crafted from"] or FT.L["Where to get it"])
+        local sum, more = M.SectionText(key, id)
+        UI.FitBits(self.sum, sum or FT.C("dim", FT.L["Not in Wolf's sources yet"]))
+        for k, t in ipairs(self.lines) do
+            local line = more[k]
+            t:SetShown(line ~= nil)
+            if line then UI.FitBits(t, line) end
+        end
+        self:Show()
+    end
+    c:Hide()
+    return c
 end

@@ -1033,28 +1033,17 @@ end
 -- into things), Craft it (it's made) and Where to farm (it's gathered). One text size per section.
 ---------------------------------------------------------------------------
 local function SEC_W() return (FT.Compact() and 270 or 310) + 14 * (tonumber(FT.S and FT.S.textSize) or 0) end
-local SEC_TITLE = { facts = L["At a glance"], when = L["When it sells"], market = L["Market"], history = L["Price history"], crafts = L["Best crafts"],
-    make = L["Craft it"], farm = L["Where to get it"] }
+-- (Update 75) the price section has no title (the page is about the item already); When it sells, Market and
+-- Price history folded into it
+local SEC_TITLE = { price = "", crafts = L["Goes into"], make = L["Crafted from"], farm = L["Where to get it"] }
 -- the sections that are lists: every line one size
 local LIST_SECTION = { crafts = true, make = true, farm = true }
 
--- (Update 74, the UI study) the basics first: three facts (price against normal, how many sell a day, how many are
--- listed) and the crafts; When it sells, Market, Price history and Where to get it under Details, closed until you
--- open it (then it stays open)
-local function DetailsOpen() return FT.db and FT.db.ui and FT.db.ui.itemDetails and true or false end
-function T.SetDetails(on)
-    FT.db.ui = FT.db.ui or {}
-    FT.db.ui.itemDetails = on and true or nil
-    if T.ShowItem and state and state.selected then T.ShowItem(state.selected) end
-end
+-- (Update 75) the Details fold went: every section shows. (Kept for old callers.)
+function T.SetDetails() if T.ShowItem and state and state.selected then T.ShowItem(state.selected) end end
 local function SectionKeys(id)
-    if not DetailsOpen() then
-        local keys = { "facts" }
-        if FT.Craft.UsedIn(id) then keys[#keys + 1] = "crafts" end
-        if UI.RecipeOf and UI.RecipeOf(id) then keys[#keys + 1] = "make" end
-        return keys
-    end
-    local keys = { "when", "market", "history" }
+    -- (Update 75) one page, no Details fold: the price, how it's made, what it goes into, where to get it
+    local keys = { "price" }
     if FT.Craft.UsedIn(id) then keys[#keys + 1] = "crafts" end
     -- a recipe of yours, else the game's (v0.43: the materials show for anything craftable, known or not)
     if UI.RecipeOf and UI.RecipeOf(id) then keys[#keys + 1] = "make" end
@@ -1093,7 +1082,33 @@ end
 
 -- a section's answer, its extra lines, and a button { label, fn }
 local function SectionTexts(key, id, s)
-    if key == "facts" then
+    if key == "price" then
+        state.priceBar = nil
+        -- (Update 75) How many? typed: what buying that many and selling that many come to
+        local n = state.howMany
+        if n then
+            local C = FT.Calc
+            local b, x = C.Buy(id, n), C.Sell(id, n)
+            local lines = {}
+            if b then
+                lines[#lines + 1] = FT.C("accent", string.format(L["Buying %s"], FT.Num(n))) .. ": " .. FT.Money(math.floor(b.total), "short")
+                    .. FT.C("dim", "  ·  " .. string.format(L["%s each on average"], FT.Money(math.floor(b.avg or 0), "short")))
+                if b.enough == false then lines[#lines + 1] = FT.C("down", string.format(L["Only %s listed: you'd buy them all"], FT.Num(b.got))) end
+            end
+            if x then
+                lines[#lines + 1] = FT.C("accent", string.format(L["Selling %s"], FT.Num(n))) .. ": " .. FT.C("up", FT.Money(math.floor(x.take), "short"))
+                    .. FT.C("dim", "  " .. L["after the cut"])
+                if x.days then
+                    lines[#lines + 1] = x.days < 1 and L["The market takes them within a day"]
+                        or string.format(L["About %s days of sales to clear them"], FT.Num(math.floor(x.days + 0.5)))
+                end
+                if x.slip and x.slip >= 0.03 then
+                    lines[#lines + 1] = FT.C("accent", string.format(L["That many holds the price down: expect about %d%% less while they sit"], math.floor(x.slip * 100 + 0.5)))
+                end
+            end
+            if #lines == 0 then return FT.C("dim", L["No price for it yet."]), {} end
+            return table.remove(lines, 1), lines
+        end
         local usual = s.avg or s.fair
         local lines = {}
         if s.price and usual and usual > 0 then
@@ -1101,76 +1116,42 @@ local function SectionTexts(key, id, s)
             local pct = math.floor(math.abs(d) * 100 + 0.5)
             lines[#lines + 1] = (math.abs(d) < 0.05 and L["About its normal price"])
                 or FT.C(d < 0 and "up" or "accent", string.format(d < 0 and L["%d%% under normal"] or L["%d%% over normal"], pct))
-                .. FT.C("dim", " (" .. FT.Money(math.floor(usual), "short") .. ")")
         end
+        -- normal, and its range this month: the bar's words (the bar draws them)
+        local lo, hi = s.lo30, s.hi30
+        if usual and lo and hi and hi > lo and s.price then
+            state.priceBar = { lo = math.min(lo, s.price), hi = math.max(hi, s.price), normal = usual, now = s.price }
+            lines[#lines + 1] = FT.C("dim", string.format(L["low %s"], FT.Money(lo, "short")) .. "   ·   ")
+                .. string.format(L["normal %s"], FT.Money(math.floor(usual), "short")) .. FT.C("dim", "   ·   " .. string.format(L["high %s"], FT.Money(hi, "short")))
+        elseif usual then
+            lines[#lines + 1] = string.format(L["Normal %s"], FT.Money(math.floor(usual), "short"))
+        end
+        -- how fast it sells, and its week
         local rate = s.sales
-        lines[#lines + 1] = rate and rate.perDay and (FT.Sales.SellsText(rate) or "") or FT.C("dim", L["No sales seen yet"])
-        if s.listed then lines[#lines + 1] = string.format(L["%s listed now"], FT.Num(s.listed)) end
-        -- (Update 74, the methods study) who else buys it: reputation grinders, Waylaid Crates, a limited recipe
-        for _, line in ipairs(FT.DemandLines and FT.DemandLines(id) or {}) do lines[#lines + 1] = FT.C("accent", line) end
-        local sum = table.remove(lines, 1) or FT.C("dim", L["No price yet"])
-        return sum, lines, { L["Details"], function() T.SetDetails(true) end }
-    end
-    if key == "when" then
-        local w = FT.WhenSummary and FT.WhenSummary(id)
-        if not w then
-            return FT.C("dim", L["Not enough sales seen yet"]), { L["The price robot needs 10 or more sold in four weeks."] },
-                { L["Hour by hour"], function() FT.ShowWhenSells(id) end }
-        end
-        local sum
-        if w.timed then
-            sum = string.format(L["Sell %s · buy %s"], w.sell, w.buy)
-        else
-            sum = w.busy and string.format(L["Sells most %s"], w.busy) or L["Sells through the day"]
-        end
-        local more = {}
-        if w.day then more[#more + 1] = string.format(L["Busiest day: %s"], w.day) end
-        if w.timed and w.busy then more[#more + 1] = string.format(L["Sells most %s"], w.busy) end
-        more[#more + 1] = L["Times on your clock."]
-        return sum, more, { L["Hour by hour"], function() FT.ShowWhenSells(id) end }
-    elseif key == "market" then
-        local _, healthLabel, healthColor, healthWhy = FT.An.Health(s)
-        local perDay = s.sales and s.sales.hours >= 12 and s.sales.perDay
-        local sum = FT.C(healthColor, healthLabel)
-        if perDay then sum = sum .. FT.C("text", "  ·  " .. FT.Sales.SellsText(s.sales)) end
-        local more = {}
+        local sells = rate and rate.perDay and FT.Sales.SellsText(rate) or FT.C("dim", L["No sales seen yet"])
+        local when = FT.An.WhenText and FT.An.WhenText(s)
+        lines[#lines + 1] = sells .. (when and FT.C("dim", "  ·  ") .. when or "")
         if s.listed then
-            local line = string.format(L["%s listed"], FT.Num(s.listed))
+            local perDay = rate and (rate.hours or 0) >= 12 and rate.perDay
+            local line = string.format(L["%s listed now"], FT.Num(s.listed))
             if perDay and perDay > 0 then
                 local clear = s.listed / perDay
-                line = line .. "  ·  " .. (clear < 1 and L["gone in a day"] or string.format(L["%s days to sell out"], FT.Num(math.floor(clear + 0.5))))
+                line = line .. FT.C("dim", "  ·  " .. (clear < 1 and L["gone in a day"] or string.format(L["%s days to sell out"], FT.Num(math.floor(clear + 0.5)))))
             end
-            more[#more + 1] = line
+            lines[#lines + 1] = line
         end
-        -- (v0.50) the warnings first: a vendor sells it for less, the price looks propped up
-        local floor, how = FT.VendorFloor(id, s.price)
-        if floor then
-            more[#more + 1] = FT.C("accent", string.format(L["A vendor sells it for %s: never pay over that"], FT.Money(floor, "short") .. (how == "estimate" and "~" or "")))
-        end
+        -- the warnings: a vendor sells it for less, the price looks propped up, the cheapest is bait
+        local floor = FT.VendorFloor(id, s.price)
+        if floor then lines[#lines + 1] = FT.C("accent", string.format(L["A vendor sells it for %s: never pay over that"], FT.Money(floor, "short"))) end
         local propped = FT.An.Propped and FT.An.Propped(s)
-        if propped then more[#more + 1] = FT.C("down", propped) end
-        if s.fair then more[#more + 1] = string.format(L["Normal price %s"], FT.Money(s.fair, "short")) end
-        local key2 = FT.An.Health(s)
-        if (key2 == "pumped" or key2 == "dumping") and healthWhy and not propped then more[#more + 1] = healthWhy end
-        if s.bait then more[#more + 1] = L["The cheapest one looks like bait: don't price off it."] end
-        if FT.PvPTag and FT.PvPTag(id) then more[#more + 1] = FT.C("blue", FT.PvPTag(id)) end
-        local sold = FT.Net and FT.Net.SoldText and FT.Net.SoldText(id)
-        if sold then more[#more + 1] = sold end
-        return sum, more, { L["Less"], function() T.SetDetails(false) end } -- (Update 74) Details closes here
-    elseif key == "history" then
-        local bits = {}
-        if s.ch7 then bits[#bits + 1] = L["7d"] .. " " .. FT.Pct(s.ch7) end
-        if s.ch30 then bits[#bits + 1] = L["30d"] .. " " .. FT.Pct(s.ch30) end
-        local word, wordColor = FT.An.TrendWord(s)
-        local more = { FT.C(wordColor, word) .. (s.dev and FT.C("muted", "  ·  " .. L["vs usual"] .. " ") .. FT.Pct(s.dev) or "") }
-        local b = s.behavior or {}
-        local rec
-        if (s.dev or 0) >= 0 and b.knowsHighs then rec = FT.An.HighRecord(b)
-        elseif b.knowsLows then rec = FT.An.LowRecord(b)
-        elseif b.knowsHighs then rec = FT.An.HighRecord(b) end
-        if rec then more[#more + 1] = rec:sub(1, 1):upper() .. rec:sub(2) .. "." end
-        return #bits > 0 and table.concat(bits, "  ·  ") or FT.C("dim", L["A few days of prices first"]), more
-    elseif key == "crafts" then
+        if propped then lines[#lines + 1] = FT.C("down", propped) end
+        if s.bait then lines[#lines + 1] = L["The cheapest one looks like bait: don't price off it."] end
+        -- who else buys it: reputation grinders, Waylaid Crates, a limited recipe
+        for _, line in ipairs(FT.DemandLines and FT.DemandLines(id) or {}) do lines[#lines + 1] = FT.C("accent", line) end
+        local sum = table.remove(lines, 1) or FT.C("dim", L["No price yet"])
+        return sum, lines, { L["Hour by hour"], function() FT.ShowWhenSells(id) end }
+    end
+    if key == "crafts" then
         local uses, raw = FT.Craft.BestUse(id)
         local out = {}
         for _, x in ipairs(uses or {}) do
@@ -1197,7 +1178,7 @@ local function SectionTexts(key, id, s)
         if not e then return FT.C("dim", L["No price for its materials yet"]), {} end
         local sum
         if e.complete and e.revenue then
-            sum = string.format(L["Costs ~%s, sells %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short")) .. "  " .. Signed(math.floor(e.profit or 0))
+            sum = string.format(L["Costs %s, sells %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short")) .. "  " .. Signed(math.floor(e.profit or 0))
         else
             sum = FT.C("dim", e.reason or L["No price for its materials yet"])
         end
@@ -1215,11 +1196,13 @@ local function SectionTexts(key, id, s)
                 more[#more + 1] = FT.C("accent", string.format(L["needs %s"], FT.ItemText(part.itemID, 22)) .. ": " .. Every(pd)) .. FT.C("dim", ph and ("  ·  " .. L[ph]) or "")
             end
         end
+        -- (Update 75) the breakdown is here, every material at today's price (the Breakdown window went)
         for _, part in ipairs(e.parts or {}) do
-            more[#more + 1] = part.qty .. " " .. FT.ItemText(part.itemID, 24) .. FT.C("dim", "  " .. (part.total and FT.Money(math.floor(part.total), "short") or "—"))
-            if #more >= 5 then break end
+            local where = (part.source == "vendor" and FT.C("dim", "  " .. L["vendor"])) or ""
+            more[#more + 1] = part.qty .. " " .. FT.ItemText(part.itemID, 24) .. "  "
+                .. (part.total and FT.Money(math.floor(part.total), "short") or FT.C("dim", L["no price"])) .. where
         end
-        return sum, more, { L["Breakdown"], function() FT.ShowCraft(r) end }
+        return sum, more
     else -- farm: where it comes from
         local spots = FT.Farm.Spots(id)
         local out = {}
@@ -1243,6 +1226,20 @@ local function SectionTexts(key, id, s)
     end
 end
 
+-- (Update 75) How many? from code (the tests): what buying and selling n of the open item come to
+function T.SetHowMany(n)
+    state.howMany, state.howManyFor = n, state.selected
+    if itemView and itemView.howMany then itemView.howMany:SetValue(n and tostring(n) or "") end
+    if state.selected and T.ShowItem then T.ShowItem(state.selected) end
+end
+
+-- (Update 75) a section's words for other pages (Raid & PvP's craft card): sum, more lines
+function T.SectionText(key, id)
+    local ok, sum, more = pcall(SectionTexts, key, id, FT.An.Stats(id) or {})
+    if not ok then return nil, {} end
+    return sum, more or {}
+end
+
 local function BuildSections(parent)
     local box = UI.Panel(parent, "bg1", "line")
     box.secs = {}
@@ -1253,8 +1250,23 @@ local function BuildSections(parent)
         f.sum = UI.Text(f, 13, "text")
         f.sum:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5)
         f.sum:SetPoint("RIGHT", -12, 0)
+        -- (Update 75, Jay's pick "B") the price section's bar: this month's low to high, where normal sits (a tick) and
+        -- where the price is now (a marker); its words under it
+        f.bar = CreateFrame("Frame", nil, f)
+        f.bar:SetHeight(14)
+        f.bar:SetPoint("TOPLEFT", f.sum, "BOTTOMLEFT", 0, -7)
+        f.bar:SetPoint("RIGHT", -12, 0)
+        f.bar.track = UI.Tex(f.bar, "BACKGROUND", "line", 0.9)
+        f.bar.track:SetPoint("LEFT", 0, 0)
+        f.bar.track:SetPoint("RIGHT", 0, 0)
+        f.bar.track:SetHeight(6)
+        f.bar.normal = UI.Tex(f.bar, "ARTWORK", "muted", 1)
+        f.bar.normal:SetSize(2, 14)
+        f.bar.now = UI.Tex(f.bar, "OVERLAY", "accent", 1)
+        f.bar.now:SetSize(5, 14)
+        f.bar:Hide()
         f.more = {}
-        for k = 1, 4 do
+        for k = 1, 7 do -- (Update 75: the price and a craft's whole breakdown want more lines)
             local t = UI.Text(f, 11, "muted")
             t:SetPoint("TOPLEFT", f.sum, "BOTTOMLEFT", 0, -5 - (k - 1) * UI.RowH(16))
             t:SetPoint("RIGHT", -12, 0)
@@ -1281,21 +1293,56 @@ local function BuildSections(parent)
     function box:Lay(id, s)
         if not id then return end
         local keys = SectionKeys(id)
-        local n = #keys
         local H = (self:GetHeight() or 400) - 8
-        local each = math.floor(H / math.max(1, n))
+        -- (Update 75) the price and the breakdown get twice a list's share of the height
+        local WEIGHT = { price = 2, make = 2 }
+        local shares = 0
+        for _, k in ipairs(keys) do shares = shares + (WEIGHT[k] or 1) end
+        local top = 0
         for i, f in ipairs(self.secs) do
             local key = keys[i]
+            local each = key and math.floor(H * (WEIGHT[key] or 1) / math.max(1, shares)) or 0
             f:SetShown(key ~= nil)
             f.full = nil
             if key then
+                f:ClearAllPoints()
+                f:SetPoint("TOPLEFT", 4, -4 - top)
+                f:SetPoint("RIGHT", -4, 0)
+                f:SetHeight(each)
+                top = top + each
+                -- no title (the price): the answer starts at the top
+                f.sum:ClearAllPoints()
+                local untitled = (SEC_TITLE[key] or "") == ""
+                if untitled then f.sum:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -9)
+                else f.sum:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5) end
                 local ok, sum, more, btn = pcall(SectionTexts, key, id, s)
                 if not ok then sum, more, btn = FT.C("dim", "—"), {}, nil end
+                -- (Update 75) the price bar: under the answer, the lines after it move down
+                local pb = key == "price" and state.priceBar or nil
+                f.bar:SetShown(pb ~= nil)
+                local barGap = pb and 22 or 0
+                for k, t in ipairs(f.more) do
+                    t:ClearAllPoints()
+                    t:SetPoint("TOPLEFT", f.sum, "BOTTOMLEFT", 0, -5 - barGap - (k - 1) * UI.RowH(16))
+                    t:SetPoint("RIGHT", -12, 0)
+                end
+                if pb then
+                    local w = math.max(1, (f:GetWidth() or 200) - 24)
+                    local span = math.max(1, pb.hi - pb.lo)
+                    local function X(v) return math.floor(math.max(0, math.min(1, (v - pb.lo) / span)) * (w - 5) + 0.5) end
+                    f.bar.normal:ClearAllPoints()
+                    f.bar.normal:SetPoint("LEFT", f.bar, "LEFT", X(pb.normal), 0)
+                    f.bar.now:ClearAllPoints()
+                    f.bar.now:SetPoint("LEFT", f.bar, "LEFT", X(pb.now), 0)
+                    UI.SetTexColor(f.bar.now, pb.now < pb.normal * 0.95 and "up" or (pb.now > pb.normal * 1.05 and "down" or "accent"), 1)
+                end
+                -- (no title: the answer shares the top line with the button, so it stops short of it)
+                if untitled and btn then f.sum:SetPoint("RIGHT", f.btn, "LEFT", -8, 0) else f.sum:SetPoint("RIGHT", -12, 0) end
                 f.title:SetText(SEC_TITLE[key])
                 f.btn:SetShown(btn ~= nil)
                 if btn then f.btn:SetLabel(btn[1]); f.btn.fn = btn[2]; f.btn:FitText(16) end
                 -- as many extra lines as its share of the height holds
-                local room = math.max(0, math.floor((each - UI.RowH(44)) / UI.RowH(16)))
+                local room = math.max(0, math.floor((each - UI.RowH(44) - barGap) / UI.RowH(16)))
                 -- (v0.51) a list's long line takes two lines rather than ending in "...", room allowing
                 do
                     -- (v0.52: every section's long lines wrap, not only the lists')
@@ -1348,11 +1395,7 @@ local function BuildSections(parent)
                     UI.FitBits(f.sum, f.sum:GetText() or "")
                     for _, t in ipairs(shown) do UI.FitBits(t, t:GetText() or "") end
                 end
-                f.line:SetShown(i < n)
-                f:ClearAllPoints()
-                f:SetPoint("TOPLEFT", 4, -4 - (i - 1) * each)
-                f:SetPoint("RIGHT", -4, 0)
-                f:SetHeight(each)
+                f.line:SetShown(i < #keys)
             end
         end
     end
@@ -1403,49 +1446,22 @@ local function BuildItemView(parent)
         FT.Market.ToggleWatch(state.selected)
     end)
     v.watch:SetPoint("RIGHT", v.wowhead, "LEFT", -6, 0)
-    -- (v0.51) the calculator, on this item
-    -- (Update 69) Sell math: the calculator, on this item, selling what you hold (it left the top bar)
-    v.calc = UI.Button(v, L["Sell math"], 10, 24, "default", function()
-        if not state.selected then return end
-        FT.ShowCalc(state.selected, "sell")
-        local h = FT.Port and FT.Port.Holdings()[state.selected]
-        local CT = FT.Tabs.calc
-        if h and (h.total or 0) > 0 and CT and CT.qty and CT.Update then CT.qty:SetValue(tostring(h.total)); CT.Update() end
+    -- (Update 75) Sell math (the calculator page) and Paid went: what buying or selling an amount comes to is a
+    -- box here - type 5000 and the price section says what 5,000 cost and what selling them brings
+    v.howMany = UI.Input(v, 118, 24, L["How many?"], function(text)
+        local n = tonumber((text or ""):gsub("[,%s]", ""), 10)
+        state.howMany = (n and n >= 1) and math.floor(n) or nil
+        FT.Debounce("howMany", 0.2, function() if state.selected and T.ShowItem then T.ShowItem(state.selected) end end)
     end)
-    v.calc:FitText(22)
-    v.calc:SetPoint("RIGHT", v.watch, "LEFT", -6, 0)
-    v.calc:SetTip(L["Sell math"], L["What selling what you hold comes to: walks down the listings, takes off the cut. Buying works there too, and your sums stay on its cheat sheet."])
-
-    -- (v0.62) what you paid for it, typed once (for what the auction house mail can't tell: bought from a player,
-    -- before Wolf): a small box in place of the button, Enter keeps it, empty clears it
-    v.paid = UI.Button(v, L["Paid"], 10, 24, "default", function()
-        if not state.selected then return end
-        v.paid:Hide()
-        local p = FT.Paid(state.selected)
-        local c = p and p.manual and math.floor(p.unit) or nil
-        v.paidBox:SetValue(c and string.format("%dg %ds %dc", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100) or "")
-        v.paidBox:Show()
-        v.paidBox:SetFocus()
-    end)
-    v.paid:FitText(18)
-    v.paid:SetPoint("RIGHT", v.calc, "LEFT", -6, 0)
-    v.paid:SetTip(L["What you paid"], L["Type what you paid each (like 1g 20s), Enter. Wolf already counts what you bought at the auction house; this is for the rest."])
-    v.paidBox = UI.Input(v, 96, 24, L["each, e.g. 1g 20s"], nil, function()
-        local id = state.selected
-        local unit = FT.Calc.ParseMoney(v.paidBox:GetText() or "")
-        if id then FT.SetPaid(id, unit) end
-        v.paidBox:ClearFocus()
-    end)
-    v.paidBox:SetPoint("RIGHT", v.calc, "LEFT", -6, 0)
-    v.paidBox:Hide()
-    v.paidBox:HookScript("OnEditFocusLost", function()
-        v.paidBox:Hide(); v.paid:Show()
+    v.howMany:SetPoint("RIGHT", v.watch, "LEFT", -6, 0)
+    UI.ClearButton(v.howMany, function()
+        state.howMany = nil
         if state.selected and T.ShowItem then T.ShowItem(state.selected) end
     end)
 
     v.call = UI.Panel(v, "bg2", "accent")
     v.call:SetPoint("TOPLEFT", 0, -48)
-    v.call:SetPoint("RIGHT", v.paid, "LEFT", -10, 0)
+    v.call:SetPoint("RIGHT", v.howMany, "LEFT", -10, 0)
     v.call:SetHeight(UI.RowH(34))
     v.call:EnableMouse(true)
     v.callBadge = UI.Badge(v.call, 84, 22)
@@ -1534,6 +1550,11 @@ function T.ShowItem(id, keepView)
     overview:Hide()
     itemView:Show()
     local v = itemView
+    -- (Update 75) a new item starts with the How many? box empty
+    if state.howManyFor ~= id then
+        state.howManyFor, state.howMany = id, nil
+        if v.howMany and (v.howMany:GetText() or "") ~= "" then v.howMany:SetValue("") end
+    end
     local _, _, icon = FT.Item(id)
     v.icon:SetIcon(icon)
     v.name:SetText(FT.ItemText(id, 40))

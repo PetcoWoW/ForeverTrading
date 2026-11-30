@@ -1,5 +1,35 @@
 # Wolf
 
+## Update 75 - Enchanting for everyone, Raid & PvP, a simpler Wolf
+
+Every feature added now names what it replaces; this one removes as much as it adds.
+
+- **Fixed: Make gold looked empty.** Typing in the search box filters the page you're on; picking an item from its
+  drop-down cleared the box but left the page filtered, invisibly, so Cheap right now said "Nothing matches" and
+  Dungeons "No dungeon found". A pick clears it now, the box has an x, and a filtered page says what it's filtered by.
+- **Fixed: sales numbers too high.** The price feed counted a cancel-and-repost (a stack back a little cheaper within
+  the hour) as a sale. Reposts aren't sales now; the numbers settle over the coming week as the old days roll off.
+- **Enchanting** (was Disenchant) is for everyone. I'm investing: the dust, essences and shards worth buying now, who
+  wants them (raid and PvP enchants, levelers) and how many. I'm disenchanting: the gear listed now that gives the
+  material you want cheaper than buying it (Classic's odds). Click a material to see where it comes from. No
+  enchanter? It says what level of enchanter a piece needs: hand the list to a guildie.
+- **Raid & PvP: one tab.** Raid: Consumables (your raid night's kit on top: its cost, what you have) and Gear
+  (pre-raid BiS or Onyxia's fire). PvP: Consumables (the kit and the engineering goods together) and Twinks. Items
+  with no price yet come last, unranked; what nobody has listed is one line; vendor goods (Noggenfogger) are out.
+  Click an item: how it's made, right there, in place of the key materials. The holiday weeks are on Today's calendar.
+- **The item page:** the price, how it's made (every material at today's price, no estimates), what it goes into and
+  where to get it, all on one page. Paid, Sell math, the Details fold, the order book section and the Breakdown
+  window went. New: How many? - type 5000 and it says what buying 5,000 costs and what selling them brings.
+- **Make gold, five sections:** Cheap right now, Sells to levelers, Enchanting, Farm, Dungeons. Farm is Spots, Drops
+  and Gathering in one: its Show picks mob grinding, herbs, mining, skinning or mob drops. Check order books went.
+- **Back and Forward:** the game's page arrows, bigger, on the right by the search box.
+- **Today:** the red line went (two days of data drew one meaningless diagonal); the next day on the calendar sits
+  there instead, a tear-off page - click it for the calendar. The week's change starts fresh.
+- **Each tab says what it's for** on its hover.
+- **The tour went:** Your first flip on Today teaches by doing.
+- **Companion 1.3.1:** a new Wolf waiting for the game to close goes in within seconds of closing it (it looked
+  once a minute, so a quick restart missed it).
+
 ## Update 74 - Wolf's brain, a calmer Wolf, your first flip
 
 Built on two studies: how the auction house really works (what goldmakers agree on, as rules Wolf checks with its

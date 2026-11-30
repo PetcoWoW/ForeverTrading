@@ -24,6 +24,9 @@ local function Paint()
     if not back then return end
     back:SetUsable(at > 1)
     fwd:SetUsable(at < #steps)
+    -- (Update 75) an arrow with nowhere to go is greyed, like a browser's
+    if back.arrow then back.arrow:SetDesaturated(at <= 1); back.arrow:SetAlpha(at > 1 and 1 or 0.4) end
+    if fwd.arrow then fwd.arrow:SetDesaturated(at >= #steps); fwd.arrow:SetAlpha(at < #steps and 1 or 0.4) end
 end
 
 -- where you are now, after any move: a new step (the forward ones are dropped, like a browser)
@@ -117,6 +120,7 @@ local function Pick(id)
     if drop then drop:Hide() end
     local box = FT.MainRefs and FT.MainRefs.search
     if box then box:SetValue(""); box:ClearFocus() end
+    if FT.ClearPageFilter then FT.ClearPageFilter() end
     if id then FT.OpenItem(id) end
 end
 
@@ -166,9 +170,31 @@ local function Verdict(id)
 end
 
 -- (Update 74) one search: on a page with a list (Make gold, Craft) it filters that list too
+-- (Update 75) the text the page on screen is filtered by ("" none): what its empty lists say, and what's cleared
+-- when the box is (a pick from the drop-down cleared the box but left the page filtered, invisibly)
+local pageFilter = { tab = nil, text = "" }
+function FT.ActiveFilter()
+    return (pageFilter.tab == FT.currentTab and pageFilter.text) or ""
+end
 function FT.PageFilter(text)
+    text = text or ""
     local t = FT.currentTab and FT.Tabs[FT.currentTab]
-    if t and t.HeaderFilter then t.HeaderFilter(text) end
+    if pageFilter.tab and pageFilter.tab ~= FT.currentTab and pageFilter.text ~= "" then
+        local was = FT.Tabs[pageFilter.tab]
+        if was and was.HeaderFilter then was.HeaderFilter("") end
+    end
+    if t and t.HeaderFilter then
+        t.HeaderFilter(text)
+        pageFilter.tab, pageFilter.text = FT.currentTab, text
+    else
+        pageFilter.tab, pageFilter.text = nil, ""
+    end
+end
+function FT.ClearPageFilter()
+    if pageFilter.text == "" then return end
+    local was = pageFilter.tab and FT.Tabs[pageFilter.tab]
+    if was and was.HeaderFilter then was.HeaderFilter("") end
+    pageFilter.tab, pageFilter.text = nil, ""
 end
 
 function FT.QuickSearchTyped(box, text)
@@ -210,18 +236,19 @@ end
 -- The buttons, once the window is made (UI\Main.lua calls this)
 ---------------------------------------------------------------------------
 function FT.BuildNav(header, search, win)
-    -- (Update 74, the UI study) Back and Forward: big, at the start of the tab row, where the eye and the mouse
-    -- already are - not two small arrows by the search box
-    back = UI.Button(header, "<", 34, 28, "default", FT.NavBack)
-    fwd = UI.Button(header, ">", 34, 28, "default", FT.NavForward)
-    for _, b in ipairs({ back, fwd }) do if b.label then b.label:SetFont(UI.FONT, UI.Size(16), "") end end
-    local refs = FT.MainRefs or {}
-    back:SetPoint("LEFT", refs.pill or header, "RIGHT", 12, 0)
-    fwd:SetPoint("LEFT", back, "RIGHT", 4, 0)
-    if refs.nav then
-        refs.nav:ClearAllPoints()
-        refs.nav:SetPoint("LEFT", fwd, "RIGHT", 12, 0)
+    -- (Update 75) Back and Forward: the game's page arrows, browser-size, on the right beside the search box (74 put
+    -- them at the start of the tab row; Jay: right-hand side, bigger, real arrows)
+    back = UI.Button(header, "", 40, 32, "default", FT.NavBack)
+    fwd = UI.Button(header, "", 40, 32, "default", FT.NavForward)
+    for b, tex in pairs({ [back] = "PrevPage", [fwd] = "NextPage" }) do
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. tex .. "-Up")
+        t:SetSize(30, 30)
+        t:SetPoint("CENTER", 0, 0)
+        b.arrow = t
     end
+    fwd:SetPoint("RIGHT", search, "LEFT", -12, 0)
+    back:SetPoint("RIGHT", fwd, "LEFT", -4, 0)
     back:HookScript("OnEnter", function(self) Tip(self, L["Back"], steps[at - 1]) end)
     fwd:HookScript("OnEnter", function(self) Tip(self, L["Forward"], steps[at + 1]) end)
     back:HookScript("OnLeave", function() GameTooltip:Hide() end)

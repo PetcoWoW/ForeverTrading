@@ -1,0 +1,5 @@
+{"modified": 1795500000,
+ "auctions":[{"id":1,"item":{"id":2589},"buyout":2000,"quantity":20,"time_left":"VERY_LONG"},
+             {"id":2,"item":{"id":2589},"buyout":2100,"quantity":20,"time_left":"LONG"},
+             {"id":3,"item":{"id":2589},"buyout":1000,"quantity":10,"time_left":"LONG"}],
+ "commodities":[]}

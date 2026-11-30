@@ -1213,6 +1213,13 @@ step("layout", function()
     { "market item: details open", "market", function() FT.OpenItem(12363); FT.Tabs.market.SetDetails(true) end },
     { "market item: a flask, details", "market", function() FT.OpenItem(13510) end },
     { "market item: details closed", "market", function() FT.Tabs.market.SetDetails(false) end },
+    -- (Update 75) the new pages
+    { "market item: how many", "market", function() FT.OpenItem(12359); FT.Tabs.market.SetHowMany(5000) end },
+    { "make: enchanting, investing", "signals", function() FT.ShowSub("make", "de"); FT.EnchantView.SetSide("invest") end },
+    { "make: enchanting, disenchanting", "signals", function() FT.ShowSub("make", "de"); FT.EnchantView.SetSide("de", "all") end },
+    { "make: farm, mob drops", "signals", function() FT.ShowSub("make", "drops") end },
+    { "raid: craft card", "radar", function() FT.ShowSub("raidpvp", "raid"); FT.Tabs.radar.SetSection("consumables"); FT.Tabs.radar.ShowCard(13510) end },
+    { "pvp: craft card", "pvp", function() FT.ShowSub("raidpvp", "pvp"); FT.Tabs.pvp.ShowCard(13442) end },
     { "today: first flip", "today", function() FT.db.firstFlip = nil; local saved = FT.Journal.Events; FT.Journal.Events = function() return {} end; FT.Tabs.today.Refresh(); FT.Journal.Events = saved end },
     { "today: calendar open", "today", function() FT.Tabs.today.ToggleCalendar(true) end },
     { "today: moves again", "today", function() FT.Tabs.today.ToggleCalendar(false); FT.db.firstFlip = { done = true }; FT.Tabs.today.Refresh() end },
@@ -1653,7 +1660,6 @@ step("radar shown", function()
 end)
 step("AH close", function() mock.fire("AUCTION_HOUSE_CLOSED") end)
 mock.run(3)
-step("tour", function() if FT.Tour and FT.Tour.Start then FT.Tour.Start() end end)
 mock.run(2)
 step("our summary scan", function()
   local sum = FT.Scanner.NewSummary()
@@ -1869,7 +1875,8 @@ step("v0.43", function()
   -- two clicks: every section of Make gold straight from its row
   for _, e in ipairs(FT.GROUPS.make) do
     FT.ShowSub("make", e[1])
-    if e.farm then assert(FT.Tabs.signals.FarmMode() == e.farm, e[1] .. ": its farm mode") end
+    -- (Update 75: Farm keeps its Show - spots or mob drops)
+    if e.farm then local m = FT.Tabs.signals.FarmMode(); assert(m == e.farm or (e.farm == "spots" and m == "drops"), e[1] .. ": its farm mode") end
     if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
@@ -2270,9 +2277,10 @@ step("v0.51", function()
   -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
-  assert(table.concat(keys, ",") == "dips,levelmats,de,spots,drops,dungeons,gather", "Make gold's sections: " .. table.concat(keys, ","))
-  -- (Update 73) Raids and PvP are tabs of their own; Holdings last
-  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,radar,pvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
+  -- (Update 75) five: Spots, Drops and Gathering are one Farm
+  assert(table.concat(keys, ",") == "dips,levelmats,de,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 75) Raid & PvP is one tab; Holdings last
+  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
   FT.ShowSub("make", "pvp"); assert(FT.currentTab == "pvp", "the old Make gold > PvP opens the PvP tab")
   assert(not FT.Tabs.radar.bar and not FT.Tabs.pvp.bar, "no Make gold section bar on Raids or PvP")
@@ -2769,13 +2777,76 @@ step("the brain", function()
   if FT.Port.Count(id) == 0 then assert(FT.Verdict(call.kind) ~= "HOLD" and FT.Verdict(call.kind) ~= "SELL", "said to you") end
 end)
 
+-- Update 75: the search filter, Raid & PvP, the item page, Enchanting, Farm
+step("one big batch", function()
+  -- the search box: a pick from its drop-down leaves no page filtered
+  FT.ShowSub("make", "dips")
+  local box = FT.MainRefs.search
+  box:SetText("greater cleric"); FT.QuickSearchTyped(box, "greater cleric")
+  assert(FT.ActiveFilter() == "greater cleric", "the page is filtered by what's typed")
+  box:SetValue(""); FT.ClearPageFilter(); FT.OpenItem(13447)
+  FT.ShowSub("make", "dips")
+  assert((FT.Tabs.signals.search or "") == "" and FT.ActiveFilter() == "", "picking from the drop-down: Make gold isn't left filtered")
+  -- Raid & PvP: one tab, two sections each; no vendor goods; unpriced items last, unranked
+  FT.ShowSub("raidpvp", "raid")
+  assert(FT.currentTab == "radar", "Raid & PvP opens on Raid")
+  local R = FT.Tabs.radar
+  local ranked = R.Ranked(FT.Futures.Consumables("all"))
+  local seenNone = false
+  for _, x in ipairs(ranked) do
+    if x.unpriced then seenNone = true else assert(not seenNone, "a priced one after an unpriced one") end
+    assert(not FT.VendorItem(x.id), "a vendor's goods on the raid list: " .. tostring(x.id))
+  end
+  assert(FT.Futures.Basket ~= nil and pcall(FT.Futures.Basket), "the raid basket still reads the study's ranks")
+  FT.ShowSub("raidpvp", "pvp")
+  assert(FT.currentTab == "pvp", "Raid & PvP > PvP")
+  FT.Tabs.pvp.SetSection("holiday")
+  assert(FT.Tabs.pvp.state.section == "kit", "the holiday weeks went to the calendar")
+  for _, x in ipairs(FT.Tabs.pvp.list and FT.Tabs.pvp.list.items or {}) do assert(x.id ~= 8529, "Noggenfogger is a vendor's") end
+  -- the craft card: in place of the key materials
+  FT.ShowSub("raidpvp", "raid"); R.SetSection("consumables")
+  R.ShowCard(13510)
+  assert(R.card:IsShown() and R.card.id == 13510, "a click shows how it's made, here")
+  mock.click(R.card.close)
+  assert(not R.card:IsShown(), "the card closes")
+  -- the item page: no Paid, no Sell math, no Details fold; How many?
+  FT.OpenItem(12359)
+  local M = FT.Tabs.market
+  local sum, more = M.SectionText("price", 12359)
+  assert(sum and sum ~= "", "the price section answers")
+  M.SetHowMany(5000)
+  local hs = M.SectionText("price", 12359)
+  assert(hs and hs:find("5,000", 1, true), "How many? 5000: " .. tostring(hs))
+  M.SetHowMany(nil)
+  print("price: " .. tostring(sum) .. " | " .. table.concat(more, " | "))
+  -- Enchanting: both sides
+  FT.ShowSub("make", "de")
+  local EV = FT.EnchantView
+  EV.SetSide("invest")
+  local inv = EV.InvestRows()
+  assert(#inv > 0, "investing: enchanting materials with prices")
+  for _, x in ipairs(inv) do assert(FT.Enchant.IsMat(x.id), "only enchanting materials: " .. tostring(x.id)) end
+  print("enchanting: " .. #inv .. " materials, first " .. tostring(FT.Name(inv[1].id)))
+  EV.SetSide("de", inv[1].id)
+  mock.run(60, 0.25)
+  print("disenchanting rows: " .. #EV.DERows())
+  -- Farm: mob drops are a Show of it, Gathering's old link lands on Farm
+  FT.ShowSub("make", "drops")
+  local place = FT.Place()
+  assert(FT.Tabs.signals.FarmMode() == "drops" and place and place.sub == "spots", "Drops: Farm's Show (" .. tostring(place and place.sub) .. ")")
+  FT.ShowSub("make", "gather")
+  assert(FT.Tabs.signals.FarmMode() == "spots", "Gathering's old link: Farm")
+end)
+
 -- (Update 74) the UI study: Today shows your gold first, a first flip for newcomers, one search, a calm header
 step("calm and hooked", function()
   FT.Show("today")
   local TT = FT.Tabs.today
   TT.Refresh()
   assert(TT.worth.__text and TT.worth.__text ~= "", "your gold, first")
-  assert(TT.comingBtn and TT.comingBtn:IsShown(), "coming up: one line")
+  -- (Update 75) the calendar tile took the line's place; the line is the way back while the calendar is open
+  assert(TT.tile and TT.tile:IsShown() and (TT.tile.day.__text or "") ~= "", "coming up: the calendar tile")
+  assert(not TT.comingBtn:IsShown(), "no coming-up line while the moves show")
   -- the calendar opens where the moves are, and back
   TT.ToggleCalendar(true)
   assert(TT.coming:IsShown() and not TT.moves:IsShown(), "the calendar on a click")

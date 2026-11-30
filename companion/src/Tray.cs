@@ -74,8 +74,10 @@ namespace WolfPrices
             first.Tick += (s, e) => { first.Stop(); first.Dispose(); Check(); };
             first.Start();
 
-            // (1.1.2) a Wolf waiting for the game to close: looked at every minute, and put in once it's closed
-            waitGame = new System.Windows.Forms.Timer { Interval = 60 * 1000 };
+            // (1.1.2) a Wolf waiting for the game to close: put in once it's closed. (1.3.1) looked at every 5 seconds,
+            // not every minute: closing the game and opening it again within the minute missed the window, so a new Wolf
+            // with new files could wait for ever (Jay, Update 74)
+            waitGame = new System.Windows.Forms.Timer { Interval = 5 * 1000 };
             waitGame.Tick += (s, e) =>
             {
                 if (AddonUpdate.Last.Pending == null || found == null || busy == 1) return;

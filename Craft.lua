@@ -840,6 +840,101 @@ function E.Deals()
 end
 
 ---------------------------------------------------------------------------
+-- (Update 75) Enchanting for everyone: the materials themselves (dust, essences, shards) - who wants them and what
+-- each costs bought outright or made by disenchanting what's listed now (an investor buys, an enchanter or a
+-- guildie's enchanter disenchants)
+---------------------------------------------------------------------------
+E.MATS = { DUST.strange, DUST.soul, DUST.vision, DUST.dream, DUST.illusion,
+    ESS.lmagic, ESS.gmagic, ESS.lastral, ESS.gastral, ESS.lmystic, ESS.gmystic, ESS.lnether, ESS.gnether, ESS.leternal, ESS.geternal,
+    SHARD.sglim, SHARD.lglim, SHARD.sglow, SHARD.lglow, SHARD.srad, SHARD.lrad, SHARD.sbril, SHARD.lbril, NEXUS }
+local IS_MAT = {}
+for _, id in ipairs(E.MATS) do IS_MAT[id] = true end
+function E.IsMat(id) return IS_MAT[id] == true end
+
+-- the enchants raiders and PvPers buy most (Classic's; WoW Forever's own come from the recipes as they're seen)
+local POPULAR = {
+    ["Enchant Weapon - Crusader"] = "raid", ["Enchant Weapon - Healing Power"] = "raid", ["Enchant Weapon - Spell Power"] = "raid",
+    ["Enchant Weapon - Lifestealing"] = "PvP", ["Enchant Weapon - Fiery Weapon"] = "PvP", ["Enchant 2H Weapon - Agility"] = "PvP",
+    ["Enchant Weapon - Agility"] = "raid", ["Enchant Weapon - Mighty Intellect"] = "raid", ["Enchant Weapon - Superior Striking"] = "raid",
+    ["Enchant Chest - Greater Stats"] = "raid", ["Enchant Chest - Major Health"] = "PvP", ["Enchant Chest - Major Mana"] = "raid",
+    ["Enchant Bracer - Superior Stamina"] = "PvP", ["Enchant Bracer - Healing"] = "raid", ["Enchant Bracer - Superior Strength"] = "raid",
+    ["Enchant Bracer - Greater Intellect"] = "raid", ["Enchant Gloves - Greater Agility"] = "raid", ["Enchant Gloves - Greater Strength"] = "raid",
+    ["Enchant Gloves - Riding Skill"] = "PvP", ["Enchant Boots - Minor Speed"] = "PvP", ["Enchant Boots - Greater Agility"] = "raid",
+    ["Enchant Boots - Greater Stamina"] = "PvP", ["Enchant Cloak - Greater Resistance"] = "raid", ["Enchant Cloak - Superior Defense"] = "raid",
+    ["Enchant Shield - Greater Stamina"] = "PvP",
+}
+
+-- who wants it: { raid = "Crusader", pvp = "Lifestealing", level = "150-200" } (the first popular enchant of each,
+-- and the skill range the leveling route burns it in); nil when nothing's known
+local wantCache = {}
+function E.Wants(id)
+    local w = wantCache[id]
+    if w ~= nil then return w or nil end
+    w = {}
+    for _, r in ipairs(C.UsedIn(id) or {}) do
+        local tag = POPULAR[r.name or ""]
+        local short = (r.name or ""):gsub("^Enchant [^-]+ %- ", "")
+        if tag == "raid" and not w.raid then w.raid = short elseif tag == "PvP" and not w.pvp then w.pvp = short end
+        if not w.any then w.any = short end
+    end
+    local route = FT.LEVEL_ROUTES and FT.LEVEL_ROUTES.Enchanting
+    local lo, hi
+    for _, step in ipairs(route and route.main or {}) do
+        local mats = step[9] or {}
+        for k = 1, #mats, 2 do
+            if mats[k] == id then lo = math.min(lo or step[1], step[1]); hi = math.max(hi or step[2], step[2]) end
+        end
+    end
+    if lo then w.level = lo .. "-" .. hi end
+    if not next(w) then w = false end
+    wantCache[id] = w
+    return w or nil
+end
+
+-- what disenchanting listed gear gives each material: { [mat] = { { id, price, per (mats of it from one), net (its
+-- price less what the rest of it brings, per mat of this), skill, quality }, ... cheapest first } } - worked out a
+-- little each frame (every listed piece), kept a minute; FT_ENCHANT_READY when a new one is done
+local srcCache, srcAt, srcJob
+FT.On("FT_SCAN_DONE", function() srcAt = nil end)
+function E.Sources()
+    if srcCache and srcAt and GetTime() - srcAt < 60 then return srcCache end
+    if srcJob then return srcCache or {} end
+    local out = {}
+    local rows = FT.Market.Rows() or {}
+    local cut = 1 - FT.Cut()
+    srcJob = FT.Job("de-sources", #rows, function(k)
+        local r = rows[k]
+        if not (r.price and r.price > 0) or r.gone then return end
+        local res, skill = E.Outcome(r.id)
+        if not res then return end
+        local _, _, quality = FT.GetItemInfo(r.id)
+        -- what the whole piece brings, for "the rest of it"
+        local worth = 0
+        for _, o in ipairs(res) do
+            local p = MatPrice(o[1])
+            if p then worth = worth + p * cut * o[2] * o[3] end
+        end
+        for _, o in ipairs(res) do
+            local per = o[2] * o[3]
+            if per >= 0.2 then
+                local p = MatPrice(o[1])
+                local rest = worth - (p and p * cut * per or 0)
+                local net = math.max(0, r.price - rest) / per
+                local list = out[o[1]]
+                if not list then list = {}; out[o[1]] = list end
+                list[#list + 1] = { id = r.id, price = r.price, per = per, net = net, skill = skill, quality = quality }
+            end
+        end
+    end, function()
+        for _, list in pairs(out) do table.sort(list, function(a, b) return a.net < b.net end) end
+        srcCache, srcAt, srcJob = out, GetTime(), nil
+        FT.Fire("FT_ENCHANT_READY")
+    end, 2)
+    return srcCache or {}
+end
+function E.Busy() return srcJob ~= nil end
+
+---------------------------------------------------------------------------
 -- Level it up (v0.50): the cheapest way to skill up this character's professions - each recipe it knows that
 -- still gives a point (its colour when you last opened the profession window: orange always, yellow most times,
 -- green now and then), what one craft costs you once what it makes is sold, and so what a point costs.

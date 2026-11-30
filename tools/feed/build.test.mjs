@@ -40,6 +40,19 @@ test("counts what sold between two downloads", () => {
   assert.equal(items["13444"], undefined);
 });
 
+// (Update 75) Linen: a 20-stack gone and back 5% cheaper is a repost; a 20-stack gone and a 20-stack dumped at a
+// fifth of its price is a sale and a new seller; the 10 gone with nothing like it back sold
+test("a cancel and repost isn't counted as sold", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feed-"));
+  const cache = path.join(dir, "cache"), out = path.join(dir, "Feed.lua");
+  run("repost1", out, cache, 1795500100, "114");
+  run("repost2", out, cache, 1795503700, "114");
+  const lua = fs.readFileSync(out, "utf8");
+  const data = lua.match(/\[114\] = \{ t = \d+, firstDay = \d+, seen = "[0-9,]*", data = "([^"]*)"/);
+  const row = data[1].split(";").find((e) => e.startsWith("2589=")).split("=")[1].split(",").map((v) => (v === "" ? null : parseInt(v, 36)));
+  assert.equal(row[3], 30, "sold: one 20-stack and the 10, not the reposted 20");
+});
+
 test("builds only the houses asked for", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feed-"));
   const out = path.join(dir, "Feed.lua");

@@ -266,11 +266,12 @@ function P.Snapshot()
     -- (Update 74) a day's last worth, 60 days: Today's week and its line of your gold over time
     do
         FT.db.worthDaily = FT.db.worthDaily or {}
+        -- (Update 75) no seeding from older snapshots: they were often counted another way (other characters, other
+        -- items), which drew a false fall on Today. 74's seeded days are dropped once; the days start from here.
+        if not FT.db.worthDaily75 then FT.db.worthDaily, FT.db.worthDaily75 = {}, true end
         local d = FT.db.worthDaily[FT.sideKey]
         if not d then
-            -- the first time: the snapshots kept so far give the days before
             d = {}
-            for _, x in ipairs(list) do d[FT.Day(x.at or x.t)] = x.v end
             FT.db.worthDaily[FT.sideKey] = d
         end
         d[FT.Day()] = v

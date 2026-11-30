@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.74"
+local RELEASE = "v0.75"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -1150,7 +1150,6 @@ FT.COMMANDS = {
     { "/wolf stop", "stop a scan" },
     { "/wolf share", "ask guild and group for fresher prices (/wolf share test: check it works)" },
     { "/wolf news", "what's new in this version" },
-    { "/wolf tour", "the short tour again" },
     { "/wolf words plain | trader", "plain words or trader terms" },
     { "/wolf reset", "put the window back in the middle" },
     { "/wolf perf", "how fast it runs and the memory it takes" },
@@ -1231,8 +1230,6 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
         else
             FT.Print(FT.C("dim", L["No prices companion seen (Settings > About)."]))
         end
-    elseif cmd == "tour" then
-        FT.Tour.Start()
     else
         for _, c in ipairs(FT.COMMANDS) do FT.Print(FT.C("accent", c[1]) .. "  " .. FT.C("dim", L[c[2]])) end
         FT.Print(FT.C("dim", L["Also /wolfbb and /booty. Every one is in Settings > Chat commands."]))

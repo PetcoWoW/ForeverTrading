@@ -237,6 +237,7 @@ local function BuildDeals(p)
     f.mode:SetValue("deals")
     f.check = UI.Button(f, L["Check order books"], 10, 24, "default", function() T.CheckBooks() end)
     f.check:FitText(24)
+    f.check:Hide() -- (Update 75) a knob for us, not for players: the AH panel checks the listings while you're there
     f.check:SetPoint("TOPRIGHT", 0, 0)
     f.check:SetTip(L["Check order books"], L["Searches the auction house for the deals seen without an order book: how many cheap lots there really are (one search each, like My items)."])
     -- the deals on the page as an Auctionator shopping list
@@ -311,12 +312,8 @@ function ShownDeals()
     local list, _, building = FT.Deals.List()
     -- (Update 74) Disenchant is its own section (greens worth more as materials, for your enchanter); Dips get the
     -- limited-stock vendor recipes that resell
-    local deMode = T.flipMode == "de"
-    if deMode then
-        list = {}
-        local de = FT.Enchant and FT.Enchant.Deals() or {}
-        for i = 1, math.min(#de, 40) do list[#list + 1] = de[i] end
-    else
+    local deMode = false -- (Update 75) disenchanting has its own page: Enchanting
+    do
         -- (Update 74) a leveling material on a buy has its home in Sells to levelers: not here again
         local lvl = {}
         if not FT.LITE and FT.Level and FT.Level.Mats then
@@ -450,14 +447,6 @@ function T.RefreshDeals()
     local left = FT.Deals.Loading()
     f.hint:SetText(left > 0 and string.format(L["Loading vendor prices: %s items left - deals to a vendor follow as they come."],
         FT.Num(left)) or DEALS_HINT)
-    -- (Update 74) Disenchant: whose enchanting it is, or what would unlock it
-    if T.flipMode == "de" then
-        local skill = FT.Enchant and FT.Enchant.Skill and FT.Enchant.Skill()
-        f.hint:SetText(skill and string.format(L["Greens and blues listed under what they disenchant into, after the cut - for your enchanter (Enchanting %d)."], skill)
-            or L["Greens and blues worth more as enchanting materials than as items."])
-        f.list:SetEmptyText(skill and (building and looking or L["Nothing listed under what it disenchants into right now: new prices come every hour."])
-            or L["Disenchanting needs an enchanter: none of your characters has Enchanting yet. With one, the greens worth more as dust and essences show here."])
-    end
     f.list:SetItems(shown, true)
     if #shown > 0 then
         f.count:SetText(string.format(L["%d deals, +%s in all"], #shown, Money(total)))
@@ -490,7 +479,8 @@ end
 local DEAL_VIEWS = { make = true }
 
 -- (Update 73.1) Spots' Show: every spot, or one kind
-local SPOT_KINDS = { { "all", "All farms" }, { "mobs", "Mob grinding" }, { "Herbalism", "Herbs" }, { "Mining", "Mining" }, { "Skinning", "Skinning" } }
+local SPOT_KINDS = { { "all", "All farms" }, { "mobs", "Mob grinding" }, { "Herbalism", "Herbs" }, { "Mining", "Mining" }, { "Skinning", "Skinning" },
+    { "drops", "Mob drops" } } -- (Update 75) Drops is a Show of Farm, not a section
 local sellView, farmView, craftView -- the Sell yours, Farm Board and Craft for profit views (built in T.Build)
 
 ---------------------------------------------------------------------------
@@ -612,7 +602,7 @@ function T.SetFlipMode(v)
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
     if T.matsView and T.matsView.mode then T.matsView.mode:SetValue(v) end
     T.SetView("make")
-    if v == "mats" then T.RefreshMats() else T.RefreshDeals() end
+    if v == "mats" then T.RefreshMats() elseif v == "de" then FT.EnchantView.Refresh() else T.RefreshDeals() end
     if FT.NavNote then FT.NavNote() end
 end
 
@@ -620,7 +610,7 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    f.list:SetEmptyText(matsShow == "level" and L["No leveling mats on a dip right now: the list fills when one drops under its usual while it's selling."]
+    f.list:SetEmptyText(matsShow == "level" and L["No leveling mats worth buying now: the list fills when one drops under its usual while it's selling."]
         or L["No materials with prices yet."])
     f.list:SetItems(rows, true)
     local now = 0
@@ -646,12 +636,12 @@ function T.SetView(view)
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
-    if FT.GroupShows and view == "make" then FT.GroupShows("make", T.flipMode == "mats" and "levelmats" or "dips") end
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or "dips") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if deals then dstate.kind = "all" end
     if dealsView then
-        dealsView:SetShown((deals and T.flipMode ~= "mats") or false)
+        dealsView:SetShown((deals and T.flipMode ~= "mats" and T.flipMode ~= "de") or false)
         dealsView.kind:Hide()
         -- (Update 69) no age choice: Dips, its hint, the list
         dealsView.ageLabel:Hide()
@@ -672,6 +662,7 @@ function T.SetView(view)
         end
     end
     if T.matsView then T.matsView:SetShown((deals and T.flipMode == "mats") or false) end
+    if T.enchView then T.enchView:SetShown((deals and T.flipMode == "de") or false) end
     if sellView then sellView:SetShown(view == "sell") end
     if farmView then farmView:SetShown(view == "farm") end
     if craftView then craftView:SetShown(view == "craft") end
@@ -1060,13 +1051,14 @@ local function BuildFarmView(p)
     function T.ShowDungeonDrops(name)
         dropDungeon, farmMode = name, "drops"
         f.kind:SetValue("drops")
-        if FT.GroupShows then FT.GroupShows("make", "drops") end
+        if FT.GroupShows then FT.GroupShows("make", "spots") end
         T.RefreshFarm()
         if FT.NavNote then FT.NavNote() end
     end
     -- (v0.61) Farm it's mode, for Back and Forward
     function T.FarmMode() return farmMode end
     function T.SetFarmMode(v)
+        if v == "all" then v = "spots" end -- (Update 75) Gathering went: Farm's Show has herbs and mining
         farmMode = v
         if v ~= "drops" then dropDungeon = nil end
         f.kind:SetValue(v)
@@ -1258,9 +1250,11 @@ function T.ShowAllSpots(v) spotsAll = v and true or false end
 local LOW_LEVELS = 10 -- a picked character: spots more than ten levels under it are left out (one click shows them)
 local function SpotKind() return FT.db and FT.db.ui and FT.db.ui.spotKind or "all" end
 function T.SetSpotKind(v)
+    if v == "drops" then return T.SetFarmMode("drops") end
     FT.db.ui = FT.db.ui or {}
     FT.db.ui.spotKind = v ~= "all" and v or nil
     if farmView and farmView.spotKind then farmView.spotKind:SetValue(v) end
+    if T.FarmMode() ~= "spots" then return T.SetFarmMode("spots") end
     T.RefreshFarm()
 end
 local function SpotRows()
@@ -1381,10 +1375,12 @@ function T.RefreshFarm()
     if forOn then f.FillFor() end
     -- (v0.61) two rows: the sections, then this mode's own choice (Spots has only For, on the right)
     f.row2:SetShown(true)
-    f.row2:SetText((farmMode == "all" and L["What you gather"]) or (farmMode == "drops" and L["Sort by"])
+    f.row2:SetText((farmMode == "all" and L["What you gather"]) or (farmMode == "drops" and L["Show"])
         or (farmMode == "spots" and L["Show"]) or L["How you run it"])
-    f.spotKind:SetShown(farmMode == "spots")
-    f.spotKind:SetValue(SpotKind())
+    f.spotKind:SetShown(farmMode == "spots" or farmMode == "drops")
+    f.spotKind:SetValue(farmMode == "drops" and "drops" or SpotKind())
+    f.sort:ClearAllPoints()
+    f.sort:SetPoint("LEFT", f.spotKind, "RIGHT", 10, 0)
     -- (Update 72) the mode's own choice (and For) on the first row - the sections are the row above - the hint
     -- under it
     local top = 0
@@ -1483,20 +1479,6 @@ function T.RefreshFarm()
 end
 FT.On("FT_DROPS_READY", function() if farmMode == "drops" then T.RefreshFarm() end end)
 
--- the best deal there is right now, for the line under the title
-local function BestMove()
-    local list = FT.Deals.List()
-    local best
-    for _, d in ipairs(list or {}) do
-        if not best or (d.perUnit or 0) * math.min(d.qty or 1, 20) > (best.perUnit or 0) * math.min(best.qty or 1, 20) then best = d end
-    end
-    if not best then return nil end
-    local H = FT.House
-    local what = (best.kind == "HOUSES" and string.format(L["carry %s to %s"], FT.ItemText(best.id), H.Name(best.sellHouse)))
-        or (best.kind == "VENDOR" and string.format(L["vendor %s"], FT.ItemText(best.id)))
-        or string.format(L["flip %s"], FT.ItemText(best.id))
-    return L["Best move right now"] .. ": " .. what .. "  " .. FT.C("up", "+" .. Money(best.perUnit or 0) .. " " .. L["each"])
-end
 
 ---------------------------------------------------------------------------
 -- Page
@@ -1563,6 +1545,8 @@ function T.Build(p)
         f:HookScript("OnShow", function() T.RefreshMats() end)
     end
     craftView = BuildCraftView(p)
+    -- (Update 75) Enchanting: its own page (investing / disenchanting), UI\Enchanting.lua
+    T.enchView = FT.EnchantView.Build(p)
     -- the deals are looked for again on new prices only while they are on the screen (Sell yours and the
     -- line under the title use them too)
     FT.Deals.watching = function() return dealsView:IsVisible() or (T.viewSeg and T.viewSeg:IsVisible()) end
@@ -1570,10 +1554,13 @@ end
 
 function T.Refresh()
     FT.Deals.Ensure()
-    local best = BestMove()
     if DEAL_VIEWS[T.view] or T.view == "sell" or T.view == "farm" or T.view == "craft" then
-        T.rules:SetText(best or FT.C("dim", L["No deal right now: the list fills as prices come in."]))
-        if DEAL_VIEWS[T.view] then if T.flipMode == "mats" then T.RefreshMats() else T.RefreshDeals() end end
+        -- (Update 75: the hidden "best move" line isn't worked out any more)
+        if DEAL_VIEWS[T.view] then
+            if T.flipMode == "mats" then T.RefreshMats()
+            elseif T.flipMode == "de" then FT.EnchantView.Refresh()
+            else T.RefreshDeals() end
+        end
         if T.view == "sell" then T.RefreshSell() end
         if T.view == "farm" then T.RefreshFarm() end
         if T.view == "craft" then T.RefreshCraft() end
@@ -1596,13 +1583,7 @@ function T.OnItems()
 end
 
 -- the deals were looked for again; the auction house opened or closed (Check order books needs it)
-FT.On("FT_DEALS_READY", function()
-    T.RefreshDeals()
-    if T.title and T.title:IsVisible() and T.view ~= "signals" then
-        local best = BestMove()
-        if best then T.rules:SetText(best) end
-    end
-end)
+FT.On("FT_DEALS_READY", function() T.RefreshDeals() end)
 FT.On("FT_CARRY_CHANGED", function() T.RefreshDeals() end)
 FT.On("AUCTION_HOUSE_SHOW", function() C_Timer.After(0.5, T.RefreshDeals) end)
 FT.On("AUCTION_HOUSE_CLOSED", function() C_Timer.After(0.5, T.RefreshDeals) end)

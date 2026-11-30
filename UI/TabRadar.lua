@@ -10,7 +10,9 @@ FT.Tabs.radar = T
 
 -- (Update 73) a tab of its own: Consumables, Gear, Onyxia's fire, a raid night's kit; which raid; the phase and the
 -- basket on the line under the sections
-local state = { section = "consumables", raid = "all", role = "melee" }
+-- (Update 75) Raid & PvP's Raid: two sections, Consumables (the night's kit as a strip on top) and Gear (pre-raid BiS
+-- or Onyxia's fire)
+local state = { section = "consumables", raid = "all", role = "melee", gear = "bis" }
 local list, matList, head, sub, seg, box, matBox, matTitle, raidDD, roleSeg, kitShop
 
 -- each move's colour, and its word on the chip
@@ -89,17 +91,6 @@ local function MatSetup(row)
     row.sep:SetPoint("BOTTOMRIGHT", -8, 0)
 end
 
--- what a recipe needs, one line per material with its price (tooltips)
-local function AddMaterials(r)
-    if not r then return end
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(L["Made of"] .. FT.C("dim", "  (" .. L[r.prof or "?"] .. ")"), 1, 0.82, 0)
-    for _, rg in ipairs(r.reagents or {}) do
-        local price = FT.Price(rg.itemID)
-        GameTooltip:AddDoubleLine(FT.ItemText(rg.itemID, 30) .. FT.C("dim", " x" .. rg.qty),
-            price and FT.Money(price * rg.qty, "short") or FT.C("dim", "—"), 0.85, 0.87, 0.9, 1, 1, 1)
-    end
-end
 
 -- the header's own caution tape: gold with black words, striped edges, beside the title (still being built)
 local SIGN_H = 20 -- (Update 72) the lead line has a row of its own under Make gold's (longer) section row
@@ -146,17 +137,21 @@ function T.Build(p)
     if sub.SetWordWrap then sub:SetWordWrap(true) end
     if sub.SetMaxLines then sub:SetMaxLines(2) end
     sub:SetJustifyV("TOP")
-    seg = UI.Segmented(p, { { "consumables", L["Consumables"] }, { "gear", L["Gear"] }, { "fire", L["Onyxia's fire"] },
-        { "kit", L["Raid night kit"] } }, function(v)
+    T.group = UI.GroupBar(p, "raidpvp")
+    T.group:SetPoint("TOPLEFT", 12, -8)
+    seg = UI.Segmented(p, { { "consumables", L["Consumables"] }, { "gear", L["Gear"] } }, function(v)
         state.section = v
         T.Layout()
         T.Refresh()
     end, 22)
     T.seg = seg
-    -- v0.51: Make gold's Raids - the section bar top left as on every page, the lead line beside it, its own two
-    -- buttons on the right
     head:Hide()
-    seg:SetPoint("TOPLEFT", 12, -8)
+    seg:SetPoint("LEFT", T.group, "RIGHT", 16, 0)
+    -- Gear: pre-raid BiS or Onyxia's fire
+    T.gearDD = UI.Dropdown(p, 190, { { "bis", L["Pre-raid BiS"] }, { "fire", L["Onyxia's fire"] } },
+        function(v) state.gear = v; T.Refresh() end)
+    T.gearDD:SetPoint("TOPRIGHT", -8, -8)
+    T.gearDD:SetValue(state.gear)
     -- which raid: the Natural flasks work only in Hyjal Summit and the Barrow Deeps; Onyxia wants the Classic ones
     raidDD = UI.Dropdown(p, 190, { { "all", L["Every raid"] }, { "hyjal", L["Hyjal and Barrow Deeps"] }, { "onyxia", L["Onyxia's Lair"] } },
         function(v) state.raid = v; T.Refresh() end)
@@ -196,7 +191,7 @@ function T.Build(p)
                 row.rank:SetText("")
                 row.name:SetText(FT.ItemText(x.id, 40))
             elseif x.c then
-                row.rank:SetText("#" .. x.rank)
+                row.rank:SetText(x.rank and ("#" .. x.rank) or "")
                 row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  " .. x.c.roles))
             else
                 row.rank:SetText(tostring(x.g.specs))
@@ -218,7 +213,8 @@ function T.Build(p)
             row.ch:SetText(Change(m.ch7))
             row.chip:SetMove(x.move)
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        -- (Update 75) a click shows how it's made, here (its page is a button on the card)
+        onClick = function(x) if not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
@@ -240,7 +236,7 @@ function T.Build(p)
             end
             local cap = FT.PriceCap and FT.PriceCap(x.id)
             if cap then GameTooltip:AddLine(string.format(L["The Black Market vendor sells it at %s, any amount: a ceiling no price goes past."], FT.Money(cap)), 0.95, 0.8, 0.4, true) end
-            AddMaterials(x.recipe)
+            -- (Update 75) the materials went to the craft card (a click): the hover stays short
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(x.moveText or "", 0.4, 0.9, 0.4, true)
             GameTooltip:Show()
@@ -311,11 +307,26 @@ function T.Build(p)
     matList:SetTaste(3)
     matList:SetPoint("TOPLEFT", 1, -40)
     matList:SetPoint("BOTTOMRIGHT", -1, 4)
+    -- (Update 75) the craft card, where the key materials are (closing it brings them back)
+    T.card = UI.CraftCard(p)
+    T.card:SetPoint("TOPRIGHT", -8, -40 - SIGN_H)
+    T.card:SetPoint("BOTTOMRIGHT", -8, 8)
+    T.card:SetWidth(360)
+    T.card.onClose = function() T.Layout() end
+    T.Layout()
+end
+
+function T.ShowCard(id)
+    if not T.card then return FT.OpenItem(id) end
+    T.card:ShowItem(id)
     T.Layout()
 end
 
 function T.SetSection(v)
+    -- (Update 75) the old sections by their old names
+    if v == "kit" then v = "consumables" elseif v == "fire" then v, state.gear = "gear", "fire" end
     state.section = v
+    if T.card then T.card:Hide() end
     if T.seg and T.seg.SetValue then T.seg:SetValue(v) end
     T.Layout()
     T.Refresh()
@@ -327,17 +338,21 @@ function T.Layout()
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", 8, -40 - SIGN_H)
     box:SetPoint("BOTTOMLEFT", 8, 8)
-    if state.section == "consumables" then
+    if T.card and T.card:IsShown() then
+        matBox:Hide()
+        box:SetPoint("RIGHT", T.card, "LEFT", -8, 0)
+    elseif state.section == "consumables" then
         matBox:Show()
         box:SetPoint("RIGHT", matBox, "LEFT", -8, 0)
     else
         matBox:Hide()
         box:SetPoint("RIGHT", -8, 0)
     end
-    local kit = state.section == "kit"
+    local kit = state.section == "consumables"
     roleSeg:SetShown(kit)
     kitShop:SetShown(kit)
-    raidDD:SetShown(state.section == "consumables" or kit)
+    raidDD:SetShown(kit)
+    T.gearDD:SetShown(not kit)
     sub:SetPoint("RIGHT", kit and roleSeg or sub:GetParent(), kit and "LEFT" or "RIGHT", kit and -12 or -8, 0)
 end
 
@@ -355,20 +370,43 @@ local function Strip()
 end
 T.Strip = Strip
 
+-- (Update 75) the list without what a vendor sells, priced items ranked first; what has no price yet goes last,
+-- unranked, rather than taking #7-9
+local function Ranked(items)
+    local priced, none = {}, {}
+    for _, row in ipairs(items) do
+        if not (FT.VendorItem and FT.VendorItem(row.id)) then
+            -- a copy: the study's rows are shared (the raid basket reads their ranks)
+            local x = {}
+            for k, v in pairs(row) do x[k] = v end
+            if x.market and x.market.price then priced[#priced + 1] = x else none[#none + 1] = x end
+        end
+    end
+    for i, x in ipairs(priced) do if x.rank then x.rank = i end end
+    for _, x in ipairs(none) do x.rank, x.unpriced = nil, true; priced[#priced + 1] = x end
+    return priced
+end
+T.Ranked = Ranked
+
+-- (Update 75) the night's kit, one line: what this role burns in a night and how much of it you hold
+local function KitLine()
+    local kit, total = FT.Futures.Kit(state.role, state.raid)
+    local have, need = 0, 0
+    for _, x in ipairs(kit) do
+        need = need + 1
+        if FT.Port.Count(x.id) >= (x.uses or 1) then have = have + 1 end
+    end
+    if need == 0 then return nil end
+    return string.format(L["Your raid night (%s): %s"], L[state.role:gsub("^%l", string.upper)], FT.Money(math.floor(total), "short"))
+        .. FT.C(have == need and "up" or "dim", "  ·  " .. string.format(L["you have %d of %d"], have, need))
+end
+
 function T.Refresh()
     if not list then return end
     local F = FT.Futures
-    if state.section == "kit" then
-        local kit, total = F.Kit(state.role, state.raid)
-        for _, x in ipairs(kit) do x.kit = true end
-        UI.FitBits(sub, Strip() .. FT.C("dim", "  ·  ") .. string.format(L["this kit: %s a night"], FT.Money(math.floor(total), "short")))
-        list:SetEmptyText(L["No consumable on the list fits this role and raid yet."])
-        list:SetItems(kit, true)
-        return
-    end
-    UI.FitBits(sub, Strip())
     if state.section == "consumables" then
-        local items = F.Consumables(state.raid)
+        UI.FitBits(sub, KitLine() or Strip())
+        local items = Ranked(F.Consumables(state.raid))
         list:SetEmptyText(L["The study's list is empty."])
         list:SetItems(items, true)
         matList:SetEmptyText(L["Working out the materials..."])
@@ -387,10 +425,12 @@ function T.Refresh()
         end
         for _, x in ipairs(F.Materials(10)) do mats[#mats + 1] = x end
         matList:SetItems(mats, true)
-    elseif state.section == "fire" then
+    elseif state.gear == "fire" then
+        UI.FitBits(sub, Strip())
         list:SetEmptyText(L["Nothing on the fire list."])
         list:SetItems(F.Fire(), true)
     else
+        UI.FitBits(sub, Strip())
         list:SetEmptyText(L["The study's list is empty."])
         list:SetItems(F.Gear(), true)
     end

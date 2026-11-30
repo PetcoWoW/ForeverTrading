@@ -69,6 +69,7 @@ const MAX_GAP = 3 * 3600;     // two downloads further apart than this: no sales
 // which looks the same from outside); with under 30 minutes left it ran out. 30 min - 2 h: can't tell, not counted.
 const SOLD_BANDS = new Set(["LONG", "VERY_LONG"]);
 const EXPIRED_BANDS = new Set(["SHORT"]);
+const RELIST_UNDER = 0.85;     // (Update 75) a stack back at 85-100% of its old price, gone with hours left: a repost
 
 const log = (...a) => console.log("[feed]", ...a);
 
@@ -191,25 +192,56 @@ function processHouse(region, houseId, got, hist) {
   const sales = new Map(); // item -> { sold, value, expired }
   const add = (item, k, v) => {
     let s = sales.get(item);
-    if (!s) { s = { sold: 0, value: 0, expired: 0 }; sales.set(item, s); }
+    if (!s) { s = { sold: 0, value: 0, expired: 0, relisted: 0 }; sales.set(item, s); }
     s[k] += v;
   };
-  let watched = 0;
+  let watched = 0, soldTotal = 0, relistedTotal = 0;
   if (prev && prev.t < t && t - prev.t <= MAX_GAP) {
     watched = t - prev.t;
+    // (Update 75) a cancel and repost isn't a sale: an auction gone with hours left whose stack shows up again a
+    // little cheaper (an undercut, 0-15% under) in this download is counted as relisted. Each new auction matches
+    // one vanished auction at most, so two sellers' 20-stacks don't cancel out a real sale twice.
+    const gone = new Map(); // item -> [[qty, unit], ...] gone with hours left
     for (const [idText, [item, qty, unit, tl]] of Object.entries(prev.a)) {
       const cur = byId.get(Number(idText));
       if (!cur) {
-        if (SOLD_BANDS.has(tl)) { add(item, "sold", qty); add(item, "value", qty * unit); }
-        else if (EXPIRED_BANDS.has(tl)) add(item, "expired", qty);
+        if (SOLD_BANDS.has(tl)) {
+          let g = gone.get(item);
+          if (!g) { g = []; gone.set(item, g); }
+          g.push([qty, unit]);
+        } else if (EXPIRED_BANDS.has(tl)) add(item, "expired", qty);
       } else if (cur.qty < qty) {
         // part of a stack of goods bought
         add(item, "sold", qty - cur.qty);
         add(item, "value", (qty - cur.qty) * unit);
       }
     }
+    if (gone.size > 0) {
+      const fresh = new Map(); // item -> [[qty, unit], ...] new this download
+      for (const l of got.listings) {
+        if (prev.a[l.id] || !gone.has(l.item)) continue;
+        let f = fresh.get(l.item);
+        if (!f) { f = []; fresh.set(l.item, f); }
+        f.push([l.qty, l.unit]);
+      }
+      for (const [item, g] of gone) {
+        const f = (fresh.get(item) || []).sort((x, y) => y[1] - x[1]);
+        const used = new Array(f.length).fill(false);
+        for (const [qty, unit] of g) {
+          let hit = -1;
+          for (let i = 0; i < f.length; i++) {
+            if (!used[i] && f[i][0] === qty && f[i][1] < unit && f[i][1] >= unit * RELIST_UNDER) { hit = i; break; }
+          }
+          if (hit >= 0) { used[hit] = true; add(item, "relisted", qty); relistedTotal += qty; }
+          else { add(item, "sold", qty); add(item, "value", qty * unit); soldTotal += qty; }
+        }
+      }
+    }
   } else if (prev && prev.t >= t) {
     log(`${region} ${houseId}: Blizzard hasn't refreshed it since the last run`);
+  }
+  if (soldTotal + relistedTotal > 0) {
+    log(`${region} ${houseId}: ${soldTotal} sold, ${relistedTotal} reposted (${Math.round((100 * relistedTotal) / (soldTotal + relistedTotal))}% of what vanished with hours left)`);
   }
   const a = {};
   for (const l of got.listings) a[l.id] = [l.item, l.qty, l.unit, l.tl];
