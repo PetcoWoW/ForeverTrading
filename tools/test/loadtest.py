@@ -14,6 +14,13 @@ loader = lua.eval('''function(src, name, ns)
   if not f then mock.err("load " .. name, e) return end
   mock.call("run " .. name, f, "WolfOfBootyBay", ns)
 end''')
+# (Update 76.1) the file list players have: a new or removed file makes every player restart the game to update
+# (the spare files are for new code) - an error unless tools/test/toc-files.txt was changed with it, on purpose
+_want = [l.strip() for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'toc-files.txt')) if l.strip() and not l.startswith('#')]
+if _want != toc:
+    lua.eval('function(m) mock.err("the file list", m) end')(
+        "the TOC's files changed (players must restart the game): added %s, removed %s - use a spare file, or update tools/test/toc-files.txt on purpose"
+        % (sorted(set(toc) - set(_want)), sorted(set(_want) - set(toc))))
 def load_all(db_lua=None):
     if db_lua: lua.execute(db_lua)
     for f in toc:

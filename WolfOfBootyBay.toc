@@ -25,6 +25,9 @@ Data\FarmSpots.lua
 Data\Dungeons.lua
 Data\Extra1.lua
 Data\Extra2.lua
+Data\Extra3.lua
+Data\Extra4.lua
+Data\Extra5.lua
 Data\Companion.lua
 Sources\Scanner.lua
 Sources\Auctionator.lua
@@ -60,6 +63,10 @@ Extra\Logic1.lua
 Extra\Logic2.lua
 Extra\Logic3.lua
 Extra\Logic4.lua
+Extra\Logic5.lua
+Extra\Logic6.lua
+Extra\Logic7.lua
+Extra\Logic8.lua
 UI\Theme.lua
 UI\Widgets.lua
 UI\Chart.lua
@@ -82,3 +89,7 @@ UI\Snipe.lua
 UI\News.lua
 Extra\UI1.lua
 Extra\UI2.lua
+Extra\UI3.lua
+Extra\UI4.lua
+Extra\UI5.lua
+Extra\UI6.lua

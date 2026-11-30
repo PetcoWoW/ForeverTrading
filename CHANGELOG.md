@@ -1,5 +1,12 @@
 # Wolf
 
+## Update 76.1 - updates without a restart again
+
+- The game reads an addon's file list only when it starts. Wolf keeps spare, empty files in its list so new code can
+  go in them and an update needs only a /reload - but they had filled up, and Updates 74 and 75 added files, so each
+  waited for the game to close. Twelve fresh spares are in now (this update needs one last restart), and the tests
+  fail whenever the file list changes, so it doesn't happen by accident again.
+
 ## Update 76 - Buys you can get into, a classic-meets-modern look
 
 - **Normal is last week's typical price**, not the 14-day average. On a young server almost everything slides off its
