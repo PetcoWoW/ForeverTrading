@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 79.1 - fix
+
+- **The price check at the auction house no longer holds you up.** Wolf checks prices as you arrive only when they're
+  over an hour old (not 15 minutes), and once an hour at most, so opening and closing the auction house no longer
+  starts a new one each time. It also stops the moment you do anything yourself: post, search, buy, or open Sell or
+  Your auctions in the Wolf tab. On Buy, "Not now" skips it and buys on the prices Wolf has. Settings > Scanning >
+  "Fresh prices at the auction house" turns it off entirely.
+- **The Buy list holds still.** Rows keep their places for the visit, and one whose price moved over its most to pay
+  stays in the list, greyed at the bottom, instead of disappearing while you read it.
+
 ## Update 79 - safer buys, fresh prices
 
 - **Buy size:** 25 · 50 · 75 · 100% of what Wolf would buy, or your own number, right beside Next (50% to start).

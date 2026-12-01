@@ -715,6 +715,50 @@ step("ah next", function()
   P.Refresh(); P.Press()
   assert(not FT.Buy.Busy(), "over the budget: not even asked")
   v.gold0 = g0; GetMoney = realMoney
+  -- (79.1) the list holds still: a row whose price moved stays, greyed at the bottom, instead of vanishing
+  wipe(P.done.buy); wipe(P.skip.buy); wipe(P.seenBuy); P.seenN = 0
+  P.BuyNext = function() return { { id = 12360, qty = 10, max = 30000, price = 25000, kind = "DIP", why = "a", gain = 2 },
+    { id = 2589, qty = 10, max = 3000, price = 2500, kind = "DIP", why = "b", gain = 1 } } end
+  P.Refresh()
+  P.BuyNext = function() return { { id = 2589, qty = 10, max = 3000, price = 2500, kind = "DIP", why = "b", gain = 1 } } end
+  P.Refresh()
+  local rb = P.rows.buy
+  assert(#rb == 2 and rb[1].id == 2589 and rb[2].id == 12360 and rb[2].moved, "moved row kept at the bottom")
+  assert(P.Current().id == 2589, "Next skips the moved row")
+  -- (79.1) the price check Wolf starts by itself gives way to posting, a search, or the Sell job
+  local S = FT.Scanner
+  if S.mode then S.Stop("user", true) end
+  FT.ahOpen = false; S.SetOnline(true) -- (the game's arrival: the hooks on the auction house's searches)
+  assert(S.StartFull(true), "a price check starts"); S.auto = true
+  C_AuctionHouse.SendSellSearchQuery({ itemID = 2589 }, {}, false)
+  assert(S.mode == nil, "a search of yours stops Wolf's own check: " .. tostring(S.mode))
+  assert(S.StartFull(true)); S.auto = true
+  P.SetView("sell"); assert(S.mode == nil, "the Sell job stops it"); P.SetView("buy")
+  assert(S.StartFull(true)); S.auto = true
+  P.Refresh(); P.Skip(); assert(S.mode == nil, "Not now stops it")
+  -- a check you asked for (Full scan) isn't stopped by the Sell job
+  assert(S.StartFull(true)); P.SetView("sell"); assert(S.mode == "full", "your own scan keeps going"); S.Stop("user", true); P.SetView("buy")
+  -- arriving with prices half an hour old: no check (over an hour: one). (Not after the test's reload: the first
+  -- run's Wolf still answers the arrival too, and its own check's search stops this one's, as another addon's would.)
+  if not mock.reloaded then
+    local realAge, realOnline = S.PriceAge, FT.House and FT.House.Online
+    if FT.House then FT.House.Online = function() return true end end -- (this realm's house: the check may run)
+    local realFresh = FT.S.freshScan; FT.S.freshScan = true -- (a later step turns it off, and the reload keeps that)
+    S.PriceAge = function() return 1800 end
+    FT.db.freshTried = nil
+    mock.fire("AUCTION_HOUSE_SHOW"); mock.run(3, 0.5)
+    assert(S.mode == nil, "half an hour old: no check on arrival")
+    S.PriceAge = function() return 4000 end
+    mock.fire("AUCTION_HOUSE_SHOW"); mock.run(3, 0.5)
+    assert(S.mode == "full" and S.auto, "over an hour old: a check on arrival")
+    S.Stop("closed", true)
+    mock.fire("AUCTION_HOUSE_SHOW"); mock.run(3, 0.5)
+    assert(S.mode == nil, "closed and opened again: no second check within the hour")
+    S.PriceAge = realAge; FT.db.freshTried = nil
+    if FT.House then FT.House.Online = realOnline end
+    FT.S.freshScan = realFresh
+  end
+  wipe(P.seenBuy); P.seenN = 0
   P.BuyNext = realNext
   -- Sell: an item in the bags, posted at the lowest listing in one press
   local realSlots, realInfo, realStatus = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, AH.GetItemCommodityStatus

@@ -328,7 +328,7 @@ local function Clean()
         S.timeoutTimer = nil
     end
     S.mode, S.phase, S.waiting, S.current, S.wantMore, S.asked = nil, nil, false, nil, false, false
-    S.sum, S.deep = nil, false
+    S.sum, S.deep, S.auto = nil, false, false
     FT.scanning = false
 end
 
@@ -379,6 +379,8 @@ end
 -- for the progress bar: fraction 0-1, text
 -- (Update 79) how old the newest prices are, in seconds: your scans, Auctionator's, the companion's
 S.FRESH_FOR = 15 * 60
+-- (Update 79.1) the price check on arrival: only when the newest prices are over an hour old (once an hour at most)
+S.ARRIVE_AFTER = 60 * 60
 function S.PriceAge()
     local t = math.max(FT.ScanTime and FT.ScanTime() or 0, FT.Hist.LastScan("feed") or 0)
     return t > 0 and math.max(0, time() - t) or math.huge
@@ -1098,6 +1100,12 @@ local function HookSearches()
     local function Other(name)
         if S.sending then return end
         S.otherAt = GetTime()
+        -- (Update 79.1) the price check Wolf started by itself gives way to anything you do: posting, a search,
+        -- a buy. It never holds up the auction house; the next visit (an hour on) checks again.
+        if S.mode == "full" and S.auto then
+            S.Stop("yield", true)
+            return
+        end
         if S.mode == "mine" then
             -- yours (or another addon's) first: ours goes on a few seconds after the last one
             S.pausedUntil = GetTime() + 4
@@ -1109,7 +1117,8 @@ local function HookSearches()
     end
     for _, name in ipairs({ "SendBrowseQuery", "SendSearchQuery", "SendSellSearchQuery", "SearchForFavorites",
         "SearchForItemKeys", "ReplicateItems", "RequestMoreBrowseResults", "RequestMoreCommoditySearchResults",
-        "RequestMoreItemSearchResults" }) do
+        "RequestMoreItemSearchResults", "PostItem", "PostCommodity", "StartCommoditiesPurchase", "PlaceBid",
+        "CancelAuction" }) do
         if type(AH[name]) == "function" then
             hooksecurefunc(AH, name, function() Other(name) end)
         end
@@ -1150,12 +1159,18 @@ end
 FT.On("AUCTION_HOUSE_SHOW", function()
     S.SetOnline(not FT.House or FT.House.Online())
     -- (Update 79) fresh prices before Wolf suggests a buy: a quick scan when the newest prices (yours, Auctionator's,
-    -- the companion's) are over 15 minutes old. The auction house tab's Buy waits for it.
+    -- the companion's) are old. (79.1) Over an hour old, not 15 minutes; once an hour at most even when a check was cut
+    -- short (closing the auction house, posting), so opening and closing it doesn't start one each time; and it
+    -- steps aside for anything you do.
     C_Timer.After(2.5, function()
         if not FT.ahOpen or S.mode == "full" then return end
-        if FT.S.freshScan ~= false and S.PriceAge() > S.FRESH_FOR then
+        local tried = FT.db and tonumber(FT.db.freshTried) or 0
+        if FT.S.freshScan ~= false and S.PriceAge() > S.ARRIVE_AFTER and time() - tried > S.ARRIVE_AFTER then
             if S.mode then S.Stop("user", true) end
-            S.StartFull(true)
+            if S.StartFull(true) then
+                S.auto = true
+                if FT.db then FT.db.freshTried = time() end
+            end
         end
     end)
 end)

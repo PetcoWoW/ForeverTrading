@@ -366,6 +366,7 @@ end
 -- (Update 78) Buy: the list with what the last search found under each one's most to pay
 ---------------------------------------------------------------------------
 local FRESH = 300 -- a live search this recent tells what's listed
+P.seenBuy, P.seenN = {}, 0 -- (Update 79.1) the buy rows shown this visit: id -> { seq, row }
 local function Fresh(id)
     local book = FT.Hist and FT.Hist.Book(id)
     return book and book.source == "live" and book.t and time() - book.t < FRESH and book or nil
@@ -400,11 +401,37 @@ function P.BuyRows()
         if low and not y.none and low <= x.max * 0.85 then y.hot, y.low = true, low end
         out[#out + 1] = y
     end
-    -- (hot first, the rest as Wolf ranked them)
-    local hot, rest = {}, {}
-    for _, y in ipairs(out) do if y.hot then hot[#hot + 1] = y else rest[#rest + 1] = y end end
-    for _, y in ipairs(rest) do hot[#hot + 1] = y end
-    return hot
+    -- (Update 79.1) the list holds still for the visit: each row keeps the place it first had, and one whose price
+    -- moved over its most stays in the list, greyed at the bottom, instead of vanishing while you read it
+    local here = {}
+    for _, y in ipairs(out) do
+        here[y.id] = true
+        local s = P.seenBuy[y.id]
+        if not s then
+            P.seenN = P.seenN + 1
+            s = { seq = P.seenN }
+            P.seenBuy[y.id] = s
+        end
+        s.row = y
+        y.seq = s.seq
+    end
+    for id, s in pairs(P.seenBuy) do
+        if not here[id] and s.row then
+            local y = {}
+            for k, v in pairs(s.row) do y[k] = v end
+            y.none, y.hot, y.seq = true, nil, s.seq
+            if P.done.buy[id] then y.bought = true else y.moved = true end
+            out[#out + 1] = y
+        end
+    end
+    -- (hot first, then the rest in their places; what you can't buy now below)
+    local function Rank(y) return y.none and 2 or y.hot and 0 or 1 end
+    table.sort(out, function(a, b)
+        local ra, rb = Rank(a), Rank(b)
+        if ra ~= rb then return ra < rb end
+        return a.seq < b.seq
+    end)
+    return out
 end
 
 ---------------------------------------------------------------------------
@@ -749,6 +776,12 @@ function P.Skip()
         return
     end
     local view = P.view
+    -- (Update 79.1) "Not now" while Wolf checks prices: stop the check, buy on the prices it has
+    if view == "buy" and Scanning() then
+        FT.Scanner.Stop("yield", true)
+        P.Refresh()
+        return
+    end
     local x = P.Current(view)
     if x then P.skip[view][Key(view, x)] = true end
     P.pick[view] = nil
@@ -827,9 +860,10 @@ function P.DrawBar()
     if view == "buy" and Scanning() and not Busy() then
         bar.icon:SetIcon(EMPTY_ICON)
         UI.FitBits(bar.title, L["Checking prices first..."])
-        UI.FitBits(bar.detail, L["The list comes from today's prices in a moment."])
+        UI.FitBits(bar.detail, L["The list comes from today's prices in a moment. Not now: use the prices Wolf has."])
         bar.next:SetUsable(false)
-        bar.skip:SetUsable(false)
+        bar.skip:SetLabel(L["Not now"])
+        bar.skip:SetUsable(true)
         return
     end
     if Busy() then
@@ -995,7 +1029,8 @@ local function Build(parent)
         row.name:SetText(FT.ItemText(x.id, 40))
         UI.FitBits(row.line, string.format(L["buy %s, up to %s each"], FT.Num(x.buyQty or x.qty), FT.Money(math.floor(x.max), "short"))
             .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or "")
-            .. (x.bought and FT.C("up", "  ·  " .. L["bought"]) or x.none and FT.C("down", "  ·  " .. L["none listed under it now"]) or ""))
+            .. (x.bought and FT.C("up", "  ·  " .. L["bought"]) or x.moved and FT.C("down", "  ·  " .. L["its price moved over the most to pay"])
+                or x.none and FT.C("down", "  ·  " .. L["none listed under it now"]) or ""))
         UI.FitBits(row.note, (x.hot and FT.C("accent", string.format(L["listed at %s right now"], FT.Money(x.low, "short")) .. "  ·  ") or "")
             .. (x.why or "") .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
         row.hot:SetShown(x.hot and true or false)
@@ -1057,6 +1092,8 @@ function P.SetView(view)
     -- (the old names: Yours and Buy next are Sell and Buy now)
     if view == "next" then view = "buy" elseif view ~= "buy" and view ~= "sell" and view ~= "mine" then view = "sell" end
     P.view = view
+    -- (Update 79.1) posting or taking off: the price check Wolf started by itself steps aside
+    if view ~= "buy" and FT.Scanner and FT.Scanner.auto then FT.Scanner.Stop("yield", true) end
     if not panel then return end
     panel.seg:SetValue(view)
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
@@ -1137,6 +1174,8 @@ FT.On("AUCTION_HOUSE_CLOSED", function()
     for _, t in pairs(P.skip) do wipe(t) end
     for _, t in pairs(P.done) do wipe(t) end
     wipe(P.pick)
+    wipe(P.seenBuy)
+    P.seenN = 0
     if ask then
         local spec = ask.spec
         ask = nil
