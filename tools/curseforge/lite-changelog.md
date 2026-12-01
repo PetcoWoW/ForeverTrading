@@ -8,6 +8,6 @@ Wolf Lite is now **Wolf Beta**, the open part of Wolf's beta.
 - **Your characters:** Today shows what an alt made.
 - **The auction house:** the price check never holds you up; it checks at most once an hour and steps aside when you
   post.
-- The **Closed beta** tab says what the full Wolf adds.
+- The **Closed beta** tab says what the full Wolf adds, and takes your sign-up: no whispers needed.
 
 Your saved data is kept when you update.

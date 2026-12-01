@@ -38,6 +38,7 @@ local SORT_GET = {
     qty = function(x) return x.qty end,
     price = function(x) return x.price end,
     ch7 = function(x) return x.ch7 end,
+    paid = function(x) local p = FT.Paid(x.id) return p and x.price and p.unit > 0 and (x.price / p.unit - 1) or nil end,
     share = function(x) return x.value end,
 }
 
@@ -81,7 +82,9 @@ function T.Build(p)
     local cols = {
         { key = "name", title = L["Item"], width = "fill", make = NameCell, cellHeight = 26 },
         { key = "qty", title = L["Qty"], width = 64, justify = "RIGHT", sort = "qty" },
-        { key = "price", title = L["Price"], width = 86, justify = "RIGHT", sort = "price" },
+        -- (Update 81) what you paid beside where it is now, the difference in color
+        { key = "paid", title = L["Paid"], width = 74, justify = "RIGHT", sort = "paid" },
+        { key = "price", title = L["Now"], width = 108, justify = "RIGHT", sort = "price" },
         { key = "value", title = L["Value"], width = 96, justify = "RIGHT", sort = "value" },
         { key = "ch7", title = L["7d"], width = 60, justify = "RIGHT", sort = "ch7" },
         { key = "signal", title = L["Signal"], width = 84, justify = "CENTER", make = function(row) return UI.Badge(row, 82, 18) end, cellHeight = 18 },
@@ -108,9 +111,10 @@ function T.Build(p)
                 -- a group: open or closed, how many, what they're worth, how many to sell
                 c.name.icon:SetPoint("LEFT", 0, 0)
                 c.name.icon:SetIcon(x.closed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-                c.name.text:SetText(x.name .. FT.C("dim", "  ·  " .. string.format(x.n == 1 and L["%d item"] or L["%d items"], x.n)))
+                UI.FitBits(c.name.text, x.name .. FT.C("dim", "  ·  " .. string.format(x.n == 1 and L["%d item"] or L["%d items"], x.n)))
                 c.qty:SetText("")
                 c.price:SetText("")
+                c.paid:SetText("")
                 c.value:SetText(FT.Money(x.value, "gold"))
                 c.ch7:SetText("")
                 -- (no trend and share columns since v0.42)
@@ -137,7 +141,15 @@ function T.Build(p)
             end
             UI.FitBits(row.cells.name.text, bits)
             row.cells.qty:SetText(FT.Num(x.qty))
-            row.cells.price:SetText(FT.Money(x.price, "short"))
+            local paid = FT.Paid(x.id)
+            if paid and paid.unit and paid.unit > 0 and x.price then
+                local ch = x.price / paid.unit - 1
+                row.cells.paid:SetText(FT.Money(math.floor(paid.unit), "short"))
+                row.cells.price:SetText(FT.Money(x.price, "short") .. " " .. FT.C(ch >= 0 and "up" or "down", string.format("%+d%%", math.floor(ch * 100 + (ch >= 0 and 0.5 or -0.5)))))
+            else
+                row.cells.paid:SetText(FT.C("dim", "—"))
+                row.cells.price:SetText(FT.Money(x.price, "short"))
+            end
             row.cells.value:SetText(FT.Money(x.value, "gold"))
             row.cells.ch7:SetText(FT.Pct(x.ch7))
             local m = FT.Market.Row(x.id)
@@ -164,6 +176,9 @@ function T.Build(p)
             end
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
+            -- (Update 81) what you paid, plainly
+            local pt = FT.PaidText and FT.PaidText(x.id)
+            if pt then GameTooltip:AddLine(pt, 1, 0.82, 0, true) end
             local names = {}
             for name in pairs(x.chars) do names[#names + 1] = name end
             table.sort(names)

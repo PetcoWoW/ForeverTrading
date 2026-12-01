@@ -55,8 +55,39 @@ function T.Build(p)
     ask:SetPoint("TOP", prev, "BOTTOM", 0, -22)
     ask:SetPoint("LEFT", col, "LEFT", 10, 0)
     ask:SetPoint("RIGHT", col, "RIGHT", -10, 0)
-    ask:SetText(L["The closed beta is invite-only, for friends and guildies, and it's full for now. Wolf Beta keeps getting updates here."])
+    ask:SetText(L["The closed beta is invite-only. Sign up here: your Wolf hands it to Petco's next time you're both online - no whisper needed."])
+    -- (Update 81) the sign-up: a note, a button, where it stands
+    local note = UI.Input(col, 300, 24, L["A note (optional): your guild, a friend who knows you"], nil, nil)
+    note:SetPoint("TOP", ask, "BOTTOM", -60, -14)
+    if note.SetMaxLetters then note:SetMaxLetters(120) end
+    local btn = UI.Button(col, L["Sign up"], 110, 26, "primary", function()
+        FT.Signup.Request(note:GetText())
+        note:ClearFocus()
+    end)
+    btn:SetPoint("LEFT", note, "RIGHT", 10, 0)
+    local status = UI.Text(col, 11, "dim", "CENTER")
+    status:SetPoint("TOP", note, "BOTTOM", 60, -10)
+    status:SetPoint("LEFT", col, "LEFT", 10, 0)
+    status:SetPoint("RIGHT", col, "RIGHT", -10, 0)
+    if status.SetWordWrap then status:SetWordWrap(true) end
+    local function Show()
+        local s = FT.Signup.Mine()
+        local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
+        if s and s.sent then
+            status:SetText(FT.C("up", L["Petco has your sign-up."]))
+            btn:SetLabel(L["Update"])
+        elseif s then
+            status:SetText(horde and FT.C("accent", L["Saved. Sign-ups reach Petco on Alliance only: on Horde, ask a friend who knows him."])
+                or L["Saved: it reaches Petco next time you're both online."])
+            btn:SetLabel(L["Update"])
+        else
+            status:SetText(horde and L["Sign-ups reach Petco on Alliance only: on Horde, ask a friend who knows him."] or "")
+        end
+    end
+    T.ShowSignup = Show
+    FT.On("FT_SIGNUP_CHANGED", Show)
+    Show()
     local foot = UI.Text(col, 11, "muted", "CENTER")
-    foot:SetPoint("TOP", ask, "BOTTOM", 0, -26)
+    foot:SetPoint("TOP", status, "BOTTOM", 0, -22)
     foot:SetText(string.format(L["Made by %s."], WHO))
 end

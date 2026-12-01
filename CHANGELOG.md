@@ -21,9 +21,13 @@
   Writs: each is an order for the item it names, sold on the auction house - writs that sell count as buyers for that
   item, on its page and in the brain. (Forever's motes, beads, ears and owl statuette bind to you: not auction house
   demand. Guardians of Hyjal: no turn-in known yet.)
+- **Holdings: Paid and Now.** What you paid for an item (bought through Wolf or the auction house, from your
+  journal, or set by hand) sits beside where its price is now, with the gain or loss in green or red.
 - **Wolf Beta:** CurseForge's Wolf Lite is now Wolf Beta, the open part of Wolf's beta - prices, the auction house's
   posting, and a taste of the tools (Production a recipe at a time; crates and raid crafts, their best few). Its last
-  tab, Closed beta, says what the full Wolf adds; it's invite-only, so it no longer asks anyone to whisper.
+  tab, Closed beta, says what the full Wolf adds and takes a sign-up: who you are and a note, handed to Petco's Wolf
+  in a hidden addon message the next time you're both online (Alliance; Horde goes through a friend). No whispers.
+  Petco's Wolf keeps them: /wolf signups.
 
 ## Update 80.2
 

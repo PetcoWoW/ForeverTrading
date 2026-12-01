@@ -25,7 +25,7 @@ That's it.
 
 ## The closed beta
 
-Wolf's closed beta is the full Wolf: its brain and Outlook, the auction house's Buy list, sell-down plans, Crew, every list in full, prices every hour. It's invite-only, for friends and guildies, and full for now. Wolf Beta keeps getting updates here.
+Wolf's closed beta is the full Wolf: its brain and Outlook, the auction house's Buy list, sell-down plans, Crew, every list in full, prices every hour. It's invite-only. To sign up, open Wolf's **Closed beta** tab: add a note if you like and press Sign up. Your Wolf hands it over in game the next time you and Petco are both online. No whispers needed. Sign-ups go through on Alliance; on Horde, go through a friend who knows him.
 
 ---
 

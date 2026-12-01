@@ -1239,6 +1239,8 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
     elseif cmd == "errors" then
         if rest == "clear" then FT.db.errors = {}; FT.Print(FT.L["Error list emptied."])
         elseif FT.ErrorReport then FT.ErrorReport() end
+    elseif cmd == "signups" and FT.Signup then
+        FT.Signup.Print() -- (Update 81) the closed beta's sign-ups (Petco's Wolf)
     elseif cmd == "news" then
         FT.News.Show()
     elseif cmd == "build" then

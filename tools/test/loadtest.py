@@ -1063,6 +1063,40 @@ step("outlook, turn-ins, sell-down", function()
   FT.Tabs.portfolio.SetView("portfolio")
 end)
 
+-- (Update 81) closed beta sign-ups: Wolf Beta's side, and Petco's
+step("beta sign-ups", function()
+  local SU = FT.Signup
+  local sent = {}
+  local real = C_ChatInfo.SendAddonMessage
+  C_ChatInfo.SendAddonMessage = function(p, t, k, to) if p == "WOLFBETA" then sent[#sent + 1] = t .. "|" .. tostring(to) end end
+  if FT.LITE then
+    SU.Request("Kev's guildie\twith a tab")
+    assert(SU.Mine() and not SU.Mine().sent, "saved, not yet received")
+    assert(#sent == 1 and sent[1]:find("^SU\t") and sent[1]:find("|Petco$"), "to Petco only: " .. tostring(sent[1]))
+    assert(not SU.Mine().note:find("\t"), "the note cleaned")
+    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "OK\t", "WHISPER", "Petco")
+    assert(SU.Mine().sent, "Petco's Wolf has it")
+    FT.Show("full")
+  else
+    local realName = UnitName
+    -- someone else's full Wolf takes none
+    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "WHISPER", "Kev-Doomhowl")
+    assert(not (FT.db.signups and FT.db.signups["Kev-Doomhowl"]), "only Petco's Wolf takes sign-ups")
+    UnitName = function(u) if u == "player" then return "Petco" end return realName(u) end
+    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "WHISPER", "Kev-Doomhowl")
+    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "GUILD", "Kev-Doomhowl")
+    local list = SU.List()
+    assert(#list == 1 and list[1].name == "Kev" and list[1].level == 42, "Petco's list")
+    -- (after the test's reload the first run's Wolf answers too: each answer goes to Kev)
+    assert(#sent >= 1, "an answer")
+    for _, t in ipairs(sent) do assert(t:find("^OK") and t:find("|Kev%-Doomhowl$"), "the answer: " .. t) end
+    SU.Print()
+    UnitName = realName
+    FT.db.signups = nil
+  end
+  C_ChatInfo.SendAddonMessage = real
+end)
+
 step("raid crafts", function()
   local F = FT.Futures
   local pieces = F.TierPieces()
