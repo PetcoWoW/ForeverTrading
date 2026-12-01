@@ -817,7 +817,191 @@ step("buy: not loaded yet", function()
   assert(FT.Buy.IsCommodity(12360) == false, "armour: one at a time")
   C_Item.IsItemDataCachedByID = real
 end)
+-- (Update 80) Craft: every crafting profession's chip in Best crafts after Level it up; Production's card
+step("craft: chips and production", function()
+  FT.SelectTab("craft")
+  local T = FT.Tabs.craft
+  T.SetView("level")
+  T.SetView("recipes")
+  local keys = {}
+  for _, c in ipairs(T.ProfChips()) do if c:IsShown() and c.key then keys[c.key] = true end end
+  assert(keys.Alchemy and keys.Blacksmithing, "every crafting profession has its chip after Level it up")
+  -- a recipe none of yours knows, made: its card
+  local key
+  for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" and r.key:sub(1, 3) == "db:" then key = r.key break end end
+  assert(key, "an alchemy recipe")
+  FT.Queue.Clear()
+  FT.Queue.Set(key, 12)
+  mock.run(0.5)
+  local rows, mats = FT.Queue.Plan()
+  assert(#rows == 1 and rows[1].canMake ~= nil, "the production row has can make")
+  T.SetView("queue")
+  T.prodSel = key
+  T.RefreshQueue()
+  -- what it's missing is on the auction house tab's Buy list
+  local onBuy = false
+  for _, x in ipairs(FT.SnipePanel.BuyNext()) do if x.kind == "MAKE" then onBuy = true end end
+  print("production: can make " .. tostring(rows[1].canMake) .. ", " .. #mats .. " materials, on the Buy list: " .. tostring(onBuy))
+  FT.Queue.Clear()
+  mock.run(0.5)
+  T.SetProf("all")
+  T.SetView("recipes")
+end)
+-- (Update 80) the character you're on: an alt's line on Today; gold mailed to your own isn't "made"
+step("today: alt line", function()
+  local c = FT.db.chars[FT.charKey]
+  local role, level = c.role, c.level
+  c.role, c.level = "alt", 34
+  local before = FT.CharGold.Made()
+  FT.db.transit = FT.db.transit or {}
+  table.insert(FT.db.transit, { from = FT.charKey, to = "other", gold = 50000, t = time() })
+  mock.fire("MAIL_SEND_SUCCESS")
+  mock.run(0.2)
+  local after = FT.CharGold.Made()
+  assert(after - before == 50000, "gold sent to your own isn't a loss: " .. tostring(after - before))
+  FT.SelectTab("today")
+  FT.Tabs.today.FillWorth()
+  local line = FT.Tabs.today.charLine:GetText() or ""
+  assert(line:find("level 34", 1, true), "the alt's line: " .. line)
+  c.role = "main"
+  FT.Tabs.today.FillWorth()
+  assert((FT.Tabs.today.charLine:GetText() or "") == "", "your main: the usual")
+  c.role, c.level = role, level
+  table.remove(FT.db.transit)
+end)
+-- (Update 80) Compare on the item page: Fire Protection beside Greater Fire Protection
+step("item page: compare", function()
+  local sim = FT.Compare.Similar(6049)
+  local has = false
+  for _, x in ipairs(sim) do if x == 13457 then has = true end end
+  print("compare 6049: " .. #sim .. " similar, greater one: " .. tostring(has) .. (sim[1] and (" - " .. tostring(FT.Compare.Line(sim[1]))) or ""))
+  FT.SelectTab("market")
+  FT.Tabs.market.ShowItem(6049)
+  mock.run(0.3)
+  FT.Tabs.market.ShowItem(13446)
+  mock.run(0.3)
+  -- the Web view: Gold Ore in the middle, what it goes into around it
+  FT.S.itemView = "web"
+  FT.Tabs.market.ShowItem(2776)
+  mock.run(0.3)
+  local web = FT.Compare.Web(2776)
+  local into = 0
+  for _, x in ipairs(web) do if x.rel == "into" then into = into + 1 end end
+  print("web 2776: " .. #web .. " around it, " .. into .. " it goes into")
+  assert(into > 0, "gold ore goes into something")
+  FT.Tabs.market.ShowItem(13446)
+  mock.run(0.3)
+  FT.S.itemView = nil
+  FT.Tabs.market.ShowItem(13446)
+end)
+-- (Update 80) Crew: a member's shared materials count in Production; only crew members are heard; paced sends
+step("crew", function()
+  local CR = FT.Crew
+  CR.Add("Sarge")
+  -- their share arrives (two parts)
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t1\t2\t13463:220,13464:80", "WHISPER", "Sarge-Doomhowl")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t2\t2\t3372:40", "WHISPER", "Sarge-Doomhowl")
+  assert(CR.Count(13463) == 220 and CR.Count(3372) == 40, "the crew's materials: " .. CR.Count(13463))
+  -- a stranger isn't heard; nor a Sarge of another realm, nor anything outside a whisper
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t1\t1\t13463:999", "WHISPER", "Stranger-Doomhowl")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t1\t1\t13463:999", "WHISPER", "Sarge-Otherrealm")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t1\t1\t13463:999", "GUILD", "Sarge-Doomhowl")
+  assert(CR.Count(13463) == 220, "only your crew, its realm, by whisper: " .. CR.Count(13463))
+  -- an old share is dropped
+  local st = CR.Stock(CR.IsMember("Sarge")); local t0 = st.t; st.t = time() - 8 * 86400
+  assert(CR.Count(13463) == 0, "a share over a week old is dropped")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t1\t2\t13463:220,13464:80", "WHISPER", "Sarge-Doomhowl")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "S\t1\t2\t2\t3372:40", "WHISPER", "Sarge-Doomhowl")
+  assert(FT.Queue.Have(13463) >= 220, "Production counts it")
+  -- sending is paced: a share of many items goes a message at a time
+  mock.run(5) -- (what adding them queued goes first)
+  local sent, texts = {}, {}
+  local real = C_ChatInfo.SendAddonMessage
+  C_ChatInfo.SendAddonMessage = function(p, t, k, to) sent[#sent + 1] = GetTime(); texts[#texts + 1] = t .. "|" .. tostring(to) end
+  -- asking sends a hello only, nothing of yours
+  CR.Ask("Sarge", true)
+  mock.run(5)
+  assert(#texts == 1 and texts[1]:find("^H"), "a hello only: " .. table.concat(texts, " / "))
+  -- a stranger's hello gets nothing
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "H\t1", "WHISPER", "Stranger-Doomhowl")
+  mock.run(5)
+  assert(#texts == 1, "a stranger hears nothing")
+  -- their hello (they added you): yours goes to them, paced
+  sent, texts = {}, {}
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "H\t1", "WHISPER", "Sarge-Doomhowl")
+  mock.run(30)
+  for _, t in ipairs(texts) do assert(t:find("|Sarge%-Doomhowl$"), "only to Sarge of your realm: " .. t) end
+  C_ChatInfo.SendAddonMessage = real
+  -- (not after the test's reload: the first run's Wolf answers too, on its own queue)
+  if not mock.reloaded then
+    for i = 2, #sent do assert(sent[i] - sent[i - 1] >= 1.1, "a message every 1.2 seconds at most") end
+  end
+  print("crew: " .. #sent .. " messages to share")
+  FT.Crew.Remove("Sarge")
+  assert(CR.Count(13463) == 0, "removed: forgotten")
+end)
+-- (Update 80) Waylaid Crates: every crate, its cheapest fill and its room; the brain weighs it; Make gold > Crates
+step("crates", function()
+  local CR = FT.Crates
+  local rows = CR.Rows()
+  assert(#rows == 30, "thirty crates: " .. #rows)
+  local withGap, fill = 0, nil
+  for _, r in ipairs(rows) do if r.gap then withGap = withGap + 1; fill = fill or r end end
+  print("crates: " .. withGap .. " with room to rise" .. (fill and (", widest " .. fill.name .. " +" .. math.floor(fill.gap * 100) .. "%") or ""))
+  if fill then
+    assert(CR.Fill(fill.cheapest.id), "its fill knows its crate")
+    local b = FT.Brain.Call(fill.cheapest.id, FT.An.Stats(fill.cheapest.id))
+    print("crates: the brain on " .. fill.cheapest.id .. ": " .. tostring(b and b.say))
+  end
+  -- the crate a Waylaid Crate in your bags is (old shape)
+  local c = FT.CrateNamed("Waylaid Crate: Artisan Ore")
+  assert(c and c[5] == 20, "Artisan Ore: 20 Favor")
+  -- the web of a crate's fill shows its crates
+  local web = FT.Compare.Web(2772)
+  local crates = 0
+  for _, x in ipairs(web) do if x.rel == "crate" then crates = crates + 1 end end
+  assert(crates > 0, "Iron Ore's web has its crate")
+  FT.S.itemView = "web"
+  FT.SelectTab("market")
+  FT.Tabs.market.ShowItem(2772)
+  mock.run(0.3)
+  FT.S.itemView = nil
+  -- Make gold > Crates shows
+  FT.ShowSub("make", "crates")
+  mock.run(0.3)
+  assert(FT.Tabs.signals.cratesView:IsShown(), "the Crates view")
+  FT.ShowSub("make", "dips")
+end)
 -- (Update 78) Wolf's window beside the auction house while you're there, back in place after
+-- (Update 80) Raid crafts: every recipe that takes Malleable Essence, their materials, the brain, the page, the Buy list
+step("raid crafts", function()
+  local F = FT.Futures
+  local pieces = F.TierPieces()
+  assert(#pieces >= 50, "the raid crafts from the recipes: " .. #pieces)
+  for _, x in ipairs(pieces) do assert(x.mall >= 1 and x.cost >= 0 and x.moveText, "a raid craft row") end
+  local u = F.TierUse(248825)
+  assert(u and u.n >= 20, "Fel Leather: in the raid crafts")
+  assert(not F.TierUse(14341), "Rune Thread: a vendor's, not counted")
+  assert(F.TierUse(15407) and F.TierUse(15407).capped, "Cured Rugged Hide: capped")
+  assert(F.IsTier(pieces[1].id), "a raid craft is one")
+  local mats = F.TierMats(10)
+  assert(#mats > 0, "their materials")
+  print("raid crafts: " .. #pieces .. " pieces, first material " .. (FT.Name(mats[1].id) or mats[1].id) .. " " .. mats[1].move)
+  -- the phases
+  local opens = FT.FUTURES.opens
+  assert(F.TierPhase(opens - 86400) == "stock" and F.TierPhase(opens + 86400) == "sell" and F.TierPhase(opens + 30 * 86400) == nil, "the phases")
+  -- the brain: a reason and a tag
+  local imp = FT.Brain.Importance(248825, nil)
+  local tagged = false
+  for _, t in ipairs(imp.tags) do if t == "tier" then tagged = true end end
+  assert(tagged, "the brain counts the raid crafts")
+  -- the page: Gear > Raid crafts
+  FT.Show("radar")
+  FT.Tabs.radar.SetSection("gear")
+  FT.Tabs.radar.SetGear("tier")
+  FT.Tabs.radar.SetGear("bis")
+  FT.Tabs.radar.SetSection("consumables")
+end)
 step("dock beside the ah", function()
   local ah = _G.AuctionFrame or CreateFrame("Frame", "AuctionFrame", UIParent)
   ah:SetSize(800, 600); ah:Show()
@@ -1496,7 +1680,7 @@ step("layout", function()
     { "portfolio: chars", "portfolio", function() FT.Tabs.portfolio.SetView("chars") end },
     { "sessions", "sessions" },
     { "craft", "craft", function() if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end end },
-    { "craft queue", "craft", function() if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("queue") end end },
+    { "craft production", "craft", function() if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("queue") end end },
     -- v0.50
     { "craft: level it up", "craft", function() FT.Tabs.craft.SetView("level") end },
     { "craft: worth learning", "craft", function()
@@ -2137,7 +2321,7 @@ step("v0.43", function()
     FT.ShowSub("make", e[1])
     -- (Update 75: Farm keeps its Show - spots or mob drops)
     if e.farm then local m = FT.Tabs.signals.FarmMode(); assert(m == e.farm or (e.farm == "spots" and m == "drops"), e[1] .. ": its farm mode") end
-    if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or "deals"), e[1] .. ": its flip mode") end
+    if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
   FT.SelectTab("craft")
@@ -2538,7 +2722,7 @@ step("v0.51", function()
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
   -- (Update 75) five: Spots, Drops and Gathering are one Farm
-  assert(table.concat(keys, ",") == "dips,levelmats,de,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "dips,levelmats,de,crates,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")

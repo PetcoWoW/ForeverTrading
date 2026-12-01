@@ -27,6 +27,8 @@ FT.GROUPS = {
         { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
         -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
         { "de", "Enchanting", "signals", "make", flip = "de" },
+        -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
+        { "crates", "Crates", "signals", "make", flip = "crates" },
         { "spots", "Farm", "signals", "farm", farm = "spots" },
         { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings

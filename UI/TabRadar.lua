@@ -148,8 +148,9 @@ function T.Build(p)
     head:Hide()
     seg:SetPoint("LEFT", T.group, "RIGHT", 16, 0)
     -- Gear: pre-raid BiS or Onyxia's fire
-    T.gearDD = UI.Dropdown(p, 190, { { "bis", L["Pre-raid BiS"] }, { "fire", L["Onyxia's fire"] } },
-        function(v) state.gear = v; T.Refresh() end)
+    -- (Update 80) and the raid crafts: every recipe that takes the raids' Malleable Essence, with their materials
+    T.gearDD = UI.Dropdown(p, 190, { { "bis", L["Pre-raid BiS"] }, { "tier", L["Raid crafts"] }, { "fire", L["Onyxia's fire"] } },
+        function(v) state.gear = v; T.Layout(); T.Refresh() end)
     T.gearDD:SetPoint("TOPRIGHT", -8, -8)
     T.gearDD:SetValue(state.gear)
     -- which raid: the Natural flasks work only in Hyjal Summit and the Barrow Deeps; Onyxia wants the Classic ones
@@ -190,6 +191,9 @@ function T.Build(p)
             elseif x.fire then
                 row.rank:SetText("")
                 row.name:SetText(FT.ItemText(x.id, 40))
+            elseif x.tier then
+                row.rank:SetText("")
+                row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  " .. (L[x.prof] or x.prof or "")))
             elseif x.c then
                 row.rank:SetText(x.rank and ("#" .. x.rank) or "")
                 row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  " .. x.c.roles))
@@ -221,6 +225,10 @@ function T.Build(p)
             local m = x.market
             if x.fire then
                 GameTooltip:AddLine(x.note, 0.85, 0.87, 0.9, true)
+            elseif x.tier then
+                GameTooltip:AddLine(string.format(L["A raid craft: it takes %d Malleable Essence of Nature, which only the raids give."], x.mall), 1, 0.82, 0, true)
+                GameTooltip:AddDoubleLine(L["Materials at today's prices"], FT.Money(math.floor(x.cost)), 0.6, 0.64, 0.7, 1, 1, 1)
+                GameTooltip:AddDoubleLine(L["Who makes it"], x.known and FT.Craft.KnownByText(x.r) or L["none of yours knows it"], 0.6, 0.64, 0.7, 1, 1, 1)
             elseif x.c then
                 GameTooltip:AddLine(string.format(L["#%d for raids: %s"], x.rank or 0, x.c.roles), 1, 0.82, 0)
                 GameTooltip:AddLine(x.c.note, 0.85, 0.87, 0.9, true)
@@ -255,6 +263,7 @@ function T.Build(p)
     matTitle:SetPoint("TOPLEFT", 10, -8)
     matTitle:SetText(L["Key materials"])
     local matSub = UI.Text(matBox, 10, "dim")
+    T.matSub = matSub
     matSub:SetPoint("TOPLEFT", matTitle, "BOTTOMLEFT", 0, -2)
     matSub:SetPoint("RIGHT", matBox, "RIGHT", -10, 0)
     matSub:SetText(L["What most of the raid consumables are made of"])
@@ -274,6 +283,7 @@ function T.Build(p)
             row.name:SetText(FT.ItemText(x.id, 26))
             local bits = { x.raidOnly and L["raid-only"] or string.format(L["%d recipes"], #(x.into or {})) }
             if x.note then bits[#bits + 1] = FT.C("accent", x.note:match(": ([^;,]+)") or "") end
+            if x.capped then bits[#bits + 1] = FT.C("accent", L["capped supply"]) end
             if x.held > 0 then bits[#bits + 1] = string.format(L["you hold %s"], FT.Num(x.held)) end
             if (x.gathered or 0) > 0 then bits[#bits + 1] = string.format(L["gathered %s"], FT.Num(x.gathered)) end
             UI.FitBits(row.line, table.concat(bits, "  ·  "))
@@ -294,6 +304,7 @@ function T.Build(p)
             GameTooltip:AddLine(" ")
             if x.note then GameTooltip:AddLine(x.note, 0.95, 0.8, 0.4, true) end
             if x.ro then GameTooltip:AddLine(x.ro.note, 0.95, 0.8, 0.4, true) end
+            if x.capped then GameTooltip:AddLine(x.capped, 0.95, 0.8, 0.4, true) end
             GameTooltip:AddLine(x.moveText or "", 0.4, 0.9, 0.4, true)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L["Goes into"], 1, 0.82, 0)
@@ -322,6 +333,14 @@ function T.ShowCard(id)
     T.Layout()
 end
 
+-- (Update 80) Gear's list: "bis", "tier" (raid crafts) or "fire"
+function T.SetGear(v)
+    state.gear = v
+    if T.gearDD then T.gearDD:SetValue(v) end
+    T.Layout()
+    T.Refresh()
+end
+
 function T.SetSection(v)
     -- (Update 75) the old sections by their old names
     if v == "kit" then v = "consumables" elseif v == "fire" then v, state.gear = "gear", "fire" end
@@ -341,7 +360,7 @@ function T.Layout()
     if T.card and T.card:IsShown() then
         matBox:Hide()
         box:SetPoint("RIGHT", T.card, "LEFT", -8, 0)
-    elseif state.section == "consumables" then
+    elseif state.section == "consumables" or state.gear == "tier" then
         matBox:Show()
         box:SetPoint("RIGHT", matBox, "LEFT", -8, 0)
     else
@@ -354,6 +373,20 @@ function T.Layout()
     raidDD:SetShown(kit)
     T.gearDD:SetShown(not kit)
     sub:SetPoint("RIGHT", kit and roleSeg or sub:GetParent(), kit and "LEFT" or "RIGHT", kit and -12 or -8, 0)
+end
+
+-- the raid-only material first in the materials list: watched from the day it's listed
+local function RaidOnlyRow()
+    local F = FT.Futures
+    local roID, ro = F.RaidOnly()
+    if not ro then return nil end
+    if roID then
+        local m = F.Market(roID)
+        return { id = roID, raidOnly = true, ro = ro, market = m, held = FT.Port.Count(roID), into = {},
+            move = (m.ch7 and m.ch7 <= -0.1) and "DIP" or "STEADY",
+            moveText = (m.ch7 and m.ch7 <= -0.1) and L["Falling as more raiders disenchant: buy when it settles"] or L["New from the raids: watch where it settles"] }
+    end
+    return { pending = true, name = ro.name, ro = ro }
 end
 
 -- the line under the sections: where the raids are, and the basket
@@ -414,18 +447,21 @@ function T.Refresh()
         matList:SetEmptyText(L["Working out the materials..."])
         local mats = {}
         -- (Update 73) the raid-only material first: watched from the day it's listed
-        local roID, ro = F.RaidOnly()
-        if ro then
-            if roID then
-                local m = F.Market(roID)
-                mats[#mats + 1] = { id = roID, raidOnly = true, ro = ro, market = m, held = FT.Port.Count(roID), into = {},
-                    move = (m.ch7 and m.ch7 <= -0.1) and "DIP" or "STEADY",
-                    moveText = (m.ch7 and m.ch7 <= -0.1) and L["Falling as more raiders disenchant: buy when it settles"] or L["New from the raids: watch where it settles"] }
-            else
-                mats[#mats + 1] = { pending = true, name = ro.name, ro = ro }
-            end
-        end
+        mats[#mats + 1] = RaidOnlyRow()
         for _, x in ipairs(F.Materials(10)) do mats[#mats + 1] = x end
+        matTitle:SetText(L["Key materials"])
+        T.matSub:SetText(L["What most of the raid consumables are made of"])
+        matList:SetItems(mats, true)
+    elseif state.gear == "tier" then
+        -- (Update 80) the raid crafts and what they're made of
+        UI.FitBits(sub, F.TierHeadline())
+        list:SetEmptyText(L["No raid crafts in the recipe data."])
+        list:SetItems(F.TierPieces(), true)
+        local mats = { RaidOnlyRow() }
+        for _, x in ipairs(F.TierMats(14)) do mats[#mats + 1] = x end
+        matTitle:SetText(L["Stock for raid crafts"])
+        T.matSub:SetText(L["What they're made of: bought from the day the raids open"])
+        matList:SetEmptyText(L["Working out the materials..."])
         matList:SetItems(mats, true)
     elseif state.gear == "fire" then
         UI.FitBits(sub, Strip())

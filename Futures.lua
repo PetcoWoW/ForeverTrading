@@ -328,6 +328,157 @@ function F.RaidOnly()
     return nil, ro
 end
 
+---------------------------------------------------------------------------
+-- (Update 80) Raid crafts: the crafted tier pieces, the raid epics and enchanting's relics. Every one takes
+-- Malleable Essence of Nature, which only the raids give (from 9 December), so nobody makes them before; the day the
+-- raids open, their other materials are bought. Found from the recipes - any recipe that takes it - so new ones count
+-- with no list kept by hand.
+---------------------------------------------------------------------------
+local TIER_SELL_DAYS = 14 -- after the opening: the rush to make them, then normal
+local tier
+FT.On("FT_RECIPES_CHANGED", function() tier = nil end)
+local function Tier()
+    if tier then return tier end
+    tier = { pieces = {}, use = {} }
+    local mall = FT.FUTURES and FT.FUTURES.malleable
+    if not mall then return tier end
+    local seen = {}
+    for _, r in ipairs(FT.Craft.AllRecipes() or {}) do
+        local need
+        for _, rg in ipairs(r.reagents or {}) do if rg.itemID == mall then need = rg.qty or 1 end end
+        if need and r.output and not seen[r.output] then
+            seen[r.output] = true
+            tier.pieces[#tier.pieces + 1] = { id = r.output, r = r, mall = need }
+            for _, rg in ipairs(r.reagents) do
+                local m = rg.itemID
+                if m and m ~= mall and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[m]) then
+                    local u = tier.use[m]
+                    if not u then
+                        u = { n = 0, total = 0, into = {} }
+                        tier.use[m] = u
+                    end
+                    u.n, u.total = u.n + 1, u.total + (rg.qty or 1)
+                    u.into[#u.into + 1] = r.output
+                end
+            end
+        end
+    end
+    return tier
+end
+
+-- what the raid crafts take of an item: { n = recipes, total = all of them once, into, capped (why its supply
+-- can't jump) }; nil when none do
+function F.TierUse(id)
+    local u = id and Tier().use[id]
+    if not u then return nil end
+    u.capped = FT.FUTURES.tierCapped and FT.FUTURES.tierCapped[id] or nil
+    return u
+end
+
+-- true for a raid craft (it takes Malleable Essence)
+local tierSet
+FT.On("FT_RECIPES_CHANGED", function() tierSet = nil end)
+function F.IsTier(id)
+    if not tierSet then
+        tierSet = {}
+        for _, p in ipairs(Tier().pieces) do tierSet[p.id] = true end
+    end
+    return id and tierSet[id] or false
+end
+
+-- where the raid crafts are: "stock" before the raids open, "sell" in their first two weeks, nil after;
+-- and the days to the opening (negative: since)
+function F.TierPhase(now)
+    local opens = FT.FUTURES and FT.FUTURES.opens
+    if not opens then return nil end
+    local days = (opens - (now or time())) / 86400
+    if days > 0 then return "stock", days end
+    if days > -TIER_SELL_DAYS then return "sell", days end
+    return nil, days
+end
+
+-- the raid crafts: each with the cost of its materials today (the Malleable part priced once it's listed), what it
+-- sells for when listed, and whether a character of yours knows it. Yours first, then the cheapest to make.
+function F.TierPieces()
+    local roID = F.RaidOnly()
+    local roPrice = roID and FT.Price(roID)
+    local out = {}
+    for _, p in ipairs(Tier().pieces) do
+        local cost, unpriced = 0, 0
+        for _, rg in ipairs(p.r.reagents) do
+            if rg.itemID ~= FT.FUTURES.malleable then
+                local pr = FT.Price(rg.itemID) or (type(FT.VENDOR_REAGENTS[rg.itemID]) == "number" and FT.VENDOR_REAGENTS[rg.itemID]) or nil
+                if pr then cost = cost + pr * (rg.qty or 1) else unpriced = unpriced + 1 end
+            end
+        end
+        if roPrice then cost = cost + roPrice * p.mall end
+        local m = Market(p.id)
+        local known = Known(p.r)
+        local bits = { string.format(L["materials %s"], FT.Money(math.floor(cost), "short"))
+            .. (roPrice and "" or (" + " .. string.format(L["%d Malleable"], p.mall))) }
+        if unpriced > 0 then bits[#bits + 1] = string.format(L["%d without a price"], unpriced) end
+        if m.price and roPrice then
+            local gain = m.price * (1 - FT.Cut()) - cost
+            bits[#bits + 1] = string.format(gain >= 0 and L["makes %s"] or L["loses %s"], FT.Money(math.floor(math.abs(gain)), "short"))
+        end
+        out[#out + 1] = { id = p.id, tier = true, r = p.r, mall = p.mall, cost = cost, unpriced = unpriced, market = m,
+            known = known, prof = p.r.prof, move = known and "CRAFT" or "NORECIPE", moveText = table.concat(bits, "  ·  ") }
+    end
+    table.sort(out, function(a, b)
+        if a.known ~= b.known then return a.known end
+        if (a.unpriced > 0) ~= (b.unpriced > 0) then return a.unpriced == 0 end
+        return a.cost < b.cost
+    end)
+    return out
+end
+
+-- what the raid crafts are made of, most needed first (and the cheaper against its own past, the higher): with
+-- the move for now - stock before the opening, hold what you have, sell into the first two weeks
+function F.TierMats(n)
+    local phase, days = F.TierPhase()
+    local out = {}
+    for id, u in pairs(Tier().use) do
+        if u.n >= 2 and not (FT.VendorItem and FT.VendorItem(id)) then
+            local m = Market(id)
+            local held = FT.Port.Count(id)
+            local cheap = math.max(0, -(m.ch30 or 0))
+            local x = { id = id, tierMat = true, market = m, held = held, into = u.into, n = u.n, total = u.total,
+                capped = FT.FUTURES.tierCapped and FT.FUTURES.tierCapped[id] or nil,
+                score = u.n * (1 + cheap) * (m.price and 1 or 0.3) }
+            if not m.price then
+                x.move, x.moveText = "NONE", L["None listed: watch for it"]
+            elseif phase == "stock" and held > 0 then
+                x.move, x.moveText = "HOLD", string.format(L["Hold it for the raids (in %d days): %d raid crafts take it"], math.ceil(days), u.n)
+            elseif phase == "stock" and (m.ch7 or 0) >= 0.15 then
+                x.move, x.moveText = "LATE", string.format(L["Climbing already (%s this week): someone is stocking"], FT.Pct(m.ch7))
+            elseif phase == "stock" then
+                x.move, x.moveText = "STOCK", string.format(L["Stock before the raids (in %d days): %d raid crafts take it, %s across them"],
+                    math.ceil(days), u.n, FT.Num(u.total))
+            elseif phase == "sell" and held > 0 then
+                x.move, x.moveText = "SELL", L["The raids are open and crafters are buying: sell into it"]
+            else
+                x.move, x.moveText = "STEADY", string.format(L["%d raid crafts take it"], u.n)
+            end
+            out[#out + 1] = x
+        end
+    end
+    table.sort(out, function(a, b) return a.score > b.score end)
+    if n then for i = #out, n + 1, -1 do out[i] = nil end end
+    return out
+end
+
+-- the line over the raid crafts: where they are, in one sentence
+function F.TierHeadline()
+    local phase, days = F.TierPhase()
+    local n = #Tier().pieces
+    if phase == "stock" then
+        return string.format(L["%d raid crafts, each needing Malleable Essence from the raids: nobody can make them for %d more days. Their materials are priced as if they won't be made."], n, math.ceil(days))
+    elseif phase == "sell" then
+        return string.format(L["The raids are open: %d raid crafts can be made now, and their materials are being bought."], n)
+    end
+    return string.format(L["%d raid crafts, each needing Malleable Essence from the raids."], n)
+end
+
 -- Onyxia's fire resistance: the basket, with the move around her first week
 function F.Fire()
     local out = {}

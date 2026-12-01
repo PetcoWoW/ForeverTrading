@@ -333,6 +333,12 @@ function C.Find(key)
     for _, r in ipairs(C.List()) do
         if r.key == key then return r end
     end
+    -- (Update 80) a recipe none of yours knows (Production plans for a partner too)
+    if type(key) == "string" and key:sub(1, 3) == "db:" then
+        for _, r in ipairs(C.AllRecipes()) do
+            if r.key == key then return r end
+        end
+    end
 end
 
 function C.KnownByText(r)

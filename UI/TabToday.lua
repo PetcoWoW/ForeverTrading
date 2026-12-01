@@ -523,12 +523,28 @@ end
 
 T.Undercuts, T.PostTonight = Undercuts, PostTonight
 
+-- (Update 80) crates filling again (their empty crates up a quarter this week): the cheapest fill with the most room
+local function CrateBuzz()
+    local CR = FT.Crates
+    if not (CR and CR.SignalOn()) then return nil end
+    for _, r in ipairs(CR.Rows()) do
+        if r.signal and r.gap and r.gap >= 0.3 and r.cheapest then
+            return { id = r.cheapest.id, kind = "BUY", label = L["CRATES"], gold = "+" .. math.floor(r.gap * 100 + 0.5) .. "%", amount = 4e7,
+                what = string.format(L["Crates are filling again: %s is %s's cheapest fill, room to %s"], FT.ItemText(r.cheapest.id, 20), L[r.name],
+                    FT.Money(math.floor(r.cap), "short")),
+                tip = L["Empty Waylaid Crates are up this week: players are filling them, and they buy each crate's cheapest bundle. Make gold > Crates has every crate."] }
+        end
+    end
+    return nil
+end
+T.CrateBuzz = CrateBuzz
+
 local function MoveCards()
     local cards = FT.TopMoves(8)
     -- (Update 74, the UI study) at most three: your listings undercut and what to post tonight first, then the
     -- wolf's moves (your best asset is Holdings')
     local extras = {}
-    for _, x in ipairs({ Cooldown() or false, Crate() or false, Undercuts() or false, PostTonight() or false }) do
+    for _, x in ipairs({ Cooldown() or false, Crate() or false, CrateBuzz() or false, Undercuts() or false, PostTonight() or false }) do
         if x then extras[#extras + 1] = x end
     end
     for _, x in ipairs(extras) do
@@ -708,6 +724,20 @@ function T.Build(p)
     local label = UI.Text(own, 12, "muted")
     label:SetPoint("TOPLEFT", 16, -12)
     label:SetText(L["Your gold and items"])
+    -- (Update 80) the character you're on, when it isn't your main: what it made today and this session
+    T.charLine = UI.Text(own, 11, "muted", "RIGHT")
+    T.charLine:SetPoint("TOPRIGHT", own, "TOPRIGHT", -(12 + 3 * 50 + 2 * 4 + 16), -12)
+    T.charLine:SetPoint("LEFT", label, "RIGHT", 16, 0)
+    T.charBtn = CreateFrame("Frame", nil, own)
+    T.charBtn:SetAllPoints(T.charLine)
+    T.charBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(L["What this character made"], 1, 1, 1)
+        GameTooltip:AddLine(L["Loot, quests, the vendor and sales, less what it spent. Gold mailed between your own characters isn't counted."], 0.75, 0.78, 0.82, true)
+        GameTooltip:AddLine(L["Main, alt or bank alt: Settings > Basics > This character."], 0.6, 0.64, 0.7, true)
+        GameTooltip:Show()
+    end)
+    T.charBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     T.worth = UI.Text(own, 26, "text")
     T.worth:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
     T.update = UI.Text(own, 13, "up")
@@ -1052,6 +1082,9 @@ T.SoldToday = SoldToday
 
 function T.FillWorth()
     if not built then return end
+    local line = FT.CharGold and FT.CharGold.Line()
+    UI.FitBits(T.charLine, line or "")
+    T.charBtn:SetShown(line ~= nil)
     T.worth:SetText(FT.Money(FT.Port.Worth(), "gold"))
     local lastMove, dayMove = FT.Port.WorthMoves()
     -- today: since about a day ago (else the last prices' move); the week: from the daily log
@@ -1105,6 +1138,8 @@ function T.OnItems()
 end
 
 local function IfShown() if built and T.bags:IsVisible() then T.Refresh() end end
+-- (Update 80) the character line follows your gold as it comes in
+FT.On("PLAYER_MONEY", function() if built and T.charLine:IsVisible() then FT.Debounce("todayChar", 1, T.FillWorth) end end)
 FT.On("FT_COMING_UP", function() if built and T.bags:IsVisible() then T.FillComing() end end)
 FT.On("FT_WORTH_CHANGED", function() if built and T.bags:IsVisible() then T.FillWorth() end end)
 FT.On("FT_DEALS_READY", IfShown)

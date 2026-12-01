@@ -15,6 +15,12 @@ local DETAIL_W = 350
 
 local SIGNAL_RANK = { CRAFT = 5, RISKY = 4, WATCH = 3, NODATA = 1, AVOID = 0 }
 
+-- (Update 80) a line that doesn't fit its box says the short version instead of running past it
+local function FitOr(fs, text, short)
+    fs:SetText(text)
+    if short and fs:GetWidth() > 0 and fs:GetStringWidth() > fs:GetWidth() then fs:SetText(short) end
+end
+
 local function ProfName(key)
     return L[key] or key
 end
@@ -22,11 +28,24 @@ end
 ---------------------------------------------------------------------------
 -- Rows
 ---------------------------------------------------------------------------
+-- (Update 80) the professions your characters know (their recipes read); a chip for one you don't know shows the
+-- game's recipes for it, so you can see what a partner or a new profession would make
+local function Known()
+    local k = {}
+    for _, p in ipairs(FT.Craft.Professions()) do k[p] = true end
+    return k
+end
+
 local function Rows()
     local out = {}
     local search = state.search ~= "" and FT.Fold(state.search) or nil
-    for _, r in ipairs(FT.Craft.List()) do
-        local ok = (state.prof == "all" or r.prof == state.prof) and (state.char == "all" or r.knownBy[state.char])
+    local source = FT.Craft.List()
+    if state.prof ~= "all" and not Known()[state.prof] then
+        source = {}
+        for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == state.prof then source[#source + 1] = r end end
+    end
+    for _, r in ipairs(source) do
+        local ok = (state.prof == "all" or r.prof == state.prof) and (state.char == "all" or r.knownBy[state.char] or not next(r.knownBy))
         local e
         if ok then
             e = FT.Craft.Eval(r)
@@ -137,7 +156,7 @@ local function BuildToolbar(p)
     -- the recipes, or the craft queue
     -- (Update 72) leveling first: the route to 300; then what to craft for profit, what to learn, the queue
     T.viewSeg = UI.Segmented(bar2, { { "level", L["Level it up"] }, { "recipes", L["Best crafts"] }, { "learn", L["Worth learning"] },
-        { "queue", L["Craft queue"] } }, function(v) T.SetView(v) end, 22)
+        { "queue", L["Production"] } }, function(v) T.SetView(v) end, 22)
     T.viewSeg:SetPoint("LEFT", 0, 0)
     T.viewSeg:SetValue(state.view)
     T.bar2Filters = { charDD, T.profitable }
@@ -148,6 +167,8 @@ local function BuildToolbar(p)
 end
 
 -- profession chips and the character list follow the recipes we know
+function T.ProfChips() return profChips end
+function T.SetProf(key) state.prof = key or "all" end
 local function UpdateFilters()
     for _, c in ipairs(profChips) do c:Hide() end
     local items = {}
@@ -172,8 +193,20 @@ local function UpdateFilters()
     -- (Update 76) crafting professions only: Herbalism, Skinning and Mining level by gathering (Make gold > Farm), and
     -- their few crafts (a camp chair, smelting) aren't worth a tab each
     local GATHERING = { Herbalism = true, Skinning = true, Mining = true, Fishing = true }
-    local profs = {}
-    for _, p in ipairs(FT.Craft.Professions()) do if not GATHERING[p] then profs[#profs + 1] = p end end
+    -- (Update 80) every crafting profession, the ones you know first: switching from Level it up no longer leaves
+    -- only the professions whose recipes were read (Jay saw Blacksmithing alone)
+    local profs, seenProf = {}, {}
+    local known = Known()
+    for _, r in ipairs(FT.Craft.AllRecipes()) do
+        if not seenProf[r.prof] and not GATHERING[r.prof] and r.prof ~= "?" then
+            seenProf[r.prof] = true
+            profs[#profs + 1] = r.prof
+        end
+    end
+    table.sort(profs, function(a, b)
+        if (known[a] or false) ~= (known[b] or false) then return known[a] or false end
+        return ProfName(a) < ProfName(b)
+    end)
     -- (Update 72) Level it up: every profession with a route - one you haven't started too - yours first
     if state.view == "level" and FT.Level and FT.LEVEL_ROUTES and not FT.LITE then
         local mine = FT.Me and FT.Me.Profs() or {}
@@ -358,12 +391,12 @@ local function BuildDetail(p)
     d.icon:SetScript("OnEnter", function(self) if d.r then UI.TipItem(self, d.r.output) end end)
     d.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- into the craft queue (click: one craft more, Shift: five)
-    d.btnQueue = UI.Button(d, L["Queue it"], 10, 22, "default", function()
+    d.btnQueue = UI.Button(d, L["Make it"], 10, 22, "default", function()
         if d.r then FT.Queue.Add(d.r.key, IsShiftKeyDown() and 5 or 1) end
     end)
     d.btnQueue:FitText(18)
     d.btnQueue:SetPoint("TOPRIGHT", -12, -12)
-    d.btnQueue:SetTip(L["Queue it"], L["Click: one craft more in the craft queue, Shift-click: five. The queue (Craft queue, above) adds up the materials to buy for all of it."])
+    d.btnQueue:SetTip(L["Make it"], L["Click: one craft more in Production, Shift-click: five. Production (above) says how many you can make, what it costs and brings, and puts what's missing on the auction house tab's Buy list."])
     d.name = UI.Text(d, 14, "text")
     d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -1)
     d.name:SetPoint("RIGHT", d.btnQueue, "LEFT", -8, 0)
@@ -391,11 +424,14 @@ local function BuildDetail(p)
         { "price", L["Item price"] }, { "sell", L["Sell now?"] },
     }
     d.cells = {}
+    -- (Update 80) bigger text, more room between the rows (a value ran into the label under it at text size 2)
+    local ts = FT.S and tonumber(FT.S.textSize) or 0
+    local step, top = 34 + 4 * ts, 192 + 12 * ts
     for i, def in ipairs(defs) do
         local col = (i - 1) % 2
         local rowI = math.floor((i - 1) / 2)
         local l = UI.Text(d, 10, "dim")
-        l:SetPoint("TOPLEFT", 12 + col * (DETAIL_W / 2), -88 - rowI * 34)
+        l:SetPoint("TOPLEFT", 12 + col * (DETAIL_W / 2), -88 - rowI * step)
         l:SetText(def[2])
         d.labels = d.labels or {}
         d.labels[def[1]] = l
@@ -407,8 +443,8 @@ local function BuildDetail(p)
 
     -- two charts: the item's price, and the profit of one craft (zero in the middle)
     d.chart = UI.Chart(d)
-    d.chart:SetPoint("TOPLEFT", 1, -192)
-    d.chart:SetPoint("TOPRIGHT", -1, -192)
+    d.chart:SetPoint("TOPLEFT", 1, -top)
+    d.chart:SetPoint("TOPRIGHT", -1, -top)
     d.chart:SetHeight(120)
     d.more = UI.MoreButton(d.chart, function() return d.r and d.r.output end)
     d.pchart = UI.Chart(d)
@@ -423,7 +459,7 @@ local function BuildDetail(p)
         local compact = FT.Compact()
         self.matsArea:SetShown(not compact)
         -- the charts give way so at least four materials stay visible
-        local free = compact and (h - 192 - 4 - 44 - 8) or (h - 192 - 4 - 44 - 22 - 4 * 22)
+        local free = compact and (h - top - 4 - 44 - 8) or (h - top - 4 - 44 - 22 - 4 * 22)
         local each = math.max(80, math.min(compact and 300 or 150, math.floor(free / 2)))
         self.chart:SetHeight(each)
         self.pchart:SetHeight(each)
@@ -553,7 +589,6 @@ function T.ShowDetail(keepView)
     d.name:SetText(FT.ItemText(r.output, 36) .. (r.outputQty > 1 and FT.C("dim", string.format(" x%g", r.outputQty)) or ""))
     d.sub:SetText(ProfName(r.prof) .. FT.C("dim", "  ||  ") .. FT.Craft.KnownByText(r))
     d.badge:Set(e.signal, nil, e.strength)
-    d.reason:SetText(e.reason or "")
     -- worth crafting: open it in the profession window (this character must know it)
     local craft = e.signal == "CRAFT"
     d.btnOpen:SetShown(craft)
@@ -571,6 +606,7 @@ function T.ShowDetail(keepView)
     else
         d.reason:SetPoint("RIGHT", d, "RIGHT", -12, 0)
     end
+    FitOr(d.reason, e.reason or "", e.profit and (L["Profit"] .. " " .. FT.Money(math.floor(e.profit), "short")) or nil)
 
     d.cells.cost:SetText(e.complete and FT.Money(e.cost) or FT.C("dim", L["incomplete"]))
     local rev = e.revenue and FT.Money(e.revenue) or FT.C("dim", "—")
@@ -581,6 +617,10 @@ function T.ShowDetail(keepView)
         rev = rev .. FT.C("dim", " (" .. string.format(L["after the AH's %s"], FT.Money(math.floor(cut), "short")) .. ")")
     end
     d.cells.revenue:SetText(rev)
+    -- (Update 80) a big sum leaves out the cut's note rather than run past its box
+    if d.cells.revenue.GetStringWidth and d.cells.revenue:GetWidth() > 0 and d.cells.revenue:GetStringWidth() > d.cells.revenue:GetWidth() then
+        d.cells.revenue:SetText(e.revenue and FT.Money(e.revenue, "short") or FT.C("dim", "—"))
+    end
     if e.profit then
         d.cells.profit:SetText(FT.C(e.profit >= 0 and "up" or "down", FT.Money(e.profit)))
         d.cells.margin:SetText(string.format("%d%%  /  %d%%", math.floor((e.margin or 0) * 100 + 0.5), math.floor((e.roi or 0) * 100 + 0.5)))
@@ -601,9 +641,10 @@ function T.ShowDetail(keepView)
     local held = FT.Held(r.output)
     d.labels.sell:SetText(held and L["Sell now?"] or L["Craft now?"])
     local word = held and e.sell or e.signal
-    d.cells.sell:SetText(FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word)) .. FT.C("dim", "  ||  ")
+    local said = FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word))
+    FitOr(d.cells.sell, said .. FT.C("dim", "  ||  ")
         .. (sales and (FT.C(e.stats.slow and "down" or "text", L["sells"] .. " " .. sales))
-            or FT.C("dim", L["liquidity"] .. " " .. liqNames[e.liquidity])))
+            or FT.C("dim", L["liquidity"] .. " " .. liqNames[e.liquidity])), said)
 
     d.chart:SetData({
         candles = FT.Hist.Daily(r.output, 30),
@@ -641,7 +682,7 @@ function T.UpdateQueueButton()
     local d = detail
     if not (d and d.r) then return end
     local n = FT.Queue.Count(d.r.key)
-    d.btnQueue:SetLabel(n > 0 and string.format(L["Queued: %d"], n) or L["Queue it"])
+    d.btnQueue:SetLabel(n > 0 and string.format(L["Making: %d"], n) or L["Make it"])
     d.btnQueue:SetActive(n > 0)
     d.btnQueue:FitText(18)
 end
@@ -685,7 +726,8 @@ local function BuildQueue(p)
     local cols = {
         { key = "name", title = L["Recipe"], width = "fill", make = NameCell, cellHeight = 26 },
         { key = "crafts", title = L["Crafts"], width = 104, justify = "CENTER", make = CraftsCell, cellHeight = 22 },
-        { key = "makes", title = L["Makes"], width = 56, justify = "RIGHT" },
+        { key = "can", title = L["Can make"], width = 70, justify = "RIGHT",
+            tip = L["How many crafts what you hold makes: all your characters (bags, bank, mail) and your crew's share."] },
         { key = "profit", title = L["Profit"], width = 86, justify = "RIGHT" },
         { key = "days", title = L["To sell"], width = 64, justify = "RIGHT",
             tip = L["How long what the crafts make takes to sell at what really sells a day (seen from the listings)."] },
@@ -701,7 +743,12 @@ local function BuildQueue(p)
             c.text:SetText(FT.ItemText(x.r.output, 32))
             row.cells.crafts.x = x
             row.cells.crafts.text:SetText(FT.Num(x.crafts))
-            row.cells.makes:SetText(FT.Num(x.makes))
+            row.cells.can:SetText(x.canMake and x.canMake > 0 and FT.C(x.canMake >= x.crafts and "up" or "text", FT.Num(x.canMake)) or FT.C("dim", "0"))
+            row.mark = row.mark or UI.RoundTex(row, "ARTWORK", "accent", 1)
+            row.mark:SetWidth(3)
+            row.mark:SetPoint("TOPLEFT", 1, -4)
+            row.mark:SetPoint("BOTTOMLEFT", 1, 4)
+            row.mark:SetShown(x.r.key == T.prodSel)
             local pr = x.profit
             row.cells.profit:SetText(pr and FT.C(pr >= 0 and "up" or "down", (pr >= 0 and "+" or "-") .. FT.Money(math.abs(pr), "short"))
                 or FT.C("dim", "—"))
@@ -709,8 +756,9 @@ local function BuildQueue(p)
         end,
         onClick = function(x)
             if UI.ItemClick(x.r.output) then return end
-            T.SetView("recipes")
-            T.Select(x.r.key)
+            -- (Update 80) its production card, on the right
+            T.prodSel = x.r.key
+            T.RefreshQueue()
         end,
         onEnter = function(row, x)
             UI.TipItem(row, x.r.output)
@@ -721,13 +769,47 @@ local function BuildQueue(p)
                 GameTooltip:AddLine(string.format(L["Sells %s: the %s it makes take about %s."], FT.Sales.PerDayText(sales),
                     FT.Num(x.makes), x.days and DaysText(x.days) or "—"), 0.85, 0.87, 0.9, true)
             end
-            GameTooltip:AddLine(L["Click: the recipe. -/+ : one craft (Shift: five)."], 0.6, 0.62, 0.66, true)
+            GameTooltip:AddLine(L["Click: its card. -/+ : one craft (Shift: five)."], 0.6, 0.62, 0.66, true)
             GameTooltip:Show()
         end,
     })
     f.list:SetPoint("TOPLEFT", f.lhead, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
-    f.list:SetEmptyText(L["The queue is empty: pick a recipe and press Queue it."])
+    f.list:SetEmptyText(L["Nothing in production: pick a recipe in Best crafts and press Make it."])
+
+    -- (Update 80) the production card: one recipe, the numbers a crafter decides on
+    local card = UI.Panel(f, "bg1", "line")
+    f.card = card
+    card.icon = UI.Icon(card, 30)
+    card.icon:SetPoint("TOPLEFT", 10, -10)
+    card.icon:EnableMouse(true)
+    card.icon:SetScript("OnEnter", function(self) if card.x then UI.TipItem(self, card.x.r.output) end end)
+    card.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    card.icon:SetScript("OnMouseUp", function() if card.x then T.SetView("recipes"); T.Select(card.x.r.key) end end)
+    card.name = UI.Text(card, 13, "text")
+    card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 8, -1)
+    card.name:SetPoint("RIGHT", -110, 0)
+    card.sub = UI.Text(card, 10, "dim")
+    card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -3)
+    card.sub:SetPoint("RIGHT", -110, 0)
+    card.batch = UI.Button(card, L["Make that many"], 10, 22, "default", function()
+        if card.x and card.x.suggest then FT.Queue.Set(card.x.r.key, card.x.suggest) end
+    end)
+    card.batch:FitText(18)
+    card.batch:SetPoint("TOPRIGHT", -10, -10)
+    card.batch:SetTip(L["Make that many"], L["The batch the market takes in about three days, or what you can make if that's less: past it you'd be pushing your own price down."])
+    card.lines = {}
+    for i = 1, 6 do
+        local t = UI.Text(card, 11, "text")
+        t:SetPoint("TOPLEFT", 12, -50 - (i - 1) * 19)
+        t:SetPoint("RIGHT", -12, 0)
+        card.lines[i] = t
+    end
+    card.empty = UI.Text(card, 11, "dim", "CENTER")
+    card.empty:SetPoint("LEFT", 16, 0)
+    card.empty:SetPoint("RIGHT", -16, 0)
+    if card.empty.SetWordWrap then card.empty:SetWordWrap(true) end -- (two lines at the biggest text)
+    card.empty:SetText(L["Pick a recipe on the left: how many you can make, what it costs and what it brings."])
 
     -- what to buy for all of it
     f.right = UI.Panel(f, "bg1", "line")
@@ -746,8 +828,9 @@ local function BuildQueue(p)
         update = function(row, m)
             local c = row.cells.name
             c.icon:SetItem(m.id)
-            local src = m.source and FT.C("dim", " " .. L[SOURCE_NAMES[m.source] or m.source]) or ""
-            c.text:SetText(FT.ItemText(m.id, 26) .. src)
+            -- (Update 80) the source drops off first when the column is narrow
+            local src = m.source and FT.C("dim", "  ·  " .. L[SOURCE_NAMES[m.source] or m.source]) or ""
+            UI.FitBits(c.text, FT.ItemText(m.id, 26) .. src)
             row.cells.need:SetText(FT.Num(m.need))
             row.cells.have:SetText(m.have > 0 and FT.C(m.have >= m.need and "up" or "text", FT.Num(m.have)) or FT.C("dim", "0"))
             row.cells.buy:SetText(m.buy > 0 and FT.C("accent", FT.Num(m.buy)) or FT.C("up", L["enough"]))
@@ -778,15 +861,6 @@ local function BuildQueue(p)
 
     -- totals, and the buttons
     f.total = UI.Text(f, 12, "text")
-    f.search = UI.Button(f, L["Search materials on AH"], 10, 24, "primary", function()
-        local _, mats = FT.Queue.Plan()
-        local ids = {}
-        for _, m in ipairs(mats) do
-            if m.buy > 0 and m.source == "ah" then ids[#ids + 1] = m.id end
-        end
-        if #ids > 0 then FT.SearchItems(ids) end
-    end)
-    f.search:FitText(24)
     -- (v0.68) what's left to buy as an Auctionator shopping list: how many of each, and the most to pay
     f.shop = UI.Button(f, L["Shopping list"], 10, 24, "default", function()
         local _, mats = FT.Queue.Plan()
@@ -794,16 +868,37 @@ local function BuildQueue(p)
         for _, m in ipairs(mats) do
             if m.buy > 0 and m.source == "ah" then list[#list + 1] = { id = m.id, qty = m.buy, max = m.unit and m.unit * 1.1 } end
         end
-        FT.ToAuctionator(L["Wolf: Craft queue"], list)
+        FT.ToAuctionator(L["Wolf: Production"], list)
     end)
     f.shop:FitText(24)
     f.shop:SetTip(L["Shopping list"], L["What's left to buy, as an Auctionator shopping list: how many of each, and at most a tenth over today's price."])
-    f.search:SetTip(L["Search materials on AH"], L["Searches what is left to buy: fresh prices and order books, so the costs above are of now. The auction house must be open."])
-    f.clear = UI.Button(f, L["Clear the queue"], 10, 24, "default", function()
-        UI.Confirm({ owner = "queueClear", title = L["Clear the queue"], text = L["Take every recipe out of the craft queue?"],
-            ok = L["Clear the queue"], cancel = L["Cancel"], onOK = function() FT.Queue.Clear() end })
+    f.clear = UI.Button(f, L["Clear"], 10, 24, "default", function()
+        UI.Confirm({ owner = "queueClear", title = L["Clear production"], text = L["Take every recipe out of Production?"],
+            ok = L["Clear"], cancel = L["Cancel"], onOK = function() FT.Queue.Clear() end })
     end)
     f.clear:FitText(24)
+
+    -- (Update 80) your crew: who shares materials with you (they add you too); in the footer's place while open
+    f.crewBtn = UI.Button(f, L["Crew"], 10, 24, "default", function()
+        f.crewOpen = not f.crewOpen
+        f.crewBar:SetShown(f.crewOpen)
+        f.total:SetShown(not f.crewOpen)
+        f.crewBtn:SetActive(f.crewOpen)
+        T.FillCrew()
+    end)
+    f.crewBtn:FitText(24)
+    f.crewBtn:SetTip(L["Crew"], L["You and a friend who make things together: each adds the other, and your Wolfs share what you hold of materials (counts only, by hidden whisper). Production then counts theirs and says how a batch splits."])
+    f.crewBar = CreateFrame("Frame", nil, f)
+    f.crewBar:SetHeight(24)
+    f.crewBar:Hide()
+    f.crewList = UI.Text(f.crewBar, 11, "muted")
+    f.crewList:SetPoint("LEFT", 4, 0)
+    f.crewAdd = UI.Input(f.crewBar, 120, 22, L["add a name"], nil, function(t)
+        if t and t ~= "" then FT.Crew.Add(t) end
+        f.crewAdd:SetValue("")
+    end)
+    f.crewAdd:SetPoint("RIGHT", 0, 0)
+    f.crewList:SetPoint("RIGHT", f.crewAdd, "LEFT", -10, 0)
 
     UI.OnSize(f, function(self, w, h)
         local lw = math.floor((w - 8) * 0.55)
@@ -811,18 +906,25 @@ local function BuildQueue(p)
         self.left:SetPoint("TOPLEFT", 0, 0)
         self.left:SetPoint("BOTTOMLEFT", 0, 40)
         self.left:SetWidth(lw)
+        self.card:ClearAllPoints()
+        self.card:SetPoint("TOPLEFT", self.left, "TOPRIGHT", 8, 0)
+        self.card:SetPoint("TOPRIGHT", 0, 0)
+        self.card:SetHeight(UI.RowH(170) + 7 * (FT.S and tonumber(FT.S.textSize) or 0))
         self.right:ClearAllPoints()
-        self.right:SetPoint("TOPLEFT", self.left, "TOPRIGHT", 8, 0)
+        self.right:SetPoint("TOPLEFT", self.card, "BOTTOMLEFT", 0, -8)
         self.right:SetPoint("BOTTOMRIGHT", 0, 40)
         self.clear:ClearAllPoints()
         self.clear:SetPoint("BOTTOMRIGHT", 0, 6)
-        self.search:ClearAllPoints()
-        self.search:SetPoint("RIGHT", self.clear, "LEFT", -8, 0)
         self.shop:ClearAllPoints()
-        self.shop:SetPoint("RIGHT", self.search, "LEFT", -8, 0)
+        self.shop:SetPoint("RIGHT", self.clear, "LEFT", -8, 0)
+        self.crewBtn:ClearAllPoints()
+        self.crewBtn:SetPoint("RIGHT", self.shop, "LEFT", -8, 0)
+        self.crewBar:ClearAllPoints()
+        self.crewBar:SetPoint("LEFT", self, "BOTTOMLEFT", 4, 18)
+        self.crewBar:SetPoint("RIGHT", self.crewBtn, "LEFT", -12, 0)
         self.total:ClearAllPoints()
         self.total:SetPoint("LEFT", self, "BOTTOMLEFT", 4, 18)
-        self.total:SetPoint("RIGHT", self.shop, "LEFT", -12, 0)
+        self.total:SetPoint("RIGHT", self.crewBtn, "LEFT", -12, 0)
     end)
 end
 
@@ -830,8 +932,13 @@ function T.RefreshQueue()
     local f = queueView
     if not (f and f:IsShown()) then return end
     local rows, mats, tot = FT.Queue.Plan()
+    local sel
+    for _, x in ipairs(rows) do if x.r.key == T.prodSel then sel = x end end
+    sel = sel or rows[1]
+    T.prodSel = sel and sel.r.key or nil
     f.list:SetItems(rows, true)
     f.mats:SetItems(mats, true)
+    T.FillCard(f.card, sel)
     local parts = {}
     if #rows > 0 then
         parts[#parts + 1] = string.format(L["%d crafts"], tot.crafts)
@@ -840,10 +947,82 @@ function T.RefreshQueue()
         parts[#parts + 1] = L["brings"] .. " " .. FT.Money(tot.revenue, "short")
         parts[#parts + 1] = L["profit"] .. " " .. FT.C(tot.profit >= 0 and "up" or "down",
             (tot.profit >= 0 and "+" or "-") .. FT.Money(math.abs(tot.profit), "short"))
+        if tot.buy > 0 then parts[#parts + 1] = FT.C("dim", L["what's missing is on the auction house tab's Buy list"]) end
     end
-    f.total:SetText(table.concat(parts, FT.C("dim", "   ||   ")))
+    f.total.allBits = true
+    UI.FitBits(f.total, table.concat(parts, FT.C("dim", "   ||   ")))
     summary.fitText = nil
-    summary:SetText(#rows > 0 and string.format(L["%d recipes in the queue"], #rows) or "")
+    summary:SetText(#rows > 0 and string.format(L["%d recipes in production"], #rows) or "")
+end
+
+-- (Update 80) the crew line: who, and when each last shared
+function T.FillCrew()
+    local f = queueView
+    if not (f and f.crewOpen) then return end
+    local bits = {}
+    for _, n in ipairs(FT.Crew.Members()) do
+        local s = FT.Crew.Stock(n)
+        -- (nothing comes until they add you too)
+        bits[#bits + 1] = FT.Crew.Display(n) .. FT.C("dim", s and (" " .. FT.Ago(s.t)) or (" " .. L["waiting for them to add you"]))
+    end
+    UI.FitBits(f.crewList, #bits > 0 and (L["Crew"] .. ": " .. table.concat(bits, FT.C("dim", "  ·  ")))
+        or FT.C("dim", L["No crew yet: add your partner's name, and they add yours."]))
+end
+FT.On("FT_CREW_CHANGED", function() T.FillCrew(); T.RefreshQueue() end)
+
+-- (Update 80) the production card's words
+local function Signed(v)
+    return FT.C(v >= 0 and "up" or "down", (v >= 0 and "+" or "-") .. FT.Money(math.abs(math.floor(v)), "short"))
+end
+function T.FillCard(card, x)
+    card.x = x
+    local show = x ~= nil
+    card.icon:SetShown(show)
+    card.batch:SetShown(show)
+    card.empty:SetShown(not show)
+    for _, t in ipairs(card.lines) do t:SetText("") end
+    if not x then
+        card.name:SetText("")
+        card.sub:SetText("")
+        return
+    end
+    local r, e = x.r, x.e
+    card.icon:SetItem(r.output)
+    card.name:SetText(FT.ItemText(r.output, 34))
+    local who = next(r.knownBy) and FT.Craft.KnownByText(r) or L["none of yours knows it"]
+    UI.FitBits(card.sub, string.format(L["%s · batch of %s crafts"], who, FT.Num(x.crafts)))
+    local can = x.canMake or 0
+    x.suggest = x.batch and math.max(1, math.min(x.batch, can > 0 and can or x.batch)) or (can > 0 and can or nil)
+    card.batch:SetUsable(x.suggest ~= nil)
+    local crew = (x.canMine or can) < can and FT.Crew and FT.Crew.Members()[1]
+    local L1 = (crew and string.format(L["Can make %s with your crew's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
+        or string.format(L["Can make %s from what you hold"], FT.C("accent", FT.Num(can))))
+        .. (x.scarce and FT.C("dim", "  ·  " .. string.format(L["%s runs out first"], FT.ItemText(x.scarce, 22))) or "")
+    local L2 = e.cost and (string.format(L["Costs %s a craft at today's prices"], FT.Money(math.floor(e.cost), "short"))
+        .. FT.C("dim", "  ·  " .. (x.cash and x.cash > 0 and string.format(L["you'd buy %s of it"], FT.Money(math.floor(x.cash), "short")) or L["you hold all of it"])))
+        or FT.C("dim", L["Costs: a material has no price yet"])
+    local each = x.net and r.outputQty > 0 and x.net / r.outputQty
+    local L3 = each and string.format(L["Sells for %s each after the cut and the listing"], FT.Money(math.floor(each), "short")) or FT.C("dim", L["Sells for: no price yet"])
+    local L4 = e.profit and (L["Profit"] .. " " .. Signed(e.profit) .. " " .. L["a craft"] .. FT.C("dim", "  ·  ") .. Signed(e.profit * x.crafts) .. " " .. L["this batch"]
+        .. (x.adds and (FT.C("dim", "  ·  ") .. (x.adds >= 0 and string.format(L["crafting adds %s over selling the materials"], FT.Money(math.floor(x.adds), "short"))
+            or FT.C("down", string.format(L["selling the materials raw pays %s more"], FT.Money(math.floor(-x.adds), "short"))))) or "")) or ""
+    -- (Update 80) the Calculator's sale of this batch: what you take home, and how long it takes with what's listed
+    local sale = x.sale
+    local L5 = (sale and sale.take and string.format(L["This batch: you take home %s"], FT.Money(math.floor(sale.take - (sale.deposit or 0)), "short")) or "")
+        .. (sale and sale.days and (FT.C("dim", "  ·  ") .. string.format(L["about %s days to sell"], sale.days < 1 and "<1" or FT.Num(math.ceil(sale.days)))) or "")
+        .. (x.perDay and (FT.C("dim", "  ·  ") .. string.format(L["sells %s"], FT.Sales.PerDayText({ perDay = x.perDay }))) or "")
+        .. (x.crafts > (x.batch or math.huge) and FT.C("down", "  ·  " .. L["more than the market takes"]) or "")
+    if L5 == "" then L5 = FT.C("dim", L["Not enough sales seen yet to say how many sell a day."]) end
+    -- (Update 80) the crew's split: their materials back at market value, then the profit as set (50/50 to start)
+    local L6 = ""
+    if x.crewMats and x.crewMats > 0 and e.profit then
+        local share = (FT.db.crew and FT.db.crew.split or 50) / 100
+        local profit = e.profit * math.min(x.crafts, can)
+        L6 = string.format(L["Split: %s for their materials, then the profit %d/%d - you %s, them %s"],
+            FT.Money(math.floor(x.crewMats), "short"), math.floor(share * 100 + 0.5), 100 - math.floor(share * 100 + 0.5),
+            FT.Money(math.floor(math.max(0, profit) * share), "short"), FT.Money(math.floor(x.crewMats + math.max(0, profit) * (1 - share)), "short"))
+    end
+    for i, t in ipairs({ L1, L2, L3, L4, L5, L6 }) do UI.FitBits(card.lines[i], t) end
 end
 
 
@@ -954,6 +1133,10 @@ local function BuildPlans(p)
         end
         UI.FitBits(row.cells.today, b and (FT.C("up", string.format(L["%s saves %s"], L[b.st.name] or b.st.name,
             FT.Money(math.floor(b.saves + 0.5), "short"))) .. FT.C("dim", string.format("  ·  %d-%d", b.from, b.to))) or "")
+        -- (Update 80) a long recipe name: just what it saves
+        if b and row.cells.today:GetWidth() > 0 and row.cells.today:GetStringWidth() > row.cells.today:GetWidth() then
+            row.cells.today:SetText(FT.C("up", string.format(L["saves %s"], FT.Money(math.floor(b.saves + 0.5), "short"))))
+        end
     end, function(row, x)
         local st = x.st
         if st.output and st.output > 0 then UI.TipItem(row, st.output) else

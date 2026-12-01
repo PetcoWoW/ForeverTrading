@@ -12,6 +12,12 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.80"] = {
+            { L["Production"], L["Craft > Production: how many you can make, what it costs and brings, what crafting adds over selling the materials, and the batch the market takes. Your crew's materials count too."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("queue") end end },
+            { L["Compare and the web"], L["An item's page compares it with its kind, and its Web shows what it goes into, what it's made from and the crates it fills."], function() FT.Show("market") end },
+            { L["Waylaid Crates"], L["Make gold > Crates: every crate's cheapest fill and how far crate fillers can push it."], function() FT.ShowSub("make", "crates") end },
+            { L["Raid crafts"], L["Raid & PvP > Gear > Raid crafts: every tier piece and raid epic needs Malleable Essence from the raids. What they cost to make, and their materials to stock before Dec 9."], function() FT.SelectTab("radar"); FT.Tabs.radar.SetSection("gear"); FT.Tabs.radar.SetGear("tier") end },
+        },
         ["v0.79"] = {
             { L["Buy as much as you like"], L["25, 50, 75 or 100% of what Wolf would buy, or your own number, beside Next. The bar shows the gold you'll have left."], nil },
             { L["Fresh prices first"], L["Old prices when you reach the auction house? Wolf scans as you arrive, with a gold strip showing how far along, before it suggests a buy."], nil },

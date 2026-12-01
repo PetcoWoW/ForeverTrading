@@ -622,11 +622,12 @@ function T.SetFlipMode(v)
     matsShow = "level"
     T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v
-    if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or "dips") end
+    if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or (v == "crates" and "crates") or "dips") end
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
     if T.matsView and T.matsView.mode then T.matsView.mode:SetValue(v) end
     T.SetView("make")
-    if v == "mats" then T.RefreshMats() elseif v == "de" then FT.EnchantView.Refresh() else T.RefreshDeals() end
+    if v == "mats" then T.RefreshMats() elseif v == "de" then FT.EnchantView.Refresh()
+    elseif v == "crates" then FT.CratesView.Refresh() else T.RefreshDeals() end
     if FT.NavNote then FT.NavNote() end
 end
 
@@ -664,12 +665,12 @@ function T.SetView(view)
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
-    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or "dips") end
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "dips") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if deals then dstate.kind = "all" end
     if dealsView then
-        dealsView:SetShown((deals and T.flipMode ~= "mats" and T.flipMode ~= "de") or false)
+        dealsView:SetShown((deals and T.flipMode ~= "mats" and T.flipMode ~= "de" and T.flipMode ~= "crates") or false)
         dealsView.kind:Hide()
         -- (Update 69) no age choice: Dips, its hint, the list
         dealsView.ageLabel:Hide()
@@ -691,6 +692,7 @@ function T.SetView(view)
     end
     if T.matsView then T.matsView:SetShown((deals and T.flipMode == "mats") or false) end
     if T.enchView then T.enchView:SetShown((deals and T.flipMode == "de") or false) end
+    if T.cratesView then T.cratesView:SetShown((deals and T.flipMode == "crates") or false) end
     if sellView then sellView:SetShown(view == "sell") end
     if farmView then farmView:SetShown(view == "farm") end
     if craftView then craftView:SetShown(view == "craft") end
@@ -1589,6 +1591,11 @@ function T.Build(p)
     craftView = BuildCraftView(p)
     -- (Update 75) Enchanting: its own page (investing / disenchanting), UI\Enchanting.lua
     T.enchView = FT.EnchantView.Build(p)
+    -- (Update 80) Crates: Extra/Logic8.lua
+    if FT.CratesView then
+        T.cratesView = FT.CratesView.Build(p)
+        T.cratesView:HookScript("OnShow", function() FT.CratesView.Refresh() end)
+    end
     -- the deals are looked for again on new prices only while they are on the screen (Sell yours and the
     -- line under the title use them too)
     FT.Deals.watching = function() return dealsView:IsVisible() or (T.viewSeg and T.viewSeg:IsVisible()) end
@@ -1601,6 +1608,7 @@ function T.Refresh()
         if DEAL_VIEWS[T.view] then
             if T.flipMode == "mats" then T.RefreshMats()
             elseif T.flipMode == "de" then FT.EnchantView.Refresh()
+            elseif T.flipMode == "crates" and FT.CratesView then FT.CratesView.Refresh()
             else T.RefreshDeals() end
         end
         if T.view == "sell" then T.RefreshSell() end

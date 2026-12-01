@@ -23,6 +23,16 @@ FT.FUTURES = {
     -- comes only from disenchanting Hyjal Summit and Barrow Deeps loot (from 9 December): the crafted tier pieces and
     -- the new enchanting relics take it (found on the market by its name)
     raidOnly = { name = "Malleable Essence of Nature", note = "Only from disenchanting Hyjal Summit and Barrow Deeps loot. Crafted tier pieces take 3, enchanting's new Idols, Librams and Totems take 1: expect a high start that falls as more raiders disenchant." },
+    -- (Update 80, the raid gear study of 1 December) the raid-only material's id in the recipe data: every recipe that takes
+    -- it is a raid craft (the crafted tier pieces, the raid epics, enchanting's relics), found from the recipes
+    malleable = 274030,
+    -- their materials whose supply a cooldown caps: a rush comes out of what's made already
+    tierCapped = {
+        [15407] = "Cured Rugged Hide: one per Refined Deeprock Salt, and a Salt Shaker makes one every 71 hours",
+        [12360] = "Arcanite Bar: an alchemist's transmute, once every 47 hours",
+        [14342] = "Mooncloth: a tailor's cooldown, once every 95 hours",
+        [251290] = "Legionite Bar: an alchemist's transmute, once every 47 hours",
+    },
     -- Onyxia week: fire resistance
     fire = {
         { id = 13457, note = "Greater Fire Protection Potion: absorbs fire damage; Blizzard's one confirmed prep for Onyxia" },

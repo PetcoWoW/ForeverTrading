@@ -73,8 +73,8 @@ end
 
 local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your auctions"] } }
 local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK", WATCH = "WATCHED", LEVEL = "LEVELING",
-    AHEAD = "DEMAND AHEAD", ROUTE = "YOUR ROUTE", KIT = "RAID NIGHT" }
-local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange" }
+    AHEAD = "DEMAND AHEAD", ROUTE = "YOUR ROUTE", KIT = "RAID NIGHT", MAKE = "PRODUCTION", CRATE = "CRATES", TIER = "RAID CRAFTS" }
+local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange" }
 
 ---------------------------------------------------------------------------
 -- (Update 71) Buy: what to buy now, each with how many and the most to pay
@@ -350,6 +350,50 @@ function P.BuyNext(max)
                     why = string.format(L["your raid night kit (%s)"], L[(radar.kitRole:gsub("^%l", string.upper))]) .. FT.C("dim", "  ·  ")
                         .. string.format(L["%d a night"], k.uses or 1),
                     tip = L["The raid night kit you looked at last (Raids): one night of it, up to a tenth over today's price."] })
+            end
+        end
+    end
+    -- 10. (Update 80) crates filling again: each crate's cheapest fill with room to rise, five crates' worth
+    if FT.Crates and FT.Crates.SignalOn() then
+        for _, c in ipairs(FT.Crates.Rows()) do
+            local f = c.cheapest
+            if c.signal and c.gap and c.gap >= 0.3 and f and f.unit then
+                Add({ id = f.id, kind = "CRATE", qty = f.qty * 5, max = math.floor(math.min(f.unit * 1.1, c.cap * 0.9)), price = f.unit,
+                    gain = (c.cap - f.unit) * f.qty,
+                    why = string.format(L["%s's cheapest fill: room to %s"], L[c.name], FT.Money(math.floor(c.cap), "short")),
+                    tip = L["Crates are filling again, and fillers buy each crate's cheapest bundle: it can climb until the next bundle is cheaper."] })
+            end
+        end
+    end
+    -- 11. (Update 80) before the raids open: the raid crafts' materials, cheap against their own past, a week of what
+    -- sells (the demand starts the day the raids open; Raid & PvP > Gear > Raid crafts)
+    local tierPhase, tierDays
+    if FT.Futures and FT.Futures.TierPhase then tierPhase, tierDays = FT.Futures.TierPhase() end
+    if tierPhase == "stock" and tierDays then
+        for _, m in ipairs(FT.Futures.TierMats(6)) do
+            local usual = Usual(m.id)
+            local price = m.market.price
+            local rate = FT.Sales.Rate(m.id)
+            if m.move == "STOCK" and usual and price and price <= usual and rate and (rate.perDay or 0) >= 1 then
+                local want = Sellable(rate.perDay, 7) - Has(m.id)
+                Add({ id = m.id, kind = "TIER", qty = want, max = math.floor(usual * 1.05), price = price,
+                    gain = (usual * 1.2 * cut - price) * math.max(want, 0) * 0.4 + 1,
+                    why = string.format(L["%d raid crafts take it"], m.n) .. FT.C("dim", "  ·  ")
+                        .. string.format(L["raids in %d days"], math.ceil(tierDays)),
+                    tip = L["Every raid craft needs Malleable Essence, which only the raids give: from the day they open, crafters buy these. At or under its usual price now."] })
+            end
+        end
+    end
+    -- 9. (Update 80) what your Production is missing (Craft > Production): you've said you'll make it
+    if FT.Queue and FT.Queue.Size() > 0 then
+        local _, mats = FT.Queue.Plan()
+        for _, m in ipairs(mats) do
+            if m.buy > 0 and m.source == "ah" and m.unit then
+                local price = FT.Price(m.id)
+                Add({ id = m.id, kind = "MAKE", qty = m.buy, max = math.floor(m.unit * 1.1), price = price,
+                    gain = (m.cost or m.unit * m.buy) + 1e6,
+                    why = string.format(L["your production needs %s more"], FT.Num(m.buy)),
+                    tip = L["Craft > Production is short of this: up to a tenth over today's price."] })
             end
         end
     end

@@ -1045,9 +1045,9 @@ end
 local function SEC_W() return (FT.Compact() and 270 or 310) + 14 * (tonumber(FT.S and FT.S.textSize) or 0) end
 -- (Update 75) the price section has no title (the page is about the item already); When it sells, Market and
 -- Price history folded into it
-local SEC_TITLE = { price = "", crafts = L["Goes into"], make = L["Crafted from"], farm = L["Where to get it"] }
+local SEC_TITLE = { price = "", crafts = L["Goes into"], make = L["Crafted from"], farm = L["Where to get it"], compare = L["Compare with"] }
 -- the sections that are lists: every line one size
-local LIST_SECTION = { crafts = true, make = true, farm = true }
+local LIST_SECTION = { crafts = true, make = true, farm = true, compare = true }
 
 -- (Update 75) the Details fold went: every section shows. (Kept for old callers.)
 function T.SetDetails() if T.ShowItem and state and state.selected then T.ShowItem(state.selected) end end
@@ -1059,6 +1059,8 @@ local function SectionKeys(id)
     if UI.RecipeOf and UI.RecipeOf(id) then keys[#keys + 1] = "make" end
     -- where it comes from: anything farmed, and anything not crafted that has a source (a vendor, a drop, a quest)
     if FT.Farm.IsRaw(id) or (keys[#keys] ~= "make" and FT.Where and #FT.Where.Lines(id, 1) > 0) then keys[#keys + 1] = "farm" end
+    -- (Update 80) the same thing in other strengths, its stronger or weaker twin, the other flasks: which is the buy
+    if FT.Compare and #FT.Compare.Similar(id) > 0 and not FT.LITE then keys[#keys + 1] = "compare" end
     return keys
 end
 
@@ -1161,7 +1163,17 @@ local function SectionTexts(key, id, s)
         local sum = table.remove(lines, 1) or FT.C("dim", L["No price yet"])
         return sum, lines, { L["Hour by hour"], function() FT.ShowWhenSells(id) end }
     end
-    if key == "crafts" then
+    if key == "compare" then
+        local out = {}
+        for _, x in ipairs(FT.Compare.Similar(id)) do
+            local line = FT.Compare.Line(x)
+            if line then out[#out + 1] = line end
+            if #out >= 3 then break end
+        end
+        if #out == 0 then return FT.C("dim", L["Nothing like it has a price yet"]), {} end
+        local first = table.remove(out, 1)
+        return first, out
+    elseif key == "crafts" then
         local uses, raw = FT.Craft.BestUse(id)
         local out = {}
         for _, x in ipairs(uses or {}) do
@@ -1511,6 +1523,17 @@ local function BuildItemView(parent)
     v.chart:SetPoint("TOPLEFT", v.range, "BOTTOMLEFT", 0, -6)
     v.chart:SetPoint("BOTTOMRIGHT", v.secs, "BOTTOMLEFT", -10, 0)
     UI.Border(v.chart, "line")
+    -- (Update 80) Price or Web: the chart's place shows the item's web instead (what it goes into, what it's made
+    -- from, what's like it), Jay's idea from the brain's web
+    v.web = UI.Web(v)
+    v.web:SetAllPoints(v.chart)
+    UI.Border(v.web, "line")
+    v.web:Hide()
+    v.view = UI.Segmented(v, { { "price", L["Price"] }, { "web", L["Web"] } }, function(m)
+        FT.S.itemView = m
+        T.DrawChart()
+    end, 20)
+    v.view:SetPoint("BOTTOMRIGHT", v.chart, "TOPRIGHT", 0, 6)
     -- (kept for the code that asks after them: there is no second chart, no Pro chart, no stats strip any more)
     v.pchart = CreateFrame("Frame", nil, v)
     v.pchart:Hide()
@@ -1551,6 +1574,14 @@ function T.DrawChart(keepView)
     local v = itemView
     local id = state.selected
     if not (v and id) then return end
+    local web = FT.S.itemView == "web" and v.web ~= nil
+    if v.view then v.view:SetValue(web and "web" or "price") end
+    if v.web then
+        v.web:SetShown(web)
+        v.chart:SetShown(not web)
+        v.range:SetShown(not web)
+        if web then v.web:Set(id) return end
+    end
     v.range:SetValue(FT.S.chartRange or "30D")
     v.chart:SetData(UI.PriceChartData(id, FT.S.chartTF, false), keepView)
 end

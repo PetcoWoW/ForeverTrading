@@ -140,7 +140,7 @@ function T.Build(p)
     local right = CreateFrame("Frame", nil, content)
 
     -- the basics: what most people ever change; the rest behind "Show all settings"
-    local bs = Section(left, L["Basics"], 10)
+    local bs = Section(left, L["Basics"], 11)
     Choice(bs, "look", L["Look"], { { "classic", L["Classic auction house"] }, { "dark", L["Dark terminal"] } },
         L["Classic: the game's own look, stone-and-gold edges, red buttons, gold labels, like the auction house. Dark: the exchange terminal at night. Takes effect after a reload."],
         function() FT.AskReload(L["The new look shows after the interface reloads. Reload now?"]) end)
@@ -158,6 +158,12 @@ function T.Build(p)
         function() FT.AskReload(L["The new text size shows after the interface reloads. Reload now?"]) end)
     Choice(bs, "ahBudget", L["Auction house budget"], { { 10, "10%" }, { 25, "25%" }, { 50, "50%" }, { 100, "100%" } },
         L["The most Wolf's Next button spends in one visit to the auction house, as a share of the gold you came with. Next also never pays over an item's most to pay."])
+    Choice(bs, "charRole", L["This character"], { { "auto", L["Worked out"] }, { "main", L["Main"] }, { "alt", L["Alt"] }, { "bank", L["Bank alt"] } },
+        L["Today shows what an alt or a bank alt made today and this session; your main keeps the usual. Worked out: your highest level is your main, under level 10 a bank alt."],
+        function(v)
+            local c = FT.charKey and FT.db.chars[FT.charKey]
+            if c then c.role = v ~= "auto" and v or nil end
+        end)
     Check(bs, "dockAH", L["Beside the auction house"], L["While you're at the auction house, Wolf's window sits next to the game's, smaller to fit, and the one you click comes to the front. Off: where you left it."],
         function(on) if on then FT.DockBesideAH() else FT.UndockFromAH() end end)
     Check(bs, "meme", L["Meme mode"], L["CASH OUT, HODL and APE IN in place of SELL, HOLD and BUY; TO THE MOON / RUG PULL, WHALE ALERT, DIAMOND HANDS."])

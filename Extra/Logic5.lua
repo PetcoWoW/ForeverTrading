@@ -282,7 +282,8 @@ function B.Web(id)
                 -- (77 hotfix) never GetItemInfo here: for an item the game hasn't loaded it asks the server, and the
                 -- background warm-up asking about hundreds made the game say "You're doing that too much"
                 local _, req = FT.ItemFacts(pid)
-                if gear[pid] or raidish[pid] or nm:find("Flask") or (tonumber(req) or 0) >= 55 then
+                if gear[pid] or raidish[pid] or nm:find("Flask") or (tonumber(req) or 0) >= 55
+                    or (FT.Futures and FT.Futures.IsTier and FT.Futures.IsTier(pid)) then
                     out[#out + 1] = { id = pid, prof = g.prof, perDay = 0, trend = 0, dir = "future" }
                 end
             end
@@ -347,6 +348,37 @@ function B.Importance(id, mk)
         why[#why + 1] = L["reputation grinders hand it in"]
         conf = max(conf, 0.6)
         tags[#tags + 1] = "turnin"
+    end
+    -- (Update 80) the cheapest fill of a Waylaid Crate: crate fillers buy it, up to where the next fill is cheaper
+    local crate = FT.Crates and FT.Crates.Fill and FT.Crates.Fill(id)
+    if crate and crate.gap and crate.gap >= 0.25 then
+        steady = steady + (crate.signal and 0.25 or 0.08)
+        why[#why + 1] = string.format(L["the cheapest fill for %s crates: they could push it to %s"], L[crate.name], M(crate.cap))
+        conf = max(conf, crate.signal and 0.6 or 0.45)
+        tags[#tags + 1] = "crate"
+    else
+        crate = nil
+    end
+    -- (Update 80) the raid crafts (tier pieces, raid epics, relics): every one takes Malleable Essence from the raids, so
+    -- their demand starts the day the raids open - stock before, sell into the first two weeks, normal after
+    local tierUse = FT.Futures and FT.Futures.TierUse and FT.Futures.TierUse(id)
+    local tierUp
+    if tierUse and tierUse.n >= 3 then
+        local w = min(1, tierUse.n / 20)
+        if toEvent >= 0 then
+            score = score + 0.08 + 0.14 * w
+            why[#why + 1] = string.format(L["%d raid crafts take it, from the day the raids open"], tierUse.n)
+            tierUp = tierUse.n >= 5
+        elseif toEvent >= -14 then
+            score = score + 0.2 * w
+            why[#why + 1] = string.format(L["%d raid crafts take it, and the raids are open"], tierUse.n)
+        end
+        steady = steady + 0.1 * w
+        if tierUse.capped then why[#why + 1] = L["a cooldown caps how much of it gets made"] end
+        conf = max(conf, tierUse.capped and 0.6 or 0.5)
+        tags[#tags + 1] = "tier"
+    else
+        tierUse = nil
     end
     if KB.skillSkip and KB.skillSkip[id] then
         steady = steady + 0.25
@@ -430,8 +462,12 @@ function B.Importance(id, mk)
         why[#why + 1] = L["new in Forever: no history to lean on"]
         conf = conf * 0.6
     end
+    -- (Update 80) crates filling again: an upside (sells wait, a cheap one is a small buy)
+    if crate and crate.signal then upside = true end
+    -- (Update 80) raid crafts ahead: not one to dump before the raids
+    if tierUp then upside = true end
     if KB.cornerable and KB.cornerable[id] then conf = conf * 0.7 end
-    local role = r or pr >= 0.12 or b >= 40 or (FT.TURNINS and FT.TURNINS[id]) or (KB.skillSkip and KB.skillSkip[id])
+    local role = r or pr >= 0.12 or b >= 40 or (FT.TURNINS and FT.TURNINS[id]) or (KB.skillSkip and KB.skillSkip[id]) or crate or tierUse
     if not role then
         return { dir = "none", score = 0, conf = 0, why = why, tags = tags, upside = upside }
     end
@@ -454,6 +490,7 @@ local PLAIN = {
     growing = "buyers keep coming", realbuyers = "up, and people are buying", fair = "fair price", noedge = "nothing to do",
     swing = "normal ups and downs", byproduct = "levelers keep making it", overcost = "crafters will undercut",
     cheapbet = "cheap, could go higher", fading = "demand is fading",
+    tier = "raid crafts need it", tierdip = "raid crafts need it, cheap now",
 }
 B.PLAIN = PLAIN
 
@@ -462,14 +499,14 @@ function B.Reconcile(imp, mk)
     local small = imp.cornerable or imp.conf < 0.5
     local o = { verdict = "HOLD", size = "", tag = "fair" }
     local first = imp.tags[1]
-    local main = (first == "raid" or first == "split") and "raidprep" or "input"
+    local main = (first == "raid" or first == "split") and "raidprep" or Has(imp.tags, "tier") and "tier" or "input"
     if d == "up" then
         if s == "spike" and dev >= 0.30 then
             o.verdict, o.tag = "WAIT", "pricedin"
         elseif s == "spike" then
             o.verdict, o.size, o.tag = "BUY", "small", main
         elseif s == "dip" or mk.move == "falling" then
-            o.verdict, o.size, o.tag = "BUY", small and "half" or "full", s == "dip" and (main == "raidprep" and "raiddip" or "inputdip") or main
+            o.verdict, o.size, o.tag = "BUY", small and "half" or "full", s == "dip" and (main == "raidprep" and "raiddip" or main == "tier" and "tierdip" or "inputdip") or main
         else
             o.verdict, o.size, o.tag = "BUY", small and "half" or "small", main
         end
@@ -495,7 +532,7 @@ function B.Reconcile(imp, mk)
         -- no known buyer: the market alone (spikes like that fell back 74% of the time; a dip alone is a coin flip)
         if s == "spike" then o.verdict, o.tag = "SELL", "pushed" else o.verdict, o.tag = "HOLD", "noedge" end
     end
-    if o.verdict == "BUY" and (o.tag == "input" or o.tag == "inputdip") and not mk.growing then o.size = "small" end
+    if o.verdict == "BUY" and (o.tag == "input" or o.tag == "inputdip" or o.tag == "tier" or o.tag == "tierdip") and not mk.growing then o.size = "small" end
     if o.verdict == "BUY" and mk.growing then
         o.growing = true
         if o.size == "small" or o.size == "" then o.size = "half" end
@@ -519,6 +556,8 @@ function B.SpikeReason(id, imp, mk)
     if Has(imp.tags, "pull") then r[#r + 1] = L["a recipe it goes into is rising"] end
     if Has(imp.tags, "squeeze") then r[#r + 1] = L["its parts got pricier"] end
     if Has(imp.tags, "turnin") then r[#r + 1] = L["reputation grinders"] end
+    if Has(imp.tags, "crate") then r[#r + 1] = L["crate fillers"] end
+    if Has(imp.tags, "tier") then r[#r + 1] = L["stocking for raid crafts"] end
     if imp.upside then r[#r + 1] = L["stocking for new recipes"] end
     if (mk.vol or 0) >= 0.3 then r[#r + 1] = string.format(L["buyers up %d%% this week"], floor(mk.vol * 100 + 0.5)) end
     if #r == 0 then return L["no reason found: spikes like this usually fall back"] end
@@ -654,7 +693,7 @@ function B.Kinds(c)
 end
 
 -- the scorecard: a brain rule's call was right when... (p: the price called at, later: 5-9 days on)
-local BRAIN_BUY = { raidprep = true, raiddip = true, input = true, inputdip = true, undercost = true, stapledip = true,
+local BRAIN_BUY = { raidprep = true, raiddip = true, input = true, inputdip = true, tier = true, tierdip = true, undercost = true, stapledip = true,
     growing = true, realbuyers = true, cheapbet = true }
 local BRAIN_SELL = { split = true, pushed = true, overcost = true, fading = true }
 function B.Right(rule, p, later)

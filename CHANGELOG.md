@@ -1,5 +1,39 @@
 # Wolf
 
+## Update 80 - make it, compare it, crates
+
+- **Production** (Craft, in the Craft queue's place): press Make it on any recipe and it gets a card - how many you
+  can make from what all your characters hold and what runs out first, the cost a craft (what you'd still buy), what
+  it sells for after the cut and the listing, profit a craft and for the batch, what crafting adds over selling the
+  materials raw, and the batch the market takes in about three days (Make that many). What's missing goes on the
+  auction house tab's Buy list.
+- **Crew:** you and a friend who make things together add each other (Production > Crew, or /wolf crew add Name):
+  your Wolfs share what you hold of materials, Production counts theirs ("can make 340 with your crew's") and says
+  how a batch splits - their materials back at market value, then the profit 50/50.
+  Kept apart: a crew member is that character on that realm, nothing moves until both of you have added each other,
+  their numbers count only in Production (never your holdings, prices or Wolf's network), and a share over a week old
+  is dropped.
+- **Fixed:** Best crafts lost its profession buttons after Level it up (Blacksmithing alone). Every crafting
+  profession is there, yours first; one none of yours knows shows the game's recipes for it.
+- **Compare:** an item's page has Compare with (the same thing in other strengths, its stronger or weaker twin, the
+  other flasks - price, against usual, sales, Wolf's call) and a Price / Web switch: the item in the middle, what it
+  goes into, what it's made from, what's like it and the crates it fills. Click one to walk the web.
+- **Waylaid Crates** (Make gold > Crates): all 30 crates with every bundle, each crate's cheapest fill, how far crate
+  fillers can push it before the next fill is cheaper, gold per Favor and what you hold. The brain counts crate
+  fillers as buyers; when empty crates jump on the auction house, Today and the Buy list say crates are filling again.
+  Crate data: CrateValue by MrHi6hway2 (MIT); Wolf reads each crate's tooltip in game too.
+- **Raid crafts** (Raid & PvP > Gear > Raid crafts): every recipe that takes Malleable Essence of Nature - the
+  crafted tier pieces, the raid epics, enchanting's relics - found from the recipes (97 today). Each with what its
+  materials cost now (the Malleable part priced once it's listed) and who of yours makes it; beside them, their
+  materials to stock: most needed and cheapest against their past first, the cooldown-capped ones (Cured Rugged Hide,
+  Arcanite, Mooncloth, Legionite) marked. The brain knows their demand starts the day the raids open: stock before,
+  hold rather than sell, sell into the first two weeks. Before Dec 9 the Buy list can offer the cheap ones, within
+  your budget. Raid crafts show in their materials' webs.
+- **Alt tiles:** on an alt Today says what it made today and this session; a bank alt shows as one. Gold mailed
+  between your characters isn't counted. Settings > Basics > This character.
+- **Tidier:** long numbers on the Craft page no longer run out of their boxes at the smallest window.
+- **Removes:** the Craft queue (Production), its Search materials on AH button (the Buy list does it).
+
 ## Update 79.1 - fix
 
 - **The price check at the auction house no longer holds you up.** Wolf checks prices as you arrive only when they're
