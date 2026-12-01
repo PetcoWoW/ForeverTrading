@@ -28,6 +28,10 @@ Data\Extra2.lua
 Data\Extra3.lua
 Data\Extra4.lua
 Data\Extra5.lua
+Data\Extra6.lua
+Data\Extra7.lua
+Data\Extra8.lua
+Data\Extra9.lua
 Data\Companion.lua
 Sources\Scanner.lua
 Sources\Auctionator.lua
@@ -67,6 +71,14 @@ Extra\Logic5.lua
 Extra\Logic6.lua
 Extra\Logic7.lua
 Extra\Logic8.lua
+Extra\Logic9.lua
+Extra\Logic10.lua
+Extra\Logic11.lua
+Extra\Logic12.lua
+Extra\Logic13.lua
+Extra\Logic14.lua
+Extra\Logic15.lua
+Extra\Logic16.lua
 UI\Theme.lua
 UI\Widgets.lua
 UI\Chart.lua
@@ -93,3 +105,9 @@ Extra\UI3.lua
 Extra\UI4.lua
 Extra\UI5.lua
 Extra\UI6.lua
+Extra\UI7.lua
+Extra\UI8.lua
+Extra\UI9.lua
+Extra\UI10.lua
+Extra\UI11.lua
+Extra\UI12.lua

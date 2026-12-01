@@ -842,6 +842,19 @@ step("craft: chips and production", function()
   local onBuy = false
   for _, x in ipairs(FT.SnipePanel.BuyNext()) do if x.kind == "MAKE" then onBuy = true end end
   print("production: can make " .. tostring(rows[1].canMake) .. ", " .. #mats .. " materials, on the Buy list: " .. tostring(onBuy))
+  -- (80.1) any recipe of any profession, by its name
+  FT.Queue.Clear()
+  local found = T.FindRecipes("bar")
+  assert(#found > 0 and #found <= 8, "recipes by name: " .. #found)
+  local profs = {}
+  for _, x in ipairs(T.FindRecipes("leather")) do profs[x.r.prof] = true end
+  T.findShow("leather")
+  T.findShow("zzzzqq")
+  T.findShow("")
+  T.AddRecipe(found[1].r)
+  assert(FT.Queue.Count(found[1].r.key) == 1, "added from the finder")
+  mock.run(0.5)
+  T.RefreshQueue()
   FT.Queue.Clear()
   mock.run(0.5)
   T.SetProf("all")

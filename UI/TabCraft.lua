@@ -775,7 +775,7 @@ local function BuildQueue(p)
     })
     f.list:SetPoint("TOPLEFT", f.lhead, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
-    f.list:SetEmptyText(L["Nothing in production: pick a recipe in Best crafts and press Make it."])
+    f.list:SetEmptyText(L["Nothing in production: add any recipe with the box above, or press Make it in Best crafts."])
 
     -- (Update 80) the production card: one recipe, the numbers a crafter decides on
     local card = UI.Panel(f, "bg1", "line")
@@ -900,6 +900,9 @@ local function BuildQueue(p)
     f.crewAdd:SetPoint("RIGHT", 0, 0)
     f.crewList:SetPoint("RIGHT", f.crewAdd, "LEFT", -10, 0)
 
+    -- (Update 80.1) any recipe of any profession, by its name: type, pick, it's in production
+    T.BuildRecipeFind(f)
+
     UI.OnSize(f, function(self, w, h)
         local lw = math.floor((w - 8) * 0.55)
         self.left:ClearAllPoints()
@@ -926,6 +929,121 @@ local function BuildQueue(p)
         self.total:SetPoint("LEFT", self, "BOTTOMLEFT", 4, 18)
         self.total:SetPoint("RIGHT", self.crewBtn, "LEFT", -12, 0)
     end)
+end
+
+-- (Update 80.1) the recipe finder over Production: a box, and up to eight matches under it
+local FIND_ROWS = 8
+function T.FindRecipes(text)
+    text = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if #text < 2 then return {} end
+    local out = {}
+    for _, r in ipairs(FT.Craft.AllRecipes() or {}) do
+        local name = type(r.name) == "string" and r.name:lower()
+        local at = name and name:find(text, 1, true)
+        if at then
+            out[#out + 1] = { r = r, known = next(r.knownBy or {}) ~= nil, starts = at == 1, name = name }
+        end
+    end
+    -- yours first, then names that start with it, then the shorter (closer) name
+    table.sort(out, function(a, b)
+        if a.known ~= b.known then return a.known end
+        if a.starts ~= b.starts then return a.starts end
+        if #a.name ~= #b.name then return #a.name < #b.name end
+        return a.name < b.name
+    end)
+    for i = #out, FIND_ROWS + 1, -1 do out[i] = nil end
+    return out
+end
+
+function T.AddRecipe(r)
+    if not (r and r.key) then return end
+    FT.Queue.Add(r.key, 1)
+    T.prodSel = r.key
+    FT.Print(string.format(L["In production: %s. Set how many with - and +."], FT.ItemText(r.output, 40)))
+end
+
+function T.BuildRecipeFind(f)
+    local box = UI.Input(f, 250, 22, L["Add any recipe: type its name"], nil, nil)
+    f.find = box
+    box:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 8)
+    local pop = CreateFrame("Frame", nil, box)
+    f.findPop = pop
+    pop:SetFrameStrata("DIALOG")
+    pop:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
+    pop:SetWidth(330)
+    UI.Fill(pop, "bg1")
+    UI.Border(pop, "accent")
+    pop:EnableMouse(true)
+    pop:Hide()
+    pop.rows = {}
+    local RH = UI.RowH(26)
+    for i = 1, FIND_ROWS do
+        local b = CreateFrame("Button", nil, pop)
+        b:SetHeight(RH)
+        b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * RH)
+        b:SetPoint("TOPRIGHT", -1, -1 - (i - 1) * RH)
+        b.hl = b:CreateTexture(nil, "BACKGROUND")
+        b.hl:SetAllPoints()
+        b.hl:SetColorTexture(1, 1, 1, 0.06)
+        b.hl:Hide()
+        b.icon = UI.Icon(b, 20)
+        b.icon:SetPoint("LEFT", 6, 0)
+        b.text = UI.Text(b, 11, "text")
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+        b.text:SetPoint("RIGHT", -6, 0)
+        b:SetScript("OnEnter", function(self) self.hl:Show() end)
+        b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+        b:SetScript("OnClick", function(self)
+            T.AddRecipe(self.r)
+            box:SetValue("")
+            box:ClearFocus()
+            pop:Hide()
+        end)
+        pop.rows[i] = b
+    end
+    pop.none = UI.Text(pop, 11, "dim")
+    pop.none:SetPoint("TOPLEFT", 8, -7)
+    pop.none:SetPoint("RIGHT", -8, 0)
+    local function Show(text)
+        local found = T.FindRecipes(text)
+        pop.found = found
+        if #(text or "") < 2 then pop:Hide() return end
+        for i, b in ipairs(pop.rows) do
+            local x = found[i]
+            b:SetShown(x ~= nil)
+            if x then
+                b.r = x.r
+                b.icon:SetItem(x.r.output)
+                UI.FitBits(b.text, FT.ItemText(x.r.output, 30) .. FT.C("dim", "  ·  " .. (L[x.r.prof] or x.r.prof or ""))
+                    .. (x.known and FT.C("up", "  ·  " .. L["yours"]) or ""))
+            end
+        end
+        pop.none:SetShown(#found == 0)
+        pop.none:SetText(#found == 0 and L["No recipe by that name."] or "")
+        pop:SetHeight(math.max(1, #found) * RH + 2 + (#found == 0 and 8 or 0))
+        pop:Show()
+    end
+    box:SetScript("OnTextChanged", function(self, user)
+        self.ph:SetShown(self:GetText() == "" and not self:HasFocus())
+        if user then FT.Debounce("recipeFind", 0.15, function() Show(self:GetText()) end) end
+    end)
+    box:SetScript("OnEnterPressed", function(self)
+        local x = pop.found and pop.found[1]
+        if x and pop:IsShown() then T.AddRecipe(x.r) end
+        self:SetValue("")
+        self:ClearFocus()
+        pop:Hide()
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:SetValue("")
+        self:ClearFocus()
+        pop:Hide()
+    end)
+    box:HookScript("OnEditFocusLost", function()
+        -- (a click on a match lands first)
+        C_Timer.After(0.2, function() if not box:HasFocus() then pop:Hide() end end)
+    end)
+    T.findShow = Show
 end
 
 function T.RefreshQueue()

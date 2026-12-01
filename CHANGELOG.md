@@ -1,5 +1,12 @@
 # Wolf
 
+## Update 80.1
+
+- **Production: add any recipe.** A box over Production finds any recipe of any profession by its name (yours
+  first): pick it and it's in production, not only what Best crafts lists.
+- **Room to grow:** 18 more spare files (Extra/Logic9-16, Extra/UI7-12, Data/Extra6-9), so the next updates need
+  only a /reload. Restart the game once after this one.
+
 ## Update 80 - make it, compare it, crates
 
 - **Production** (Craft, in the Craft queue's place): press Make it on any recipe and it gets a card - how many you
