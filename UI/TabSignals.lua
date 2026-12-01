@@ -618,7 +618,7 @@ end
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
     if v == "level" then v = "mats" end
-    if FT.LITE then v = "deals" end
+    if FT.LITE and v == "mats" then v = "deals" end -- (77 hotfix: Lite's Enchanting button opened Dips; Enchanting is a taste there too)
     matsShow = "level"
     T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v

@@ -24,7 +24,10 @@ That's it.
 
 ## The full Wolf
 
-The full Wolf, with every farm, flip and craft and hourly prices, is shared within our community. Want in? Ask in game.
+The full Wolf adds Wolf's brain (calls that weigh raids, leveling and recipes, not just the price), a full list of what
+levelers and raiders burn, every profession's route to 300, farms and dungeons, and prices every hour. It's free for
+friends and guildies: message **Petco** in game (WoW Forever, Alliance, PvP realm). The Full version tab in Wolf Lite
+says the same.
 
 ---
 

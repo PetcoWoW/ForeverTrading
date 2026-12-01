@@ -15,7 +15,8 @@ FT.Tabs = {}
 local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
-    calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings" }
+    calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings",
+    full = "Full version" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua)
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
 FT.GROUPS = {
@@ -562,7 +563,8 @@ local function Build()
         -- the Craft tab only when it's on (Settings > General)
         -- (Update 72) the Craft tab always: leveling, what to craft, what to learn
         if key ~= "settings" then
-            items[#items + 1] = { key, L[TAB_LABELS[key]] }
+            -- (Update 77) Lite's Full version tab in gold
+            items[#items + 1] = { key, key == "full" and FT.C("accent", L[TAB_LABELS[key]]) or L[TAB_LABELS[key]] }
         end
     end
     local pill = FT.BuildAHPill(header)
@@ -586,6 +588,7 @@ local function Build()
         craft = L["Level a profession for less, and the crafts that pay."],
         raidpvp = L["What to buy for raid night or PvP, and what it costs."],
         you = L["What you own, what you traded and your farming sessions."],
+        full = L["What the full Wolf adds, and who to ask for it (free)."],
     }
     for _, b in ipairs(nav.tabs or {}) do
         local line = b.key and PURPOSE[b.key]

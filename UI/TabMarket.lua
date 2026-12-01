@@ -718,7 +718,7 @@ local function MoverList(parent, title)
             local cell = row.cells.name
             cell.icon:SetItem(r.id)
             cell.star:SetText("")
-            UI.Ellipsis(cell.text, (r.pushed and FT.C("accent", L["pushed up?"] .. "  ") or "") .. FT.ItemText(r.id), 12)
+            UI.Ellipsis(cell.text, (r.pushed and FT.C("accent", L["propped up"] .. "  ") or "") .. FT.ItemText(r.id), 12)
             -- (v0.52) Most traded: the gold that changes hands a day, in place of the day's move
             if r.gold then row.cells.ch:SetText(FT.C("text", T.ShortMoney(r.gold)))
             else row.cells.ch:SetText(FT.C((r.ch1 or 0) >= 0 and "up" or "down", FT.An.Pc(r.ch1 or 0))) end

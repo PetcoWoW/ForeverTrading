@@ -279,7 +279,9 @@ function B.Web(id)
                     dir = t >= 0.07 and "up" or t <= -0.07 and "down" or "flat" }
             elseif not Listed(pid) and pid >= 200000 then
                 local nm = FT.Name(pid) or ""
-                local req = GetItemInfo and select(5, GetItemInfo(pid)) or 0
+                -- (77 hotfix) never GetItemInfo here: for an item the game hasn't loaded it asks the server, and the
+                -- background warm-up asking about hundreds made the game say "You're doing that too much"
+                local _, req = FT.ItemFacts(pid)
                 if gear[pid] or raidish[pid] or nm:find("Flask") or (tonumber(req) or 0) >= 55 then
                     out[#out + 1] = { id = pid, prof = g.prof, perDay = 0, trend = 0, dir = "future" }
                 end
@@ -615,7 +617,7 @@ function B.Call(id, s)
         local plain = L[PLAIN[o.tag] or o.tag]
         local have = ({ BUY = o.growing and L["Add more"] or L["Hold, add more"], SELL = L["Sell"], WAIT = L["Hold"], HOLD = L["Hold"] })[o.verdict]
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Wait"],
-            HOLD = o.tag == "upside" and L["No buy yet"] or L["No buy now"] })[o.verdict]
+            HOLD = L["Hold off"] })[o.verdict]
         if entry then none = string.format(L["Buy a few under %s"], M(entry)) end
         c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
             say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,

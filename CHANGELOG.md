@@ -1,5 +1,14 @@
 # Wolf
 
+## Update 77.1 - fixes
+
+- **No more "You're doing that too much":** Wolf's brain, working out its lists in the background, asked the game
+  about items it hadn't loaded yet, hundreds at a time. It doesn't ask the server at all now.
+- **Market's top gainers say "propped up"**, not "pushed up?": Wolf has checked (a jump with few listings left by a
+  few sellers), so it says so.
+- **"Hold off"** where a call said "No buy now".
+- **Wolf Lite:** the Full version tab, today's look and fixes; its Enchanting button opens Enchanting (it opened Dips).
+
 ## Update 77 - Wolf's brain
 
 - **Every call knows why an item matters.** Wolf used to judge an item only against its own last three weeks, so it

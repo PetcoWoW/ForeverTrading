@@ -80,6 +80,15 @@ for _, tab in ipairs({ "today", "market", "make", "you", "signals", "radar", "pv
   step("tab " .. tab, function() FT.Show(tab) end)
   mock.run(1)
 end
+-- (Update 77) Wolf Lite's Full version tab (only in Lite)
+if FT.LITE then
+  step("tab full", function() assert(FT.Tabs.full, "Lite has the Full version page"); FT.Show("full") end)
+  mock.run(1)
+else
+  step("no Full version tab in the full Wolf", function()
+    for _, k in ipairs(FT.TAB_ORDER) do assert(k ~= "full", "the full Wolf has no Full version tab") end
+  end)
+end
 for _, v in ipairs({ "make", "craft", "farm", "HOUSES", "sell" }) do
   step("money view " .. v, function() FT.Show("signals"); FT.Tabs.signals.SetView(v) end)
   mock.run(0.5)
@@ -198,7 +207,8 @@ step("auto session", function()
   local n0 = #FT.Session.List()
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF_MULTIPLE, herb, 2))
   local s = FT.Session.Current()
-  assert(s and s.auto, "a gather started a farming session")
+  assert(FT.LITE or (s and s.auto), "a gather started a farming session") -- (Lite: auto sessions are the full Wolf's)
+  if FT.LITE then return end
   FT.UpdateHUD()
   local hud = _G["WolfOfBootyBaySession"]
   assert(not (hud and hud:IsShown()), "nothing on screen")
@@ -369,9 +379,10 @@ step("chart marks and listings", function()
   FT.db.owned = { [FT.charKey] = { t = time(), list = { { auctionID = 991, itemID = id, qty = 5, unit = p * 1.3 } } } }
   FT.db.undercut = nil
   local news = FT.Owned.CheckSinceLast()
-  assert(#news == 1, "undercut since the last prices: " .. #news)
+  assert(FT.LITE or #news == 1, "undercut since the last prices: " .. #news) -- (Lite: undercut alerts are the full Wolf's)
   assert(#FT.Owned.CheckSinceLast() == 0, "the same one isn't new again")
   FT.OpenItem(id)
+  if FT.LITE then return end -- (Lite: undercut alerts are the full Wolf's)
   local m = FT.Owned.Mine(id)
   assert(m and m.low and m.since, "your listing: undercut, since when")
   FT.ShowSub("you", "portfolio")
@@ -1289,12 +1300,13 @@ step("layout", function()
       local f = FT.Tabs.signals
       for _, b in ipairs(f.farmKindBar and f.farmKindBar.buttons or {}) do if b.value == "spots" then b.onClick() end end
       local rows = f.SpotRows()
-      assert(rows and #rows >= 20, "spots listed: " .. tostring(rows and #rows))
-      for i = 1, 6 do
+      assert(rows and #rows >= (FT.LITE and 2 or 20), "spots listed: " .. tostring(rows and #rows)) -- (Lite: two sample spots)
+      for i = 1, math.min(6, #rows) do
         local x = rows[i]
         print("spot: " .. (x.title or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " = " .. math.floor(FT.Spots.Hour(x.spotInfo) / 10000) .. "g/h | "
           .. (x.reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
       end
+      if FT.LITE then return end -- (Lite: two sample spots, nothing more to check)
       -- (v0.68) your own sessions in a zone: on its spots, and an hour of them ranks them
       local keepS = FT.db.sessions
       FT.db.sessions = { { zone = "Tanaris", kind = "skinning", secs = 7200, worth = 1000000, stop = time() - 3600 } }
@@ -1394,7 +1406,7 @@ step("layout", function()
       assert(view.hint.__text and view.hint.__text:find("who solos it", 1, true), "the caveat: who solos it")
       local study = 0
       for _, r in ipairs(rows) do if FT.DUNGEON_FARMS[r.dungeonInfo.name] then study = study + 1 end end
-      assert(study >= 5, "the study's solo farms: " .. study)
+      assert(FT.LITE or study >= 5, "the study's solo farms: " .. study) -- (Lite: the dungeon notes are the full Wolf's)
       print("solo row: " .. (rows[1].reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
       -- (v0.61) a solo card, with its caveat inside
       for _, r in ipairs(rows) do
@@ -2299,7 +2311,7 @@ step("v0.51", function()
   -- (Update 75) five: Spots, Drops and Gathering are one Farm
   assert(table.concat(keys, ",") == "dips,levelmats,de,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
-  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
+  assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
   FT.ShowSub("make", "pvp"); assert(FT.currentTab == "pvp", "the old Make gold > PvP opens the PvP tab")
   assert(not FT.Tabs.radar.bar and not FT.Tabs.pvp.bar, "no Make gold section bar on Raids or PvP")
