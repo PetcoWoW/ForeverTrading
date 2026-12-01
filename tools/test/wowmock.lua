@@ -352,7 +352,7 @@ local function GetItemInfoInstant(id)
     local cls = (id % 5 == 0) and 4 or 7
     return id, cls == 7 and "Trade Goods" or "Armor", cls == 7 and "Herb" or "Leather", "", 134400, cls, cls == 7 and 9 or 2
 end
-function GetItemCount() return 0 end
+function GetItemCount(id) return (mock.itemCount and mock.itemCount[id]) or 0 end
 function GetItemClassInfo(c) return "Class" .. tostring(c) end
 function GetItemSubClassInfo(c, s) return "Sub" .. tostring(c) .. ":" .. tostring(s) end
 C_Item = { GetItemInfo = GetItemInfo, GetItemInfoInstant = GetItemInfoInstant, GetItemCount = GetItemCount,
@@ -380,7 +380,14 @@ function GetNumTradeSkills() return 0 end
 function GetNumCrafts() return 0 end
 function GetNumSkillLines() return 0 end
 function GetInboxNumItems() return #(mock.inbox or {}), #(mock.inbox or {}) end
-function GetInboxHeaderInfo(i) local m = (mock.inbox or {})[i]; if m then return nil, nil, m.sender, "", m.money or 0, 0, 30 end end
+function GetInboxHeaderInfo(i) local m = (mock.inbox or {})[i]; if m then return nil, nil, m.sender, m.subject or "", m.money or 0, 0, (m.expires and (m.expires - time()) / 86400) or m.days or 30 end end
+AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
+AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
+AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
+AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
+mock.invoiceAsks = 0
+function TakeInboxMoney() end
+function GetInboxInvoiceInfo(i) local m = (mock.inbox or {})[i]; mock.invoiceAsks = mock.invoiceAsks + 1; if m and m.invoice then return "seller", m.invoice.item, m.invoice.buyer, m.invoice.bid, 0, 0, m.invoice.cut, 0, 0, m.invoice.count end end
 function GetInboxItem(i, j) local m = (mock.inbox or {})[i]; local it = m and m.items and m.items[j]; if it then return "x", it[1], nil, it[2] end end
 mock.sendItems, mock.sendMoney = {}, 0
 function GetSendMailItem(i) local it = mock.sendItems[i]; if it then return "x", it[1], nil, it[2] end end

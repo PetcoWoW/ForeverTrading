@@ -141,13 +141,34 @@ end
 -- for every letter's invoice on every change of the inbox (each letter taken is one) is what made the game say
 -- "you're doing that too fast" at a full mailbox.
 local readThisVisit = {}
-FT.On("MAIL_CLOSED", function() wipe(readThisVisit) end)
+-- letters alike this visit (two auctions of one item ending together): each counts, read in one go or not
+local twins = {}
+-- (Update 78) a mailbox full of auction letters isn't asked about all at once (each invoice is a question to the
+-- server, and dozens in one moment made the game say "You're doing that too much"): a few a second, until all are
+-- read. A letter you take or delete is read right then, whatever the pace.
+local PER_READ, READ_EVERY = 3, 1
+local mailOpen, moreQueued, lastPaced = false, false, -math.huge
+FT.On("MAIL_CLOSED", function() wipe(readThisVisit); wipe(twins); mailOpen = false end)
 
-local function ReadMail()
+local ReadMail
+local function ReadMore()
+    if moreQueued then return end
+    moreQueued = true
+    C_Timer.After(READ_EVERY, function()
+        moreQueued = false
+        if mailOpen then ReadMail() end
+    end)
+end
+
+ReadMail = function(only)
     if not (GetInboxNumItems and GetInboxHeaderInfo and FT.db) then return end
     local now, n, added = time(), GetInboxNumItems() or 0, 0
     local index
-    local twins = {} -- letters alike in this read (two auctions of one item ending together): each counts
+    -- the pace holds however often the inbox changes: a read sooner than a second after the last asks nothing new
+    local budget, more = PER_READ, false
+    if not only then
+        if GetTime() - lastPaced < READ_EVERY then budget = 0 else lastPaced = GetTime() end
+    end
     local headCount = {}
     for i = 1, n do
         local _, _, sender, subject, money, _, daysLeft = GetInboxHeaderInfo(i)
@@ -160,7 +181,12 @@ local function ReadMail()
             head = head .. "#" .. headCount[head]
             if readThisVisit[head] then kind = nil end
         end
+        if kind and type(daysLeft) == "number" and ((only and i ~= only) or (not only and budget <= 0)) then
+            if not only then more = true end
+            kind = nil
+        end
         if kind and type(daysLeft) == "number" then
+            if not only then budget = budget - 1 end
             readThisVisit[head] = true
             local expires = now + math.floor(daysLeft * 86400)
             -- the letter came about when it would run out less the time letters keep (30 days)
@@ -209,14 +235,15 @@ local function ReadMail()
     end
     if added > 0 then FT.Debug("journal:", added, "letters of the auction house written") end
     PruneSeen()
+    if more then ReadMore() end
 end
 
 -- Read at once whenever the inbox changes, and the moment a letter is taken or deleted - before it goes ("Open all"
 -- and mail addons' "Collect all" take letters faster than any wait); a letter read before isn't written twice.
 FT.On("MAIL_INBOX_UPDATE", function() FT.Debounce("journalMail", 0.2, ReadMail) end)
 FT.On("MAIL_SHOW", function()
+    mailOpen = true
     ReadMail()
-    C_Timer.After(1, ReadMail)
 end)
 local hooked = false
 FT.On("FT_READY", function()
@@ -224,7 +251,7 @@ FT.On("FT_READY", function()
     hooked = true
     for _, name in ipairs({ "TakeInboxMoney", "TakeInboxItem", "AutoLootMailItem", "DeleteInboxItem" }) do
         if type(_G[name]) == "function" then
-            hooksecurefunc(name, function() pcall(ReadMail) end)
+            hooksecurefunc(name, function(i) pcall(ReadMail, type(i) == "number" and i or nil) end)
         end
     end
 end)

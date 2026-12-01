@@ -167,7 +167,7 @@ local function DealTip(row, d)
         if d.noBook then
             GameTooltip:AddLine(L["Only the cheapest lot is sure: open the item (or Check order books) for its whole order book."], 0.6, 0.62, 0.66, true)
         end
-        GameTooltip:AddLine(L["Click: the item with its order book - buy there."], 0.6, 0.62, 0.66, true)
+        GameTooltip:AddLine(L["Click: its page, with the order book."], 0.6, 0.62, 0.66, true)
         if FT.Carry.Get(d.id) then
             GameTooltip:AddLine(L["Right click: out of your carry list."], 0.6, 0.62, 0.66, true)
         else
@@ -202,7 +202,7 @@ local function DealTip(row, d)
     if d.noBook then
         GameTooltip:AddLine(L["Only the cheapest lot is sure: open the item (or Check order books) for its whole order book."], 0.6, 0.62, 0.66, true)
     end
-    GameTooltip:AddLine(L["Click: the item with its order book - buy there."], 0.6, 0.62, 0.66, true)
+    GameTooltip:AddLine(L["Click: its page, with the order book."], 0.6, 0.62, 0.66, true)
     GameTooltip:Show()
 end
 

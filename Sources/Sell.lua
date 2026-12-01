@@ -135,6 +135,18 @@ local function Still(p)
     return true
 end
 
+-- (Update 78) the question: in the auction house tab's Next bar when the purchase came from there, else a window
+local function Show(p, spec)
+    if p.ask then p.ask(spec) else FT.UI.Confirm(spec) end
+end
+local function Close(p)
+    if p.ask then
+        if p.close then p.close(p) end
+    else
+        FT.UI.CloseConfirm(p)
+    end
+end
+
 local function Done(refresh)
     local p = pending
     pending = nil
@@ -166,7 +178,7 @@ end
 
 local function Ask(p, text, okLabel, warn)
     p.asking = true
-    FT.UI.Confirm({
+    Show(p, {
         owner = p,
         title = L["Post an auction"],
         text = text,
@@ -301,9 +313,8 @@ end)
 -- the game blocked our posting: the game's window it is
 FT.On("FT_BLOCKED", function(func)
     if not (type(func) == "string" and (func:find("Post", 1, true))) then return end
-    Sell.gameOnly = true
     FT.ShowGameAH()
-    FT.Print(L["WoW Forever lets only its own auction house window post auctions: use its Sell tab (the prices and warnings here still help)."])
+    FT.Print(L["The game stopped Wolf's posting this time: post it in the game's Sell tab (Wolf's price still holds)."])
     if pending then Done(false) end
 end)
 
@@ -312,7 +323,7 @@ FT.On("BAG_UPDATE_DELAYED", function()
     local p = pending
     if p and p.asking and not Still(p) then
         FT.Print(L["Your bags changed: the posting is cancelled. Check it and press Post again."])
-        FT.UI.CloseConfirm(p)
+        Close(p)
     end
 end)
 
@@ -320,7 +331,7 @@ FT.On("AUCTION_HOUSE_CLOSED", function()
     local p = pending
     if p then
         pending = nil
-        FT.UI.CloseConfirm(p)
+        Close(p)
         Changed()
     end
 end)

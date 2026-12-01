@@ -1,10 +1,12 @@
-**Wolf Lite - Update 77**
+**Wolf Lite - Update 78**
 
-- **A fresh look:** flat tabs with a gold line under the one you're on, engraved buttons, and a coloured edge on every
-  buy and sell.
-- **One search box** at the top of every page; clicking an item anywhere opens its page, and Back takes you where you were.
-- **Prices you can trust:** Wolf no longer thinks a vendor sells hundreds of items it doesn't (Dreamfoil, leathers,
-  potions), so craft costs and buy lists are right.
-- **The Full version tab:** what the full Wolf adds, and who to ask for it. It's free.
+- **The auction house's Wolf tab does the work:** Buy, Sell and Your auctions, and one Next button that stays in the
+  same spot. Each press buys, posts or takes off one row, and the next row moves up under your mouse.
+- **Safe to press:** Next never pays over an item's most to pay, and one visit spends at most a quarter of the gold
+  you came with (Settings > Basics).
+- **Sells at the lowest listing,** never under what you paid or what the vendor pays.
+- **Wolf beside the auction house:** while you're there, Wolf's window sits next to the game's, and the one you click
+  comes to the front.
+- **Fixed:** "You're doing that too much" when you open a full mailbox.
 
 Your saved data is kept when you update.

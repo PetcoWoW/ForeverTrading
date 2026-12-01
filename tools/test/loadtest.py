@@ -676,6 +676,135 @@ step("mail to a bank alt", function()
   FT.db.chars[altGuid] = nil
   FT.Fire("FT_INVENTORY_CHANGED")
 end)
+-- (Update 78) the auction house tab's Next: buy (price, then the buy), the budget and the most to pay, post from
+-- the bags at the lowest listing, take off a beaten auction - one press each, no window
+step("ah next", function()
+  local P = FT.SnipePanel
+  local AH = C_AuctionHouse
+  local f = P.Get(UIParent)
+  f:SetSize(800, 440); f:Show()
+  FT.ahOpen = true
+  mock.fire("AUCTION_HOUSE_SHOW")
+  -- Buy: one row, the server's price under its most: two presses
+  local realNext = P.BuyNext
+  P.BuyNext = function() return { { id = 12360, qty = 10, max = 30000, price = 25000, kind = "DIP", why = "test", gain = 1 } } end
+  P.SetView("buy")
+  assert(P.Current() and P.Current().id == 12360, "the buy row is next")
+  P.Press()
+  assert(FT.Buy.Busy(), "press 1: the server asked its price")
+  mock.fire("COMMODITY_PRICE_UPDATED", 25000, 250000)
+  assert(f.bar.next.label:GetText() == FT.L["Buy"], "the price waits in the bar: " .. tostring(f.bar.next.label:GetText()))
+  P.Press()
+  mock.fire("COMMODITY_PURCHASE_SUCCEEDED")
+  assert(not FT.Buy.Busy(), "press 2: bought")
+  assert(P.done.buy[12360], "bought: not offered again this visit")
+  -- over its most to pay: Next lets it go
+  P.done.buy[12360] = nil
+  P.Refresh()
+  P.Press()
+  mock.fire("COMMODITY_PRICE_UPDATED", 40000, 400000)
+  assert(f.bar.next.label:GetText() == FT.L["Let it go"], "over its most: " .. tostring(f.bar.next.label:GetText()))
+  P.Press()
+  assert(not FT.Buy.Busy(), "let go: nothing bought")
+  assert(P.skip.buy[12360], "let go: skipped this visit")
+  -- the budget: spent, nothing more is bought
+  wipe(P.skip.buy)
+  local realMoney = GetMoney
+  GetMoney = function() return 100 end
+  local v = FT.AHVisit.Current(); local g0 = v.gold0; v.gold0 = 100
+  P.Refresh(); P.Press()
+  assert(not FT.Buy.Busy(), "over the budget: not even asked")
+  v.gold0 = g0; GetMoney = realMoney
+  P.BuyNext = realNext
+  -- Sell: an item in the bags, posted at the lowest listing in one press
+  local realSlots, realInfo, realStatus = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, AH.GetItemCommodityStatus
+  local realExist = C_Item.DoesItemExist
+  C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end
+  C_Container.GetContainerItemInfo = function(bag, slot) if bag == 0 and slot == 1 then return { itemID = 2589, stackCount = 20 } end end
+  AH.GetItemCommodityStatus = function() return (Enum and Enum.ItemCommodityStatus and Enum.ItemCommodityStatus.Commodity) or 2 end
+  C_Item.DoesItemExist = function() return true end
+  mock.itemCount = { [2589] = 20 }
+  FT.Hist.SetBook(2589, { t = time(), levels = { { 3000, 40 }, { 3200, 10 } }, auctions = 2, qty = 50, sellers = 2, source = "live" })
+  FT.S.brain = false -- (a plain item: nothing says hold)
+  P.SetView("sell")
+  local row
+  for _, x in ipairs(P.rows.sell) do if x.id == 2589 then row = x end end
+  assert(row and row.unit == 3000, "matched the lowest listing: " .. tostring(row and row.unit))
+  if row.call == "SELL" then
+    P.pick.sell = 2589
+    P.Press()
+    assert(FT.Sell.Busy(), "one press: posted, waiting for the server")
+    mock.fire("AUCTION_HOUSE_AUCTION_CREATED", 99)
+    assert(not FT.Sell.Busy(), "posted")
+  else
+    error("a plain item held: " .. tostring(row.why))
+  end
+  FT.S.undercut = true; P.Refresh()
+  for _, x in ipairs(P.rows.sell) do if x.id == 2589 then row = x end end
+  assert(row.unit == 2999, "undercut on: a copper under")
+  FT.S.undercut = nil
+  FT.S.brain = nil
+  C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, AH.GetItemCommodityStatus = realSlots, realInfo, realStatus
+  C_Item.DoesItemExist = realExist
+  mock.itemCount = nil
+  -- Your auctions: a beaten one, taken off in one press
+  local O = FT.Owned
+  local realList, realAdvice, realUnder = O.List, O.Advice, O.Undercut
+  O.List = function() return { { auctionID = 77, itemID = 2589, qty = 5, unit = 5000 } }, time(), true end
+  O.Undercut = function() return 3000, { sure = true, ahead = 40 } end
+  O.Advice = function() return { kind = "repost", target = 2999, text = "test" } end
+  P.SetView("mine")
+  assert(P.Current() and P.Current().a.auctionID == 77, "the beaten auction is next")
+  P.Press()
+  assert(O.Busy(), "one press: taken off, waiting for the server")
+  mock.fire("AUCTION_CANCELED", 77)
+  O.List, O.Advice, O.Undercut = realList, realAdvice, realUnder
+  -- a key presses it too
+  assert(_G["WolfOfBootyBayNext"], "the /click button")
+  FT.ahOpen = false
+  mock.fire("AUCTION_HOUSE_CLOSED")
+  f:Hide()
+end)
+-- (Update 78) Wolf's window beside the auction house while you're there, back in place after
+step("dock beside the ah", function()
+  local ah = _G.AuctionFrame or CreateFrame("Frame", "AuctionFrame", UIParent)
+  ah:SetSize(800, 600); ah:Show()
+  FT.Show("market")
+  local win = _G.WolfOfBootyBayFrame
+  local scale0 = win:GetScale()
+  FT.ahOpen = true
+  mock.fire("AUCTION_HOUSE_SHOW")
+  mock.run(0.5)
+  assert(FT.DockedAtAH(), "docked")
+  assert(win:GetFrameStrata() == ah:GetFrameStrata(), "the auction house's layer")
+  FT.ahOpen = false
+  mock.fire("AUCTION_HOUSE_CLOSED")
+  assert(not FT.DockedAtAH(), "undocked")
+  assert(win:GetScale() == scale0, "its own size again")
+  ah:Hide()
+end)
+-- (Update 78) a mailbox full of auction letters is read a few a second, never all at once ("You're doing that too
+-- much"); a letter taken is read right then; every letter read once
+step("mail pace", function()
+  -- (after the test's /reload the first Wolf's handlers still answer too: counted the first time only)
+  if mock.reloaded then return end
+  local before = #FT.Journal.Events()
+  mock.inbox = {}
+  for i = 1, 10 do
+    mock.inbox[i] = { sender = "Auction House", subject = "Auction successful: Item " .. i, money = 10000 + i, expires = (math.floor(time() / 60) + 29 * 1440 + i * 60) * 60 + 30,
+      invoice = { item = "Item " .. i, buyer = "Buyer" .. i, bid = 12000 + i, cut = 600, count = 1 } }
+  end
+  mock.fire("MAIL_CLOSED"); mock.invoiceAsks = 0
+  mock.fire("MAIL_SHOW")
+  assert(mock.invoiceAsks <= 3, "the first moment asks about 3 letters at most: " .. mock.invoiceAsks)
+  if TakeInboxMoney then TakeInboxMoney(10) end
+  mock.run(6)
+  assert(mock.invoiceAsks == 10, "every letter asked about once: " .. mock.invoiceAsks)
+  assert(#FT.Journal.Events() == before + 10, "every sale written once: " .. (#FT.Journal.Events() - before))
+  mock.fire("MAIL_INBOX_UPDATE"); mock.run(3)
+  assert(mock.invoiceAsks == 10, "no letter asked about twice: " .. mock.invoiceAsks)
+  mock.fire("MAIL_CLOSED"); mock.inbox = nil
+end)
 step("companion", function()
   local C = FT.Companion
   assert(not C.Running(), "no note: not running")
@@ -746,7 +875,7 @@ step("ah visit", function()
   local v = FT.AHVisit.Current()
   print("ah visit: " .. #v.events .. " events")
   FT.SnipePanel.Get(UIParent):Show()
-  for _, view in ipairs({ "mine", "next" }) do FT.SnipePanel.SetView(view) end
+  for _, view in ipairs({ "buy", "sell", "mine" }) do FT.SnipePanel.SetView(view) end
   -- a watched item with a book under its usual price: a deal
   FT.db.watch[12360] = FT.db.watch[12360] or { added = time() }
   local s = FT.An.Stats(12360)
@@ -765,7 +894,7 @@ step("ah visit", function()
   FT.ahOpen = false
   mock.fire("AUCTION_HOUSE_CLOSED")
   assert(#FT.AHVisit.Past() >= 1, "the visit kept")
-  FT.SnipePanel.SetView("mine")
+  FT.SnipePanel.SetView("sell")
   FT.SnipePanel.Get():Hide()
 end)
 -- The millisecond test: what the heavy things cost in one go. Over its budget: an error - a hitch you'd feel.
@@ -858,7 +987,7 @@ step("ms test", function()
   Check("when it sells (window)", 15, function() FT.ShowWhenSells(12360); _G.WolfOfBootyBayWhenSells:Hide() end)
   local ah = FT.SnipePanel.Get(UIParent)
   ah:SetSize(800, 440); ah:Show()
-  for _, view in ipairs({ "mine", "next" }) do
+  for _, view in ipairs({ "buy", "sell", "mine" }) do
     Check("ah tab: " .. view, 20, function() FT.SnipePanel.SetView(view) end)
   end
   ah:Hide()
@@ -1549,7 +1678,7 @@ step("layout", function()
   mock.fire("AUCTION_HOUSE_SHOW")
   FT.Fire("FT_AH_BOUGHT", 12360, 20, 20 * 30000)
   FT.Fire("FT_AH_POSTED", 7080, 5, 80000)
-  for _, view in ipairs({ "mine", "next" }) do
+  for _, view in ipairs({ "buy", "sell", "mine" }) do
     FT.SnipePanel.SetView(view)
     mock.layout.Settle(ah)
     local found, texts = mock.layout.Overlaps(ah)
@@ -1644,17 +1773,12 @@ step("snipe panel", function()
   for _, x in ipairs(now) do by[x.conf] = (by[x.conf] or 0) + 1 end
   print("snipe now:", #now, "safe", by.safe or 0, "good", by.good or 0, "gamble", by.gamble or 0)
 end)
--- (Update 71) the auction house tab: your holdings with their move, Buy next (five at most, each tied to what you
--- hold, each with how many and the most to pay), the shopping list
+-- (Update 71, 78) the auction house tab: Buy (each with how many and the most to pay), Sell (your bags, each called)
 step("ah tab: yours", function()
   local P = FT.SnipePanel
   local p = P.Get(UIParent)
-  p:SetSize(800, 440); p:Show(); P.cache = nil; P.SetView("mine")
-  local held = P.HoldRows()
-  local moves = {}
-  for _, x in ipairs(held) do moves[x.move] = (moves[x.move] or 0) + 1 end
-  assert(#held > 0, "your holdings")
-  for _, x in ipairs(held) do assert(x.move == "SELL" or x.move == "UNDERCUT" or x.move == "HOLD", "a move") end
+  p:SetSize(800, 440); p:Show(); P.cache = nil; P.SetView("sell")
+  for _, x in ipairs(P.SellRows()) do assert(x.call == "SELL" or x.call == "HOLD", "a call") end
   -- a holding that goes into a raid consumable someone of yours makes, with its demand climbing: the other mats
   local made
   for _, c in ipairs(FT.FUTURES.consumables) do
@@ -1667,16 +1791,15 @@ step("ah tab: yours", function()
   end
   P.cache = nil
   local next5 = P.BuyNext()
-  assert(#next5 <= 12, "twelve at most")
+  assert(#next5 <= 20, "twenty at most")
   local holdings = FT.Port.Holdings()
   for _, x in ipairs(next5) do
     assert(x.qty > 0 and x.max > 0 and x.why and x.why ~= "", "how many, the most, why")
     assert(not x.price or x.price <= x.max, "at a price that pays")
   end
-  print(string.format("ah tab: %d held (%s), buy next %d%s", #held, (function() local t = {} for k, n in pairs(moves) do t[#t + 1] = k .. " " .. n end return table.concat(t, ", ") end)(),
+  print(string.format("ah tab: buy %d%s",
     #next5, next5[1] and (": " .. next5[1].kind .. " " .. (FT.Name(next5[1].id) or "?") .. " x" .. next5[1].qty .. " | " .. next5[1].why:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or ""))
-  P.Refresh()
-  p.toAtr.onClick()
+  P.SetView("buy")
   FT.Futures.DemandAhead = realDA
   P.cache = nil
   p:Hide()
@@ -3049,6 +3172,7 @@ mock.fire("ADDON_LOADED", "WolfOfBootyBay")
 mock.fire("PLAYER_LOGIN")
 mock.fire("PLAYER_ENTERING_WORLD", false, true)
 mock.run(200, 0.25)
+mock.reloaded = true
 ''')
 lua.execute('return function(...) ' + script + ' end')(ns)
 print("feed loaded record:", lua.eval('(function(ns) local s = {}; for k, v in pairs((ns.db and ns.db.feedLoaded) or {}) do s[#s+1] = k .. "=" .. tostring(v) end; return table.concat(s, ",") end)')(ns), "house t:", lua.eval('function(ns) local h = ns.Feed.House(); return h and h.t, ns.Feed.On(), ns.house end')(ns))

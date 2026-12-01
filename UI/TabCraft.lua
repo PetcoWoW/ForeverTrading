@@ -768,7 +768,7 @@ local function BuildQueue(p)
             if m.via then
                 GameTooltip:AddLine(string.format(L["Cheaper to craft yourself (%s)"], m.via.name or ""), 0.05, 0.8, 0.5, true)
             end
-            GameTooltip:AddLine(L["Click: its order book - buy there."], 0.6, 0.62, 0.66, true)
+            GameTooltip:AddLine(L["Click: its page, with the order book."], 0.6, 0.62, 0.66, true)
             GameTooltip:Show()
         end,
     })
@@ -1085,7 +1085,7 @@ function T.RefreshPlan()
             local way = state.routeWay or "guide"
             route.ctrl.way:SetValue(way)
             local plan = FT.Level.PlanWay(prof, way, pickSkill or 1, pickKey)
-            T.routePlan = plan
+            T.routePlan, T.routeProf = plan, prof
             route.list:SetItems(plan and plan.steps or {}, true)
             local skill = plan and plan.skill or 1
             local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end

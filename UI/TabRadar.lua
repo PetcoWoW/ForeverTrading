@@ -390,6 +390,8 @@ T.Ranked = Ranked
 
 -- (Update 75) the night's kit, one line: what this role burns in a night and how much of it you hold
 local function KitLine()
+    -- (Update 78) the kit you looked at last: the auction house tab's Buy list has it too
+    T.kitRole, T.kitRaid = state.role, state.raid
     local kit, total = FT.Futures.Kit(state.role, state.raid)
     local have, need = 0, 0
     for _, x in ipairs(kit) do

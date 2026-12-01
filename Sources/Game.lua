@@ -444,9 +444,11 @@ function G.ScanMail()
     local slots = ATTACHMENTS_MAX_RECEIVE or 12
     for i = 1, GetInboxNumItems() do
         if GetInboxHeaderInfo then
-            local _, _, sender, _, money, cod = GetInboxHeaderInfo(i)
+            local _, _, sender, _, money, cod, _, itemCount = GetInboxHeaderInfo(i)
             if sender then from[sender:gsub("%-.*$", "")] = true end
             if type(money) == "number" and money > 0 and not (cod and cod > 0) then gold = gold + money end
+            -- (Update 78) a letter without items isn't asked about its slots
+            if itemCount == 0 then slots = 0 else slots = ATTACHMENTS_MAX_RECEIVE or 12 end
         end
         for j = 1, slots do
             local _, itemID, _, count = GetInboxItem(i, j)

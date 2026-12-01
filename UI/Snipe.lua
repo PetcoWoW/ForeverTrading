@@ -1,11 +1,15 @@
--- Wolf: the auction house tab (Update 71). Three views:
---  * Yours: on the left what you hold, the auction house's way - how many, its price now against what you got it at,
---    and the move (SELL INTO IT, UNDERCUT, HOLD); click searches it. On the right Buy next: at most five buys tied
---    to what you hold - what your stock goes into when its demand climbs (raids, battlegrounds), the same family
---    on a dip, a Dip on something of yours - each with how many and the most to pay, and a Shopping list.
---    Nothing on it that isn't about your holdings: the market-wide finds stay on Wolf's own tabs.
---  * This visit: what you bought, posted and took off since you opened the auction house (FT.AHVisit).
---  * Watchlist: your watched items as the live searches see them.
+-- Wolf: the auction house tab (Update 78: the brain at the counter). Three jobs, each a list, and one Next button
+-- that stays in the same spot under them: each press does one thing (buy this, post this, take this off) and the
+-- next row moves up under it. A stackable buy takes two presses on that spot: the server's price, then the buy.
+--  * Buy: what to buy now - the brain's buys, what your holdings go into, dips tied to yours, your watchlist on a
+--    dip, your Level it up route - each with how many and the most to pay (only what's listed under it is bought).
+--  * Sell: what's in your bags, with the brain's call for someone who has it. Posted at the lowest listing (on
+--    Forever the newest at a price sells first: matching sells as fast as undercutting), never under its floor
+--    (what you paid, what it costs to make, the vendor's). Hold rows stay, greyed, with the reason.
+--  * Your auctions: what's matched or beaten and what taking it off costs; Next takes off what won't sell, and
+--    Sell puts it up again first when it's back.
+-- Forever lets an addon's click buy, post and cancel (tested in game, Nov 30); if the game ever stops one, the
+-- game's own window takes over (Sources/Buy.lua, Sell.lua, Owned.lua).
 local ADDON, FT = ...
 local UI = FT.UI
 local L = FT.L
@@ -14,7 +18,6 @@ local P = {}
 FT.SnipePanel = P
 
 local panel
-local MAX_RECHECK = 30
 
 local function Chip(parent)
     local c = CreateFrame("Frame", nil, parent)
@@ -23,303 +26,50 @@ local function Chip(parent)
     c.bg:SetAllPoints()
     c.text = UI.Text(c, 10, "muted", "CENTER")
     c.text:SetPoint("CENTER")
-    function c:Set(conf)
-        local col = FT.Snipe.CONF_COLORS[conf] or "muted"
-        UI.SetTexColor(self.bg, col, 0.22)
-        UI.SetTextColor(self.text, col)
-        self.text:SetText(L[FT.Snipe.CONF_TEXT[conf] or "?"])
+    function c:Paint(color, text)
+        UI.SetTexColor(self.bg, color, 0.22)
+        UI.SetTextColor(self.text, color)
+        self.text:SetText(text)
     end
     return c
 end
 
--- a row: icon, name over a line of numbers, on the right a chip and a button
+-- a row: the mark of the one Next acts on, icon, name over a line of numbers and a line of why, a chip
 local function RowSetup(row)
+    row.mark = UI.RoundTex(row, "ARTWORK", "accent", 1)
+    row.mark:SetWidth(3)
+    row.mark:SetPoint("TOPLEFT", 1, -4)
+    row.mark:SetPoint("BOTTOMLEFT", 1, 4)
     row.icon = UI.Icon(row, 26)
-    row.icon:SetPoint("LEFT", 8, 0)
+    row.icon:SetPoint("LEFT", 10, 0)
     row.name = UI.Text(row, 12, "text")
-    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -6)
-    row.name:SetPoint("RIGHT", row, "RIGHT", -150, 0)
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 44, -6)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -100, 0)
     row.line = UI.Text(row, 11, "dim")
-    row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 42, 6)
-    row.line:SetPoint("RIGHT", row, "RIGHT", -150, 0)
+    row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+    row.line:SetPoint("RIGHT", row, "RIGHT", -100, 0)
+    row.note = UI.Text(row, 10, "dim")
+    row.note:SetPoint("TOPLEFT", row.line, "BOTTOMLEFT", 0, -2)
+    row.note:SetPoint("RIGHT", row, "RIGHT", -8, 0)
     row.chip = Chip(row)
-    row.chip:SetPoint("RIGHT", row, "RIGHT", -64, 0)
-    row.buy = UI.Button(row, L["Buy"], 50, 20, "primary", function() end)
-    row.buy:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -8)
     row.sep = UI.HLine(row, "line", 0.5)
     row.sep:SetPoint("BOTTOMLEFT", 8, 0)
     row.sep:SetPoint("BOTTOMRIGHT", -8, 0)
 end
 
-local function Box(parent, title)
+local function Box(parent)
     local b = UI.Panel(parent, "bg1", "line")
-    b.title = UI.Text(b, 13, "text")
-    b.title:SetPoint("TOPLEFT", 10, -8)
-    b.title:SetText(title)
-    b.count = UI.Text(b, 11, "dim", "RIGHT")
-    b.count:SetPoint("TOPRIGHT", -10, -9)
     return b
 end
 
--- (Update 73) two tabs: Yours (what you hold | your watchlist, live) and Buy next (the whole width)
-local VIEWS = { { "mine", L["Yours"] }, { "next", L["Buy next"] } }
-local MOVE_COLOR = { SELL = "up", UNDERCUT = "accent", HOLD = "muted" }
-local MOVE_TEXT = { SELL = "SELL INTO IT", UNDERCUT = "UNDERCUT", HOLD = "HOLD" }
+local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your auctions"] } }
 local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK", WATCH = "WATCHED", LEVEL = "LEVELING",
-    AHEAD = "DEMAND AHEAD" }
-local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange" }
-
-local function Build(parent)
-    local f = CreateFrame("Frame", "WolfOfBootyBaySnipe", parent)
-    UI.ResolveFont()
-    -- over the auction house's own page: dark and solid (the classic look: with the tooltip's gold edge)
-    if UI.Classic() then UI.Skin(f, "popup", "bg0", 0.97) else UI.Fill(f, "bg0", 0.97) end
-    f.head = UI.Text(f, 15, "accent")
-    f.head:SetPoint("TOPLEFT", 12, -10)
-    f.head:SetText(L["Wolf"])
-    f.seg = UI.Segmented(f, VIEWS, function(v) P.SetView(v) end, 22)
-    f.seg:SetPoint("LEFT", f.head, "RIGHT", 14, 0)
-    f.sub = UI.Text(f, 11, "dim")
-    f.sub:SetPoint("TOPLEFT", 12, -38)
-    f.open = UI.Button(f, L["Open Wolf"], 10, 22, "default", function() FT.Show("market") end)
-    f.open:FitText(20)
-    f.open:SetPoint("TOPRIGHT", -10, -32)
-    f.toAtr = UI.Button(f, L["Shopping list"], 10, 22, "default", function()
-        if P.view == "mine" then
-            local ids = {}
-            for id in pairs(FT.db.watch or {}) do ids[#ids + 1] = id end
-            FT.ToAuctionator(L["Wolf: Watchlist"], ids)
-            return
-        end
-        local list = {}
-        for _, x in ipairs(P.BuyNext()) do list[#list + 1] = { id = x.id, qty = x.qty, max = x.max } end
-        FT.ToAuctionator(L["Wolf: Buy next"], list)
-    end)
-    f.toAtr:FitText(20)
-    f.toAtr:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
-    f.toAtr:SetTip(L["Shopping list"], L["The list on screen as an Auctionator shopping list: each stops at its most to pay and counts down to how many."])
-    f.sub:SetPoint("RIGHT", f.toAtr, "LEFT", -12, 0)
-    f.views = {}
-
-    -- Yours: holdings | your watchlist. Buy next: its own tab, the whole width
-    local mine = CreateFrame("Frame", nil, f)
-    f.views.mine = mine
-    f.held = Box(mine, L["What you hold"])
-    f.watchBox = Box(mine, L["Your watchlist"])
-    local nextView = CreateFrame("Frame", nil, f)
-    f.views.next = nextView
-    f.next = Box(nextView, L["Buy next"])
-    f.next:SetAllPoints()
-    f.held.list = UI.List(f.held, {
-        rowHeight = UI.RowH(44), setup = RowSetup,
-        update = function(row, x)
-            row.icon:SetItem(x.id)
-            row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  x" .. FT.Num(x.qty)))
-            local bits = { FT.Money(x.price, "short") }
-            if x.pos and x.pos.unit then
-                bits[#bits + 1] = FT.C("dim", L["you got it at"] .. " ") .. FT.Money(math.floor(x.pos.unit), "short")
-                if x.pos.pct then bits[#bits + 1] = FT.C(x.pos.pct >= 0 and "up" or "down", FT.Pct(x.pos.pct, true)) end
-            end
-            if x.how then bits[#bits + 1] = FT.C("dim", x.how) end
-            UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
-            UI.SetTexColor(row.chip.bg, MOVE_COLOR[x.move], 0.22)
-            UI.SetTextColor(row.chip.text, MOVE_COLOR[x.move])
-            row.chip.text:SetText(L[MOVE_TEXT[x.move]])
-            row.buy:Hide()
-        end,
-        onClick = function(x, button)
-            if button == "RightButton" then FT.OpenItem(x.id) return end
-            if not UI.ItemClick(x.id) then FT.SearchItems({ x.id }) end
-        end,
-        onEnter = function(row, x)
-            UI.TipItem(row, x.id)
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(L[MOVE_TEXT[x.move]] .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
-            for _, l in ipairs(FT.PositionLines(x.pos)) do GameTooltip:AddDoubleLine(l[1], l[2], 0.6, 0.64, 0.7, 0.85, 0.87, 0.9) end
-            GameTooltip:AddLine(L["Click: search it here || Right-click: its page"], 0.6, 0.64, 0.7)
-            GameTooltip:Show()
-        end,
-    })
-    f.next.list = UI.List(f.next, {
-        rowHeight = UI.RowH(58) + 2 * (FT.S and tonumber(FT.S.textSize) or 0), setup = function(row)
-            RowSetup(row)
-            row.note = UI.Text(row, 10, "dim")
-            row.note:SetPoint("TOPLEFT", row.line, "BOTTOMLEFT", 0, -2)
-            row.note:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-            row.line:ClearAllPoints()
-            row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
-            row.line:SetPoint("RIGHT", row, "RIGHT", -150, 0)
-        end,
-        update = function(row, x)
-            row.icon:SetItem(x.id)
-            row.name:SetText(FT.ItemText(x.id, 40))
-            UI.FitBits(row.line, string.format(L["buy %s, up to %s each"], FT.Num(x.qty), FT.Money(math.floor(x.max), "short"))
-                .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or ""))
-            UI.FitBits(row.note, x.why .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
-            UI.SetTexColor(row.chip.bg, KIND_COLOR[x.kind] or "blue", 0.22)
-            UI.SetTextColor(row.chip.text, KIND_COLOR[x.kind] or "blue")
-            row.chip.text:SetText(L[KIND_TEXT[x.kind]])
-            row.buy:Show()
-            row.buy:SetLabel(L["Search"])
-            row.buy:FitText(14)
-            row.buy.onClick = function() FT.SearchItems({ x.id }) end
-        end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
-        onEnter = function(row, x)
-            UI.TipItem(row, x.id)
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(x.tip or x.why, 0.85, 0.87, 0.9, true)
-            if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end
-            GameTooltip:AddLine(string.format(L["Up to %s each: past that, it stops paying for itself."], FT.Money(math.floor(x.max))), 0.6, 0.64, 0.7, true)
-            GameTooltip:AddLine(L["Search: it here, at today's listings. Shopping list: all of them, each stopping at its price."], 0.6, 0.64, 0.7, true)
-            GameTooltip:Show()
-        end,
-    })
-    f.next.list:SetTaste(2) -- (Wolf Lite: a taste)
-    f.held.list:SetEmptyText(L["Nothing priced in your bags, bank or mail yet."])
-    f.next.list:SetEmptyText(L["Nothing to buy right now: no demand climbing for what you hold, nothing you watch on a dip, no leveling or raid material under its usual."])
-    UI.OnSize(mine, function(self, w, h)
-        local lw = math.floor((w - 10) * 0.5)
-        f.held:ClearAllPoints()
-        f.held:SetPoint("TOPLEFT", 0, 0)
-        f.held:SetPoint("BOTTOMLEFT", 0, 0)
-        f.held:SetWidth(lw)
-        f.watchBox:ClearAllPoints()
-        f.watchBox:SetPoint("TOPLEFT", f.held, "TOPRIGHT", 10, 0)
-        f.watchBox:SetPoint("BOTTOMRIGHT", 0, 0)
-    end)
-
-    P.BuildWatch(f, f.watchBox)
-    for _, v in pairs(f.views) do
-        v:SetPoint("TOPLEFT", 10, -62)
-        v:SetPoint("BOTTOMRIGHT", -10, 10)
-        v:Hide()
-    end
-    for _, b in ipairs({ f.held, f.next, f.watchBox }) do
-        b.list:SetPoint("TOPLEFT", 1, -30)
-        b.list:SetPoint("BOTTOMRIGHT", -1, 4)
-    end
-    f:SetScript("OnShow", function() P.Refresh() end)
-    return f
-end
+    AHEAD = "DEMAND AHEAD", ROUTE = "YOUR ROUTE", KIT = "RAID NIGHT" }
+local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange" }
 
 ---------------------------------------------------------------------------
--- (Update 73) This visit's totals: one line over the lists while you're here (the log itself went)
----------------------------------------------------------------------------
-local function SumText(s, v)
-    local bits = {}
-    bits[#bits + 1] = s.bought > 0 and (string.format(L["bought %d (%s)"], s.bought, FT.Money(math.floor(s.spent), "short"))
-        .. (s.vsUsual and (" " .. FT.C(s.vsUsual <= 0 and "up" or "down", FT.Pct(s.vsUsual, true)) .. FT.C("dim", " " .. L["vs usual"])) or "")) or FT.C("dim", L["nothing bought"])
-    bits[#bits + 1] = s.postedQty > 0 and string.format(L["posted %s (%s)"], FT.Num(s.postedQty), FT.Money(math.floor(s.posted), "short"))
-        or FT.C("dim", L["nothing posted"])
-    if s.cancelled > 0 then bits[#bits + 1] = string.format(L["took off %d"], s.cancelled) end
-    if v and v.gold0 then
-        local net = (v.gold1 or GetMoney()) - v.gold0
-        bits[#bits + 1] = L["gold"] .. " " .. FT.C(net >= 0 and "up" or "down", FT.SignedMoney(net))
-    end
-    return table.concat(bits, FT.C("dim", "  ·  "))
-end
-P.SumText = SumText
-
----------------------------------------------------------------------------
--- Watchlist, live
----------------------------------------------------------------------------
-function P.BuildWatch(f, box)
-    local v = box
-    f.watchView = v
-    v.list = UI.List(v, {
-        rowHeight = UI.RowH(44), setup = RowSetup,
-        update = function(row, x)
-            row.icon:SetItem(x.id)
-            row.name:SetText(FT.ItemText(x.id, 40) .. FT.C("dim", "  " .. x.group))
-            local bits = {}
-            bits[#bits + 1] = x.price and (L["now"] .. " " .. FT.Money(x.price, "short")) or FT.C("dim", L["no price yet"])
-            if x.usual then bits[#bits + 1] = L["usual"] .. " " .. FT.Money(math.floor(x.usual), "short") end
-            if x.deal then bits[#bits + 1] = FT.C("up", string.format(L["%s under %s"], FT.Num(x.deal.n), FT.Money(x.deal.under, "short"))) end
-            if FT.Scanner.LiveOn(x.id) then bits[#bits + 1] = FT.C("up", L["live"]) end
-            UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
-            if x.deal then
-                row.chip:Set("safe")
-                row.chip.text:SetText(L["DEAL"])
-            else
-                row.chip:Set("good")
-                row.chip.text:SetText(x.vs and (x.vs >= 0 and "+" or "") .. math.floor(x.vs * 100 + 0.5) .. "%" or "—")
-            end
-            row.buy:SetShown(x.deal ~= nil)
-            row.buy:SetLabel(x.deal and FT.Buy.IsCommodity(x.id) and string.format(L["Buy %s"], FT.Num(x.deal.n)) or L["Buy"])
-            row.buy:FitText(14)
-            row.buy.onClick = function() FT.AHVisit.BuyDeal(x.id) end
-        end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
-        onEnter = function(row, x)
-            UI.TipItem(row, x.id)
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(L["At the auction house your watched items take turns in the live searches: one listed 15% or more under its usual price is a deal (and said in chat)."], 0.85, 0.87, 0.9, true)
-            GameTooltip:Show()
-        end,
-    })
-    v.list:SetEmptyText(L["Nothing on your watchlist: Watch on any item's page puts it here, with its materials and recipe."])
-end
-
-function P.WatchRows()
-    local out = {}
-    for id in pairs(FT.db.watch or {}) do
-        local s = FT.An.Stats(id)
-        local usual = s and ((s.avg and s.fair and math.min(s.avg, s.fair)) or s.fair or s.avg)
-        out[#out + 1] = { id = id, price = s and s.price, usual = usual, deal = FT.AHVisit.WatchDeal(id),
-            vs = (s and s.price and usual and usual > 0) and (s.price / usual - 1) or nil, group = (FT.Market.GroupOf(id)) }
-    end
-    table.sort(out, function(a, b)
-        if (a.deal ~= nil) ~= (b.deal ~= nil) then return a.deal ~= nil end
-        if a.group ~= b.group then return a.group < b.group end
-        return a.id < b.id
-    end)
-    return out
-end
-
----------------------------------------------------------------------------
--- (Update 71) Yours: your holdings, each with its move at the counter
----------------------------------------------------------------------------
--- SELL INTO IT: its signal says sell and it's above its usual - post at the going price, it's paying more now.
--- UNDERCUT: sell, at about usual - post just under the cheapest. HOLD: everything else (a raid ahead, a climb, under
--- what you paid, no signal).
-local function Move(x, pos)
-    local s = x.stats or {}
-    if pos and pos.raid and pos.raid.days and pos.raid.days > 7 then
-        return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], pos.raid.days)
-    end
-    if FT.Verdict(x.signal) ~= "SELL" then
-        if pos and pos.unit and x.price < pos.unit * 0.9 then return "HOLD", L["under what you got it at"], nil end
-        return "HOLD", x.reason or L["nothing says sell"]
-    end
-    local fair = s.fair or s.avg
-    local post = pos and pos.postToday and math.min(x.qty, pos.postToday)
-    if fair and x.price >= fair * 1.08 then
-        return "SELL", x.reason or L["above its usual"], post and string.format(L["post %s today"], FT.Num(post))
-    end
-    -- (Update 74, the rulebook 11) never post under what you paid (after the cut): wait for the cheap ones to sell
-    local at = math.max(1, x.price - 1)
-    if pos and pos.unit and at * (1 - FT.Cut()) < pos.unit then
-        return "HOLD", string.format(L["posting now loses against the %s you paid: wait"], FT.Money(math.floor(pos.unit), "short"))
-    end
-    return "UNDERCUT", x.reason or L["about its usual"], string.format(L["post at %s"], FT.Money(at, "short"))
-end
-
--- { { id, qty, price, value, pos, move, why, how }, ... } the most valuable first; the total
-function P.HoldRows()
-    if P.cache and P.cache.held then return P.cache.held, P.cache.total end
-    local rows, total = FT.Port.Rows()
-    local out = {}
-    for _, x in ipairs(rows) do
-        local pos = FT.Position(x.id, x.qty)
-        local move, why, how = Move(x, pos)
-        out[#out + 1] = { id = x.id, qty = x.qty, price = x.price, value = x.value, pos = pos, move = move, why = why, how = how }
-    end
-    P.cache = P.cache or {}
-    P.cache.held, P.cache.total = out, total or 0
-    return out, total or 0
-end
-
+-- (Update 71) Buy: what to buy now, each with how many and the most to pay
 ---------------------------------------------------------------------------
 -- (Update 71) Buy next: at most five, each tied to what you hold
 ---------------------------------------------------------------------------
@@ -527,7 +277,7 @@ function P.BuyNext(max)
                 tip = L["On your watchlist and under its usual price while it's selling: a good time to buy."] })
         end
     end
-    -- 5. (Update 77) the brain's best three buys among what levelers and raiders burn
+    -- 5. (Update 77, six in 78) the brain's best buys among what levelers and raiders burn
     if FT.Brain and not FT.LITE then
         local picks = {}
         for _, id in ipairs(FT.Brain.Candidates()) do
@@ -539,7 +289,7 @@ function P.BuyNext(max)
             end
         end
         table.sort(picks, function(x, y) return x.score > y.score end)
-        for i = 1, math.min(3, #picks) do
+        for i = 1, math.min(6, #picks) do
             local x = picks[i]
             local perDay = x.mk.perDay or 0
             Add({ id = x.id, kind = "LEVEL", qty = Sellable(perDay) - Has(x.id), max = math.floor(x.b.act or x.mk.now), price = x.mk.now,
@@ -564,6 +314,37 @@ function P.BuyNext(max)
                 tip = string.format(L["Demand is coming (%s) and it's at or under its usual price: buy before it climbs."], why) })
         end
     end
+    -- 7. (Update 78) your Level it up route (the one last opened in Craft): what it still needs, at its most to pay
+    local craft = FT.Tabs and FT.Tabs.craft
+    local plan = craft and craft.routePlan
+    if plan and FT.Level and FT.Level.Shopping then
+        local prof = craft.routeProf
+        for _, m in ipairs(FT.Level.Shopping(plan)) do
+            local price = FT.Price(m.id)
+            if m.max and m.qty > 0 then
+                Add({ id = m.id, kind = "ROUTE", qty = m.qty, max = m.max, price = price,
+                    -- after the brain's and your holdings' buys: the route is a list you'd buy anyway
+                    gain = (m.max - (price or m.max)) * m.qty * 0.3 + 1,
+                    why = (prof and string.format(L["your %s route"], L[prof] or prof) or L["your leveling route"])
+                        .. FT.C("dim", "  ·  ") .. string.format(L["needs %s more"], FT.Num(m.qty)),
+                    tip = L["Your Level it up route (the one last opened in Craft) still needs these: each up to its most to pay."] })
+            end
+        end
+    end
+    -- 8. (Update 78) the raid night kit you looked at last (Raids): one night of it, what you don't hold yet
+    local radar = FT.Tabs and FT.Tabs.radar
+    if radar and radar.kitRole and FT.Futures and FT.Futures.Kit then
+        for _, k in ipairs((FT.Futures.Kit(radar.kitRole, radar.kitRaid))) do
+            local want = (k.uses or 1) - Has(k.id)
+            if k.price and want > 0 and not k.craft then
+                Add({ id = k.id, kind = "KIT", qty = want, max = math.floor(k.price * 1.1), price = k.price,
+                    gain = k.price * want * 0.05 + 1,
+                    why = string.format(L["your raid night kit (%s)"], L[(radar.kitRole:gsub("^%l", string.upper))]) .. FT.C("dim", "  ·  ")
+                        .. string.format(L["%d a night"], k.uses or 1),
+                    tip = L["The raid night kit you looked at last (Raids): one night of it, up to a tenth over today's price."] })
+            end
+        end
+    end
     table.sort(out, function(a, b) return a.gain > b.gain end)
     for i = #out, (max or BUY_NEXT) + 1, -1 do out[i] = nil end
     if not max then
@@ -573,6 +354,555 @@ function P.BuyNext(max)
     return out
 end
 
+---------------------------------------------------------------------------
+-- (Update 78) Buy: the list with what the last search found under each one's most to pay
+---------------------------------------------------------------------------
+local FRESH = 300 -- a live search this recent tells what's listed
+local function Fresh(id)
+    local book = FT.Hist and FT.Hist.Book(id)
+    return book and book.source == "live" and book.t and time() - book.t < FRESH and book or nil
+end
+
+function P.BuyRows()
+    local out = {}
+    for _, x in ipairs(P.BuyNext()) do
+        local y = {}
+        for k, v in pairs(x) do y[k] = v end
+        y.buyQty = x.qty
+        if Fresh(x.id) then
+            local n = FT.AHVisit.Under(x.id, math.floor(x.max) + 1)
+            if n == 0 then y.none = true else y.buyQty = math.min(x.qty, n) end
+        end
+        if P.done.buy[x.id] then y.none, y.bought = true, true end
+        out[#out + 1] = y
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- (Update 78) Sell: your bags, each with the brain's call for someone who has it
+---------------------------------------------------------------------------
+local Container = C_Container
+
+-- what's in your bags the auction house could take: id -> { qty, bag, slot }
+local function Bags()
+    local out = {}
+    if not (Container and Container.GetContainerNumSlots) then return out end
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, Container.GetContainerNumSlots(bag) or 0 do
+            local info = Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID and not info.isBound then
+                local o = out[info.itemID]
+                if not o then
+                    o = { qty = 0, bag = bag, slot = slot }
+                    out[info.itemID] = o
+                end
+                o.qty = o.qty + (info.stackCount or 1)
+            end
+        end
+    end
+    return out
+end
+P.Bags = Bags
+
+-- the least it's posted at, and why: what you paid (after the cut), what it costs to make, the vendor's price
+local function Floor(id)
+    local keep = 1 - FT.Cut()
+    local floor, why = 0, nil
+    local paid = FT.Paid(id)
+    if paid and paid.unit and paid.unit / keep > floor then
+        floor, why = paid.unit / keep, string.format(L["what you paid, %s"], FT.Money(math.floor(paid.unit), "short"))
+    end
+    local ec = FT.Brain and not FT.LITE and FT.Brain.Econ(id)
+    if ec and ec.cost and ec.cost > floor then
+        floor, why = ec.cost, string.format(L["what it costs to make, %s"], FT.Money(math.floor(ec.cost), "short"))
+    end
+    local vendor = FT.SellPriceKnown(id)
+    if vendor and vendor > 0 and vendor / keep > floor then
+        floor, why = vendor / keep, string.format(L["the vendor pays %s"], FT.Money(vendor, "short"))
+    end
+    return math.ceil(floor), why
+end
+
+-- the price to post at: the lowest listing (matched: the newest at a price sells first), or a copper under it
+local function PostPrice(id)
+    local low = FT.Price(id)
+    local book = Fresh(id)
+    if book and book.levels and book.levels[1] then low = book.levels[1][1] end
+    if not low then return nil end
+    if FT.S.undercut then low = math.max(1, low - 1) end
+    return low
+end
+
+-- "SELL" or "HOLD", and why (the brain's call for someone who has it; a raid run-up; under its floor)
+local function SellCall(id, unit, floor, floorWhy)
+    if not unit then return "HOLD", L["no price yet: it gets one at the next scan"] end
+    if floor > 0 and unit < floor then
+        return "HOLD", string.format(L["the lowest (%s) is under its floor: %s"], FT.Money(unit, "short"), floorWhy or "")
+    end
+    local raid = FT.Futures and FT.Futures.DemandAhead and FT.Futures.DemandAhead(id)
+    local st = FT.An.Stats(id)
+    local b = FT.Brain and FT.S.brain ~= false and st and st.price and FT.Brain.Call(id, st)
+    if b then
+        if b.verdict == "SELL" or b.verdict == "SKIP" then return "SELL", b.plain or b.say end
+        if raid and raid.days and raid.days > 7 then
+            return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], raid.days)
+        end
+        return "HOLD", (b.have or L["Hold"]) .. "  ·  " .. (b.plain or ""), b.why
+    end
+    if raid and raid.days and raid.days > 7 then
+        return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], raid.days)
+    end
+    return "SELL", L["nothing says hold"]
+end
+
+function P.SellRows()
+    local out = {}
+    local repost = FT.Owned and FT.Owned.repost or {}
+    for id, b in pairs(Bags()) do
+        local unit = PostPrice(id)
+        local floor, floorWhy = Floor(id)
+        local call, why, whyLines = SellCall(id, unit, floor, floorWhy)
+        local back = repost[id]
+        if back and call == "SELL" then why = L["taken off to post again"] end
+        out[#out + 1] = { id = id, qty = b.qty, bag = b.bag, slot = b.slot, unit = unit, floor = floor, floorWhy = floorWhy,
+            call = call, why = why, whyLines = whyLines, back = back and true or false,
+            value = (unit or 0) * b.qty }
+    end
+    table.sort(out, function(a, b)
+        if (a.call == "SELL") ~= (b.call == "SELL") then return a.call == "SELL" end
+        if a.back ~= b.back then return a.back end
+        if a.value ~= b.value then return a.value > b.value end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- the posting, as Sources/Sell.lua takes it
+local function SellSpec(x)
+    local S = FT.Sell
+    local loc = S.Location(x.bag, x.slot)
+    if not loc then return nil end
+    local kind = S.Kind(loc)
+    if not kind then return nil end
+    local duration = FT.S.sellDuration or 2
+    local qty = kind == "commodity" and x.qty or 1
+    local link = Container and Container.GetContainerItemLink and Container.GetContainerItemLink(x.bag, x.slot)
+    local guid = C_Item and C_Item.GetItemGUID and C_Item.GetItemGUID(loc)
+    return { kind = kind, itemID = x.id, loc = loc, guid = guid, qty = qty, unit = x.unit, duration = duration,
+        deposit = S.Deposit(kind, x.id, loc, duration, qty), link = link, warnings = {} }
+end
+
+---------------------------------------------------------------------------
+-- (Update 78) Your auctions: matched or beaten, and what taking one off costs
+---------------------------------------------------------------------------
+local function CancelCost(a)
+    local AH = C_AuctionHouse
+    if not (AH and AH.GetCancelCost and a.auctionID) then return nil end
+    local ok, c = pcall(AH.GetCancelCost, a.auctionID)
+    return ok and type(c) == "number" and c or nil
+end
+
+function P.MineRows()
+    local O = FT.Owned
+    local out = {}
+    for _, a in ipairs((O.List()) or {}) do
+        local x = { a = a, id = a.itemID, qty = a.qty }
+        if a.sold then
+            x.state, x.order = "SOLD", 4
+        else
+            local low, c = O.Undercut(a)
+            local adv = O.Advice(a)
+            x.adv, x.low = adv, low
+            x.act = adv and (adv.kind == "repost" or (adv.kind == "check" and c and c.sure)) or false
+            x.state = x.act and "TAKE OFF" or low and "BEATEN" or "OK"
+            x.order = x.act and 1 or low and 2 or 3
+            x.cost = CancelCost(a)
+        end
+        out[#out + 1] = x
+    end
+    table.sort(out, function(p, q)
+        if p.order ~= q.order then return p.order < q.order end
+        return (p.a.auctionID or 0) < (q.a.auctionID or 0)
+    end)
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Next: one action per press, on the row marked
+---------------------------------------------------------------------------
+P.rows = { buy = {}, sell = {}, mine = {} }
+P.skip = { buy = {}, sell = {}, mine = {} }
+P.done = { buy = {}, sell = {}, mine = {} }
+P.pick = {}
+local ask      -- { spec, ready } the server's question, waiting for Next
+local inPress  -- a question asked inside the press itself is answered by it (the press was the yes)
+
+local function Key(view, x) return view == "mine" and x.a.auctionID or x.id end
+local function Actionable(view, x)
+    if view == "buy" then return not x.none end
+    if view == "sell" then return x.call == "SELL" and x.unit ~= nil end
+    return x.act and true or false
+end
+
+local function Busy()
+    return (FT.Buy and FT.Buy.Busy()) or (FT.Sell and FT.Sell.Busy()) or (FT.Owned and FT.Owned.Busy())
+end
+
+-- the row Next acts on: the one you clicked, else the first not skipped
+function P.Current(view)
+    view = view or P.view
+    local rows = P.rows[view] or {}
+    local pick = P.pick[view]
+    if pick then
+        for _, x in ipairs(rows) do if Key(view, x) == pick and Actionable(view, x) then return x end end
+    end
+    for _, x in ipairs(rows) do
+        if Actionable(view, x) and not P.skip[view][Key(view, x)] then return x end
+    end
+    return nil
+end
+
+-- the engines' question, here instead of a window: inside the press it's answered at once
+local function Ask(spec)
+    if inPress then
+        inPress = false
+        spec.onOK()
+        return
+    end
+    ask = { spec = spec, ready = GetTime() + (spec.okDelay or 0) }
+    if P.DrawBar then P.DrawBar() end
+end
+local function Close(owner)
+    if ask and ask.spec.owner == owner then
+        ask = nil
+        if P.DrawBar then P.DrawBar() end
+    end
+end
+P.inline = { ask = Ask, close = Close }
+
+-- while a purchase, posting or cancel waits for the server: the bar says so, and comes back after
+local ticker
+local function Watch()
+    if ticker then return end
+    ticker = C_Timer.NewTicker(0.5, function()
+        if not Busy() and not ask then
+            ticker:Cancel()
+            ticker = nil
+        end
+        if P.DrawBar then P.DrawBar() end
+    end)
+end
+
+-- (Update 78) the most a visit spends: a share of the gold you came with (Settings: 25% unless changed). With it,
+-- and never paying over a row's most, pressing Next over and over can't put you in a hole.
+function P.Budget()
+    local v = FT.AHVisit.Current()
+    local gold0 = v and v.gold0 or GetMoney()
+    local share = (tonumber(FT.S.ahBudget) or 25) / 100
+    local spent = v and FT.AHVisit.Sum(v).spent or 0
+    return math.max(0, math.floor(gold0 * share - spent)), math.floor(gold0 * share)
+end
+
+-- the purchase waiting for its yes is over the row's most or the budget left: Next won't buy it
+local function TooDear(p)
+    if type(p) ~= "table" or not p.itemID then return nil end
+    local cur = P.Current("buy")
+    local unit = p.unit or (p.kind == "item" and p.price)
+    if cur and cur.id == p.itemID and cur.max and unit and unit > cur.max * 1.02 then
+        return string.format(L["Over its most to pay (%s each): not bought."], FT.Money(math.floor(cur.max), "short"))
+    end
+    local left = P.Budget()
+    local total = p.total or p.price
+    if total and total > left then
+        return string.format(L["Over this visit's budget (%s left): not bought."], FT.Money(left, "short"))
+    end
+    return nil
+end
+
+function P.Press()
+    if ask then
+        if GetTime() < ask.ready then return end
+        local spec = ask.spec
+        ask = nil
+        -- too dear: the press lets it go instead
+        if P.view == "buy" and TooDear(spec.owner) then
+            if spec.onCancel then spec.onCancel() end
+            local cur = P.Current("buy")
+            if cur then P.skip.buy[cur.id] = true end
+            P.Refresh()
+            return
+        end
+        -- the engine's own call is the first thing it does
+        spec.onOK()
+        P.DrawBar()
+        Watch()
+        return
+    end
+    if Busy() then return end
+    local view = P.view
+    local x = P.Current(view)
+    if not x then return end
+    inPress = true
+    if view == "buy" then
+        -- no more than the budget left buys, at the row's most
+        local left = P.Budget()
+        local n = math.min(x.buyQty or x.qty, math.floor(left / math.max(x.max, 1)))
+        if n < 1 then
+            inPress = false
+            FT.Print(string.format(L["This visit's budget is spent (%s of your gold). Settings > Basics to change it."], (tonumber(FT.S.ahBudget) or 25) .. "%"))
+            P.DrawBar()
+            return
+        end
+        FT.Buy.Start(x.id, n, x.price, P.inline)
+    elseif view == "sell" then
+        local spec = SellSpec(x)
+        if spec then
+            spec.ask, spec.close = Ask, Close
+            FT.Sell.Post(spec)
+        else
+            FT.Print(L["The auction house won't take that one: skipped."])
+            P.skip.sell[x.id] = true
+        end
+    else
+        FT.Owned.Cancel(x.a, P.inline)
+    end
+    inPress = false
+    P.pick[view] = nil
+    P.DrawBar()
+    Watch()
+end
+
+function P.Skip()
+    if ask then
+        local spec = ask.spec
+        ask = nil
+        if spec.onCancel then spec.onCancel() end
+        P.DrawBar()
+        return
+    end
+    local view = P.view
+    local x = P.Current(view)
+    if x then P.skip[view][Key(view, x)] = true end
+    P.pick[view] = nil
+    P.Refresh()
+end
+
+-- the bar's words for a row
+local NEXT_LABEL = { buy = "Buy", sell = "Post", mine = "Take off" }
+local function RowWords(view, x)
+    if view == "buy" then
+        return string.format(L["Buy %s x %s, up to %s each"], FT.Num(x.buyQty or x.qty), FT.ItemText(x.id, 30), FT.Money(math.floor(x.max), "short")),
+            x.why
+    elseif view == "sell" then
+        local kind = FT.Buy.IsCommodity(x.id)
+        local n = kind == false and 1 or x.qty
+        local keep = math.floor(x.unit * n * (1 - FT.Cut()))
+        return string.format(L["Post %s x %s at %s each"], FT.Num(n), FT.ItemText(x.id, 30), FT.Money(x.unit, "short")),
+            string.format(L["you get %s when it sells"], FT.Money(keep, "short")) .. FT.C("dim", "  ·  ") .. (FT.S.undercut and L["a copper under the lowest"] or L["matching the lowest"])
+    end
+    local a = x.a
+    return string.format(L["Take off %s x %s"], FT.Num(a.qty or 1), a.link or FT.ItemText(a.itemID, 30)),
+        (x.cost and string.format(L["costs %s"], FT.Money(x.cost, "short")) .. FT.C("dim", "  ·  ") or "")
+            .. (x.adv and x.adv.target and string.format(L["then post again at %s"], FT.Money(x.adv.target, "short")) or "")
+end
+
+function P.DrawBar()
+    if not panel then return end
+    local bar = panel.bar
+    local view = P.view or "buy"
+    if ask then
+        local lines = {}
+        for l in tostring(ask.spec.text or ""):gmatch("[^\n]+") do lines[#lines + 1] = l end
+        local first = table.remove(lines, 1) or ""
+        local detail = table.concat(lines, "  ")
+        -- over the row's most or the budget: Next lets it go
+        local p = ask.spec.owner
+        local dear = view == "buy" and TooDear(p)
+        if dear then detail = FT.C("down", dear) end
+        bar.icon:SetItem(type(p) == "table" and p.itemID or nil)
+        UI.FitBits(bar.title, first)
+        UI.FitBits(bar.detail, detail)
+        bar.next:SetLabel(dear and L["Let it go"] or ask.spec.ok or L["Next"])
+        bar.next:SetUsable(GetTime() >= ask.ready)
+        if GetTime() < ask.ready then C_Timer.After(ask.ready - GetTime() + 0.05, P.DrawBar) end
+        bar.skip:SetLabel(L["Stop"])
+        bar.skip:SetUsable(true)
+        return
+    end
+    bar.skip:SetLabel(L["Skip"])
+    if Busy() then
+        UI.FitBits(bar.title, L["Waiting for the auction house..."])
+        UI.FitBits(bar.detail, "")
+        bar.next:SetUsable(false)
+        bar.skip:SetUsable(false)
+        return
+    end
+    local x = P.Current(view)
+    if not x then
+        bar.icon:SetItem(nil)
+        UI.FitBits(bar.title, ({ buy = L["Nothing to buy right now."], sell = L["Nothing to post right now."],
+            mine = L["Nothing to take off: your auctions are fine."] })[view])
+        UI.FitBits(bar.detail, FT.ahOpen and "" or L["Talk to an auctioneer: Next works at the auction house."])
+        bar.next:SetLabel(L[NEXT_LABEL[view]])
+        bar.next:SetUsable(false)
+        bar.skip:SetUsable(false)
+        return
+    end
+    local title, detail = RowWords(view, x)
+    if view == "buy" then
+        local left = P.Budget()
+        detail = (detail or "") .. FT.C("dim", "  ·  " .. string.format(L["budget left %s"], FT.Money(left, "short")))
+    end
+    bar.icon:SetItem(x.id)
+    UI.FitBits(bar.title, title)
+    UI.FitBits(bar.detail, detail or "")
+    bar.next:SetLabel(L[NEXT_LABEL[view]])
+    bar.next:SetUsable(FT.ahOpen and true or false)
+    bar.skip:SetUsable(true)
+end
+
+---------------------------------------------------------------------------
+-- The panel
+---------------------------------------------------------------------------
+local STATE_COLOR = { ["TAKE OFF"] = "down", BEATEN = "accent", OK = "up", SOLD = "muted" }
+
+local function Build(parent)
+    local f = CreateFrame("Frame", "WolfOfBootyBaySnipe", parent)
+    UI.ResolveFont()
+    -- over the auction house's own page: dark and solid (the classic look: with the tooltip's gold edge)
+    if UI.Classic() then UI.Skin(f, "popup", "bg0", 0.97) else UI.Fill(f, "bg0", 0.97) end
+    f.head = UI.Text(f, 15, "accent")
+    f.head:SetPoint("TOPLEFT", 12, -10)
+    f.head:SetText(L["Wolf"])
+    f.seg = UI.Segmented(f, VIEWS, function(v) P.SetView(v) end, 22)
+    f.seg:SetPoint("LEFT", f.head, "RIGHT", 14, 0)
+    f.sub = UI.Text(f, 11, "dim")
+    f.sub:SetPoint("TOPLEFT", 12, -38)
+    f.open = UI.Button(f, L["Open Wolf"], 10, 22, "default", function() FT.Show("market") end)
+    f.open:FitText(20)
+    f.open:SetPoint("TOPRIGHT", -10, -32)
+    -- Sell: match the lowest (default) or a copper under it
+    f.under = UI.Button(f, L["Undercut"], 10, 22, "default", function()
+        FT.S.undercut = not FT.S.undercut or nil
+        P.Refresh()
+    end)
+    f.under:FitText(20)
+    f.under:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
+    f.under:SetTip(L["Undercut"], L["Off: post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
+    f.sub:SetPoint("RIGHT", f.under, "LEFT", -12, 0)
+
+    -- the Next bar: always in the same place, under the lists
+    local bar = Box(f)
+    f.bar = bar
+    bar:SetPoint("BOTTOMLEFT", 10, 10)
+    bar:SetPoint("BOTTOMRIGHT", -10, 10)
+    bar:SetHeight(UI.RowH(48))
+    bar.icon = UI.Icon(bar, 28)
+    bar.icon:SetPoint("LEFT", 10, 0)
+    bar.next = UI.Button(bar, L["Next"], 130, 30, "primary", function() P.Press() end)
+    bar.next:SetPoint("RIGHT", -10, 0)
+    bar.skip = UI.Button(bar, L["Skip"], 70, 22, "default", function() P.Skip() end)
+    bar.skip:SetPoint("RIGHT", bar.next, "LEFT", -8, 0)
+    bar.skip:SetTip(L["Skip"], L["Leave this one for this visit and go to the next. While a price waits: stop the purchase or posting."])
+    bar.title = UI.Text(bar, 12, "text")
+    bar.title:SetPoint("TOPLEFT", bar.icon, "TOPRIGHT", 10, 1)
+    bar.title:SetPoint("RIGHT", bar.skip, "LEFT", -10, 0)
+    bar.detail = UI.Text(bar, 10, "dim")
+    bar.detail:SetPoint("BOTTOMLEFT", bar.icon, "BOTTOMRIGHT", 10, -1)
+    bar.detail:SetPoint("RIGHT", bar.skip, "LEFT", -10, 0)
+
+    f.views, f.lists = {}, {}
+    local function List(view, update, tip, empty)
+        local box = Box(f)
+        f.views[view] = box
+        box:SetPoint("TOPLEFT", 10, -62)
+        box:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 8)
+        box:Hide()
+        local list = UI.List(box, {
+            rowHeight = UI.RowH(56) + 2 * (FT.S and tonumber(FT.S.textSize) or 0), setup = RowSetup,
+            update = function(row, x)
+                row.icon:SetItem(x.id)
+                row.mark:SetShown(x == P.cur)
+                row:SetAlpha(Actionable(view, x) and 1 or 0.55)
+                update(row, x)
+            end,
+            onClick = function(x, button)
+                if button == "RightButton" then FT.OpenItem(x.id) return end
+                if UI.ItemClick(x.id) then return end
+                -- this one next (its listings searched again: what's there now)
+                if Actionable(view, x) then
+                    P.pick[view] = Key(view, x)
+                    if FT.ahOpen and view ~= "mine" then FT.Scanner.LiveNow(x.id) end
+                    P.Refresh()
+                end
+            end,
+            onEnter = function(row, x)
+                UI.TipItem(row, x.id)
+                GameTooltip:AddLine(" ")
+                tip(x)
+                GameTooltip:AddLine(L["Click: this one next || Right-click: its page"], 0.6, 0.64, 0.7)
+                GameTooltip:Show()
+            end,
+        })
+        list:SetPoint("TOPLEFT", 1, -4)
+        list:SetPoint("BOTTOMRIGHT", -1, 4)
+        list:SetEmptyText(empty)
+        f.lists[view] = list
+        return list
+    end
+
+    List("buy", function(row, x)
+        row.name:SetText(FT.ItemText(x.id, 40))
+        UI.FitBits(row.line, string.format(L["buy %s, up to %s each"], FT.Num(x.buyQty or x.qty), FT.Money(math.floor(x.max), "short"))
+            .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or "")
+            .. (x.bought and FT.C("up", "  ·  " .. L["bought"]) or x.none and FT.C("down", "  ·  " .. L["none listed under it now"]) or ""))
+        UI.FitBits(row.note, (x.why or "") .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
+        row.chip:Paint(KIND_COLOR[x.kind] or "blue", L[KIND_TEXT[x.kind]] or "")
+    end, function(x)
+        GameTooltip:AddLine(x.tip or x.why, 0.85, 0.87, 0.9, true)
+        if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end
+        GameTooltip:AddLine(string.format(L["Up to %s each: past that, it stops paying for itself. Only what's listed under it is bought."], FT.Money(math.floor(x.max))), 0.6, 0.64, 0.7, true)
+    end, L["Nothing to buy right now: no demand climbing for what you hold, nothing you watch on a dip, no leveling or raid material under its usual."])
+    f.lists.buy:SetTaste(2) -- (Wolf Lite: a taste)
+
+    List("sell", function(row, x)
+        row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  x" .. FT.Num(x.qty)))
+        local bits = { x.unit and (L["at"] .. " " .. FT.Money(x.unit, "short")) or FT.C("dim", L["no price yet"]) }
+        if x.floor and x.floor > 0 then bits[#bits + 1] = FT.C("dim", L["floor"] .. " " .. FT.Money(x.floor, "short")) end
+        UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
+        UI.FitBits(row.note, x.why or "")
+        if x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("muted", L["HOLD"]) end
+    end, function(x)
+        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["HOLD"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
+        for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end
+        if x.floor and x.floor > 0 then
+            GameTooltip:AddLine(string.format(L["Never posted under %s: %s."], FT.Money(x.floor), x.floorWhy or ""), 0.6, 0.64, 0.7, true)
+        end
+    end, L["Nothing in your bags the auction house takes."])
+
+    List("mine", function(row, x)
+        local a = x.a
+        row.name:SetText((a.link or FT.ItemText(a.itemID, 34)) .. FT.C("dim", "  x" .. FT.Num(a.qty or 1)))
+        local bits = { a.unit and (L["yours"] .. " " .. FT.Money(math.floor(a.unit), "short")) or "" }
+        if x.low then bits[#bits + 1] = FT.C("down", L["lowest"] .. " " .. FT.Money(x.low, "short")) end
+        if x.cost then bits[#bits + 1] = FT.C("dim", string.format(L["taking it off costs %s"], FT.Money(x.cost, "short"))) end
+        UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
+        UI.FitBits(row.note, x.state == "SOLD" and L["sold: the gold comes by mail"] or (x.adv and x.adv.text) or L["the lowest, or matched: nothing to do"])
+        row.chip:Paint(STATE_COLOR[x.state] or "muted", L[x.state] or x.state)
+    end, function(x)
+        if x.adv then GameTooltip:AddLine(x.adv.text, 0.85, 0.87, 0.9, true) end
+        if x.cost then GameTooltip:AddLine(string.format(L["Taking it off costs %s; the item comes back by mail."], FT.Money(x.cost)), 0.6, 0.64, 0.7, true) end
+    end, L["No auctions of yours up."])
+
+    f:SetScript("OnShow", function()
+        -- your auctions read fresh at each visit
+        if FT.ahOpen and FT.Owned and not select(3, FT.Owned.List()) then FT.Owned.Query() end
+        P.Refresh()
+    end)
+    return f
+end
+
 -- the panel inside the auction house (parent: the tab's frame), or beside it
 function P.Get(parent)
     if not panel then panel = Build(parent or UIParent) end
@@ -580,56 +910,103 @@ function P.Get(parent)
 end
 
 function P.SetView(view)
-    -- (the old names: This visit and Watchlist are Yours now)
-    if view ~= "mine" and view ~= "next" then view = "mine" end
+    -- (the old names: Yours and Buy next are Sell and Buy now)
+    if view == "next" then view = "buy" elseif view ~= "buy" and view ~= "sell" and view ~= "mine" then view = "sell" end
     P.view = view
     if not panel then return end
     panel.seg:SetValue(view)
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
-    panel.toAtr:SetTip(L["Shopping list"], view == "mine" and L["Your watchlist as an Auctionator shopping list."]
-        or L["The list on screen as an Auctionator shopping list: each stops at its most to pay and counts down to how many."])
+    panel.under:SetShown(view == "sell")
     P.Refresh()
 end
 
--- the line over the lists: this visit's totals while there are any, else what the tab shows
-local function SubLine(fallback)
-    local v = FT.AHVisit.Current()
-    local sum = v and #v.events > 0 and SumText(FT.AHVisit.Sum(v), v)
-    UI.FitBits(panel.sub, sum and (L["This visit"] .. FT.C("dim", ":  ") .. sum) or fallback)
+-- This visit's totals: one line over the lists while you're here
+local function SumText(s, v)
+    local bits = {}
+    bits[#bits + 1] = s.bought > 0 and (string.format(L["bought %d (%s)"], s.bought, FT.Money(math.floor(s.spent), "short"))
+        .. (s.vsUsual and (" " .. FT.C(s.vsUsual <= 0 and "up" or "down", FT.Pct(s.vsUsual, true)) .. FT.C("dim", " " .. L["vs usual"])) or "")) or FT.C("dim", L["nothing bought"])
+    bits[#bits + 1] = s.postedQty > 0 and string.format(L["posted %s (%s)"], FT.Num(s.postedQty), FT.Money(math.floor(s.posted), "short"))
+        or FT.C("dim", L["nothing posted"])
+    if s.cancelled > 0 then bits[#bits + 1] = string.format(L["took off %d"], s.cancelled) end
+    if v and v.gold0 then
+        local net = (v.gold1 or GetMoney()) - v.gold0
+        bits[#bits + 1] = L["gold"] .. " " .. FT.C(net >= 0 and "up" or "down", FT.SignedMoney(net))
+    end
+    return table.concat(bits, FT.C("dim", "  ·  "))
 end
+P.SumText = SumText
 
+local SUB = {
+    buy = "What to buy now, each with how many and the most to pay.",
+    sell = "Your bags: posted at the lowest listing, never under its floor.",
+    mine = "Your auctions: what's beaten, and what taking one off costs.",
+}
 function P.Refresh()
     if not (panel and panel:IsShown()) then return end
-    if not P.view then return P.SetView("mine") end
-    if P.view == "next" then
-        local buys = P.BuyNext()
-        panel.next.list:SetItems(buys, true)
-        panel.next.count:SetText(#buys > 0 and tostring(#buys) or "")
-        SubLine(L["Buys tied to what you hold and watch, leveling and raid demand: each with how many and the most to pay."])
-        return
-    end
-    local held, total = P.HoldRows()
-    panel.held.list:SetItems(held, true)
-    local sell = 0
-    for _, x in ipairs(held) do if x.move ~= "HOLD" then sell = sell + 1 end end
-    panel.held.count:SetText(sell > 0 and FT.C("up", string.format(L["%d to sell"], sell)) or "")
-    local rows = P.WatchRows()
-    panel.watchView.list:SetItems(rows, true)
-    local deals = 0
-    for _, x in ipairs(rows) do if x.deal then deals = deals + 1 end end
-    panel.watchBox.count:SetText(deals > 0 and FT.C("up", string.format(L["%d deals"], deals)) or (#rows > 0 and tostring(#rows) or ""))
-    SubLine(string.format(L["%s in %d items"], FT.Money(math.floor(total), "short"), #held)
-        .. FT.C("dim", "  ·  " .. (FT.ahOpen and L["watched items searched live"] or L["click one to search it"])))
+    if not P.view then return P.SetView("buy") end
+    local view = P.view
+    local rows = view == "buy" and P.BuyRows() or view == "sell" and P.SellRows() or P.MineRows()
+    P.rows[view] = rows
+    P.cur = P.Current(view)
+    panel.lists[view]:SetItems(rows, true)
+    panel.under:SetActive(FT.S.undercut and true or false)
+    panel.under:SetLabel(FT.S.undercut and L["Undercut: on"] or L["Undercut: off"])
+    panel.under:FitText(20)
+    local v = FT.AHVisit.Current()
+    local sum = v and #v.events > 0 and SumText(FT.AHVisit.Sum(v), v)
+    UI.FitBits(panel.sub, sum and (L["This visit"] .. FT.C("dim", ":  ") .. sum) or L[SUB[view]])
+    P.DrawBar()
 end
 
 -- the panel if it was made (nil: never opened)
 function P.Panel() return panel end
 
+-- (Update 78) Next from a key: a macro "/click WolfOfBootyBayNext" on a key presses it (the game still wants one
+-- press per buy, post or take-off - a key is a press)
+local proxy = CreateFrame("Button", "WolfOfBootyBayNext", UIParent)
+proxy:Hide()
+proxy:SetScript("OnClick", function()
+    if panel and panel:IsVisible() then P.Press() end
+end)
 
-FT.On("FT_AH_VISIT", function() P.Refresh() end)
-FT.On("FT_WATCH_CHANGED", function() P.Refresh() end)
-FT.On("FT_LIVE_UPDATED", function(id)
-    if panel and panel:IsShown() then P.cache = nil; FT.Debounce("ahMine", FT.db.watch[id] and 0.5 or 1, P.Refresh) end
+-- the items for the live searches: the one Next acts on, then the next few (what's listed now)
+function P.LiveItems()
+    if not (panel and panel:IsVisible()) or P.view == "mine" then return nil end
+    local out = {}
+    local cur = P.Current()
+    if cur then out[1] = cur.id end
+    for _, x in ipairs(P.rows[P.view] or {}) do
+        if #out >= 4 then break end
+        if x ~= cur and Actionable(P.view, x) then out[#out + 1] = x.id end
+    end
+    return out
+end
+
+-- done or skipped this visit: forgotten when you walk away
+FT.On("AUCTION_HOUSE_CLOSED", function()
+    for _, t in pairs(P.skip) do wipe(t) end
+    for _, t in pairs(P.done) do wipe(t) end
+    wipe(P.pick)
+    if ask then
+        local spec = ask.spec
+        ask = nil
+        if spec.onCancel then pcall(spec.onCancel) end
+    end
+end)
+FT.On("FT_AH_BOUGHT", function(id) if id then P.done.buy[id] = true end P.cache = nil; P.Refresh() end)
+FT.On("FT_AH_POSTED", function() P.Refresh() end)
+FT.On("FT_AH_CANCELLED", function() P.Refresh() end)
+FT.On("FT_OWNED_CHANGED", function() if P.view == "mine" then FT.Debounce("ahMine", 0.3, P.Refresh) end end)
+FT.On("FT_BLOCKED", function()
+    ask = nil
+    if panel then P.DrawBar() end
+end)
+FT.On("FT_AH_VISIT", function() FT.Debounce("ahMine", 0.3, P.Refresh) end)
+FT.On("FT_LIVE_UPDATED", function()
+    if panel and panel:IsShown() then FT.Debounce("ahMine", 0.5, P.Refresh) end
+end)
+FT.On("BAG_UPDATE_DELAYED", function()
+    if panel and panel:IsShown() and P.view == "sell" then FT.Debounce("ahMine", 0.3, P.Refresh) end
 end)
 FT.On("FT_MARKET_READY", function() P.cache = nil end)
 for _, e in ipairs({ "FT_INVENTORY_CHANGED", "FT_DEALS_READY", "FT_PRICES_CHANGED", "FT_PAID_CHANGED" }) do

@@ -140,7 +140,7 @@ function T.Build(p)
     local right = CreateFrame("Frame", nil, content)
 
     -- the basics: what most people ever change; the rest behind "Show all settings"
-    local bs = Section(left, L["Basics"], 8)
+    local bs = Section(left, L["Basics"], 10)
     Choice(bs, "look", L["Look"], { { "classic", L["Classic auction house"] }, { "dark", L["Dark terminal"] } },
         L["Classic: the game's own look, stone-and-gold edges, red buttons, gold labels, like the auction house. Dark: the exchange terminal at night. Takes effect after a reload."],
         function() FT.AskReload(L["The new look shows after the interface reloads. Reload now?"]) end)
@@ -156,6 +156,10 @@ function T.Build(p)
     Choice(bs, "textSize", L["Text size"], { { 0, L["Normal"] }, { 1, L["Large"] }, { 2, L["Larger"] } },
         L["Makes every text bigger without making the window bigger. Takes effect after a reload."],
         function() FT.AskReload(L["The new text size shows after the interface reloads. Reload now?"]) end)
+    Choice(bs, "ahBudget", L["Auction house budget"], { { 10, "10%" }, { 25, "25%" }, { 50, "50%" }, { 100, "100%" } },
+        L["The most Wolf's Next button spends in one visit to the auction house, as a share of the gold you came with. Next also never pays over an item's most to pay."])
+    Check(bs, "dockAH", L["Beside the auction house"], L["While you're at the auction house, Wolf's window sits next to the game's, smaller to fit, and the one you click comes to the front. Off: where you left it."],
+        function(on) if on then FT.DockBesideAH() else FT.UndockFromAH() end end)
     Check(bs, "meme", L["Meme mode"], L["CASH OUT, HODL and APE IN in place of SELL, HOLD and BUY; TO THE MOON / RUG PULL, WHALE ALERT, DIAMOND HANDS."])
     Check(bs, "tooltip", L["Lines in item tooltips"], L["Two lines on every item: what to do and its price, then its best use or craft profit. Hold Shift for more."])
     Check(bs, "ticker", L["Ticker tape under the header"], L["Your watchlist and the day's biggest movers, scrolling. Takes effect after /reload."],

@@ -1,5 +1,32 @@
 # Wolf
 
+## Update 78 - Wolf at the counter
+
+- **The auction house's Wolf tab does the work now: Buy, Sell and Your auctions,** each a list Wolf fills, and one
+  Next button that stays in the same spot under them. Each press does one thing: buys the row, posts it, or takes it
+  off. The next row moves up under your mouse. Tested in game first: Forever lets an addon's button buy, post and
+  cancel, so nothing sends you to the game's window any more (if the game ever stops a button, its window takes
+  over, the item searched).
+- **Buy:** Wolf's buys, what your holdings go into, dips on what you hold or watch, your Level it up route and your
+  raid night kit (the ones you looked at last), each with how many and the most to pay. A stackable buy takes two
+  presses on the same spot: the server's price, then the buy, in the bar - no window.
+- **Spam-proof:** Next never pays over a row's most (the button turns into "Let it go"), and one visit spends at most
+  a share of the gold you came with (25%; Settings > Basics). Bind a key to a macro `/click WolfOfBootyBayNext` and a
+  key press is a Next.
+- **Sell:** your bags with Wolf's call for whoever has it. Posted at the lowest listing - on Forever the newest at a
+  price sells first, so matching sells as fast as undercutting and keeps prices up (Undercut is a switch, off) - and
+  never under its floor: what you paid, what it costs to make, the vendor's price. Holds stay in the list, greyed,
+  with the reason.
+- **Your auctions:** what's beaten, what taking it off costs; Next takes off the ones that won't sell, and Sell puts
+  them up again first.
+- **Wolf beside the auction house:** while you're there, Wolf's window sits next to the game's, smaller to fit, and
+  the one you click comes to the front - no more closing Wolf to use the auction house (Settings > Basics).
+- **Fixed: "You're doing that too much" at the mailbox.** Wolf asked about every auction letter at once; now a few a
+  second until it has read them all.
+- **Removes:** the tab's Yours, Buy next and Watchlist views (Buy, Sell and Your auctions in their place), its
+  Shopping list button, posting under the lowest by default, and the "Forever only lets its own window..." messages
+  (it doesn't).
+
 ## Update 77.1 - fixes
 
 - **No more "You're doing that too much":** Wolf's brain, working out its lists in the background, asked the game

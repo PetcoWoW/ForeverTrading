@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.78"] = {
+            { L["Wolf at the counter"], L["The auction house's Wolf tab has Buy, Sell and Your auctions, and one Next button: each press buys, posts or takes off one row, and the next moves up. Never over an item's most to pay, never over the visit's budget."], nil },
+            { L["Beside the auction house"], L["While you're there, Wolf's window sits next to the game's, smaller to fit; the one you click comes to the front."], nil },
+            { L["Fixed: the mailbox"], L["No more \"You're doing that too much\" when you open a full mailbox."], nil },
+        },
         ["v0.77"] = {
             { L["Wolf knows why"], L["Every call now weighs why an item matters - raids coming, what levelers burn, what it goes into, what crafters make on it - against what the market is doing. One short line: buy, buy a few, hold, wait or don't buy, with a price and the reason. Hover for more."], function() FT.Show("market") end },
             { L["Sells to levelers, full"], L["Everything levelers and raiders burn, with Wolf's call on each: buys first, then the price to buy in at. It came up nearly empty before."], function() FT.ShowSub("make", "levelmats") end },

@@ -437,7 +437,7 @@ FT.On("OWNED_AUCTIONS_UPDATED", function()
     if w and GetTime() - w.at < 15 then
         for _, a in ipairs(out) do
             if a.auctionID == w.auctionID then
-                O.Cancel(a)
+                O.Cancel(a, w.opts)
                 return
             end
         end
@@ -477,17 +477,29 @@ end
 ---------------------------------------------------------------------------
 -- Cancelling
 ---------------------------------------------------------------------------
--- the game lets only its own window cancel (it blocked ours): there it is, with where to click
+-- (Update 78: Forever lets Wolf's click cancel - tested; a safety net) the game stopped ours: its window, with where
+-- (Update 78) the question: in the auction house tab's Next bar when the purchase came from there, else a window
+local function Show(p, spec)
+    if p.ask then p.ask(spec) else FT.UI.Confirm(spec) end
+end
+local function Close(p)
+    if p.ask then
+        if p.close then p.close(p) end
+    else
+        FT.UI.CloseConfirm(p)
+    end
+end
+
 local function InTheGamesWindow()
     FT.ShowGameAH()
-    FT.Print(L["WoW Forever lets only its own auction house window cancel auctions: open its Auctions tab and cancel there."])
+    FT.Print(L["The game stopped Wolf's take-off this time: take it off in the game's Auctions tab."])
 end
 
 function O.Blocked()
     return O.gameOnly == true
 end
 
-function O.Cancel(a)
+function O.Cancel(a, opts)
     if O.gameOnly then
         InTheGamesWindow()
         return false
@@ -506,12 +518,12 @@ function O.Cancel(a)
     local _, _, live = O.List()
     -- (one just posted shows before the server numbers it: its number comes with the list)
     if not live or not a.auctionID then
-        O.wanted = a.auctionID and { auctionID = a.auctionID, at = GetTime() } or nil
+        O.wanted = a.auctionID and { auctionID = a.auctionID, at = GetTime(), opts = opts } or nil
         O.Query()
         FT.Print(L["Reading your auctions from the auction house: the question comes in a moment."])
         return false
     end
-    local p = { auctionID = a.auctionID, itemID = a.itemID, link = a.link, qty = a.qty }
+    local p = { auctionID = a.auctionID, itemID = a.itemID, link = a.link, qty = a.qty, ask = opts and opts.ask, close = opts and opts.close }
     local text = string.format(L["Take %s x %s off the auction house?"], FT.Num(a.qty), a.link or FT.ItemText(a.itemID, 40)) .. "\n"
         .. L["It comes back by mail; the deposit isn't returned."]
     if AH.GetCancelCost then
@@ -525,7 +537,7 @@ function O.Cancel(a)
         end
     end
     cancelling = p
-    FT.UI.Confirm({
+    Show(p, {
         owner = p,
         title = L["Cancel the auction"],
         text = text,
@@ -616,6 +628,6 @@ FT.On("AUCTION_HOUSE_CLOSED", function()
     local p = cancelling
     if p then
         cancelling = nil
-        FT.UI.CloseConfirm(p)
+        Close(p)
     end
 end)

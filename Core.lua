@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.77"
+local RELEASE = "v0.78"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -236,6 +236,8 @@ FT.DEFAULTS = {
     ahButton = true,
     replaceAH = false,      -- talking to an auctioneer opens Wolf in place of the game's window
     sellDuration = 2,       -- posting: 1 short, 2 medium, 3 long (WoW Forever: 2, 8, 24 hours)
+    ahBudget = 25,
+    dockAH = true,          -- (Update 78) Wolf's window beside the auction house while you're there          -- (Update 78) the auction house tab: the most one visit spends, % of the gold you came with
     chartTF = "1D",
     chartRange = "30D",     -- the simple chart: 7D, 30D or 90D
     showMA = false,

@@ -53,6 +53,18 @@ function B.Busy()
     return pending ~= nil
 end
 
+-- (Update 78) the question: in the auction house tab's Next bar when the purchase came from there, else a window
+local function Show(p, spec)
+    if p.ask then p.ask(spec) else FT.UI.Confirm(spec) end
+end
+local function Close(p)
+    if p.ask then
+        if p.close then p.close(p) end
+    else
+        FT.UI.CloseConfirm(p)
+    end
+end
+
 local function Done(refresh)
     local p = pending
     pending = nil
@@ -72,7 +84,7 @@ end
 -- the question for this purchase; OK held back a moment when the price just changed
 local function Ask(p, text, hold)
     p.asking = true
-    FT.UI.Confirm({
+    Show(p, {
         owner = p,
         title = L["Buy"],
         text = text,
@@ -109,7 +121,7 @@ local function Dearer(p, unit)
 end
 
 -- Buy: qty of itemID (gear: one auction); expectedUnit: what the book showed, to warn when it went up
-function B.Start(itemID, qty, expectedUnit)
+function B.Start(itemID, qty, expectedUnit, opts)
     if not B.Possible() then
         FT.Print(FT.House.Why(L["Talk to an auctioneer to buy."]))
         return false
@@ -137,7 +149,7 @@ function B.Start(itemID, qty, expectedUnit)
     FT.Scanner.otherAt = GetTime()
     local p
     if commodity then
-        p = { kind = "commodity", itemID = itemID, qty = qty, expected = expectedUnit }
+        p = { kind = "commodity", itemID = itemID, qty = qty, expected = expectedUnit, ask = opts and opts.ask, close = opts and opts.close }
         pending = p
         Arm(p)
         ourCallAt = GetTime()
@@ -149,7 +161,7 @@ function B.Start(itemID, qty, expectedUnit)
     else
         local S = FT.Scanner
         local key = S.KeyFor(itemID)
-        p = { kind = "item", itemID = itemID, qty = 1, expected = expectedUnit, key = key }
+        p = { kind = "item", itemID = itemID, qty = 1, expected = expectedUnit, key = key, ask = opts and opts.ask, close = opts and opts.close }
         pending = p
         Arm(p)
         S.sending = true
@@ -179,7 +191,7 @@ FT.On("COMMODITY_PRICE_UPDATED", function(unit, total)
     if GetMoney() < total then
         FT.Print(string.format(L["Not enough gold: %s needed."], FT.Money(total)))
         pending = nil
-        FT.UI.CloseConfirm(p)
+        Close(p)
         if Game.CancelCommoditiesPurchase then pcall(Game.CancelCommoditiesPurchase) end
         return
     end
@@ -201,7 +213,7 @@ FT.On("COMMODITY_PRICE_UPDATED", function(unit, total)
             C_Timer.After(left, function()
                 if pending == p and p.asking and p.quote == quote then
                     FT.Print(L["The server's price ran out: press Buy again."])
-                    FT.UI.CloseConfirm(p)
+                    Close(p)
                 end
             end)
         end
@@ -212,7 +224,7 @@ FT.On("COMMODITY_PRICE_UNAVAILABLE", function()
     local p = pending
     if not (p and p.kind == "commodity") then return end
     pending = nil
-    FT.UI.CloseConfirm(p)
+    Close(p)
     FT.Print(L["The price isn't available any more: the lots changed. Try again."])
     if FT.ahOpen then FT.Scanner.LiveNow(p.itemID) end
 end)
@@ -296,11 +308,12 @@ end)
 ---------------------------------------------------------------------------
 -- The server too busy for our question; walking away
 ---------------------------------------------------------------------------
--- the game blocked our purchase: the game's window it is
+-- (Update 78: Forever lets Wolf's click buy - tested; a safety net) the game stopped ours: its window, the item searched
 FT.On("FT_BLOCKED", function(func)
     if not (type(func) == "string" and (func:find("Purchase", 1, true) or func:find("PlaceBid", 1, true))) then return end
     FT.ShowGameAH()
-    FT.Print(L["WoW Forever lets only its own auction house window buy: buy there (the order book here shows what it costs)."])
+    if pending and pending.itemID then FT.SearchItems({ pending.itemID }) end
+    FT.Print(L["The game stopped Wolf's purchase this time: its own window is searching the item - buy there."])
     pending = nil
 end)
 
@@ -315,6 +328,6 @@ FT.On("AUCTION_HOUSE_CLOSED", function()
     local p = pending
     if p then
         pending = nil
-        FT.UI.CloseConfirm(p)
+        Close(p)
     end
 end)

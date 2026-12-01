@@ -267,7 +267,7 @@ end
 local function TipAH(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("|cfff0b90bWolf|r")
-    GameTooltip:AddLine(L["What you hold with its move (sell into it, undercut, hold), what to buy next for it, this visit, your watchlist live."], 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(L["Buy, Sell and Your auctions: one Next button does each, one press at a time."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
 end
 

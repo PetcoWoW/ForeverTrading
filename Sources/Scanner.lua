@@ -809,11 +809,18 @@ local function LiveTargets()
             Add(tab.LiveItem())
         end
     end
-    -- your watchlist (a deal on one is said in chat: FT.AHVisit): when nothing is on screen, or its view is - an
-    -- item you have open keeps its quick turns
-    local ahTab = FT.SnipePanel and FT.SnipePanel.Panel()
-    local watchView = ahTab and ahTab:IsVisible() and FT.SnipePanel.view == "watch"
-    if FT.AHVisit and (#list == 0 or watchView) then
+    -- (Update 78) the auction house tab: the row Next acts on and the next few, searched first (what's listed now)
+    local ahRows = FT.SnipePanel and FT.SnipePanel.LiveItems and FT.SnipePanel.LiveItems()
+    if ahRows then
+        local mine = {}
+        for _, id in ipairs(ahRows) do mine[#mine + 1] = id end
+        for _, id in ipairs(list) do mine[#mine + 1] = id end
+        wipe(list)
+        wipe(seen)
+        for _, id in ipairs(mine) do Add(id) end
+    end
+    -- your watchlist (a deal on one is said in chat: FT.AHVisit): when nothing else is on screen
+    if FT.AHVisit and #list == 0 then
         for _, id in ipairs(FT.AHVisit.LiveWatch(12)) do Add(id) end
     end
     return list[1] and list or nil
