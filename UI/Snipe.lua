@@ -751,6 +751,8 @@ function P.DrawBar()
     end
     local title, detail = RowWords(view, x)
     if view == "buy" then
+        -- (Update 78.1) what kind of listing it is, known before the press
+        FT.Buy.IsCommodity(x.id)
         local left = P.Budget()
         detail = (detail or "") .. FT.C("dim", "  ·  " .. string.format(L["budget left %s"], FT.Money(left, "short")))
     end

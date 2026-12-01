@@ -765,6 +765,14 @@ step("ah next", function()
   mock.fire("AUCTION_HOUSE_CLOSED")
   f:Hide()
 end)
+-- (Update 78.1) an item not loaded yet: its kind says whether it's a stack, no "still loading"
+step("buy: not loaded yet", function()
+  local real = C_Item.IsItemDataCachedByID
+  C_Item.IsItemDataCachedByID = function() return false end
+  assert(FT.Buy.IsCommodity(2589) == true, "trade goods: a stack")
+  assert(FT.Buy.IsCommodity(12360) == false, "armour: one at a time")
+  C_Item.IsItemDataCachedByID = real
+end)
 -- (Update 78) Wolf's window beside the auction house while you're there, back in place after
 step("dock beside the ah", function()
   local ah = _G.AuctionFrame or CreateFrame("Frame", "AuctionFrame", UIParent)

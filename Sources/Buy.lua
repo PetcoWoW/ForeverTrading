@@ -33,15 +33,30 @@ end
 
 -- Stackable goods are bought by quantity (the cheapest first), gear one auction at a time.
 -- nil: not known yet (the game is loading the item) - it is asked for.
+-- (Update 78.1) without waiting on the item to load where it can: the auction house's last search of it, then the
+-- kind of item (gear is never a stack; herbs, cloth, potions, gems are). Only an odd one waits, asked for right away.
+local GEAR = { [2] = true, [4] = true }            -- weapons, armour
+local STACKS = { [0] = true, [3] = true, [5] = true, [7] = true } -- consumables, gems, reagents, trade goods
+local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 function B.IsCommodity(itemID)
+    if not itemID then return nil end
     if AH and AH.MakeItemKey and AH.GetItemKeyInfo then
         local ok, info = pcall(AH.GetItemKeyInfo, AH.MakeItemKey(itemID))
         if ok and type(info) == "table" and info.isCommodity ~= nil then return info.isCommodity end
     end
-    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    local stack = select(8, GetInfo(itemID))
-    if stack then return stack > 1 end
-    FT.RequestItem(itemID)
+    if AH and AH.GetNumCommoditySearchResults then
+        local ok, n = pcall(AH.GetNumCommoditySearchResults, itemID)
+        if ok and type(n) == "number" and n > 0 then return true end
+    end
+    if FT.Cached(itemID) then
+        local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+        local stack = select(8, GetInfo(itemID))
+        if stack then return stack > 1 end
+    end
+    local classID = GetInstant and select(6, GetInstant(itemID))
+    if classID and GEAR[classID] then return false end
+    if classID and STACKS[classID] then return true end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
     return nil
 end
 

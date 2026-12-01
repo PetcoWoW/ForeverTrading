@@ -787,11 +787,16 @@ local function AskNext()
     if #askQueue == 0 and askTicker then askTicker:Cancel(); askTicker = nil end
 end
 function FT.RequestItem(itemID, quiet)
-    if not itemID or requested[itemID] then return end
-    requested[itemID] = true
+    -- (Update 78.1) asked again after half a minute: a request the server dropped, or one pushed out of the queue,
+    -- left an item "still loading" for the whole session
+    if not itemID or (requested[itemID] and GetTime() - requested[itemID] < 30) then return end
+    requested[itemID] = GetTime()
     if quiet then quietAsk[itemID] = true end
     askQueue[#askQueue + 1] = itemID
-    if #askQueue > 200 then table.remove(askQueue, 1) end -- (the newest are what's on screen now)
+    if #askQueue > 200 then -- (the newest are what's on screen now)
+        local dropped = table.remove(askQueue, 1)
+        requested[dropped] = nil
+    end
     if not askTicker and C_Timer and C_Timer.NewTicker then askTicker = C_Timer.NewTicker(0.25, AskNext) end
 end
 -- (Update 71) the game knows this item already (asking it about one it doesn't sends a request to the server: a

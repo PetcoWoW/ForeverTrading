@@ -1,5 +1,12 @@
 # Wolf
 
+## Update 78.1 - fix
+
+- **Buying from the Wolf tab no longer says "The item is still loading".** Wolf waited on the game to load each item
+  before buying it, and an item it had asked about once and never got stayed "loading" all session. Now the kind of
+  item answers right away (gear is bought one at a time; herbs, cloth, potions and gems by the stack), and an item the
+  game didn't send is asked for again.
+
 ## Update 78 - Wolf at the counter
 
 - **The auction house's Wolf tab does the work now: Buy, Sell and Your auctions,** each a list Wolf fills, and one
