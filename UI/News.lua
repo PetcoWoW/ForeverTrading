@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.81"] = {
+            { L["The Outlook"], L["Every item's week: leaning up, down or steady, a likely range and why - the market's tide, what its price just did, and what's coming at the end of its web. On each item page (hover the call)."], nil },
+            { L["Sell down"], L["Holdings > Sell yours: more of something than sells in three days gets a plan - each day's share as it is and into what you can craft, never under its usual price. Right-click: today's crafts go into Production."], function() FT.SelectTab("portfolio"); FT.Tabs.portfolio.SetView("sell") end },
+            { L["Turn-ins and writs"], L["Who hands an item in and how many at a time, and Forever's Craftsman's Writs: a writ is an order for the item it names, so writs that sell are buyers for it."], nil },
+        },
         ["v0.80"] = {
             { L["Production"], L["Craft > Production: how many you can make, what it costs and brings, what crafting adds over selling the materials, and the batch the market takes. Your crew's materials count too."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("queue") end end },
             { L["Compare and the web"], L["An item's page compares it with its kind, and its Web shows what it goes into, what it's made from and the crates it fills."], function() FT.Show("market") end },

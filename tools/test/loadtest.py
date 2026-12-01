@@ -923,6 +923,11 @@ step("item page: compare", function()
 end)
 -- (Update 80) Crew: a member's shared materials count in Production; only crew members are heard; paced sends
 step("crew", function()
+  if FT.LITE then
+    FT.Crew.Add("Sarge")
+    assert(#FT.Crew.Members() == 0, "Beta: Crew is the closed beta's")
+    return
+  end
   local CR = FT.Crew
   CR.Add("Sarge")
   -- their share arrives (two parts)
@@ -1001,6 +1006,63 @@ step("crates", function()
 end)
 -- (Update 78) Wolf's window beside the auction house while you're there, back in place after
 -- (Update 80) Raid crafts: every recipe that takes Malleable Essence, their materials, the brain, the page, the Buy list
+-- (Update 81) the Outlook, the turn-ins and writs, the sell-down plan
+step("outlook, turn-ins, sell-down", function()
+  local O = FT.Outlook
+  if FT.LITE then
+    -- (Wolf Beta: the Outlook and sell-down are the closed beta's; the turn-ins' words are for everyone)
+    assert(O.For(13465) == nil and FT.SellDown.Plan(13465, 2500) == nil, "Beta: no Outlook, no sell-down")
+    assert(FT.TurnIns.For(11370), "Beta: the turn-ins")
+    return
+  end
+  local t = O.Tide()
+  assert(type(t) == "number" and t > -0.5 and t < 0.5, "the tide: " .. tostring(t))
+  local n, leaned = 0, 0
+  for _, id in ipairs({ 13465, 13512, 14047, 248825, 11370, 13444, 12360, 13463 }) do
+    local c = O.For(id)
+    if c then
+      n = n + 1
+      assert(c.lean == "up" or c.lean == "down" or c.lean == "flat", "a lean")
+      assert(c.low <= c.move and c.move <= c.high, "the move in its range")
+      assert(O.Line(c), "a line")
+      if c.lean ~= "flat" then leaned = leaned + 1 end
+    end
+  end
+  assert(n >= 3, "outlooks: " .. n)
+  print("outlook: " .. n .. " items, " .. leaned .. " leaning, tide " .. O.P(t))
+  -- its record: graded 5-9 days later
+  local b = FT.db.outlook
+  assert(b and b.pending, "the outlook's book")
+  local id = next(b.pending)
+  if id then
+    b.pending[id].d = FT.Day() - 6
+    O.Grade()
+    assert(not b.pending[id] or not FT.Price(id), "graded")
+  end
+  -- turn-ins and writs
+  assert(FT.TurnIns.For(11370) and FT.TurnIns.For(11370)[1].per == 10, "Dark Iron Ore: 10 a turn-in")
+  assert(FT.TurnIns.WritItem(264121) == 13513, "the writ for Flask of Chromatic Resistance")
+  local w = FT.TurnIns.Writs(13513)
+  assert(w and #w >= 1, "the flask's writs")
+  assert(#FT.DemandLines(13513) >= 1, "the flask's page says writs ask for it")
+  -- the sell-down plan
+  local plan = FT.SellDown.Plan(13465, 2500)
+  assert(plan and plan.total > 0 and #plan.today >= 1, "a plan")
+  assert(FT.SellDown.Line(plan) and #FT.SellDown.Lines(plan) >= 2, "its words")
+  local sold = 0
+  for _, x in ipairs(plan.today) do sold = sold + x.qty end
+  assert(sold <= 2500, "no more than you have")
+  print("sell-down: " .. FT.SellDown.Line(plan):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t", ""))
+  FT.Queue.Clear()
+  FT.SellDown.ToProduction(plan)
+  FT.Queue.Clear()
+  -- Holdings > Sell yours draws with it
+  FT.Show("portfolio")
+  FT.Tabs.portfolio.SetView("sell")
+  FT.Tabs.portfolio.RefreshSell()
+  FT.Tabs.portfolio.SetView("portfolio")
+end)
+
 step("raid crafts", function()
   local F = FT.Futures
   local pieces = F.TierPieces()

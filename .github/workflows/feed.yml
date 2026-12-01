@@ -249,7 +249,7 @@ jobs:
             const meta = {
               changelog: fs.readFileSync("/tmp/cf-changelog.md", "utf8"),
               changelogType: "markdown",
-              displayName: "Wolf Lite v" + process.argv[1],
+              displayName: "Wolf Beta v" + process.argv[1],
               releaseType: "release",
               gameVersions: process.argv[2].split(",").map(Number).filter(Boolean),
             };
@@ -260,4 +260,4 @@ jobs:
             "$API/projects/$CF_PROJECT_ID/upload-file")
           cat /tmp/cf-response.txt; echo
           if [ "$code" != "200" ]; then echo "::warning::CurseForge upload failed (HTTP $code)"; exit 1; fi
-          echo "::notice::Uploaded Wolf Lite v$VERSION to CurseForge (it shows once their review passes it)"
+          echo "::notice::Uploaded Wolf Beta v$VERSION to CurseForge (it shows once their review passes it)"

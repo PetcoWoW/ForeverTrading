@@ -1,5 +1,30 @@
 # Wolf
 
+## Update 81 - the Outlook, sell-down plans, turn-ins, Wolf Beta
+
+- **The Outlook:** every item's week, as intelligence for the rest of Wolf rather than a price target. Which way it
+  leans, a likely range and why, from four things: the market's tide (on a young server most things slide - the
+  typical item lost about 6% a week in November), what its own price just did (a spike comes back: 78% of +10-20%
+  weeks, 96% of doublings - Forever's feed, 30,370 calls checked a week on), what's coming at the end of its web (the
+  raids' consumables before the raids, the raid crafts, turn-ins, crates), and its own record (each lean is written
+  down and checked 5-9 days later; how sure it says it is comes from that). On each item page: a short "week" on the
+  call's line, the whole of it in the call's hover. The Buy list no longer buys into a spike it expects back down;
+  a holder of one with no reason ahead is told to sell some.
+- **Sell-down plans** (Holdings > Sell yours): more of something than sells in three days at a seller's share (a
+  fifth of what sells a day) gets a plan - every outlet it has, sold as it is and each recipe that turns it into
+  something that sells, each taking what its market takes a day, best-paying first; never under its usual price;
+  sold first while a spike lasts; a share held when the Outlook leans up for a reason. The line says today's slice and
+  what it brings over dumping it; the hover, the whole plan. Right-click: today's crafts go into Production. At the
+  auction house, Sell posts today's slice, not the whole stack.
+- **Turn-ins as demand:** who hands an item in and how many at a time (capital cities' and the Skyborne factions'
+  Runecloth, the Thorium Brotherhood, Forever's Carved Centaur Totems, Timbermaw), and Forever's 150 Craftsman's
+  Writs: each is an order for the item it names, sold on the auction house - writs that sell count as buyers for that
+  item, on its page and in the brain. (Forever's motes, beads, ears and owl statuette bind to you: not auction house
+  demand. Guardians of Hyjal: no turn-in known yet.)
+- **Wolf Beta:** CurseForge's Wolf Lite is now Wolf Beta, the open part of Wolf's beta - prices, the auction house's
+  posting, and a taste of the tools (Production a recipe at a time; crates and raid crafts, their best few). Its last
+  tab, Closed beta, says what the full Wolf adds; it's invite-only, so it no longer asks anyone to whisper.
+
 ## Update 80.2
 
 - **Production, simpler and right:** the card says what it sells for and how fast the batch sells, then the profit

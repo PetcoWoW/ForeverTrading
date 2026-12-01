@@ -1107,7 +1107,7 @@ function UI.List(parent, opts)
             self.tasteLine:ClearAllPoints()
             self.tasteLine:SetPoint("TOPLEFT", 10, -keep * rh - 6)
             self.tasteLine:SetPoint("RIGHT", -12, 0)
-            UI.Ellipsis(self.tasteLine, string.format(L["The full Wolf has %d more here: see Full version."], more), 12)
+            UI.Ellipsis(self.tasteLine, string.format(L["Wolf's closed beta has %d more here."], more), 12)
         end
         self.tasteLine:SetShown(more > 0)
         self.items = items

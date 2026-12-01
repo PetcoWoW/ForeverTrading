@@ -785,6 +785,21 @@ local function SellYours()
         end
         x.sortV = unit * h.qty
         x.value = FT.C("up", FT.Money(math.floor(x.sortV), "short"))
+        -- (Update 81) a pile - more than three days of a seller's share - gets its sell-down plan
+        if x.signal ~= "VENDOR" and FT.SellDown and FT.SellDown.Pile(id, h.qty, h.price) then
+            local plan = FT.SellDown.Plan(id, h.qty)
+            if plan then
+                x.plan = plan
+                x.signal, x.label = "SELL", L["SELL DOWN"]
+                x.reason, x.fit = FT.SellDown.Line(plan), true
+                local lines = FT.SellDown.Lines(plan)
+                local crafts = false
+                for _, t in ipairs(plan.today) do if t.kind == "craft" and t.known then crafts = true end end
+                if crafts then lines[#lines + 1] = FT.C("accent", L["Right-click: today's crafts go into Production."]) end
+                x.why = table.concat(lines, "\n")
+                x.sortV = x.sortV * 1.5 -- (the piles first)
+            end
+        end
         out[#out + 1] = x
     end
     table.sort(out, function(a, b) return a.sortV > b.sortV end)

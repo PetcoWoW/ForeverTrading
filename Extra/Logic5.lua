@@ -302,6 +302,7 @@ end
 local function M(c) return FT.Money(c, "short") end
 
 function B.Importance(id, mk)
+    if not madeFrom then Build() end -- (asked before any call: Wolf Beta has no calls)
     local KB = FT.BRAIN_KB or {}
     local why, tags = {}, {}
     local score, steady, conf = 0, 0, 0
@@ -345,9 +346,22 @@ function B.Importance(id, mk)
     end
     if FT.TURNINS and FT.TURNINS[id] then
         steady = steady + 0.1
-        why[#why + 1] = L["reputation grinders hand it in"]
+        -- (Update 81) with who and how many, when the turn-ins study knows
+        local ti = FT.TurnIns and FT.TurnIns.For(id)
+        why[#why + 1] = ti and string.format(L["%s hands in %d at a time"], ti[1].who, ti[1].per) or L["reputation grinders hand it in"]
         conf = max(conf, 0.6)
         tags[#tags + 1] = "turnin"
+    end
+    -- (Update 81) Craftsman's Writs: orders for this item, sold on the auction house
+    local writs, writDay
+    if FT.TurnIns then writs, writDay = FT.TurnIns.Writs(id) end
+    if writs then
+        writDay = writDay or 0
+        steady = steady + (writDay >= 1 and 0.15 or 0.05)
+        why[#why + 1] = writDay >= 1 and string.format(L["Craftsman's Writs ask for it (%s sell a day)"], FT.Num(math.floor(writDay + 0.5)))
+            or L["a Craftsman's Writ asks for it"]
+        conf = max(conf, 0.5)
+        tags[#tags + 1] = "writ"
     end
     -- (Update 80) the cheapest fill of a Waylaid Crate: crate fillers buy it, up to where the next fill is cheaper
     local crate = FT.Crates and FT.Crates.Fill and FT.Crates.Fill(id)
@@ -658,9 +672,18 @@ function B.Call(id, s)
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Wait"],
             HOLD = L["Hold off"] })[o.verdict]
         if entry then none = string.format(L["Buy a few under %s"], M(entry)) end
+        -- (Update 81) the Outlook rides along (the item page shows it); a holder of something likely to come back
+        -- down - no reason ahead to hold it for - is told to sell some
+        local ol = FT.Outlook and FT.Outlook.For(id)
+        if ol then
+            if (o.verdict == "HOLD" or o.verdict == "WAIT") and ol.lean == "down" and ol.conf == "likely" and ol.move <= -0.2
+                and not imp.upside and not (imp.dir == "up") then
+                have = L["Sell some"]
+            end
+        end
         c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
             say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,
-            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag }
+            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol }
     end
     callCache[id] = c
     return c or nil

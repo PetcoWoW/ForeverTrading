@@ -16,7 +16,7 @@ local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "setti
 FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
     calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings",
-    full = "Full version" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua)
+    full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
 FT.GROUPS = {
@@ -697,7 +697,7 @@ local function Build()
     statusHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     statusRight = UI.Text(status, 10, "dim", "RIGHT")
     statusRight:SetPoint("RIGHT", -12, 0)
-    statusRight:SetText((FT.LITE and (L["Wolf Lite"] .. " ") or "") .. FT.VERSION_NAME .. "   /wolf") -- (v0.64)
+    statusRight:SetText((FT.LITE and (L["Wolf Beta"] .. " ") or "") .. FT.VERSION_NAME .. "   /wolf") -- (v0.64; Update 81: Beta)
     -- links: support the author, the project on GitHub
     local function StatusLink(text, color, onClick)
         local b = CreateFrame("Button", nil, status)

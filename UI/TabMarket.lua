@@ -1496,12 +1496,17 @@ local function BuildItemView(parent)
     if v.callText.SetWordWrap then v.callText:SetWordWrap(true) end
     if v.callText.SetMaxLines then v.callText:SetMaxLines(4) end
     v.call:SetScript("OnEnter", function(self)
-        if not (v.callWhy or v.callExtra or v.callRecord) then return end
+        if not (v.callWhy or v.callExtra or v.callRecord or v.callOutlook) then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["The call"], 1, 1, 1)
         GameTooltip:AddLine(v.callWhy, 0.85, 0.87, 0.9, true)
         if v.callOther then GameTooltip:AddLine(v.callOther, 0.6, 0.64, 0.7, true) end
         if v.callExtra then GameTooltip:AddLine(v.callExtra, 0.4, 0.75, 1, true) end
+        if v.callOutlook then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L["Outlook"], 1, 0.82, 0)
+            GameTooltip:AddLine(v.callOutlook, 0.85, 0.87, 0.9, true)
+        end
         if v.callRecord then GameTooltip:AddLine(string.format(L["This rule's record: %s"], v.callRecord), 0.6, 0.64, 0.7, true) end
         GameTooltip:AddLine(L["Sure: this item did it before. Likely: items like it did. Guess: little to go by yet."], 0.6, 0.64, 0.7, true)
         GameTooltip:Show()
@@ -1642,6 +1647,12 @@ function T.ShowItem(id, keepView)
     if call.size then extra[#extra + 1] = string.format(L["buy about %s (%s of sales)"], FT.Num(call.size),
         call.sizeDays and call.sizeDays >= 1 and string.format(L["%d days"], math.floor(call.sizeDays + 0.5)) or L["under a day"]) end
     if call.when then extra[#extra + 1] = call.when end
+    -- (Update 81) the Outlook's week, short, on the line when it fits; the whole of it in the hover
+    local ol = FT.Outlook and FT.Outlook.For(id)
+    v.callOutlook = ol and FT.Outlook.Line(ol) or nil
+    if ol and ol.lean ~= "flat" then
+        extra[#extra + 1] = string.format(L["week: %s to %s"], FT.Outlook.P(ol.low), FT.Outlook.P(ol.high))
+    end
     -- (on the line when it fits beside a short reason; always in the call's hover)
     local extraText = #extra > 0 and table.concat(extra, "  ·  ") or nil
     local short = extraText and #(call.text or "") + #extraText <= 80

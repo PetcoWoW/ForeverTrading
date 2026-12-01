@@ -35,6 +35,10 @@ end
 function Q.Set(key, crafts)
     if not key then return end
     crafts = math.floor(crafts or 0)
+    -- (Update 81) Wolf Beta: Production a recipe at a time (the closed beta's makes as many as you like)
+    if FT.LITE and crafts > 0 then
+        for k in pairs(Store()) do if k ~= key then Store()[k] = nil end end
+    end
     Store()[key] = crafts > 0 and math.min(crafts, 9999) or nil
     Changed()
 end

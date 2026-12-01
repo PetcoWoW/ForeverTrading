@@ -255,6 +255,7 @@ function V.Build(page)
             GameTooltip:Show()
         end,
     })
+    f.list:SetTaste(3) -- (Update 81) Wolf Beta: a taste
     f.list:SetPoint("TOPLEFT", 1, -1)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
     f.list:SetEmptyText(L["No crate fills with prices yet: they come with the next price update."])

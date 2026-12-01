@@ -172,6 +172,12 @@ function P.BuyNext(max)
         if not (x.qty and x.qty > 0 and x.max and x.max > 0) then return end
         if x.price and x.price > x.max then return end -- (not at a price that pays today)
         if FT.VendorSkip(x.id, x.price) then return end -- (Update 73) a vendor's: buy it there
+        -- (Update 81) not into a spike the Outlook expects back down (Production's own missing materials excepted:
+        -- those are bought to make something)
+        if x.kind ~= "MAKE" and FT.Outlook then
+            local ol = FT.Outlook.For(x.id)
+            if ol and ol.lean == "down" and ol.conf == "likely" and ol.mv and ol.mv >= 0.10 and ol.move <= -0.12 then return end
+        end
         local cur = by[x.id]
         if cur and cur.gain >= x.gain then return end
         if cur then for i, y in ipairs(out) do if y == cur then table.remove(out, i) break end end end
@@ -568,7 +574,22 @@ function P.SellRows()
         local paid = FT.Paid(id)
         local ready = call == "SELL" and paid and paid.unit and unit and unit * (1 - FT.Cut()) >= paid.unit * 1.1 or false
         if ready then why = string.format(L["ready: up %s on what you paid"], FT.Pct(unit * (1 - FT.Cut()) / paid.unit - 1)) end
-        out[#out + 1] = { id = id, qty = b.qty, bag = b.bag, slot = b.slot, unit = unit, floor = floor, floorWhy = floorWhy,
+        -- (Update 81) a pile: today's slice of its sell-down plan, not the whole stack
+        local qty = b.qty
+        local held = FT.Port and FT.Port.Count(id) or b.qty
+        local pile = call == "SELL" and FT.SellDown and FT.SellDown.Pile(id, held)
+        if pile then
+            local plan = FT.SellDown.Plan(id, held)
+            local raw = 0
+            for _, t in ipairs(plan and plan.today or {}) do if t.kind == "raw" then raw = raw + t.qty end end
+            if plan and raw == 0 then
+                call, why = "HOLD", plan.under and L["sell-down: under its usual price today"] or L["sell-down: its crafts pay more today"]
+            elseif plan then
+                qty = math.min(b.qty, raw)
+                why = string.format(L["today's slice of your sell-down: %s of %s"], FT.Num(qty), FT.Num(held))
+            end
+        end
+        out[#out + 1] = { id = id, qty = qty, bag = b.bag, slot = b.slot, unit = unit, floor = floor, floorWhy = floorWhy,
             call = call, why = why, whyLines = whyLines, back = back and true or false, ready = ready,
             value = (unit or 0) * b.qty }
     end
@@ -1111,7 +1132,8 @@ local function Build(parent)
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.state == "SOLD" and L["sold: the gold comes by mail"]
             or x.eats and L["leave it: the fee eats the gain - it comes back by mail when it runs out"]
-            or (x.adv and x.adv.text) or L["the lowest, or matched: nothing to do"])
+            -- (Update 81: its sentences apart, so a narrow row drops the second, never cuts one)
+            or (x.adv and (x.adv.text:gsub("%. ", "." .. FT.C("dim", "  ·  ")))) or L["the lowest, or matched: nothing to do"])
         row.chip:Paint(STATE_COLOR[x.state] or "muted", L[x.state] or x.state)
     end, function(x)
         if x.adv then GameTooltip:AddLine(x.adv.text, 0.85, 0.87, 0.9, true) end

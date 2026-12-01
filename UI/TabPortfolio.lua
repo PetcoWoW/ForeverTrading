@@ -798,7 +798,17 @@ end
 ---------------------------------------------------------------------------
 function T.BuildSell(p)
     local M = FT.Tabs.signals
-    local f = M.ListView(p, function(x)
+    local f = M.ListView(p, function(x, button)
+        -- (Update 81) a pile's plan: right-click puts today's crafts into Production
+        if button == "RightButton" and x.plan and FT.SellDown then
+            local n = FT.SellDown.ToProduction(x.plan)
+            if n > 0 then
+                FT.Print(L["Today's crafts of the sell-down are in Production."])
+                FT.SelectTab("craft")
+                if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("queue") end
+            end
+            return
+        end
         if UI.ItemClick(x.id) then return end
         FT.OpenItem(x.id)
     end, function(row, x)

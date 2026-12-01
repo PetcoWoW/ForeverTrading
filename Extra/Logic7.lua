@@ -78,6 +78,7 @@ function CR.Members()
 end
 
 function CR.Add(name)
+    if FT.LITE then FT.Print(L["Crew comes with Wolf's closed beta."]) return end
     name = Full(name and name:gsub("^%s+", ""):gsub("%s+$", ""))
     if not name then return end
     DB().members[name] = true

@@ -1,12 +1,12 @@
-![Wolf Lite](https://raw.githubusercontent.com/PetcoWoW/ForeverTrading/main/tools/curseforge/banner.png)
+![Wolf Beta](https://raw.githubusercontent.com/PetcoWoW/ForeverTrading/main/tools/curseforge/banner.png)
 
-# Wolf Lite: what's it worth, and should you buy it?
+# Wolf Beta: what's it worth, and should you buy it?
 
-Wolf Lite puts WoW Forever's auction prices where you already look: in every tooltip, and on every auction you hover. Open it with `/wolf` or the wolf by your minimap.
+Wolf is in beta. **Wolf Beta** is its open part: WoW Forever's auction prices where you already look, in every tooltip and on every auction you hover, plus a taste of Wolf's gold tools. Open it with `/wolf` or the wolf by your minimap.
 
 ## Getting started
 
-1. **Install Wolf Lite** with the CurseForge app (or WowUp), then restart the game fully the first time (new addons load at launch, not on `/reload`).
+1. **Install Wolf Beta** with the CurseForge app (or WowUp), then restart the game fully the first time (new addons load at launch, not on `/reload`).
 2. **Have Auctionator?** Wolf reads its scans, so one scan fills both. No Auctionator: Wolf's own scan button at the auction house does the same.
 3. **Play with your guild.** Wolf users in the same guild share their prices in hidden addon messages, so everyone's prices stay fresh.
 
@@ -19,15 +19,13 @@ That's it.
 - **Prices in every tooltip:** what an item sells for, and its trend.
 - **BUY NOW, FAIR or WAIT** when you hover an auction, and how far under its usual price it is.
 - **Market:** search any item for one clean price chart, when it sells best, and where it comes from.
-- **Today:** what everything you own is worth.
-- **A taste of the gold tools:** Flip it, Craft it, Farm it, Raids and PvP each show their best few.
+- **Today:** what everything you own is worth, and what each of your characters made.
+- **At the auction house:** post and re-post at a sensible price, beside the game's own window.
+- **A taste of the gold tools:** Make gold, Craft (Production a recipe at a time), Raid & PvP, Waylaid Crates and the raid crafts each show their best few.
 
-## The full Wolf
+## The closed beta
 
-The full Wolf adds Wolf's brain (calls that weigh raids, leveling and recipes, not just the price), a full list of what
-levelers and raiders burn, every profession's route to 300, farms and dungeons, and prices every hour. It's free for
-friends and guildies: message **Petco** in game (WoW Forever, Alliance, PvP realm). The Full version tab in Wolf Lite
-says the same.
+Wolf's closed beta is the full Wolf: its brain and Outlook, the auction house's Buy list, sell-down plans, Crew, every list in full, prices every hour. It's invite-only, for friends and guildies, and full for now. Wolf Beta keeps getting updates here.
 
 ---
 
