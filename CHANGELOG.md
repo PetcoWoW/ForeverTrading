@@ -1,5 +1,13 @@
 # Wolf
 
+## Update 81.1 - fix
+
+- **PASS says what it means: NOT NOW.** On something you don't hold, a call on the selling side (priced high, or
+  likely to come down) used to read PASS; it reads NOT NOW, with its reason beside it as before.
+- **"Flooded" asks how fast it sells:** far more listed than usual counts as a flood only when the extra is more than a
+  day of its sales. A pile that sells by tomorrow (Essence of Water, reported by a player) no longer turns a call
+  against it.
+
 ## Update 81 - the Outlook, sell-down plans, turn-ins, Wolf Beta
 
 - **The Outlook:** every item's week, as intelligence for the rest of Wolf rather than a price target. Which way it

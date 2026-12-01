@@ -1064,6 +1064,12 @@ step("outlook, turn-ins, sell-down", function()
 end)
 
 -- (Update 81) closed beta sign-ups: Wolf Beta's side, and Petco's
+-- (81.1) PASS reads NOT NOW
+step("not now", function()
+  assert(FT.SignalText("PASS") == FT.L["NOT NOW"] and FT.SignalText("BUY") == FT.L["BUY"], "the words")
+  assert(FT.VerdictLabel("PASS") == FT.L["NOT NOW"], "a card's label")
+end)
+
 step("beta sign-ups", function()
   local SU = FT.Signup
   local sent = {}

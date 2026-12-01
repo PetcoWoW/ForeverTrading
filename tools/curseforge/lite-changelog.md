@@ -1,4 +1,10 @@
-**Wolf Beta - Update 81**
+**Wolf Beta - Update 81.1**
+
+- **PASS now reads NOT NOW:** not a buy right now (priced high, or likely to come down), with its reason beside it.
+- **"Flooded"** only when the extra listings are more than a day of its sales: a pile that sells by tomorrow no longer
+  counts against an item.
+
+**Update 81**
 
 Wolf Lite is now **Wolf Beta**, the open part of Wolf's beta.
 

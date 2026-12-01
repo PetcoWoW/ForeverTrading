@@ -662,6 +662,12 @@ function An.Stats(itemID)
     -- far more listed than usual: the market is flooded - a price that holds now may not hold long
     s.flood = (s.listed and s.typicalQ and s.typicalQ > 0 and s.listed >= s.typicalQ * more
         and s.listed - s.typicalQ >= FLOOD_MIN) and true or false
+    -- (Update 81.1) ...and the extra is more than a day of its sales: a pile that sells by tomorrow isn't a flood
+    -- (a player's report: Essence of Water, "flooded but still selling")
+    if s.flood then
+        local r = FT.Sales and FT.Sales.Rate(itemID)
+        if r and r.perDay and (r.hours or 24) >= 12 and s.listed - s.typicalQ <= r.perDay then s.flood = false end
+    end
     -- far more sellers than usual: competitors have come
     s.crowd = (s.sellersNow and s.typicalS and s.typicalS > 0 and s.sellersNow >= s.typicalS * more
         and s.sellersNow - s.typicalS >= CROWD_MIN) and true or false
@@ -1551,12 +1557,16 @@ function FT.SignalText(kind)
     if kind == "NODATA" then return L["NO DATA"] end
     if FT.S and FT.S.meme and MEME[kind] then return L[MEME[kind]] end
     if FT.S and FT.S.meme and VERDICT[kind] == nil and type(kind) == "string" then return kind end
-    return L[FT.Verdict(kind) or kind]
+    local v = FT.Verdict(kind) or kind
+    -- (Update 81.1) PASS read as nothing to anyone: it says what it means
+    if v == "PASS" then return L["NOT NOW"] end
+    return L[v]
 end
 
 -- a card's own label ("SELL NOW", "HOLD FOR RAID"): the verdict it means, or itself with meme mode on
 function FT.VerdictLabel(label)
     if FT.S and FT.S.meme then return label end
     local v = FT.Verdict(label)
+    if v == "PASS" then return L["NOT NOW"] end
     return v and L[v] or label
 end
