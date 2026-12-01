@@ -697,9 +697,22 @@ local function CraftsCell(row)
         if f.x then FT.Queue.Add(f.x.r.key, IsShiftKeyDown() and -5 or -1) end
     end)
     f.minus:SetPoint("LEFT", 0, 0)
-    f.text = UI.Text(f, 12, "text", "CENTER")
+    -- (Update 80.2) a box: type how many (Enter), or - and +
+    local function Apply(self)
+        local n = tonumber((self:GetText() or ""):match("%d+"))
+        if f.x and n then FT.Queue.Set(f.x.r.key, n) end
+    end
+    f.text = UI.Input(f, 52, 20, "", nil, function() Apply(f.text) end)
     f.text:SetPoint("LEFT", f.minus, "RIGHT", 2, 0)
-    f.text:SetWidth(52)
+    if f.text.SetJustifyH then f.text:SetJustifyH("CENTER") end
+    if f.text.SetNumeric then f.text:SetNumeric(true) end
+    if f.text.SetMaxLetters then f.text:SetMaxLetters(4) end
+    f.text:SetTextInsets(2, 2, 0, 0)
+    f.text:HookScript("OnEditFocusLost", function(self) Apply(self) end)
+    f.text:SetScript("OnEscapePressed", function(self)
+        if f.x then self:SetText(tostring(f.x.crafts)) end
+        self:ClearFocus()
+    end)
     f.plus = UI.Button(f, "+", 22, 20, "default", function()
         if f.x then FT.Queue.Add(f.x.r.key, IsShiftKeyDown() and 5 or 1) end
     end)
@@ -707,11 +720,26 @@ local function CraftsCell(row)
     return f
 end
 
+-- a gain green with "+", a loss red with "-"
+local function Signed(v)
+    return FT.C(v >= 0 and "up" or "down", (v >= 0 and "+" or "-") .. FT.Money(math.abs(math.floor(v)), "short"))
+end
+
+-- (Update 80.2) under a day in hours: a batch that sells in two hours isn't "0.0 d"
+local function DaysShort(days)
+    if days < 1 / 24 then return L["<1 h"] end
+    if days < 1 then return string.format(L["~%d h"], math.floor(days * 24 + 0.5)) end
+    return string.format(L["~%s d"], FT.Num(math.floor(days + 0.5)))
+end
 local function DaysText(days)
     if not days then return FT.C("dim", "—") end
     local color = (days > 3 and "down") or (days > 1 and "accent") or "up"
-    local n = days < 1 and string.format("%.1f", days) or FT.Num(math.floor(days + 0.5))
-    return FT.C(color, string.format(L["~%s d"], n))
+    return FT.C(color, DaysShort(days))
+end
+local function DaysWords(days)
+    if days < 1 / 24 then return L["under an hour"] end
+    if days < 1 then return string.format(L["about %d hours"], math.max(1, math.floor(days * 24 + 0.5))) end
+    return string.format(L["about %s days"], FT.Num(math.floor(days + 0.5)))
 end
 
 local function BuildQueue(p)
@@ -742,7 +770,8 @@ local function BuildQueue(p)
             c.icon:SetItem(x.r.output)
             c.text:SetText(FT.ItemText(x.r.output, 32))
             row.cells.crafts.x = x
-            row.cells.crafts.text:SetText(FT.Num(x.crafts))
+            -- (not while you're typing in it)
+            if not row.cells.crafts.text:HasFocus() then row.cells.crafts.text:SetText(tostring(x.crafts)) end
             row.cells.can:SetText(x.canMake and x.canMake > 0 and FT.C(x.canMake >= x.crafts and "up" or "text", FT.Num(x.canMake)) or FT.C("dim", "0"))
             row.mark = row.mark or UI.RoundTex(row, "ARTWORK", "accent", 1)
             row.mark:SetWidth(3)
@@ -769,7 +798,7 @@ local function BuildQueue(p)
                 GameTooltip:AddLine(string.format(L["Sells %s: the %s it makes take about %s."], FT.Sales.PerDayText(sales),
                     FT.Num(x.makes), x.days and DaysText(x.days) or "—"), 0.85, 0.87, 0.9, true)
             end
-            GameTooltip:AddLine(L["Click: its card. -/+ : one craft (Shift: five)."], 0.6, 0.62, 0.66, true)
+            GameTooltip:AddLine(L["Click: its card. Type how many crafts, or -/+ : one (Shift: five)."], 0.6, 0.62, 0.66, true)
             GameTooltip:Show()
         end,
     })
@@ -1062,9 +1091,10 @@ function T.RefreshQueue()
         parts[#parts + 1] = string.format(L["%d crafts"], tot.crafts)
         parts[#parts + 1] = L["to buy"] .. " " .. FT.C("accent", FT.Money(tot.buy, "short"))
             .. (tot.missing > 0 and FT.C("down", " " .. string.format(L["(%d without a price)"], tot.missing)) or "")
-        parts[#parts + 1] = L["brings"] .. " " .. FT.Money(tot.revenue, "short")
-        parts[#parts + 1] = L["profit"] .. " " .. FT.C(tot.profit >= 0 and "up" or "down",
-            (tot.profit >= 0 and "+" or "-") .. FT.Money(math.abs(tot.profit), "short"))
+        parts[#parts + 1] = L["sells for"] .. " " .. FT.Money(math.floor(tot.revenue), "short")
+        -- (Update 80.2) the profit both ways, as on the card
+        parts[#parts + 1] = L["buying all"] .. " " .. Signed(tot.profit)
+        if tot.withYours then parts[#parts + 1] = L["with yours"] .. " " .. Signed(tot.withYours) end
         if tot.buy > 0 then parts[#parts + 1] = FT.C("dim", L["what's missing is on the auction house tab's Buy list"]) end
     end
     f.total.allBits = true
@@ -1089,9 +1119,6 @@ end
 FT.On("FT_CREW_CHANGED", function() T.FillCrew(); T.RefreshQueue() end)
 
 -- (Update 80) the production card's words
-local function Signed(v)
-    return FT.C(v >= 0 and "up" or "down", (v >= 0 and "+" or "-") .. FT.Money(math.abs(math.floor(v)), "short"))
-end
 function T.FillCard(card, x)
     card.x = x
     local show = x ~= nil
@@ -1116,31 +1143,35 @@ function T.FillCard(card, x)
     local L1 = (crew and string.format(L["Can make %s with your crew's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
         or string.format(L["Can make %s from what you hold"], FT.C("accent", FT.Num(can))))
         .. (x.scarce and FT.C("dim", "  ·  " .. string.format(L["%s runs out first"], FT.ItemText(x.scarce, 22))) or "")
-    local L2 = e.cost and (string.format(L["Costs %s a craft at today's prices"], FT.Money(math.floor(e.cost), "short"))
-        .. FT.C("dim", "  ·  " .. (x.cash and x.cash > 0 and string.format(L["you'd buy %s of it"], FT.Money(math.floor(x.cash), "short")) or L["you hold all of it"])))
-        or FT.C("dim", L["Costs: a material has no price yet"])
+    -- (Update 80.2) four lines: what it sells for and how fast, then the profit two ways
     local each = x.net and r.outputQty > 0 and x.net / r.outputQty
-    local L3 = each and string.format(L["Sells for %s each after the cut and the listing"], FT.Money(math.floor(each), "short")) or FT.C("dim", L["Sells for: no price yet"])
-    local L4 = e.profit and (L["Profit"] .. " " .. Signed(e.profit) .. " " .. L["a craft"] .. FT.C("dim", "  ·  ") .. Signed(e.profit * x.crafts) .. " " .. L["this batch"]
-        .. (x.adds and (FT.C("dim", "  ·  ") .. (x.adds >= 0 and string.format(L["crafting adds %s over selling the materials"], FT.Money(math.floor(x.adds), "short"))
-            or FT.C("down", string.format(L["selling the materials raw pays %s more"], FT.Money(math.floor(-x.adds), "short"))))) or "")) or ""
-    -- (Update 80) the Calculator's sale of this batch: what you take home, and how long it takes with what's listed
-    local sale = x.sale
-    local L5 = (sale and sale.take and string.format(L["This batch: you take home %s"], FT.Money(math.floor(sale.take - (sale.deposit or 0)), "short")) or "")
-        .. (sale and sale.days and (FT.C("dim", "  ·  ") .. string.format(L["about %s days to sell"], sale.days < 1 and "<1" or FT.Num(math.ceil(sale.days)))) or "")
-        .. (x.perDay and (FT.C("dim", "  ·  ") .. string.format(L["sells %s"], FT.Sales.PerDayText({ perDay = x.perDay }))) or "")
+    local L2 = (each and string.format(L["Sells for %s each, after the cut and the listing"], FT.Money(math.floor(each), "short"))
+        or FT.C("dim", L["Sells for: no price yet"]))
+        .. (x.days and (FT.C("dim", "  ·  ") .. string.format(L["the batch sells in %s"], DaysWords(x.days))) or "")
         .. (x.crafts > (x.batch or math.huge) and FT.C("down", "  ·  " .. L["more than the market takes"]) or "")
-    if L5 == "" then L5 = FT.C("dim", L["Not enough sales seen yet to say how many sell a day."]) end
+    local L3 = x.profitEach and (L["Buying every material"] .. FT.C("dim", " (" .. string.format(L["%s a craft"], FT.Money(math.floor(x.costEach), "short")) .. "): ")
+        .. Signed(x.profitEach) .. " " .. L["a craft"] .. FT.C("dim", "  ·  ") .. Signed(x.profit) .. " " .. L["this batch"])
+        or FT.C("dim", L["Buying every material: a material has no price yet"])
+    local L4
+    if x.withYours and (x.buyBatch or 0) == 0 then
+        L4 = L["With what you hold"] .. FT.C("dim", " (" .. L["you hold it all"] .. "): ") .. Signed(x.withYours) .. " " .. L["this batch"]
+    elseif x.withYours then
+        L4 = L["With what you hold"] .. FT.C("dim", " (" .. string.format(L["you buy %s"], FT.Money(math.floor(x.buyBatch), "short")) .. "): ")
+            .. Signed(x.withYours) .. " " .. L["this batch"]
+    else
+        L4 = FT.C("dim", L["With what you hold: a material you'd buy has no price yet"])
+    end
+    local L5 = ""
     -- (Update 80) the crew's split: their materials back at market value, then the profit as set (50/50 to start)
     local L6 = ""
-    if x.crewMats and x.crewMats > 0 and e.profit then
+    if x.crewMats and x.crewMats > 0 and x.profitEach then
         local share = (FT.db.crew and FT.db.crew.split or 50) / 100
-        local profit = e.profit * math.min(x.crafts, can)
+        local profit = x.profitEach * math.min(x.crafts, can)
         L6 = string.format(L["Split: %s for their materials, then the profit %d/%d - you %s, them %s"],
             FT.Money(math.floor(x.crewMats), "short"), math.floor(share * 100 + 0.5), 100 - math.floor(share * 100 + 0.5),
             FT.Money(math.floor(math.max(0, profit) * share), "short"), FT.Money(math.floor(x.crewMats + math.max(0, profit) * (1 - share)), "short"))
     end
-    for i, t in ipairs({ L1, L2, L3, L4, L5, L6 }) do UI.FitBits(card.lines[i], t) end
+    for i, t in ipairs({ L1, L2, L3, L4, L6, L5 }) do UI.FitBits(card.lines[i], t) end
 end
 
 

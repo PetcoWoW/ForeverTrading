@@ -1,5 +1,14 @@
 # Wolf
 
+## Update 80.2
+
+- **Production, simpler and right:** the card says what it sells for and how fast the batch sells, then the profit
+  two ways - buying every material at today's prices, and with what you hold (only the missing part bought). The
+  list, the card and the totals use the same numbers now (what it sells for was counted two ways before).
+- **Type how many crafts:** the number between - and + is a box: type it and press Enter.
+- **To sell** now counts one seller's share of what sells a day, in hours under a day ("~4 h", not "0.0 d"), and
+  grows with the batch. Make that many sizes the batch the same way.
+
 ## Update 80.1
 
 - **Production: add any recipe.** A box over Production finds any recipe of any profession by its name (yours

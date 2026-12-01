@@ -835,6 +835,20 @@ step("craft: chips and production", function()
   mock.run(0.5)
   local rows, mats = FT.Queue.Plan()
   assert(#rows == 1 and rows[1].canMake ~= nil, "the production row has can make")
+  -- (80.2) one set of numbers: the profit both ways adds up
+  local x = rows[1]
+  if x.profitEach then
+    assert(math.abs(x.profit - x.profitEach * 12) < 1, "buying all: a craft x the batch")
+    assert(math.abs(x.revenue - x.net * 12) < 1, "what it sells for: the Calculator's, the batch")
+  end
+  if x.withYours then assert(math.abs(x.withYours - (x.revenue - x.buyBatch)) < 1, "with what you hold: sells for less what you buy") end
+  if x.perDay then
+    local d12 = x.days
+    FT.Queue.Set(key, 120)
+    local r120 = FT.Queue.Plan()
+    assert(r120[1].days > d12, "more crafts take longer to sell")
+    FT.Queue.Set(key, 12)
+  end
   T.SetView("queue")
   T.prodSel = key
   T.RefreshQueue()

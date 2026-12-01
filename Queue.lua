@@ -69,13 +69,12 @@ function Q.Plan()
             local makes = crafts * r.outputQty
             local row = { r = r, e = e, crafts = crafts, makes = makes, profit = e.profit and e.profit * crafts or nil,
                 revenue = e.revenue and e.revenue * crafts or nil }
-            local sales = e.stats and e.stats.sales
-            if sales and sales.perDay > 0 then row.days = makes / sales.perDay end
             Q.Card(row)
             rows[#rows + 1] = row
             totals.crafts = totals.crafts + crafts
             totals.revenue = totals.revenue + (row.revenue or 0)
             totals.profit = totals.profit + (row.profit or 0)
+            totals.withYours = (totals.withYours or 0) + (row.withYours or 0)
             for _, part in ipairs(e.parts or {}) do
                 local m = byMat[part.itemID]
                 if not m then
@@ -107,10 +106,18 @@ function Q.Plan()
     return rows, mats, totals
 end
 
+-- (Update 80.2) the gold to buy `n` of a material: up the listings at the auction house, else at its unit price
+local function CostOf(part, n)
+    if n <= 0 then return 0 end
+    local c = part.source == "ah" and FT.Hist.CostToBuy(part.itemID, n) or nil
+    return c or (part.unit and part.unit * n) or nil
+end
+
 -- (Update 80) one recipe's production card, onto its row:
 --   canMake (from what you hold), scarce (the material that runs out first), cash (what you'd buy for one craft),
 --   net (what one craft brings after the cut and the listing), raw (its materials sold as they are, after the cut),
 --   adds (net - raw: what crafting adds), perDay (what sells a day), batch (what sells in three days)
+local SELLER_SHARE = 0.2
 local DAYS = 3
 function Q.Card(row)
     local r, e = row.r, row.e
@@ -156,7 +163,28 @@ function Q.Card(row)
     row.adds = row.net and (row.net - raw) or nil
     local sales = e.stats and e.stats.sales
     row.perDay = sales and sales.perDay or nil
-    row.batch = row.perDay and math.max(1, math.floor(row.perDay * DAYS / math.max(r.outputQty, 1))) or nil
+    -- (80.2: one seller's share, as the time to sell is)
+    row.batch = row.perDay and math.max(1, math.floor(row.perDay * SELLER_SHARE * DAYS / math.max(r.outputQty, 1))) or nil
+    -- (Update 80.2) one set of numbers, the Calculator's sale everywhere: what the batch brings (after the cut and the
+    -- listing), and its profit two ways - buying every material at today's prices, and with what you hold (only the
+    -- missing part bought: what you hold counts as free)
+    row.revenue = row.net and row.net * row.crafts or nil
+    row.costEach = e.complete and e.cost or nil
+    row.profitEach = row.net and row.costEach and (row.net - row.costEach) or nil
+    row.profit = row.profitEach and row.profitEach * row.crafts or nil
+    local buy, priced = 0, true
+    for _, part in ipairs(e.parts or {}) do
+        local short = math.max(0, (part.qty or 1) * row.crafts - Have(part.itemID))
+        local c = CostOf(part, short)
+        if c then buy = buy + c else priced = false end
+    end
+    row.buyBatch = priced and buy or nil
+    row.withYours = row.revenue and row.buyBatch and (row.revenue - row.buyBatch) or nil
+    -- how long the batch takes to sell: what's listed under yours, then yours, at one seller's share of what sells a
+    -- day (a fifth, as the Buy list sizes things: others post and undercut too)
+    if row.perDay and row.perDay > 0 then
+        row.days = ((sale and sale.ahead or 0) + row.makes) / (row.perDay * SELLER_SHARE)
+    end
 end
 
 -- a recipe gone (Mastercraft forgot it, a character dropped the profession): out of the queue
