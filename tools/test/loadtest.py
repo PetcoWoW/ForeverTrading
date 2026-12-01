@@ -791,6 +791,60 @@ step("dock beside the ah", function()
   assert(win:GetScale() == scale0, "its own size again")
   ah:Hide()
 end)
+-- (Update 79) "You're doing that too much": two minutes at the auction house with the Wolf tab open on every job,
+-- items not loaded yet, the price check scanning - every question to the server counted, none in a burst
+step("ah: no server bursts", function()
+  local P = FT.SnipePanel
+  local AH = C_AuctionHouse
+  local stamps = {}
+  local function Count(t, name)
+    local real = t[name]
+    t[name] = function(...) stamps[#stamps + 1] = { GetTime(), name }; if real then return real(...) end end
+    return real
+  end
+  local names = { "GetItemKeyInfo", "SendSearchQuery", "SendBrowseQuery", "QueryOwnedAuctions", "RequestMoreBrowseResults",
+    "RequestMoreCommoditySearchResults", "SearchForItemKeys", "ReplicateItems", "SendSellSearchQuery" }
+  local saved = {}
+  for _, n in ipairs(names) do saved[n] = Count(AH, n) end
+  local savedLoad = Count(C_Item, "RequestLoadItemDataByID")
+  local realCached = C_Item.IsItemDataCachedByID
+  C_Item.IsItemDataCachedByID = function() return false end
+  local f = P.Get(UIParent)
+  f:SetSize(800, 440); f:Show()
+  FT.ahOpen = true
+  mock.fire("AUCTION_HOUSE_SHOW")
+  local ah = _G.AuctionFrame or CreateFrame("Frame", "AuctionFrame", UIParent)
+  ah:SetSize(800, 600); ah:Show()
+  -- the price check runs as you arrive (prices over 15 minutes old), seen on top of the game's window
+  local sawScan = false
+  FT.On("FT_SCAN_START", function(mode) if mode == "full" then sawScan = true end end)
+  for _, view in ipairs({ "buy", "sell", "mine", "buy" }) do
+    P.SetView(view)
+    mock.run(30)
+  end
+  ah:Hide()
+  FT.ahOpen = false
+  mock.fire("AUCTION_HOUSE_CLOSED")
+  f:Hide()
+  C_Item.IsItemDataCachedByID = realCached
+  for _, n in ipairs(names) do AH[n] = saved[n] end
+  C_Item.RequestLoadItemDataByID = savedLoad
+  -- the worst second, and the whole visit
+  local worst, j = 0, 1
+  for i = 1, #stamps do
+    while stamps[i][1] - stamps[j][1] >= 1 do j = j + 1 end
+    worst = math.max(worst, i - j + 1)
+  end
+  local by = {}
+  for _, st in ipairs(stamps) do by[st[2]] = (by[st[2]] or 0) + 1 end
+  local t = {}
+  for n, c in pairs(by) do t[#t + 1] = n .. " " .. c end
+  table.sort(t)
+  print(string.format("ah server asks: %d in 120s, worst second %d (%s)", #stamps, worst, table.concat(t, ", ")))
+  print("ah price check ran as you arrived: " .. tostring(sawScan))
+  assert(worst <= 8, "a burst of " .. worst .. " asks in one second")
+  assert(#stamps <= 4 * 120, "too many asks: " .. #stamps)
+end)
 -- (Update 78) a mailbox full of auction letters is read a few a second, never all at once ("You're doing that too
 -- much"); a letter taken is read right then; every letter read once
 step("mail pace", function()

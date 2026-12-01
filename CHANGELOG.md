@@ -1,5 +1,24 @@
 # Wolf
 
+## Update 79 - safer buys, fresh prices
+
+- **Buy size:** 25 · 50 · 75 · 100% of what Wolf would buy, or your own number, right beside Next (50% to start).
+  The bar says what it comes to and the gold you'll have left.
+- **Fresh prices first:** prices over 15 minutes old when you reach the auction house, and Wolf scans as you
+  arrive - a slim gold strip on top of the game's window shows how far along. The Buy list waits for it; the price
+  age is always over the Next bar.
+- **Ready to sell:** what you bought through Wolf that's now worth selling (a tenth over what you paid, after the
+  cut) is counted on Sell and listed first.
+- **A gold edge** on a Buy row listed well under its price right now, at the top.
+- **Listings as long as they need:** 12 hours for what sells fast, 48 for what sells slowly.
+- **Take off only when it pays:** when the fee and a new deposit would eat the gain, the auction waits to come back
+  by mail instead.
+- **No "doing that too much" at the auction house:** Wolf asks the server about items half as fast while you're
+  there, and never about the same item twice in ten seconds; a new test counts every question over two minutes at
+  the auction house.
+- **Tidier:** labels fit their boxes; nothing to do shows an empty bag slot, not a question mark.
+- **Removes:** "Full scan when the auction house opens" (hourly, off) - the price check replaces it.
+
 ## Update 78.1 - fix
 
 - **Buying from the Wolf tab no longer says "The item is still loading".** Wolf waited on the game to load each item

@@ -209,7 +209,7 @@ function T.Build(p)
     local sc = Section(left, L["Scanning"], 4)
     Check(sc, "liveRefresh", L["Live price of the open item"],
         L["While the auction house is open, the item you have open (on the Market or in its own window) is searched again every 8 seconds: its price and order book stay fresh. On the Craft page the recipe's item and its materials take turns, so its cost and profit stay fresh too. It pauses while you search, buy or sell yourself, and slows down when the server is busy."])
-    Check(sc, "autoFull", L["Full scan when the auction house opens"], L["At most once an hour."])
+    Check(sc, "freshScan", L["Fresh prices at the auction house"], L["When the newest prices (yours, Auctionator's, the companion's) are over 15 minutes old, Wolf scans as you arrive, and its Buy list waits for it."])
     Check(sc, "deepFull", L["Deep full scan (every auction)"],
         L["Reads every single auction (the game allows it once every 15 minutes): order books and auction counts of every item, not only the lowest price. The game freezes for a few seconds while it is read. In between, the quick full scan runs."])
     Choice(sc, "scanPages", L["My items: pages per item"], { { 1, "1 (50)" }, { 2, "2 (100)" }, { 5, "5 (250)" }, { 10, "10 (500)" } },

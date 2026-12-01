@@ -1,12 +1,10 @@
-**Wolf Lite - Update 78.1**
+**Wolf Lite - Update 79**
 
-- **The auction house's Wolf tab does the work:** Buy, Sell and Your auctions, and one Next button that stays in the
-  same spot. Each press buys, posts or takes off one row, and the next row moves up under your mouse.
-- **Safe to press:** Next never pays over an item's most to pay, and one visit spends at most a quarter of the gold
-  you came with (Settings > Basics).
-- **Sells at the lowest listing,** never under what you paid or what the vendor pays.
-- **Wolf beside the auction house:** while you're there, Wolf's window sits next to the game's, and the one you click
-  comes to the front.
-- **Fixed:** "You're doing that too much" when you open a full mailbox, and "The item is still loading" when buying from the Wolf tab.
+- **Buy size:** 25, 50, 75 or 100% of what Wolf would buy, or your own number, beside Next. The bar shows the gold
+  you'll have left.
+- **Fresh prices first:** Wolf scans as you reach the auction house when prices are old, with a gold strip showing
+  how far along, before it suggests a buy.
+- **Ready to sell:** what you bought that's now worth selling is counted on Sell and listed first.
+- **Steadier at the auction house:** no more "You're doing that too much".
 
 Your saved data is kept when you update.

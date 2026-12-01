@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.78"
+local RELEASE = "v0.79"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -192,7 +192,7 @@ FT.DEFAULTS = {
     liveRefresh = true,     -- the item you have open is searched again every few seconds at the auction house
     shareAuto = false,      -- prices older than an hour: ask guild and group for fresher ones (off: the hourly API covers it)
     shareSend = true,       -- give our fresh scan to guild and group members who ask
-    autoFull = false,       -- full scan when the auction house opens (at most once an hour)
+    freshScan = true,       -- (Update 79) a quick full scan at the auction house when prices are over 15 minutes old
     deepFull = false,       -- full scan reads every auction (ReplicateItems, once every 15 minutes)
     scanPages = 2,          -- pages (50 auctions each, cheapest first) read per item in "my items"
     keepDaily = 90,         -- days of day candles kept
@@ -237,7 +237,8 @@ FT.DEFAULTS = {
     replaceAH = false,      -- talking to an auctioneer opens Wolf in place of the game's window
     sellDuration = 2,       -- posting: 1 short, 2 medium, 3 long (WoW Forever: 2, 8, 24 hours)
     ahBudget = 25,
-    dockAH = true,          -- (Update 78) Wolf's window beside the auction house while you're there          -- (Update 78) the auction house tab: the most one visit spends, % of the gold you came with
+    dockAH = true,
+    buySize = 50,           -- (Update 79) the auction house tab's buys: % of what Wolf would buy (25/50/75/100)          -- (Update 78) Wolf's window beside the auction house while you're there          -- (Update 78) the auction house tab: the most one visit spends, % of the gold you came with
     chartTF = "1D",
     chartRange = "30D",     -- the simple chart: 7D, 30D or 90D
     showMA = false,
@@ -781,7 +782,13 @@ function FT.LoudItems() wipe(quietAsk) end
 -- (Update 71) asking the server about items, paced: at most 4 a second, each item once a session. A burst of
 -- hundreds (a background list working out values) made the game say "you're doing that too fast" out of nowhere.
 local askQueue, askTicker = {}, nil
+local skipTick = false
 local function AskNext()
+    -- (Update 79) at the auction house, 2 a second: its own questions (searches, prices) share the server's patience
+    if FT.ahOpen then
+        skipTick = not skipTick
+        if skipTick then return end
+    end
     local id = table.remove(askQueue, 1)
     if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     if #askQueue == 0 and askTicker then askTicker:Cancel(); askTicker = nil end

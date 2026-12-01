@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.79"] = {
+            { L["Buy as much as you like"], L["25, 50, 75 or 100% of what Wolf would buy, or your own number, beside Next. The bar shows the gold you'll have left."], nil },
+            { L["Fresh prices first"], L["Old prices when you reach the auction house? Wolf scans as you arrive, with a gold strip showing how far along, before it suggests a buy."], nil },
+            { L["Ready to sell"], L["What you bought that's now worth selling is counted on Sell and listed first."], nil },
+        },
         ["v0.78"] = {
             { L["Wolf at the counter"], L["The auction house's Wolf tab has Buy, Sell and Your auctions, and one Next button: each press buys, posts or takes off one row, and the next moves up. Never over an item's most to pay, never over the visit's budget."], nil },
             { L["Beside the auction house"], L["While you're there, Wolf's window sits next to the game's, smaller to fit; the one you click comes to the front."], nil },

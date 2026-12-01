@@ -377,6 +377,13 @@ function S.DeepWait()
 end
 
 -- for the progress bar: fraction 0-1, text
+-- (Update 79) how old the newest prices are, in seconds: your scans, Auctionator's, the companion's
+S.FRESH_FOR = 15 * 60
+function S.PriceAge()
+    local t = math.max(FT.ScanTime and FT.ScanTime() or 0, FT.Hist.LastScan("feed") or 0)
+    return t > 0 and math.max(0, time() - t) or math.huge
+end
+
 function S.Progress()
     if S.mode == "full" then
         if S.phase == "wait" then return 0.03, L["Full scan: waiting for the server..."] end
@@ -1142,10 +1149,12 @@ end
 
 FT.On("AUCTION_HOUSE_SHOW", function()
     S.SetOnline(not FT.House or FT.House.Online())
+    -- (Update 79) fresh prices before Wolf suggests a buy: a quick scan when the newest prices (yours, Auctionator's,
+    -- the companion's) are over 15 minutes old. The auction house tab's Buy waits for it.
     C_Timer.After(2.5, function()
-        if not FT.ahOpen or S.mode then return end
-        local now = time()
-        if FT.S.autoFull and now - (FT.Hist.LastScan("full") or 0) > 3600 then
+        if not FT.ahOpen or S.mode == "full" then return end
+        if FT.S.freshScan ~= false and S.PriceAge() > S.FRESH_FOR then
+            if S.mode then S.Stop("user", true) end
             S.StartFull(true)
         end
     end)

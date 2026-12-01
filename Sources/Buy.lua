@@ -38,9 +38,12 @@ end
 local GEAR = { [2] = true, [4] = true }            -- weapons, armour
 local STACKS = { [0] = true, [3] = true, [5] = true, [7] = true } -- consumables, gems, reagents, trade goods
 local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local askedAt = {} -- (Update 79) the server is asked about one item at most every 10 seconds ("doing that too much")
 function B.IsCommodity(itemID)
     if not itemID then return nil end
-    if AH and AH.MakeItemKey and AH.GetItemKeyInfo then
+    local quiet = askedAt[itemID] and GetTime() - askedAt[itemID] < 10
+    if AH and AH.MakeItemKey and AH.GetItemKeyInfo and not quiet then
+        askedAt[itemID] = GetTime()
         local ok, info = pcall(AH.GetItemKeyInfo, AH.MakeItemKey(itemID))
         if ok and type(info) == "table" and info.isCommodity ~= nil then return info.isCommodity end
     end
@@ -56,7 +59,7 @@ function B.IsCommodity(itemID)
     local classID = GetInstant and select(6, GetInstant(itemID))
     if classID and GEAR[classID] then return false end
     if classID and STACKS[classID] then return true end
-    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+    if C_Item and C_Item.RequestLoadItemDataByID and not quiet then pcall(C_Item.RequestLoadItemDataByID, itemID) end
     return nil
 end
 
