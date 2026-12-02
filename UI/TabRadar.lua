@@ -18,20 +18,24 @@ local list, matList, head, sub, seg, box, matBox, matTitle, raidDD, roleSeg, kit
 -- each move's colour, and its word on the chip
 -- (Update 85, Jay) the same words as everywhere: BUY, SELL, CRAFT and GATHER (gatherers keep GATHER: it's what to
 -- do with a profession that picks it). The line beside says which kind of buy or wait it is.
--- (Update 85.1, Jay) a tag is something to do: keeping and waiting say no word, the line beside says why
+-- (Update 85.1, Jay) a tag is something to do. (85.4, Jay) every row has a call: HOLD for what you own, OVERPRICED
+-- for what's already climbed (late to buy); a material at its usual price with nothing to do comes off the list
 local MOVES = {
-    CRAFT = { "CRAFT", "purple" }, HOLD = { "", "dim", true }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
+    CRAFT = { "CRAFT", "purple" }, HOLD = { "HOLD", "accent" }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
     DIP = { "BUY", "blue" }, STOCK = { "BUY", "blue" }, GATHER = { "GATHER", "orange" },
-    LATE = { "", "dim", true }, NORECIPE = { "", "dim", true }, NONE = { "", "dim", true },
+    LATE = { "OVERPRICED", "down" }, NORECIPE = { "", "dim", true }, NONE = { "", "dim", true },
     STEADY = { "", "dim", true },
 }
 -- a move's place in the tag order
 local MOVE_VERB = { CRAFT = "CRAFT", HOLD = "HOLD", SELL = "SELL", BUY = "BUY", DIP = "BUY", STOCK = "BUY", GATHER = "FARM",
-    LATE = "WAIT", NORECIPE = "WAIT", NONE = "WAIT", STEADY = "WAIT" }
+    LATE = "PASS", NORECIPE = "WAIT", NONE = "WAIT", STEADY = "WAIT" }
 T.MOVE_VERB = MOVE_VERB
 local function MoveOrder(rows)
     return FT.TagOrder(rows, function(x) return MOVE_VERB[x.move or "STEADY"] or "WAIT" end)
 end
+T.MoveOrder = MoveOrder
+-- (for the tests) the two lists
+function T.Lists() return list, matList end
 local CONF_WORD = { confirmed = "confirmed", likely = "likely", unknown = "unknown" }
 
 local function Chip(parent)
@@ -464,7 +468,11 @@ function T.Refresh()
     local F = FT.Futures
     if state.section == "consumables" then
         UI.FitBits(sub, KitLine() or Strip())
-        local items = Ranked(F.Consumables(state.raid))
+        -- (85.4) every row a call: nothing to buy (nobody knows its recipe, none listed) comes off the list
+        local items = {}
+        for _, x in ipairs(Ranked(F.Consumables(state.raid))) do
+            if x.move ~= "NORECIPE" and x.move ~= "NONE" and x.move ~= "STEADY" then items[#items + 1] = x end
+        end
         list:SetEmptyText(L["The study's list is empty."])
         list:SetItems(items, true)
         matList:SetEmptyText(L["Working out the materials..."])
@@ -499,7 +507,10 @@ function T.Refresh()
     else
         UI.FitBits(sub, Strip())
         list:SetEmptyText(L["The study's list is empty."])
-        list:SetItems(F.Gear(), true)
+        -- (85.4) a piece nobody has listed and you can't make: no call, off the list
+        local gear = {}
+        for _, x in ipairs(F.Gear()) do if x.move ~= "NONE" then gear[#gear + 1] = x end end
+        list:SetItems(gear, true)
     end
 end
 T.OnShow = T.Refresh

@@ -1066,9 +1066,11 @@ step("one call", function()
   if FT.LITE then return end
   for _, x in ipairs(FT.Futures.Consumables("all")) do
     local b = FT.Brain.Call(x.id, FT.An.Stats(x.id))
-    if b and (x.move == "BUY" or x.move == "DIP") then
+    if b and (x.move == "BUY" or x.move == "DIP") and not x.forUse then
       assert(b.verdict == "BUY", "the raid page buys only what the brain buys: " .. x.id .. " " .. b.verdict)
     end
+    -- (85.4) a consumable at its usual price is a BUY for your own use - never one the brain calls overpriced
+    if b and x.forUse then assert(b.verdict ~= "SELL", "for use, but overpriced: " .. x.id) end
   end
   for _, r in ipairs(FT.Port.Rows()) do
     local sig, _, _, label = FT.Port.HeldCall(r.id, r.stats, r.qty)
@@ -1222,24 +1224,93 @@ end)
 -- (Update 83) four verbs: BUY, SELL, CRAFT, KEEP. (Update 85, Jay) and the quiet WAIT: every row says something.
 -- (Update 85.1, Jay) a tag is something to do: keeping and waiting say no word; what you hold shows as how many
 step("four verbs", function()
-  assert(FT.SignalText("PASS") == "" and FT.SignalText("WAIT") == "" and FT.SignalText("EXPENSIVE") == "", "not yet: no word")
-  assert(FT.SignalText("NONE") == "", "not for the auction house: no word")
-  assert(FT.SignalText("BUY") == FT.L["BUY"] and FT.SignalText("HOLD") == "" and FT.SignalText("CRAFT") == FT.L["CRAFT"], "the words")
-  assert(FT.VerdictLabel("PASS") == "" and FT.VerdictLabel("HOLD FOR RAID") == "" and FT.VerdictLabel("SELL DOWN") == FT.L["SELL"], "a card's label")
+  -- (85.4, Jay) every row a call: OVERPRICED for what's pricier than it should be, HOLD for what you own; a row with
+  -- nothing to do (WAIT) has no word and comes off the lists
+  assert(FT.SignalText("PASS") == FT.L["OVERPRICED"] and FT.SignalText("EXPENSIVE") == FT.L["OVERPRICED"], "overpriced")
+  assert(FT.SignalText("WAIT") == "" and FT.SignalText("NONE") == "", "no call: no word")
+  assert(FT.SignalText("BUY") == FT.L["BUY"] and FT.SignalText("HOLD") == FT.L["HOLD"] and FT.SignalText("CRAFT") == FT.L["CRAFT"], "the words")
+  assert(FT.VerdictLabel("HOLD FOR RAID") == FT.L["HOLD"] and FT.VerdictLabel("SELL DOWN") == FT.L["SELL"], "a card's label")
   local b = FT.UI.Badge(UIParent)
   b:Set("WAIT")
   assert(not b.bg:IsShown() and b.text:GetText() == "", "WAIT: no word, no chip")
   b:Set("BUY")
   assert(b.bg:IsShown(), "a verb's chip shows")
-  -- something you hold with nothing to do: how many, no chip
-  local held
-  for id in pairs(FT.Port.Holdings()) do if FT.Port.Count(id) > 0 then held = id break end end
-  if held then
-    b:Set("HOLD", nil, 1, held)
-    assert(not b.bg:IsShown() and (b.text:GetText() or ""):find("^x"), "held, nothing to do: how many (" .. tostring(b.text:GetText()) .. ")")
-  end
+  b:Set("EXPENSIVE")
+  assert(b.bg:IsShown() and b.text:GetText() == FT.L["OVERPRICED"], "OVERPRICED: a chip")
   b:Set("NONE")
   assert(not b.bg:IsShown() and b.text:GetText() == "", "no word, no chip")
+  -- a list keeps only rows with a call, in order: BUY, SELL, CRAFT, HOLD, OVERPRICED
+  local rows = FT.TagOrder({ { signal = "WAIT" }, { signal = "EXPENSIVE" }, { signal = "BUY" }, { signal = "NODATA" }, { signal = "HOLD" }, { signal = "SELL" } })
+  local got = {}
+  for _, x in ipairs(rows) do got[#got + 1] = x.signal; assert(not x.divider, "no Not yet line") end
+  assert(table.concat(got, ",") == "BUY,SELL,HOLD,EXPENSIVE", "every row a call: " .. table.concat(got, ","))
+end)
+
+-- (Update 85.4) a friend's game flooded with one error over and over: a repeating error reaches the game's error
+-- handler twice at most, a handler that keeps erroring is switched off, a job steps past an item that errors, and
+-- a ticker that keeps erroring stops
+step("error guard", function()
+  local realEH = geterrorhandler
+  local seen = 0
+  geterrorhandler = function() return function() seen = seen + 1 end end
+  local calls = 0
+  FT.On("FT_TEST_BOOM", function() calls = calls + 1; error("85.4 boom") end)
+  for _ = 1, 15 do FT.Fire("FT_TEST_BOOM") end
+  assert(calls == 10, "a handler that keeps erroring is switched off: " .. calls)
+  assert(seen <= 2, "a repeating error reaches the error handler twice at most: " .. seen)
+  local done, stepped = false, 0
+  FT.Job("test-boom", 5, function(i) stepped = stepped + 1; if i == 2 then error("85.4 job boom") end end, function() done = true end)
+  local ticks = 0
+  FT.Ticker(0.1, function() ticks = ticks + 1; error("85.4 ticker boom") end)
+  local safe = 0
+  local f = FT.Safe(function() safe = safe + 1; error("85.4 safe boom") end)
+  for _ = 1, 6 do f() end
+  mock.run(2, 0.05)
+  assert(done and stepped == 5, "a job steps past an error: " .. stepped .. " " .. tostring(done))
+  assert(ticks == 3, "a ticker that keeps erroring stops: " .. ticks)
+  assert(safe == 3, "an OnUpdate that keeps erroring stops: " .. safe)
+  geterrorhandler = realEH
+  local kept = {}
+  for _, e in ipairs(FT.db.errors or {}) do if not tostring(e.msg):find("85.4", 1, true) then kept[#kept + 1] = e end end
+  FT.db.errors = kept
+end)
+
+-- (Update 85.4, Jay: "there should be no item that doesn't have a call") every row of Raid & PvP, Enchanting,
+-- Invest, Futures and Crates says something to do
+step("every row a call", function()
+  local R = FT.Tabs.radar
+  local function MoveWord(x) local m = R.MOVES[x.move or "STEADY"] return m and m[1] or "" end
+  local blank, seen = {}, 0
+  FT.Show("radar"); R.Refresh()
+  local l1, l2 = R.Lists()
+  for _, l in ipairs({ l1, l2 }) do
+    for _, x in ipairs(l and l.items or {}) do
+      if not x.notListed and not x.divider and x.move then
+        seen = seen + 1
+        if MoveWord(x) == "" then blank[#blank + 1] = "raid " .. tostring(x.id) .. " " .. tostring(x.move) end
+      end
+    end
+  end
+  if FT.Tabs.pvp then
+    FT.Show("pvp"); FT.Tabs.pvp.Refresh()
+    local p1, p2 = FT.Tabs.pvp.Lists()
+    for _, l in ipairs({ p1, p2 }) do
+      for _, x in ipairs(l and l.items or {}) do
+        if not x.notListed and not x.divider and x.move and not x.eng and not x.twink then
+          seen = seen + 1
+          if MoveWord(x) == "" then blank[#blank + 1] = "pvp " .. tostring(x.id) .. " " .. tostring(x.move) end
+        end
+      end
+    end
+  end
+  -- the investing lists: what FT.TagOrder keeps
+  local rows = FT.TagOrder(FT.EnchantView.InvestRows(), function(x) return x.call and x.call.kind, nil, x.id end)
+  for _, x in ipairs(rows) do
+    seen = seen + 1
+    if FT.SignalText(FT.ForYou(x.call.kind, x.id)) == "" then blank[#blank + 1] = "enchanting " .. x.id end
+  end
+  assert(#blank == 0, "rows with no call: " .. table.concat(blank, "; "))
+  print("every row a call: " .. seen .. " rows checked")
 end)
 
 -- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
@@ -1274,10 +1345,11 @@ step("tag order", function()
   local out = FT.TagOrder(rows)
   local seq = {}
   for _, x in ipairs(out) do seq[#seq + 1] = x.divider and "|" or tostring(x.n) end
-  assert(table.concat(seq, ",") == "buy,sell,craft,keep,|,1,2,3,4,5,6,7,8,9,10", "the order: " .. table.concat(seq, ","))
+  -- (85.4) no "Not yet" section: rows with no call are left off
+  assert(table.concat(seq, ",") == "buy,sell,craft,keep", "the order: " .. table.concat(seq, ","))
   assert(FT.BuyCount(rows) == 1, "the BUY count")
   local only = FT.TagOrder({ { signal = "WAIT", n = 1 }, { signal = "PASS", n = 2 } })
-  assert(only[1].divider and #only == 3, "nothing to do: the best not-yets, still shown")
+  assert(#only == 1 and only[1].n == 2, "nothing to do: off; overpriced: on")
   -- the lists: Invest's Levelers in that order, the count only what shows BUY
   FT.Show("signals"); FT.ShowSub("make", "levelmats")
   local S = FT.Tabs.signals
@@ -1288,10 +1360,10 @@ step("tag order", function()
         local r = FT.TagRank(x.signal, x.label, x.id)
         assert(r >= last, "Levelers out of tag order at " .. tostring(x.id))
         last = r
-        if r >= 5 then waits = waits + 1 end
+        if r > 5 then waits = waits + 1 end
       end
     end
-    assert(waits <= 10, "at most ten not-yets: " .. waits)
+    assert(waits == 0, "every row a call: " .. waits .. " without one")
   end
   -- a WAIT stays out of tooltips
   local id
@@ -3505,7 +3577,7 @@ step("update 69", function()
   FT.WeeklyRecap()
   FT.RaidWarning()
   -- the version's name
-  assert(FT.VERSION_NAME:match("^Update %d+$"), "the version as people see it: " .. tostring(FT.VERSION_NAME))
+  assert(FT.VERSION_NAME:match("^Update %d+$") or FT.VERSION_NAME:match("^Update %d+%.%d+$"), "the version as people see it: " .. tostring(FT.VERSION_NAME))
   assert(FT.UpdateName("0.70.202612010000") == "Update 70", "a newer one too")
 end)
 -- (Update 70) one pile of data per realm: what was kept under "?" (some log-ins don't get the realm's name) is

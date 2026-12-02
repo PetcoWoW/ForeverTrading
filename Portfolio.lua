@@ -1027,7 +1027,7 @@ function Ses.AutoTick(now)
         AutoEnd("paused")
     end
 end
-C_Timer.NewTicker(30, function() if FT.db then pcall(Ses.AutoTick) end end)
+FT.Ticker(30, function() if FT.db then pcall(Ses.AutoTick) end end)
 
 -- your hearthstone: done here
 FT.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)

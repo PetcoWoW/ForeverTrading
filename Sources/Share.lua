@@ -633,7 +633,7 @@ local function StartSending(channel, lanes, dense)
         ok and "" or ("- not sent: " .. tostring(code)))
     if not ok then return end
     out = { channel = channel, t = mine, list = list, i = 1, seq = 0, fails = 0, lanes = lanes, dense = dense }
-    out.ticker = C_Timer.NewTicker(SEND_EVERY, SendStep)
+    out.ticker = FT.Ticker(SEND_EVERY, SendStep)
 end
 
 -- picked: as many lanes as the asker takes (none said: 1.1.1, one), compact when it reads that (since 1.1.4)
@@ -977,6 +977,6 @@ FT.On("FT_READY", function()
     local filter = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
     if filter then pcall(filter, "CHAT_MSG_SYSTEM", NotFoundFilter) end
     C_Timer.After(40, AutoCheck)
-    C_Timer.NewTicker(60, AutoCheck)
-    C_Timer.NewTicker(5, Timeouts)
+    FT.Ticker(60, AutoCheck)
+    FT.Ticker(5, Timeouts)
 end)

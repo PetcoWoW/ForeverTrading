@@ -13,6 +13,9 @@ local CONF = { confirmed = "confirmed", likely = "likely" }
 -- (Update 73) a tab of its own: the kit (by level bracket), twinks, the holiday weeks in our own sales, engineering
 local state = { section = "kit", bracket = 6, twink = 19 }
 
+-- (for the tests) the two lists
+function T.Lists() return list, matList end
+
 function T.Build(p)
     local R = FT.Tabs.radar
     -- (Update 75) Raid & PvP's PvP: Consumables (the kit and the engineering goods, one list) and Twinks. The holiday
@@ -76,7 +79,7 @@ function T.Build(p)
                 UI.SetTextColor(row.line, "muted")
                 row.price:SetText(FT.Money(x.price, "short"))
                 row.ch:SetText("")
-                row.chip:SetMove("STEADY")
+                row.chip:SetMove("BUY") -- (85.4) a twink's piece, listed: buy it (every row has a call)
                 return
             elseif x.eng then
                 row.rank:SetText("")
@@ -87,7 +90,7 @@ function T.Build(p)
                 UI.SetTextColor(row.line, "muted")
                 row.price:SetText(FT.Price(x.id) and FT.Money(FT.Price(x.id), "short") or "—")
                 row.ch:SetText("")
-                row.chip:SetMove((x.profit or 0) > 0 and (x.known and "CRAFT" or "STEADY") or "LATE")
+                row.chip:SetMove((x.profit or 0) > 0 and "CRAFT" or "LATE") -- (85.4) it pays: CRAFT (engineers only, says the name)
                 return
             end
             row.rank:SetText(x.rank and ("#" .. x.rank) or "")
@@ -249,7 +252,7 @@ function T.Refresh()
     if #missing > 0 then rows[#rows + 1] = { notListed = true, names = table.concat(missing, ", ") } end
     list:SetEmptyText(L["The study's list is empty."])
     list:SetItems(rows, true)
-    matList:SetItems(F.PvPMaterials(10), true)
+    matList:SetItems(FT.Tabs.radar.MoveOrder(F.PvPMaterials(10)), true) -- (85.4) every row a call
 end
 T.OnShow = T.Refresh
 function T.SetSection(v)

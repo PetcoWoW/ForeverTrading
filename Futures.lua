@@ -142,10 +142,19 @@ function F.OneCall(id, move, text)
     if b.verdict == "BUY" then
         return move == "STEADY" and "BUY" or move, (move == "STEADY") and say or (text .. "  ·  " .. b.plain)
     elseif b.verdict == "SELL" then
-        return "STEADY", say
+        -- (85.4) pricier than it should be: OVERPRICED, with the brain's line
+        return "LATE", say
     end
     -- the brain holds off: no "buy" here either
     return "STEADY", say
+end
+
+-- (Update 85.4, Jay: every row has a call) on the lists of what you buy for yourself (the raid night's consumables,
+-- pre-raid gear, PvP), an item at its usual price is a fine time to buy what you need: BUY, said as that. (The
+-- investing lists - Stock ahead, Invest - leave such an item off instead.)
+function F.ForUse(move, text)
+    if move ~= "STEADY" then return move, text, false end
+    return "BUY", (text and text ~= "" and (text .. "  ·  ") or "") .. L["about its usual price: fine to buy what you need"], true
 end
 
 -- the consumables, best first: { c, id, rank, market, recipe, move, moveText }
@@ -181,7 +190,9 @@ function F.ConsumablesNow(raid)
         local r = Recipe(c.id)
         local move, text = ItemMove(c, m, r, days)
         move, text = F.OneCall(c.id, move, text)
-        out[#out + 1] = { c = c, id = c.id, rank = c.rank, market = m, recipe = r, move = move, moveText = text }
+        local forUse
+        move, text, forUse = F.ForUse(move, text)
+        out[#out + 1] = { c = c, id = c.id, rank = c.rank, market = m, recipe = r, move = move, moveText = text, forUse = forUse }
       end
     end
     table.sort(out, function(a, b) return a.rank < b.rank end)
@@ -204,7 +215,7 @@ function F.Gear()
             move, text = "NONE", e and e.complete and string.format(L["None listed. Materials %s"], FT.Money(math.floor(e.cost), "short"))
                 or L["None listed, and some of its materials aren't on the market"]
         else
-            move, text = "STEADY", string.format(L["%s listed, %s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5)))
+            move, text = F.ForUse("STEADY", string.format(L["%s listed, %s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5))))
         end
         out[#out + 1] = { g = g, id = g.id, market = m, recipe = r, cost = e and e.cost, move = move, moveText = text,
             prof = r and r.prof }
@@ -663,7 +674,7 @@ function F.PvP(bracket)
         elseif not m.price then
             move, text = "NONE", L["None listed"]
         else
-            move, text = "STEADY", string.format(L["%s listed, %s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5)))
+            move, text = F.ForUse("STEADY", string.format(L["%s listed, %s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5))))
         end
         out[#out + 1] = { id = id, rank = rank, roles = x[2], conf = x[3], note = x[4], market = m, recipe = r, move = move, moveText = text }
     end

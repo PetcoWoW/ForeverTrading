@@ -35,13 +35,14 @@ local MAX_NODES = 6
 local LABEL_W = 84
 -- the six places, best first (x, y from the web's top left, y down), by how many there are; a label under each stays
 -- inside the web and clear of the others
+-- (85.4, Jay) spread out to the edges: more room around the middle for its text and the strands
 local SLOTS = {
-    [1] = { { 190, 50 } },
-    [2] = { { 88, 50 }, { 292, 50 } },
-    [3] = { { 88, 50 }, { 292, 50 }, { 190, 218 } },
-    [4] = { { 88, 50 }, { 292, 50 }, { 88, 218 }, { 292, 218 } },
-    [5] = { { 88, 50 }, { 292, 50 }, { 52, 140 }, { 328, 140 }, { 190, 218 } },
-    [6] = { { 88, 50 }, { 292, 50 }, { 52, 140 }, { 328, 140 }, { 136, 218 }, { 244, 218 } },
+    [1] = { { 190, 44 } },
+    [2] = { { 70, 44 }, { 310, 44 } },
+    [3] = { { 70, 44 }, { 310, 44 }, { 190, 226 } },
+    [4] = { { 70, 44 }, { 310, 44 }, { 70, 226 }, { 310, 226 } },
+    [5] = { { 70, 44 }, { 310, 44 }, { 46, 140 }, { 334, 140 }, { 190, 226 } },
+    [6] = { { 70, 44 }, { 310, 44 }, { 46, 140 }, { 334, 140 }, { 122, 226 }, { 258, 226 } },
 }
 -- a strand's thickness: 2 (nothing over selling it raw) to 4 (the best gold of the web), whole pixels. (85.1, Jay: 1
 -- to 5 straight by share drew one thick strand and hairlines - the square root keeps the small ones visible)
@@ -49,6 +50,11 @@ local W_MIN, W_MAX = 2, 4
 local WEIGHT = { 5, 4, 3, 3, 2, 1 } -- (85's by rank; kept for older callers)
 -- a soft round glow from the minimap's own files: tinted and added on, it's round in any client (masks aren't)
 local GLOW = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
+-- (85.4, Jay: "the lines are very low resolution") the game's own flight-path line: a soft, smooth line inside a wide
+-- see-through band, tinted (a plain colour line has stepped, pixelated edges at an angle). A file of the game's, so
+-- a /reload is enough
+local TAXI_LINE = "Interface\\TaxiFrame\\UI-Taxi-Line"
+local TAXI_SCALE = 6 -- the band is about six times the line it draws
 local SEGS = 1 -- a strand: one straight line (curves of short pieces drew thick and thin at their joints)
 -- the card's own muted greys (any look)
 local CARD_BG, BAR_BG, WEB_BG = { 0.105, 0.106, 0.114 }, { 0.135, 0.137, 0.147 }, { 0.072, 0.073, 0.080 }
@@ -81,7 +87,10 @@ function C.Who(id)
     end
     local em = FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]
     if em or (FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id]) then who[#who + 1] = L["raid enchants"]
-    elseif C.EnchantCount(id) > 0 then who[#who + 1] = string.format(L["enchanters (%d enchants)"], C.EnchantCount(id)) end
+    elseif C.EnchantCount(id) > 0 then
+        local n = C.EnchantCount(id)
+        who[#who + 1] = string.format(n == 1 and L["enchanters (%d enchant)"] or L["enchanters (%d enchants)"], n)
+    end
     local profs = B and B.Profs and B.Profs(id) or {}
     local names = {}
     for p in pairs(profs) do names[#names + 1] = L[p] or p end
@@ -276,6 +285,49 @@ local function Round(parent, size, ring)
     return f
 end
 
+-- the middle's price on its tag (the tag fits the words; no words, no tag)
+function C.SetCenter(f, text)
+    text = text or ""
+    f.centerSub:SetText(text)
+    f.centerTag:SetWidth(math.max(40, math.ceil(f.centerSub:GetStringWidth() or 0) + 14))
+    f.centerTag:SetShown(text ~= "")
+end
+
+-- (Update 85.4, Jay: "add more" and "goes into raid potions" read like two buttons that did nothing) the call in one
+-- plain sentence: what to do, how many, at what price, and why
+function C.Sentence(call)
+    if not call then return "" end
+    local b = call.brain
+    local why = b and b.plain
+    local function M(v) return v and FT.Money(math.floor(v), "short") or nil end
+    local v = FT.Verdict(call.kind) or call.kind
+    local out
+    if v == "BUY" then
+        local qty = call.size and FT.Num(call.size) or L["a few"]
+        local at = M((b and b.act) or call.entry)
+        out = string.format(FT.Held(call.id) and L["Buy %s more"] or L["Buy %s"], qty) .. (at and (" " .. string.format(L["under %s"], at)) or "")
+    elseif v == "SELL" then
+        out = (b and b.act) and string.format(L["Sell at %s or more"], M(b.act)) or L["Sell"]
+    elseif v == "HOLD" then
+        out = (b and b.sellAt) and string.format(L["Hold: sell at %s or more"], M(b.sellAt)) or L["Hold"]
+    elseif v == "PASS" then
+        out = string.format(L["Overpriced: buy under %s"], M((b and b.under) or call.entry) or "?")
+    else
+        return call.text or ""
+    end
+    if why and why ~= "" then out = out .. FT.C("dim", " - ") .. FT.C("muted", why) end
+    return out
+end
+
+-- (85.4) a strand drawn with the flight-path line: smooth edges at any angle
+function C.Smooth(l, color, alpha, w)
+    if not (l and l.isLine and l.SetTexture) then return end
+    l:SetTexture(TAXI_LINE)
+    local c = type(color) == "table" and color or UI.C[color] or UI.C.accent
+    l:SetVertexColor(c[1], c[2], c[3], math.min(1, (alpha or 1) + 0.15))
+    l:SetThickness((w or 2) * TAXI_SCALE)
+end
+
 -- a small soft glow (round in any client), tinted the web's line colour
 function C.Glow(parent, size)
     local t = parent:CreateTexture(nil, "BORDER")
@@ -465,9 +517,16 @@ local function Build()
     f.center:SetFrameLevel(web:GetFrameLevel() + 4)
     f.center:SetScript("OnEnter", function(self) if f.itemID then UI.TipItem(self, f.itemID) end end)
     f.center:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    f.centerSub = UI.Text(web, 11, "accent", "CENTER")
-    f.centerSub:SetWidth(120)
-    f.centerSub:SetPoint("TOP", web, "TOPLEFT", CX, -(CY + CENTER / 2 + 4))
+    -- (85.4, Jay: the strands ran through it) the middle's price sits on its own dark tag, above the strands
+    f.centerTag = CreateFrame("Frame", nil, web)
+    f.centerTag:SetFrameLevel(web:GetFrameLevel() + 6)
+    f.centerTag:SetSize(96, 18)
+    f.centerTag:SetPoint("TOP", web, "TOPLEFT", CX, -(CY + CENTER / 2 + 3))
+    f.centerTag.bg = f.centerTag:CreateTexture(nil, "BACKGROUND")
+    f.centerTag.bg:SetAllPoints()
+    f.centerTag.bg:SetColorTexture(WEB_BG[1], WEB_BG[2], WEB_BG[3], 0.95)
+    f.centerSub = UI.Text(f.centerTag, 11, "accent", "CENTER")
+    f.centerSub:SetPoint("CENTER", 0, 0)
 
     -- how to read it: small, right under the web
     f.note = UI.Text(f, 10, "muted")
@@ -511,6 +570,16 @@ local function Build()
     end)
     f.watch:SetWidth(110)
     f.watch:SetPoint("BOTTOMRIGHT", -14, 12)
+    f.shop = UI.Button(f, L["Add to Buy list"], 10, 34, "default", function()
+        local c = f.shopCall
+        if not (f.itemID and c) then return end
+        local b = c.brain
+        local max = (b and b.act) or c.entry
+        if FT.Shop.Add(f.itemID, c.size or 1, max and max * 1.02 or nil) then f.shop:SetLabel(L["On your Buy list"]) end
+    end)
+    f.shop:SetWidth(120)
+    f.shop:SetPoint("BOTTOMRIGHT", f.watch, "BOTTOMLEFT", -8, 0)
+    f.shop:Hide()
     return f
 end
 
@@ -571,10 +640,9 @@ local function Layout(f, web)
             for k = 1, SEGS do
                 local t = k / SEGS
                 local qx, qy = sx + (tx - sx) * t, sy + (ty - sy) * t
-                -- (85.3, Jay: smoother) a wider, faint line under each strand softens its stepped edges (no new
-                -- image: a new file would need the game restarted, not a /reload)
-                UI.PlaceLine(f.halos[i][k], px, Up(py), qx, Up(qy), w + 3, color, alpha * 0.22)
                 UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, alpha)
+                C.Smooth(strand[k], color, alpha, w)
+                UI.HideLine(f.halos[i][k])
                 px, py = qx, qy
             end
             -- two faint threads past it, each to a dot
@@ -629,17 +697,17 @@ function C.Fill(id)
     f.center.ring:SetVertexColor(UI.C.accent[1], UI.C.accent[2], UI.C.accent[3], 0.7) -- (a glow: tinted, never filled)
     local name = FT.Name(id) or "?"
     if web.enchants then
-        f.centerSub:SetText(s.price and Money(s.price) or "")
-        UI.FitBits(f.note, L["The enchantments it goes into: thicker, more of it each. Hover one for who wants it."])
+        C.SetCenter(f, s.price and Money(s.price) or "")
+        UI.FitBits(f.note, L["Enchants it goes into: thicker takes more."])
     elseif web.makes then
-        f.centerSub:SetText(web.raw and (Money(web.raw) .. " " .. L["raw"]) or "")
-        UI.FitBits(f.note, #web.nodes > 0 and string.format(L["Thicker: more gold per %s than selling it raw. Click one to walk to it."], name) or "")
+        C.SetCenter(f, web.raw and (Money(web.raw) .. " " .. L["raw"]) or "")
+        UI.FitBits(f.note, #web.nodes > 0 and L["Thicker: more gold than selling it raw. Click one to open it."] or "")
     elseif web.eval then
         local e = web.eval
-        f.centerSub:SetText(e.profit and FT.C(e.profit >= 0 and "up" or "down", (e.profit >= 0 and "+" or "") .. Money(e.profit)) or "")
-        UI.FitBits(f.note, L["What it's made from: thicker, more of the cost. The middle: one craft's profit."])
+        C.SetCenter(f, e.profit and FT.C(e.profit >= 0 and "up" or "down", (e.profit >= 0 and "+" or "") .. Money(e.profit)) or "")
+        UI.FitBits(f.note, L["Made from: thicker is more of the cost. Middle: a craft's profit."])
     else
-        f.centerSub:SetText("")
+        C.SetCenter(f, "")
         UI.FitBits(f.note, L["Nothing crafts it or is crafted from it."])
     end
     Layout(f, web)
@@ -671,7 +739,18 @@ function C.Fill(id)
         UI.FitBits(f.cells[i].v, c[2])
     end
     -- the call's reason (what to do, or why not yet), then who buys it
-    UI.FitBits(f.hold, (call and call.text) or "")
+    if call then call.id = id end
+    UI.FitBits(f.hold, C.Sentence(call))
+    -- (85.4) a buy you can act on: onto the auction house tab's Buy list
+    local canShop = call and FT.Verdict(call.kind) == "BUY" and FT.Shop and FT.Shop.Add and true or false
+    f.shop:SetShown(canShop)
+    f.open:ClearAllPoints()
+    f.open:SetPoint("BOTTOMLEFT", 14, 12)
+    f.open:SetPoint("BOTTOMRIGHT", canShop and -262 or -132, 12)
+    if canShop then
+        f.shopCall = call
+        f.shop:SetLabel(FT.Shop.Has and FT.Shop.Has(id) and L["On your Buy list"] or L["Add to Buy list"])
+    end
     local who = C.Who(id)
     UI.FitBits(f.who, who and (FT.C("dim", L["Who buys it"] .. ": ") .. who) or FT.C("dim", L["Who buys it: nothing Wolf knows of yet"]))
     f.watch:SetLabel(FT.Market.IsWatched(id) and L["Watched"] or L["Watch"])

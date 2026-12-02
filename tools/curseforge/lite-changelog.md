@@ -1,3 +1,11 @@
+**Wolf Beta - Update 85.4**
+
+- **No more error floods:** an error that repeats no longer fires over and over (BugSack and its sound); whatever
+  keeps erroring stops itself.
+- **Every row a call:** BUY, SELL, HOLD, OVERPRICED and the rest - nothing blank, no "Not yet" section.
+- **The item card:** smooth lines, more room in the web, the price clear of the lines, and an Add to Buy list button.
+- **Hotfix numbers:** the footer says "Update 85.4".
+
 **Wolf Beta - Update 85.3**
 
 - **The item card:** smoother strands, and an enchanting material's web shows every enchantment it goes into.

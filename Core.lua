@@ -5,6 +5,10 @@ local L = FT.L
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
 local RELEASE = "v0.85"
+-- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
+-- have. Set it with every hotfix, back to 0 with a new update
+local HOTFIX = 4
+FT.HOTFIX = HOTFIX
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -21,7 +25,7 @@ function FT.UpdateName(v)
     local mi = tostring(v or ""):match("^v?%d+%.(%d+)")
     return mi and ("Update " .. tonumber(mi)) or tostring(v or "?")
 end
-FT.VERSION_NAME = FT.UpdateName(FT.VERSION)
+FT.VERSION_NAME = FT.UpdateName(FT.VERSION) .. (HOTFIX > 0 and ("." .. HOTFIX) or "")
 FT.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 -- Wolf's logo: the game's black wolf icon, brightened and its border trimmed so it reads at minimap size (v0.54)
 FT.LOGO = FT.MEDIA .. "logo"
@@ -37,6 +41,10 @@ local eventFrame = CreateFrame("Frame")
 -- kept - the last 30, each with how many times and when last - then goes to the game's error handler as before.
 -- /wolf errors shows them.
 local errBuffer = {}
+-- (Update 85.4) an error that repeats reaches the game's error handler (BugSack, the error sound) only its first two
+-- times a session, and no more than five errors a minute in all: a friend's game was flooded by one error firing
+-- over and over. Every one is still counted in Wolf's own log (/wolf errors).
+local forwarded, minuteAt, minuteN = {}, 0, 0
 function FT.Error(err)
     local msg = tostring(err or "?"):sub(1, 300)
     local log = FT.db and FT.db.errors
@@ -50,7 +58,39 @@ function FT.Error(err)
         table.insert(log, 1, { msg = msg, n = 1, t = time(), first = time(), ver = FT.VERSION })
         while #log > 30 do table.remove(log) end
     end
+    local now = GetTime and GetTime() or 0
+    if now - minuteAt > 60 then minuteAt, minuteN = now, 0 end
+    forwarded[msg] = (forwarded[msg] or 0) + 1
+    if forwarded[msg] > 2 or minuteN >= 5 then return end
+    minuteN = minuteN + 1
     geterrorhandler()(err)
+end
+
+-- (Update 85.4) a repeating task that can't snowball: a ticker whose work errors three times in a row stops (its
+-- error logged), instead of erroring every tick for the rest of the session
+function FT.Ticker(seconds, fn, iterations)
+    local ticker, bad
+    bad = 0
+    ticker = C_Timer.NewTicker(seconds, function(self)
+        local ok, err = pcall(fn, self)
+        if ok then bad = 0 return end
+        bad = bad + 1
+        FT.Error(err)
+        if bad >= 3 and ticker then ticker:Cancel() end
+    end, iterations)
+    return ticker
+end
+-- the same for a frame's OnUpdate (or any script that runs again and again): after three errors it does nothing
+function FT.Safe(fn)
+    local bad = 0
+    return function(...)
+        if bad >= 3 then return end
+        local ok, err = pcall(fn, ...)
+        if not ok then
+            bad = bad + 1
+            FT.Error(err)
+        end
+    end
 end
 function FT.ErrorReport()
     local log = (FT.db and FT.db.errors) or errBuffer
@@ -75,13 +115,20 @@ function FT.On(event, fn)
     table.insert(handlers[event], fn)
 end
 
+-- (Update 85.4) a handler that keeps erroring (ten times) is switched off for the session: one broken piece can't
+-- keep firing on every bag update or chat message
+local handlerBad = {}
 function FT.Fire(event, ...)
     local list = handlers[event]
     if not list then return end
     for i = 1, #list do
-        local ok, err = pcall(list[i], ...)
-        if not ok then
-            FT.Error(err)
+        local h = list[i]
+        if (handlerBad[h] or 0) < 10 then
+            local ok, err = pcall(h, ...)
+            if not ok then
+                handlerBad[h] = (handlerBad[h] or 0) + 1
+                FT.Error(err)
+            end
         end
     end
 end
@@ -142,11 +189,23 @@ function FT.Job(name, n, step, done, budget)
     local job = {}
     local i, spent, frames, worst, began = 1, 0, 0, 0, GetTime()
     local ticker
+    local errs = 0
     ticker = C_Timer.NewTicker(0, function()
         local t0 = clock()
         local stop = t0 + math.min(budget or FRAME_MS, (InCombatLockdown and InCombatLockdown()) and FIGHT_MS or FRAME_MS)
         while i <= n do
-            if step(i) == false then
+            -- (Update 85.4) a step that errors is skipped (it was retried every frame, forever: the same item failing
+            -- 60 times a second); ten errors end the job
+            local ok, r = pcall(step, i)
+            if not ok then
+                errs = errs + 1
+                FT.Error(r)
+                if errs >= 10 then
+                    ticker:Cancel()
+                    if done then pcall(done) end
+                    return
+                end
+            elseif r == false then
                 ticker:Cancel()
                 return
             end
@@ -159,7 +218,10 @@ function FT.Job(name, n, step, done, budget)
         if i > n then
             ticker:Cancel()
             FT.PerfNote(name, n, spent, frames, worst, GetTime() - began)
-            if done then done() end
+            if done then
+                local ok, err = pcall(done)
+                if not ok then FT.Error(err) end
+            end
         end
     end)
     function job.Cancel() ticker:Cancel() end
@@ -804,7 +866,7 @@ function FT.RequestItem(itemID, quiet)
         local dropped = table.remove(askQueue, 1)
         requested[dropped] = nil
     end
-    if not askTicker and C_Timer and C_Timer.NewTicker then askTicker = C_Timer.NewTicker(0.25, AskNext) end
+    if not askTicker and C_Timer and C_Timer.NewTicker then askTicker = FT.Ticker(0.25, AskNext) end
 end
 -- (Update 71) the game knows this item already (asking it about one it doesn't sends a request to the server: a
 -- list working through hundreds mustn't)

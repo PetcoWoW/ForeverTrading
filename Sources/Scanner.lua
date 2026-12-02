@@ -500,7 +500,7 @@ function S.StartFull(quiet)
             FT.Tell(string.format(L["A deep scan is allowed once every 15 minutes (next in %s): reading the browse list instead."], Clock(S.DeepWait())))
         end
         S.deep, S.asked, S.sum, S.waitFrom = false, false, S.NewSummary(), GetTime()
-        S.ticker = C_Timer.NewTicker(0.2, BrowseStep)
+        S.ticker = FT.Ticker(0.2, BrowseStep)
     end
     FT.Fire("FT_SCAN_START", "full")
     return true
@@ -732,7 +732,7 @@ function S.StartMine(quiet, ids)
     NextItem()
     S.pausedUntil = nil
     FT.scanning = true
-    S.ticker = C_Timer.NewTicker(0.1, Step)
+    S.ticker = FT.Ticker(0.1, Step)
     FT.Fire("FT_SCAN_START", "mine")
     return true
 end
@@ -1141,7 +1141,7 @@ function S.SetOnline(on)
         if not Modern() then return end
         HookSearches()
         for _, e in ipairs(EVENTS) do pcall(frame.RegisterEvent, frame, e) end
-        if not liveTicker then liveTicker = C_Timer.NewTicker(1, LiveStep) end
+        if not liveTicker then liveTicker = FT.Ticker(1, LiveStep) end
     else
         FT.ahOpen = false
         if liveTicker then

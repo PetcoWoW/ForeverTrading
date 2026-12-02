@@ -585,7 +585,9 @@ local function FutureRows()
                 or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  ") or "")) .. why
                 .. FT.C("dim", "  ·  " .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
             value = FT.C(buy and "up" or "text", FT.Money(s.price, "short")),
-            signal = buy and "BUY" or "WAIT", strength = buy and 2 or 1, rank = buy and 0 or 1, score = score or 0 }
+            -- (85.4) not a buy: OVERPRICED when it's over its usual (with the price to buy under), else no call (off)
+            signal = buy and "BUY" or ((s.avg and s.price > s.avg * 1.05) and "EXPENSIVE" or "WAIT"), strength = buy and 2 or 1,
+            rank = buy and 0 or 1, score = score or 0 }
     end
     for _, id in ipairs(FT.Bets and FT.Bets.Mats() or {}) do
         local bet = FT.Bets.For(id)

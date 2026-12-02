@@ -58,10 +58,10 @@ local function Build()
         FT.Session.Stop()
     end)
     d.elapsed = 0
-    d:SetScript("OnUpdate", function(self, e)
+    d:SetScript("OnUpdate", FT.Safe(function(self, e)
         self.elapsed = self.elapsed + e
         if self.elapsed >= 1 then self.elapsed = 0; FT.ShowSessionCard(true) end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     tinsert(UISpecialFrames, "WolfOfBootyBaySessionCard")
     d:Hide()
     card = d

@@ -1135,7 +1135,7 @@ FT.On("FT_READY", function()
     local last = FT.db and FT.db.lastSeen
     awayFrom = (last and last > time() - 14 * 86400) and last or (time() - 86400)
     -- remembered as you play (a crash keeps the last), so next time knows when you left
-    C_Timer.NewTicker(300, function() FT.db.lastSeen = time() end)
+    FT.Ticker(300, function() FT.db.lastSeen = time() end)
 end)
 FT.On("PLAYER_LOGOUT", function() if FT.db then FT.db.lastSeen = time() end end)
 function T.Away()

@@ -282,7 +282,7 @@ function T.LoadMissingNames(background)
     local i = 1
     local per, every = background and 10 or 80, background and 0.5 or 0.25
     loaderQuiet = background
-    loader = C_Timer.NewTicker(every, function()
+    loader = FT.Ticker(every, function()
         local stop = i > #missing or (not background and state.search == "" and not FiltersOn())
         if stop then
             loader:Cancel()

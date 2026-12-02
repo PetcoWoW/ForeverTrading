@@ -170,7 +170,7 @@ local whispered = {} -- name -> GetTime(): a member who's offline makes the game
 local function Send(to, ...)
     whispered[Short(to):lower()] = GetTime()
     queue[#queue + 1] = { to = to, text = table.concat({ ... }, "\t") }
-    if not ticker and C_Timer and C_Timer.NewTicker then ticker = C_Timer.NewTicker(GAP, Pump) end
+    if not ticker and C_Timer and C_Timer.NewTicker then ticker = FT.Ticker(GAP, Pump) end
 end
 CR.Queued = function() return #queue end
 

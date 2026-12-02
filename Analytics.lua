@@ -871,13 +871,16 @@ local function BrainCall(s, own, b, health)
         call.other = L["Don't have it?"] .. " " .. (b.verdict == "BUY" and b.act and (b.none .. " " .. L["under"] .. " " .. FT.Money(b.act, "short")) or b.none)
     else
         call.kind, call.strength = notHeld, b.strength or 1
-        if b.verdict == "SELL" then call.text = L["Don't buy"] .. "  ·  " .. (b.plain or "")
+        -- (85.4) OVERPRICED says the price to get in at
+        if b.verdict == "SELL" then call.text = string.format(L["Buy under %s"], FT.Money(b.under or 0, "short")) .. "  ·  " .. (b.plain or "")
         elseif b.entry or b.verdict == "HOLD" then call.text = b.none .. "  ·  " .. (b.plain or "")
         else call.text = b.say end
         call.other = L["Have some?"] .. " " .. b.have
         if call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
-            call.kind, call.strength, call.conf = "AVOID", 2, "likely"
-            call.text = health == "pumped" and L["Don't buy: the price is being pushed up and may not hold."] or L["Don't buy to resell: it hardly sells."]
+            -- (85.4) pushed up: OVERPRICED; hardly sells: no call (it isn't overpriced, there's just nothing to do)
+            call.kind, call.strength, call.conf = health == "pumped" and "AVOID" or "WATCH", 2, "likely"
+            call.text = health == "pumped" and (string.format(L["Buy under %s"], FT.Money(b.under or 0, "short")) .. "  ·  " .. L["the price is being pushed up and may not hold"])
+                or L["Don't buy to resell: it hardly sells."]
         end
     end
     call.record = An.RecordText(b.rule)
@@ -1545,7 +1548,8 @@ local VERDICT = {
     BUY = "BUY", RESELL = "BUY", HOUSES = "BUY",
     HOLD = "HOLD", FAIR = "HOLD",
     PASS = "PASS", -- (Update 73) not worth buying (said only of what you don't hold)
-    WATCH = "WAIT", EXPENSIVE = "WAIT", RISKY = "WAIT", AVOID = "WAIT", LOSS = "WAIT", UNDERCUT = "WAIT", WAIT = "WAIT",
+    -- (85.4) pricier than it should be, pushed up, a loss: OVERPRICED (PASS), a call of its own
+    WATCH = "WAIT", EXPENSIVE = "PASS", RISKY = "WAIT", AVOID = "PASS", LOSS = "PASS", UNDERCUT = "WAIT", WAIT = "WAIT",
     CRAFT = "CRAFT", DE = "CRAFT", RAIDCRAFT = "CRAFT",
     FARM = "FARM",
     NONE = "NONE", -- (Update 85) no word: not something for the auction house
@@ -1560,7 +1564,7 @@ local VERDICT = {
     ["SELL DOWN"] = "SELL", ["KEEP"] = "HOLD",
 }
 FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM", "PASS" }
-FT.VERDICT_COLOR = { MAIL = "orange", BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "dim", CRAFT = "purple", FARM = "orange", PASS = "dim", NODATA = "dim" }
+FT.VERDICT_COLOR = { MAIL = "orange", BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "dim", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim" }
 
 -- (Update 73) a signal, said to you: about investing when you don't hold it (BUY, WAIT, PASS), about selling when
 -- you do (SELL, HOLD). HOLD on something you don't have means "not yet": WAIT; SELL on it means it's high: PASS;
@@ -1621,17 +1625,21 @@ end
 -- (Update 85, Jay) and WAIT for "not yet" (the old WAIT and NOT NOW): a row on a list always says something. WAIT
 -- is quiet - grey words, no chip - so the four that want doing still stand out. NONE: no word (the auction house is
 -- the wrong place for it)
--- (Update 85.1, Jay) a tag is something to do: BUY, SELL, CRAFT, GATHER, MAIL. Keeping and waiting say no word -
--- the line under it says why, and what you hold shows as how many (UI.Badge)
+-- (Update 85.1, Jay) a tag is something to do: BUY, SELL, CRAFT, GATHER, MAIL.
+-- (Update 85.4, Jay: "there should be no item that doesn't have a call") every row on a list gets one: BUY, SELL,
+-- HOLD (what you own: the line says the price to sell at), OVERPRICED (the line says the price to buy under), CRAFT,
+-- GATHER, MAIL. What's at its usual price with nothing behind it isn't a call - it comes off the lists (FT.TagOrder)
 function FT.VerbWord(v)
-    if v == "HOLD" then return "" end
-    if v == "WAIT" or v == "PASS" then return "" end
+    if v == "HOLD" then return L["HOLD"] end
+    if v == "PASS" then return L["OVERPRICED"] end
+    if v == "WAIT" then return "" end
     if v == "NONE" then return "" end
     return L[v]
 end
 
--- (Update 85, Jay) every list in the same order, so the eye finds the doing first: BUY, SELL, CRAFT, KEEP, then WAIT
-local TAG_RANK = { BUY = 1, SELL = 2, CRAFT = 3, FARM = 3, MAIL = 3, HOLD = 4, WAIT = 5, PASS = 5 }
+-- (Update 85, Jay) every list in the same order, so the eye finds the doing first: BUY, SELL, CRAFT, HOLD, then
+-- OVERPRICED; (85.4) what has no call (WAIT) comes off the list
+local TAG_RANK = { BUY = 1, SELL = 2, CRAFT = 3, FARM = 3, MAIL = 3, HOLD = 4, PASS = 5, WAIT = 9 }
 -- the verdict a badge shows for a row (as UI.Badge works it out: said to you, a card's label by what it means)
 function FT.TagOf(kind, label, id)
     if id then
@@ -1647,10 +1655,10 @@ function FT.TagRank(kind, label, id)
     return TAG_RANK[FT.TagOf(kind, label, id)] or 6
 end
 
--- (Update 85) a list's rows in tag order (each tag keeps the list's own order inside it), at most WAIT_MAX "not yet"
--- rows (the list's best first), under a thin "Not yet" line. A list with nothing to do still shows its best not-yets
--- rather than going empty. get(row) -> kind, label, id (default: row.signal, row.label, row.id)
-FT.WAIT_MAX = 10
+-- (Update 85) a list's rows in tag order (each tag keeps the list's own order inside it). (85.4, Jay) no "Not yet"
+-- section: a row with no call (WAIT, no data) is left off - every row on a list says what to do.
+-- get(row) -> kind, label, id (default: row.signal, row.label, row.id)
+FT.WAIT_MAX = 0
 function FT.TagOrder(rows, get, waitMax)
     get = get or function(x) return x.signal, x.label, x.id end
     local keyed = {}
@@ -1661,15 +1669,9 @@ function FT.TagOrder(rows, get, waitMax)
         end
     end
     table.sort(keyed, function(a, b) if a.r ~= b.r then return a.r < b.r end return a.i < b.i end)
-    local out, waits, cap = {}, 0, waitMax or FT.WAIT_MAX
+    local out = {}
     for _, e in ipairs(keyed) do
-        if e.r >= 5 then
-            if waits == 0 then out[#out + 1] = { divider = true, text = L["Not yet: the price to get in at"] } end
-            waits = waits + 1
-            if waits <= cap then out[#out + 1] = e.x end
-        else
-            out[#out + 1] = e.x
-        end
+        if e.r <= 5 then out[#out + 1] = e.x end
     end
     return out
 end

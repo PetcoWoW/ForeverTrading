@@ -1,5 +1,20 @@
 # Wolf
 
+## Update 85.4 - Every row a call, no error floods, the card's lines
+
+- **No more error floods:** a friend's game was flooded by one Wolf error firing over and over. Now a repeating error
+  reaches the game's error handler (BugSack, the error sound) only twice a session; a timer, a page's update or a
+  background job that keeps erroring stops itself; a background job skips an item that errors instead of retrying
+  it every frame; and a handler that keeps erroring is switched off for the session. /wolf errors still lists them.
+- **Every row a call:** BUY, SELL, HOLD (what you own - with the price to sell at), OVERPRICED (with the price to buy
+  under), CRAFT, GATHER, MAIL. No "Not yet" section: an item at its usual price with nothing behind it comes off the
+  investing lists (Invest, Futures, Enchanting, Stock ahead) unless you own it. Raid & PvP's consumables and gear say
+  BUY at their usual price (a fine time to buy what you need) and OVERPRICED when they've climbed; Crates say FILL.
+- **The item card:** strands drawn with the game's own flight-path line (smooth at any angle); the web spread to the
+  edges; the middle's price on its own tag, clear of the strands; the call in one plain sentence ("Buy 12 under
+  18s 40c - raid potions need it") with an Add to Buy list button on a buy; a shorter line under the web.
+- **Hotfix numbers:** the footer and Settings say "Update 85.4", so you can tell which one you have.
+
 ## Update 85.3 - Smoother strands, a web that always leads somewhere
 
 - **Strands:** a faint wider line under each one softens its edges, so it reads smooth instead of stepped.

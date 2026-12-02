@@ -279,7 +279,7 @@ FT.On("FT_READY", function()
     if TryHook() then return end
     local tries = 0
     local ticker
-    ticker = C_Timer.NewTicker(1, function()
+    ticker = FT.Ticker(1, function()
         tries = tries + 1
         if TryHook() or tries >= 30 then ticker:Cancel() end
     end)

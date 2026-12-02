@@ -26,6 +26,25 @@ function SH.Set(name, items)
     return #list.items, ator
 end
 
+-- (Update 85.4) one item onto the list (a list already there keeps its own; the item's line is replaced): the item
+-- card's "Add to Buy list". qty, max: how many and the most to pay
+function SH.Add(id, qty, max)
+    if not (id and qty and qty > 0 and FT.db) then return false end
+    local list = FT.db.shop
+    if type(list) ~= "table" or type(list.items) ~= "table" then
+        list = { name = L["Wolf's picks"], t = time and time() or 0, items = {} }
+    end
+    for i = #list.items, 1, -1 do if list.items[i].id == id then table.remove(list.items, i) end end
+    list.items[#list.items + 1] = { id = id, qty = math.floor(qty + 0.5), max = max and math.floor(max) or nil, start = Count(id) }
+    FT.db.shop = list
+    FT.Fire("FT_SHOP_CHANGED")
+    return true
+end
+function SH.Has(id)
+    for _, x in ipairs((SH.Items())) do if x.id == id then return true end end
+    return false
+end
+
 -- what's left of one item: its number less what came into your bags since the list was made
 function SH.Left(x)
     return math.max(0, (x.qty or 0) - math.max(0, Count(x.id) - (x.start or 0)))

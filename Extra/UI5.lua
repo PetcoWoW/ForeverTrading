@@ -49,7 +49,7 @@ FT.On("FT_SCAN_START", function(mode)
     if mode ~= "full" or not FT.ahOpen then return end
     Draw()
     if ticker then ticker:Cancel() end
-    ticker = C_Timer.NewTicker(0.25, function()
+    ticker = FT.Ticker(0.25, function()
         if not (FT.Scanner and FT.Scanner.mode == "full") then
             ticker:Cancel()
             ticker = nil

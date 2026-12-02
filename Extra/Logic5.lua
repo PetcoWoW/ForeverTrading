@@ -736,7 +736,10 @@ function B.Call(id, s)
             or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
         local plain = L[PLAIN[o.tag] or o.tag]
         if o.tag == "dip" and imp.tags[1] and imp.dir == "up" then plain = plain .. ", " .. L["and it has buyers ahead"] end
-        local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = L["Keep"], HOLD = L["Keep"] })[o.verdict]
+        -- (85.4, Jay) HOLD says when to sell: at the price its spikes reach (15% over its normal)
+        local sellAt = math.floor(mk.normal * 1.15)
+        local holdWord = string.format(L["Hold, sell at %s or more"], M(sellAt))
+        local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = holdWord, HOLD = holdWord })[o.verdict]
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Not now"],
             HOLD = L["Not now"] })[o.verdict]
         -- (Update 85.3, Jay) the price to get in at, said as one: "Buy under X" (no tag over it now, so it can't read
@@ -753,7 +756,9 @@ function B.Call(id, s)
         end
         c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
             say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,
-            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol, paths = web and web.paths or nil, want = wantTag, dip = o.dip }
+            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol, paths = web and web.paths or nil, want = wantTag, dip = o.dip,
+            -- (85.4) the price to get in at, for an OVERPRICED call: its entry, else its normal price
+            under = math.floor(entry or mk.normal), sellAt = sellAt }
     end
     callCache[id] = c
     -- (Update 83) a BUY is remembered: a buy that follows it is Wolf's, and Wolf tells you when to get out

@@ -308,7 +308,7 @@ local function BuildTicker(parent)
         self.right = x - 34 -- the right edge of the last entry, on the strip
     end
 
-    t:SetScript("OnUpdate", function(self, elapsed)
+    t:SetScript("OnUpdate", FT.Safe(function(self, elapsed)
         if self.paused or not self.list or #self.list == 0 then return end
         local W = self:GetWidth()
         if (self.total or 0) <= W then
@@ -341,7 +341,7 @@ local function BuildTicker(parent)
                 e:SetShown(sx >= 0 and sx + e.w <= W)
             end
         end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     t.clips = t.SetClipsChildren ~= nil
     return t
 end
@@ -473,7 +473,7 @@ local function BuildScanBox(header, anchor, closeButton)
     f.text:SetPoint("BOTTOMRIGHT", f.bar, "TOPRIGHT", 0, 4)
     f.text:SetWidth(160)
     f.elapsed = 0
-    f:SetScript("OnUpdate", function(self, elapsed)
+    f:SetScript("OnUpdate", FT.Safe(function(self, elapsed)
         self.elapsed = self.elapsed + elapsed
         if self.elapsed < 0.2 then return end
         self.elapsed = 0
@@ -483,7 +483,7 @@ local function BuildScanBox(header, anchor, closeButton)
             self.busy = busy
             FT.UpdateScanBox()
         end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     scanBox = f
     return f
 end
@@ -1273,7 +1273,7 @@ function FT.BuildAHPill(header)
         elseif FT.Companion.FreshReady() then ReloadUI() end
     end)
     FT.UpdateAHPill()
-    C_Timer.NewTicker(30, function() if pill:IsVisible() then FT.UpdateAHPill() end end)
+    FT.Ticker(30, function() if pill:IsVisible() then FT.UpdateAHPill() end end)
     return pill
 end
 
@@ -1492,7 +1492,7 @@ FT.On("FT_MARKET_READY", function()
 end)
 
 -- status line ages ("5m ago") even when nothing else happens
-C_Timer.NewTicker(30, function() if FT.IsShown() then FT.UpdateStatus() end end)
+FT.Ticker(30, function() if FT.IsShown() then FT.UpdateStatus() end end)
 
 FT.On("DISPLAY_SIZE_CHANGED", function() if win and SizeMode() == "max" then PlaceWindow() end end)
 FT.On("UI_SCALE_CHANGED", function() if win and SizeMode() == "max" then PlaceWindow() end end)

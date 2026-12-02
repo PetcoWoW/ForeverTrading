@@ -230,8 +230,13 @@ function V.Build(page)
             row.sub:SetText(r.perFavor and string.format(L["%s a Favor"], FT.Money(math.floor(r.perFavor), "short")) or "")
             -- the call on the fill: the brain's, which now weighs the crates too
             local b = FT.Brain and c and FT.Brain.Call(c.id, FT.An.Stats(c.id))
-            local kind = b and (b.verdict == "BUY" and "BUY" or b.verdict == "SELL" and "SELL" or b.verdict == "HOLD" and "HOLD" or "WATCH") or "WATCH"
-            row.badge:Set(kind, nil, b and b.size == "full" and 3 or 1, c and c.id)
+            -- (85.4, Jay: every row a call) the fill pricier than it should be: OVERPRICED; otherwise FILL - buy the
+            -- cheapest fill and turn the crate in (what this page is for)
+            local kind, label = "BUY", L["FILL"]
+            if b and b.verdict == "BUY" then label = nil
+            elseif b and b.verdict == "SELL" then kind, label = "EXPENSIVE", nil end
+            if not c then kind, label = "WATCH", nil end
+            row.badge:Set(kind, label, b and b.size == "full" and 3 or 1, c and c.id)
         end,
         onClick = function(r)
             local id = r.cheapest and r.cheapest.id or r.crate

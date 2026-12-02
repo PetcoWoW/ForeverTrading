@@ -734,7 +734,7 @@ function UI.Chart(parent)
         end
     end
 
-    ch.mouse:SetScript("OnEnter", function(self) self:SetScript("OnUpdate", Hover) end)
+    ch.mouse:SetScript("OnEnter", function(self) self:SetScript("OnUpdate", FT.Safe(Hover)) end)
     ch.mouse:SetScript("OnLeave", function(self)
         if ch.dragging then return end
         self:SetScript("OnUpdate", nil)

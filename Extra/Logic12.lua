@@ -139,6 +139,6 @@ FT.On("PLAYER_ENTERING_WORLD", function()
     -- a sign-up not yet received: asked again a minute in, then every quarter hour while you play
     if FT.LITE then
         C_Timer.After(60, function() SU.Try(true) end)
-        if C_Timer.NewTicker then C_Timer.NewTicker(RETRY, function() SU.Try(false) end) end
+        if C_Timer.NewTicker then FT.Ticker(RETRY, function() SU.Try(false) end) end
     end
 end)

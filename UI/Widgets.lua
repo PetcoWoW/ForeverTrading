@@ -915,12 +915,12 @@ function UI.LiveRingFor(parent, size, getID)
     local ring = UI.LiveRing(parent, size)
     local tick = CreateFrame("Frame", nil, parent)
     tick.elapsed = 0
-    tick:SetScript("OnUpdate", function(self, elapsed)
+    tick:SetScript("OnUpdate", FT.Safe(function(self, elapsed)
         self.elapsed = self.elapsed + elapsed
         if self.elapsed < 0.3 then return end
         self.elapsed = 0
         ring:Set(FT.Scanner.LiveTick(getID()))
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     return ring
 end
 
@@ -1104,7 +1104,7 @@ function UI.List(parent, opts)
     if opts.liveID then
         local tick = CreateFrame("Frame", nil, f)
         tick.elapsed = 0
-        tick:SetScript("OnUpdate", function(self, elapsed)
+        tick:SetScript("OnUpdate", FT.Safe(function(self, elapsed)
             self.elapsed = self.elapsed + elapsed
             if self.elapsed < 0.3 then return end
             self.elapsed = 0
@@ -1113,7 +1113,7 @@ function UI.List(parent, opts)
                     row.live:Set(FT.Scanner.LiveTick(opts.liveID(row.item)))
                 end
             end
-        end)
+        end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     end
 
     function f:SetItems(items, keepOffset)
@@ -1161,7 +1161,7 @@ function UI.List(parent, opts)
         s.drag = true
         local _, cy = GetCursorPosition()
         s.startY, s.startOffset = cy / s:GetEffectiveScale(), f.offset
-        s:SetScript("OnUpdate", function()
+        s:SetScript("OnUpdate", FT.Safe(function()
             local _, y = GetCursorPosition()
             y = y / s:GetEffectiveScale()
             local th = f.track:GetHeight() - s:GetHeight()
@@ -1174,7 +1174,7 @@ function UI.List(parent, opts)
                     f:Refresh()
                 end
             end
-        end)
+        end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     end)
     f.thumb:SetScript("OnMouseUp", function(s)
         s.drag = false
@@ -1228,7 +1228,8 @@ function UI.Badge(parent, w, h)
         local word = label and FT.VerdictLabel(label) or FT.SignalText(kind)
         -- (Update 83) no word, no chip. (Update 85, Jay) WAIT is the quiet one: grey words, no chip
         local v = FT.Verdict(label and FT.Verdict(label) and label or kind)
-        self.quiet = (v == "WAIT" or v == "PASS" or v == "HOLD" or kind == "NODATA")
+        -- (85.4) HOLD and OVERPRICED are calls again, with their chips
+        self.quiet = (v == "WAIT" or kind == "NODATA")
         -- (Update 85.1, Jay) nothing to do on something you hold: how many you hold, where the tag would be
         local have = (word == nil or word == "") and id and FT.Port and FT.Port.Count and FT.Port.Count(id) or 0
         if have > 0 then

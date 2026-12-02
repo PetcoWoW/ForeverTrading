@@ -197,7 +197,7 @@ local function BuildMinimap()
     border:SetSize(52, 52)
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetPoint("TOPLEFT")
-    C_Timer.NewTicker(60, FT.UpdateMinimapDot)
+    FT.Ticker(60, FT.UpdateMinimapDot)
     FT.On("FT_NEWER_VERSION", FT.UpdateMinimapDot)
     C_Timer.After(5, FT.UpdateMinimapDot)
     -- a click: the window; right-click: sessions, and what's waiting
@@ -207,13 +207,13 @@ local function BuildMinimap()
         if FT.Session.Current() and FT.ShowSessionCard then FT.ShowSessionCard(false, self) else FT.ShowMenu(self) end
     end)
     mb:SetScript("OnDragStart", function(self)
-        self:SetScript("OnUpdate", function()
+        self:SetScript("OnUpdate", FT.Safe(function()
             local mx, my = Minimap:GetCenter()
             local px, py = GetCursorPosition()
             local s = Minimap:GetEffectiveScale()
             FT.S.minimapAngle = math.deg(math.atan2(py / s - my, px / s - mx))
             PlaceMinimap()
-        end)
+        end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     end)
     mb:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     mb:SetScript("OnEnter", MinimapTooltip)
@@ -373,13 +373,13 @@ local function BuildAHButton()
     ahButton = ahButton or BuildAHPlainButton(ah)
     -- while Wolf scans, the button shows how far it got
     ahButton.ftElapsed = 0
-    ahButton:HookScript("OnUpdate", function(self, elapsed)
+    ahButton:HookScript("OnUpdate", FT.Safe(function(self, elapsed)
         self.ftElapsed = self.ftElapsed + elapsed
         if self.ftElapsed < 0.3 then return end
         self.ftElapsed = 0
         local label = AHLabel()
         if self:GetLabel() ~= label then self:SetLabel(label) end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
 end
 
 FT.On("AUCTION_HOUSE_SHOW", function()
@@ -495,7 +495,7 @@ local function TipLines(itemID, detail)
         -- (Update 83) one of the four verbs; nothing to do says no word (the move still shows)
         -- (Update 85) and the quiet WAIT stays out of tooltips: lists say it, a tooltip says what to do
         local tv = FT.Verdict(sig)
-        local word = (sig ~= "NODATA" and tv ~= "WAIT" and tv ~= "PASS") and FT.SignalText(sig) or ""
+        local word = (sig ~= "NODATA" and tv ~= "WAIT") and FT.SignalText(sig) or ""
         if word ~= "" then
             out[#out + 1] = { FT.C(FT.SIGNAL_COLORS[sig] or "muted", word),
                 s.ch1 and (FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"])) or "" }
@@ -701,7 +701,7 @@ local function NewToast()
         self:Hide()
         Restack()
     end)
-    t:SetScript("OnUpdate", function(self, elapsed)
+    t:SetScript("OnUpdate", FT.Safe(function(self, elapsed)
         self.age = (self.age or 0) + elapsed
         if self:IsMouseOver() then
             self.age = math.min(self.age, 6)
@@ -715,7 +715,7 @@ local function NewToast()
                 Restack()
             end
         end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     return t
 end
 
@@ -1916,7 +1916,7 @@ local function BuildHUD()
         self.startY, self.startRows = y / UIParent:GetEffectiveScale(), HudRows()
     end)
     h.grip:SetScript("OnMouseUp", function(self) self.startY = nil end)
-    h.grip:SetScript("OnUpdate", function(self)
+    h.grip:SetScript("OnUpdate", FT.Safe(function(self)
         if not self.startY then return end
         local _, y = GetCursorPosition()
         y = y / UIParent:GetEffectiveScale()
@@ -1927,15 +1927,15 @@ local function BuildHUD()
             h:SetHeight(HudHeight(rows))
             FT.UpdateHUD()
         end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     h.elapsed = 0
-    h:SetScript("OnUpdate", function(self, e)
+    h:SetScript("OnUpdate", FT.Safe(function(self, e)
         self.elapsed = self.elapsed + e
         if self.elapsed >= 1 then
             self.elapsed = 0
             FT.UpdateHUD()
         end
-    end)
+    end)) -- (Update 85.4: FT.Safe - an error stops it instead of repeating every frame)
     hud = h
     return h
 end

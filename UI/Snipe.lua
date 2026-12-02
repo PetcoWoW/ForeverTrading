@@ -787,7 +787,7 @@ P.inline = { ask = Ask, close = Close }
 local ticker
 local function Watch()
     if ticker then return end
-    ticker = C_Timer.NewTicker(0.5, function()
+    ticker = FT.Ticker(0.5, function()
         if not Busy() and not ask and not Scanning() then
             ticker:Cancel()
             ticker = nil
@@ -1160,9 +1160,9 @@ local function Build(parent)
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.why or "")
         if x.ready then row.chip:Paint("accent", L["READY"])
-        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("dim", "") end -- (Update 85.1) keeping is no chip
+        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("accent", L["HOLD"]) end -- (85.4) HOLD again
     end, function(x)
-        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["KEEP"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
+        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["HOLD"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
         for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end
         if x.floor and x.floor > 0 then
             GameTooltip:AddLine(string.format(L["Never posted under %s: %s."], FT.Money(x.floor), x.floorWhy or ""), 0.6, 0.64, 0.7, true)

@@ -293,7 +293,7 @@ local function LoadVendorPrices(list)
     table.sort(list, function(a, b) return a[2] < b[2] end)
     loadQueue, loadAt = list, 1
     local lastLook = GetTime()
-    loader = C_Timer.NewTicker(LOAD_EVERY, function()
+    loader = FT.Ticker(LOAD_EVERY, function()
         local last = math.min(loadAt + LOAD_BATCH - 1, #loadQueue)
         for k = loadAt, last do
             local id = loadQueue[k][1]

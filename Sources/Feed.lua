@@ -338,7 +338,7 @@ function F.Warm()
             reading[hid] = st
             local ticker
             local spent, frames, worst, began = 0, 0, 0, GetTime()
-            ticker = C_Timer.NewTicker(0, function()
+            ticker = FT.Ticker(0, function()
                 -- asked for meanwhile (F.House finished it), or the sources changed: nothing left to do
                 if reading[hid] ~= st then ticker:Cancel() return end
                 local t0 = FT.Clock()
