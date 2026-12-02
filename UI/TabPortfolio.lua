@@ -163,7 +163,7 @@ function T.Build(p)
                 T.RefreshList()
                 return
             end
-            if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end
+            if not UI.ItemClick(x.id) then FT.PeekItem(x.id) end
         end,
         onEnter = function(row, x)
             if x.header then
@@ -573,7 +573,7 @@ function T.BuildJournal(p)
             row.cells.expired:SetText(back > 0 and FT.C("accent", FT.Num(back)) or FT.C("dim", "—"))
         end,
         onClick = function(x)
-            if x.id and not UI.ItemClick(x.id) then FT.OpenItem(x.id) end
+            if x.id and not UI.ItemClick(x.id) then FT.PeekItem(x.id) end
         end,
         onEnter = function(row, x)
             if x.id then UI.TipItem(row, x.id) else GameTooltip:SetOwner(row, "ANCHOR_RIGHT") end
@@ -666,7 +666,7 @@ function T.SetView(view)
     state.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
     if view == "sessions" then
-        FT.ShowSub("make", "sessions")
+        FT.ShowSub("you", "sessions")
         return
     end
     if FT.GroupShows and view ~= "sell" then FT.GroupShows("you", view == "chars" and "portfolio" or view) end
@@ -825,7 +825,7 @@ function T.BuildSell(p)
             return
         end
         if UI.ItemClick(x.id) then return end
-        FT.OpenItem(x.id)
+        FT.PeekItem(x.id)
     end, function(row, x)
         UI.TipItem(row, x.id)
         if x.why then
@@ -897,7 +897,7 @@ local sessView
 
 function ST.Build(p)
     -- v0.50: the section bar top left, as on every Make gold and You page
-    ST.bar = UI.GroupBar(p, "make") -- (Update 83) Your runs: with the farming
+    ST.bar = UI.GroupBar(p, "you") -- (Update 84) Your runs: back with what you own
     ST.bar:SetPoint("TOPLEFT", 12, -8)
     local sub = UI.Text(p, 11, "dim")
     sub:SetPoint("LEFT", ST.bar, "RIGHT", 14, 0)
@@ -995,7 +995,7 @@ function ST.Build(p)
             elseif x.session then
                 ST.Toggle(x.session)
             elseif x.id and not UI.ItemClick(x.id) then
-                FT.OpenItem(x.id)
+                FT.PeekItem(x.id)
             end
         end,
         onEnter = function(row, x)

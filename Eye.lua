@@ -305,7 +305,7 @@ local function FromHoldings(out, p)
                 local gain = avg and avg > 0 and (s.price - avg) * n or h.value * (s.dev or 0.1)
                 out[#out + 1] = {
                     id = h.id, kind = "SELL", label = L["SELL NOW"], gold = math.max(gain, 0),
-                    text = string.format(L["Sell %s of your %s %s at ~%s"], Thousand(n), Thousand(qty), Link(h.id),
+                    text = string.format(L["Sell %s of your %s %s at %s"], Thousand(n), Thousand(qty), Link(h.id),
                         FT.Money(s.sale or s.price, "short")),
                     why = h.reason,
                     value = "+" .. FT.Money(math.floor(math.max(gain, 0)), "short"),
@@ -348,7 +348,7 @@ local function FromWatch(out)
                 out[#out + 1] = {
                     id = id, kind = "WATCH", label = L["BUY WINDOW"], gold = (s.avg - s.price) * n,
                     text = string.format(L["%s, on your watchlist, is %s under usual"], Link(id), FT.Pct(s.price / s.avg - 1)),
-                    why = string.format(L["~%s now against ~%s usually; it sells about %s a day."],
+                    why = string.format(L["%s now against %s usually; it sells about %s a day."],
                         FT.Money(s.price, "short"), FT.Money(math.floor(s.avg), "short"), Thousand(rate.perDay)),
                     value = FT.Money(s.price, "short"),
                 }
@@ -414,7 +414,7 @@ local function FromGathering(out, p)
     if best then
         out[#out + 1] = {
             id = best.r.id, kind = "FARM", label = L["GATHER"], gold = best.v * 0.5,
-            text = string.format(L["Best %s to gather now: %s, ~%s each, ~%s sell a day"], L[KIND_WORD[best.k] or best.k],
+            text = string.format(L["Best %s to gather now: %s, %s each, %s sell a day"], L[KIND_WORD[best.k] or best.k],
                 Link(best.r.id), FT.Money(best.r.price, "short"), Thousand(best.perDay)),
             why = (best.did and string.format(L["You gathered %s of it in two weeks. "], Thousand(best.did)) or "")
                 .. string.format(L["Selling a share of each day's sales, about %s a day."], FT.Money(math.floor(best.v / (best.did and 1.5 or 1)), "short")),

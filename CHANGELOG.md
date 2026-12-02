@@ -1,5 +1,29 @@
 # Wolf
 
+## Update 84 - The item card, Level it up as one list, Invest, raid enchants in the brain
+
+- **The item card:** a click on an item anywhere but Market opens its card beside the page you're on, instead of
+  taking you to Market. Its web: the item in the middle and what it crafts into around it, the lines thicker the more
+  gold each craft earns per unit over selling it raw (for something crafted, what it's made from); click one to walk
+  there, with a back arrow. Under it the mini market: price, today, the week's range, the call, who buys it, what you
+  hold and paid. Open in Market for the full page; Esc, the X or another tab closes it.
+- **Level it up, one list:** one total (what's left to buy, after what you hold), every step with its materials under it
+  (what you hold counted step by step), a line to learn a recipe right before the step that needs it (the vendor and
+  zone, or its auction house price); trainer recipes after a quest like Triage aren't recipes to find; Search on AH has
+  the recipes and manuals too. Icons that were question marks load properly everywhere.
+- **Raid & PvP:** what nobody can get yet (Malleable Essence before the raids) stays out until it shows up; the
+  materials panel is Stock ahead: what raid consumables and raid enchants are made of.
+- **Make gold:** Invest (was Deals and Sells to levelers): Levelers - what the leveling routes burn, nothing raiders
+  drive, every row with the price to buy under - and Futures - what a recipe nobody has found yet needs, and what a
+  coming change lifts. Vendor flips moved to the auction house's Buy list. Enchanting is one view: each material with
+  the listed gear that disenchants into it cheaper. Your runs went back to Holdings, shown once you've recorded one.
+- **The sell gate:** grays, a vendor's goods, quest items and conjured items never get a call (Today, Holdings, the
+  auction house's Sell list, the tooltip); Today sums your grays in one line. No ~ on numbers anywhere.
+- **The brain:** the raid enchants (23 enchants, their materials by role) as raid demand that comes once, before an
+  opening; recipe items tied to what they teach (the learner found they don't follow its moves, so that link weighs
+  nothing); every traded item's name, kind and stats fetched from Blizzard daily; the dial - the share of the auction
+  house's gold Wolf has a reason for (72.7%, from 67.7%) - in Settings > About.
+
 ## Update 83 - The second brain: a living web, four verbs, Wolf's buys followed through, Craft rebuilt
 
 - **A living web under every call:** items connect through recipes, Intel and the Classic phase playbook, and a move

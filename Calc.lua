@@ -129,9 +129,9 @@ function C.BuyLines(b)
     end
     if b.cheaper and b.cheaper > 0 then
         lines[#lines + 1] = FT.C("accent", string.format(L["A vendor sells it for %s  ·  never pay over that  ·  %s saved"],
-            FT.Money(b.vendor, "short") .. (b.vendorHow == "estimate" and "~" or ""), FT.Money(math.floor(b.cheaper), "short")))
+            FT.Money(b.vendor, "short") , FT.Money(math.floor(b.cheaper), "short")))
     elseif b.vendor then
-        lines[#lines + 1] = FT.C("dim", string.format(L["A vendor sells it for %s"], FT.Money(b.vendor, "short") .. (b.vendorHow == "estimate" and "~" or "")))
+        lines[#lines + 1] = FT.C("dim", string.format(L["A vendor sells it for %s"], FT.Money(b.vendor, "short") ))
     end
     return lines
 end
@@ -145,16 +145,16 @@ function C.SellLines(x)
     lines[#lines + 1] = string.format(L["The cut: %s (%s%%%s)"], FT.Money(x.cut, "short"),
         string.format("%g", math.floor(x.cutRate * 1000 + 0.5) / 10),
         x.cutSeen and (", " .. L["from your sale letters"]) or "")
-        .. FT.C("dim", "  ·  " .. string.format(L["deposit ~%s, back when it sells"], FT.Money(x.deposit, "short")))
+        .. FT.C("dim", "  ·  " .. string.format(L["deposit %s, back when it sells"], FT.Money(x.deposit, "short")))
     if x.days then
-        local d = x.days < 1 and L["within a day"] or string.format(L["~%s days"], FT.Num(math.floor(x.days + 0.5)))
-        lines[#lines + 1] = string.format(L["%s cheaper than yours  ·  sells ~%s a day: yours go %s"], FT.Num(x.ahead),
+        local d = x.days < 1 and L["within a day"] or string.format(L["%s days"], FT.Num(math.floor(x.days + 0.5)))
+        lines[#lines + 1] = string.format(L["%s cheaper than yours  ·  sells %s a day: yours go %s"], FT.Num(x.ahead),
             x.perDay >= 10 and FT.Num(math.floor(x.perDay + 0.5)) or string.format("%.1f", x.perDay), d)
     else
         lines[#lines + 1] = string.format(L["%s cheaper than yours  ·  not enough sales seen to say how fast"], FT.Num(x.ahead))
     end
     if x.slip and x.slip >= 0.03 then
-        lines[#lines + 1] = FT.C("accent", string.format(L["Yours are %d%% of what's listed  ·  expect the price to slip ~%d%% while they sit  ·  post fewer at a time"],
+        lines[#lines + 1] = FT.C("accent", string.format(L["Yours are %d%% of what's listed  ·  expect the price to slip %d%% while they sit  ·  post fewer at a time"],
             math.floor(x.share * 100 + 0.5), math.floor(x.slip * 100 + 0.5)))
     elseif x.share then
         lines[#lines + 1] = FT.C("dim", string.format(L["Yours are %d%% of what's listed  ·  the price holds"], math.floor(x.share * 100 + 0.5)))

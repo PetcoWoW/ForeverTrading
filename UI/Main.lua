@@ -23,27 +23,28 @@ FT.GROUPS = {
     -- (Update 72) one row, two clicks to anything: Flip (Dips, Leveling mats), Farm (Spots, Drops, Dungeons,
     -- Gathering), Raids, PvP. Crafting is its own tab.
     -- (Update 75) five sections: Spots, Drops and Gathering are one Farm (its Show picks herbs, mining, mob drops...)
-    make = { { "dips", "Deals", "signals", "make", flip = "deals" },
-        { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
+    -- (Update 84) Invest (was Deals and Sells to levelers): what the leveling routes burn, and what's worth holding
+    -- for later; vendor flips went to the auction house's Buy list
+    make = { { "levelmats", "Invest", "signals", "make", flip = "level", full = true },
         -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
         { "de", "Enchanting", "signals", "make", flip = "de" },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
         { "crates", "Crates", "signals", "make", flip = "crates" },
         { "spots", "Farm", "signals", "farm", farm = "spots" },
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" },
-        -- (Update 83) your farming runs (were Sessions, under Holdings): with the farming they come from
-        { "sessions", "Your runs", "sessions" } },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     -- (Update 75) what to buy for raid night or PvP
     raidpvp = { { "raid", "Raid", "radar" }, { "pvp", "PvP", "pvp" } },
-    you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" } },
+    -- (Update 84) Your runs back with what you own - shown once you've recorded a run (most players never do)
+    you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
+        { "sessions", "Your runs", "sessions", show = function() return FT.Session and FT.Session.List and #FT.Session.List() > 0 end } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", portfolio = "you", sessions = "make", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
+local GROUP_OF = { signals = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
 local groupBars = { make = {}, you = {}, raidpvp = {} }
-local groupLast = { make = "dips", you = "portfolio", raidpvp = "raid" }
+local groupLast = { make = "levelmats", you = "portfolio", raidpvp = "raid" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
-local OLD_MAKE = { make = "dips", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops", gather = "gather" }
+local OLD_MAKE = { make = "levelmats", dips = "levelmats", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops", gather = "gather" }
 local FARM_KEY = { spots = "spots", drops = "spots", dungeons = "dungeons", all = "spots" }
 FT.FARM_KEY = FARM_KEY
 
@@ -792,7 +793,17 @@ function FT.ShowSub(group, key)
             local m = FT.Tabs.signals and FT.Tabs.signals.FarmMode and FT.Tabs.signals.FarmMode()
             key = FARM_KEY[m or ""] or "spots"
         elseif key == "make" then
-            key = (FT.Tabs.signals and FT.Tabs.signals.flipMode == "mats" and not FT.LITE) and "levelmats" or "dips"
+            key = FT.LITE and "de" or "levelmats"
+        end
+    end
+    -- (Update 84) a section that isn't there (Deals went; Wolf Beta has no Invest): the group's first one
+    local found
+    for _, e in ipairs(FT.GROUPS[group] or {}) do
+        if e[1] == key and not (e.full and FT.LITE) then found = true end
+    end
+    if not found then
+        for _, e in ipairs(FT.GROUPS[group] or {}) do
+            if not (e.full and FT.LITE) and not (e.show and not e.show()) then key = e[1] break end
         end
     end
     for _, e in ipairs(FT.GROUPS[group] or {}) do
@@ -819,7 +830,7 @@ end
 function UI.GroupBar(parent, group)
     local opts = {}
     for _, e in ipairs(FT.GROUPS[group]) do
-        if not (e.full and FT.LITE) then
+        if not (e.full and FT.LITE) and not (e.show and not e.show()) then
             if e.label then opts[#opts + 1] = { label = e.label ~= "" and L[e.label] or " " } end
             opts[#opts + 1] = { e[1], L[e[2]] }
         end
@@ -876,7 +887,7 @@ function FT.SelectTab(name)
         if saved then for g, k in pairs(saved) do groupLast[g] = (k == "coming") and "raid" or k end end
         -- (Update 72) a section from before: its new name
         if name == "make" and (OLD_MAKE[groupLast.make or ""] or groupLast.make == "raid" or groupLast.make == "pvp") then
-            groupLast.make = groupLast.make == "farm" and "spots" or "dips"
+            groupLast.make = groupLast.make == "farm" and "spots" or "levelmats"
         end
         return FT.ShowSub(name, groupLast[name])
     end

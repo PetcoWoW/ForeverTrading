@@ -12,12 +12,6 @@ FT.EnchantView = V
 local state = { side = nil, mat = "all" }
 local f
 
-local function Side()
-    if state.side then return state.side end
-    -- an enchanter of yours: disenchanting first; else investing
-    return (FT.Enchant.Skill() and "de") or "invest"
-end
-
 local function RowSetup(row)
     row.icon = UI.Icon(row, 28)
     row.icon:SetPoint("LEFT", 10, 0)
@@ -60,7 +54,8 @@ local function InvestRows()
         local c, s = FT.Call(id)
         if s and s.price and (not matches or matches(id)) then
             local best = src[id] and src[id][1]
-            local x = { id = id, call = c, s = s, viaDE = best and best.net < s.price * 0.9 and best.net or nil }
+            local x = { id = id, call = c, s = s, viaDE = best and best.net < s.price * 0.9 and best.net or nil,
+                deFrom = best and best.net < s.price * 0.9 and best.id or nil }
             local usual = s.avg or s.fair
             x.dev = usual and usual > 0 and (s.price / usual - 1) or 0
             local verdict = FT.Verdict(c.kind) or "WAIT"
@@ -103,22 +98,24 @@ function V.Build(page)
     f:SetPoint("TOPLEFT", 8, -34)
     f:SetPoint("BOTTOMRIGHT", -8, 8)
     f:Hide()
+    -- (Update 84, Jay) one view: each material, and on its row the gear that disenchants into it cheaper than buying
     f.side = UI.Segmented(f, { { "invest", L["I'm investing"] }, { "de", L["I'm disenchanting"] } }, function(v)
         state.side = v
         V.Refresh()
     end, 22)
     f.side:SetPoint("TOPLEFT", 0, 0)
+    f.side:Hide()
     local opts = { { "all", L["Every material"] } }
     for _, id in ipairs(FT.Enchant.MATS) do opts[#opts + 1] = { id, FT.Name(id) or ("Item " .. id) } end
     f.matDD = UI.Dropdown(f, 200, opts, function(v) state.mat = v; V.Refresh() end)
     f.matDD:SetPoint("TOPRIGHT", 0, 0)
     f.hint = UI.Text(f, 11, "dim")
-    f.hint:SetPoint("TOPLEFT", 0, -32)
+    f.hint:SetPoint("TOPLEFT", 0, -6)
     f.hint:SetPoint("RIGHT", 0, 0)
     f.hint.allBits = true
     if f.hint.SetWordWrap then f.hint:SetWordWrap(false) end
     f.box = UI.Panel(f, "bg1", "line")
-    f.box:SetPoint("TOPLEFT", 0, -50)
+    f.box:SetPoint("TOPLEFT", 0, -26)
     f.box:SetPoint("BOTTOMRIGHT", 0, 0)
     f.list = UI.List(f.box, {
         rowHeight = UI.RowH(46), setup = RowSetup,
@@ -128,7 +125,7 @@ function V.Build(page)
                 -- disenchanting: the piece, what it gives, what a material costs this way
                 UI.FitBits(row.name, FT.ItemText(x.id, 34))
                 local per = x.src.per >= 1 and string.format("%.1f", x.src.per) or (math.floor(x.src.per * 100 + 0.5) .. "%")
-                UI.FitBits(row.line, string.format(L["gives ~%s %s"], per, FT.Name(x.mat) or "?")
+                UI.FitBits(row.line, string.format(L["gives %s %s"], per, FT.Name(x.mat) or "?")
                     .. FT.C("dim", "  ·  ") .. (x.can and FT.C("up", L["your enchanter can"])
                         or FT.C("accent", string.format(L["needs an enchanter of %d (yours or a guildie's)"], x.needs))))
                 row.price:SetText(FT.Money(x.src.price, "short"))
@@ -148,8 +145,10 @@ function V.Build(page)
             if c.kind == "BUY" and c.size then bits[#bits + 1] = string.format(L["buy about %s"], FT.Num(c.size))
             elseif c.entry then bits[#bits + 1] = string.format(L["buy under %s"], FT.Money(c.entry, "short")) end
             if x.viaDE then
-                bits[#bits + 1] = FT.C("accent", x.viaDE < 1 and L["free by disenchanting: the rest pays"]
+                -- (Update 84) the disenchanting side, on the same row: the listed piece that gives it cheapest
+                bits[#bits + 1] = FT.C("accent", (x.viaDE < 1 and L["free by disenchanting"]
                     or string.format(L["%s each by disenchanting"], FT.Money(math.floor(x.viaDE), "short")))
+                    .. (x.deFrom and (" " .. string.format(L["(%s)"], FT.Name(x.deFrom) or "?")) or ""))
             end
             local wants = WantsText(x.id)
             if wants then bits[#bits + 1] = FT.C("dim", wants) end
@@ -162,7 +161,7 @@ function V.Build(page)
             if UI.ItemClick(x.id) then return end
             -- (Update 77) a click opens the item's page, as everywhere else (it jumped to the disenchanting side);
             -- where a material comes from by disenchanting: I'm disenchanting and its dropdown
-            FT.OpenItem(x.id)
+            FT.PeekItem(x.id)
         end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
@@ -174,7 +173,11 @@ function V.Build(page)
                 if x.call and x.call.text then GameTooltip:AddLine(x.call.text, 0.4, 0.9, 0.4, true) end
                 local w = FT.Enchant.Wants(x.id)
                 if w and w.any then GameTooltip:AddLine(string.format(L["Goes into %s and other enchants."], w.raid or w.pvp or w.any), 0.85, 0.87, 0.9, true) end
-                GameTooltip:AddLine(L["Click: its page. Where it comes from by disenchanting: I'm disenchanting."], 0.6, 0.64, 0.7)
+                if x.deFrom then
+                    GameTooltip:AddLine(string.format(L["Cheaper by disenchanting %s, listed now: %s for each one this way."], FT.Name(x.deFrom) or "?",
+                        FT.Money(math.floor(x.viaDE), "short")), 0.95, 0.8, 0.4, true)
+                end
+                GameTooltip:AddLine(L["Click: its page."], 0.6, 0.64, 0.7)
             end
             GameTooltip:Show()
         end,
@@ -192,7 +195,7 @@ end
 
 function V.Refresh()
     if not (f and f:IsShown()) then return end
-    local side = Side()
+    local side = state.side == "de" and "de" or "invest" -- (Update 84: one view; the disenchanting list stays for Today)
     f.side:SetValue(side)
     f.matDD:SetShown(side == "de")
     f.matDD:SetValue(state.mat)
@@ -200,7 +203,7 @@ function V.Refresh()
         local rows = InvestRows()
         local buys = 0
         for _, x in ipairs(rows) do if x.order == 0 then buys = buys + 1 end end
-        UI.FitBits(f.hint, string.format(L["Dust, essences and shards: %d worth buying now. Enchanters burn them leveling, raiders and PvPers pay for what they make."], buys))
+        UI.FitBits(f.hint, string.format(L["Dust, essences and shards: %d worth buying now, and where disenchanting listed gear gets one cheaper."], buys))
         f.list:SetEmptyText(L["No enchanting materials with prices yet."])
         f.list:SetItems(rows, true)
     else

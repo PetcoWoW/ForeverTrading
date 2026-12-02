@@ -89,13 +89,13 @@ plain["Fair price"] = "Normal price"
 plain["The median of the last days' prices, weighted by how many were listed and how recent."] =
     "What it normally goes for: the middle of the last days' prices, counting busier and newer ones more."
 plain["%s under the fair price (%s)."] = "%s under the normal price (%s)."
-plain["%s each, fair ~%s: list at %s, +%s each after the cut"] = "%s each, normally ~%s: list at %s, +%s each after the cut"
-plain["falling fast: %s, fair ~%s"] = "crashing: %s, normally ~%s"
-plain["price jump (buyout?): fair ~%s"] = "price spike (cheap ones bought out?): normally ~%s"
-plain["A price jump right now (buyout?): the fair price is ~%s - it may not last."] =
-    "Price spike right now (someone bought the cheap ones?): normally ~%s - it may not last."
-plain["Price jump (buyout?): %s above its fair price ~%s - sell a little under it now, it won't last"] =
-    "Price spike: %s above its normal ~%s - sell a little under it now, it won't last"
+plain["%s each, fair %s: list at %s, +%s each after the cut"] = "%s each, normally %s: list at %s, +%s each after the cut"
+plain["falling fast: %s, fair %s"] = "crashing: %s, normally %s"
+plain["price jump (buyout?): fair %s"] = "price spike (cheap ones bought out?): normally %s"
+plain["A price jump right now (buyout?): the fair price is %s - it may not last."] =
+    "Price spike right now (someone bought the cheap ones?): normally %s - it may not last."
+plain["Price jump (buyout?): %s above its fair price %s - sell a little under it now, it won't last"] =
+    "Price spike: %s above its normal %s - sell a little under it now, it won't last"
 plain["Price falling fast: %s vs its fair price"] = "Crashing: %s vs its normal price"
 plain["The price is falling fast: %s vs its fair price."] = "Crashing: %s vs its normal price."
 plain["Jump: above the fair price by"] = "Spike: above the normal price by"

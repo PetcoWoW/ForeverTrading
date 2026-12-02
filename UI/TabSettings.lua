@@ -363,13 +363,13 @@ function T.Build(p)
     Next(dt)
 
     -- about
-    local ab = Section(right, L["About"], 6)
+    local ab = Section(right, L["About"], 7)
     T.about = UI.Text(ab, 11, "muted")
     T.about:SetPoint("TOPLEFT", 14, -40)
     T.about:SetPoint("RIGHT", ab, "RIGHT", -14, 0)
     if T.about.SetWordWrap then T.about:SetWordWrap(true) end
     T.about:SetJustifyV("TOP")
-    T.about:SetHeight(4 * ROW)
+    T.about:SetHeight(5 * ROW)
     local gh = UI.Button(ab, FT.LITE and "CurseForge" or "GitHub", 10, 24, "default", function() FT.ShowGitHub() end)
     gh:FitText(28)
     gh:SetPoint("BOTTOMLEFT", 14, 12)
@@ -449,6 +449,9 @@ function T.Refresh()
         L["Prices: Blizzard's hourly API, and your auction house scans (scan in Auctionator: it's taken right away). Recipes: every one in WoW Forever, from Blizzard."],
         L["Type /wolf to open or close this window."],
     }
+    -- (Update 84) the dial: how much of the auction house's gold Wolf has a reason for (the feed works it out daily)
+    local dial = FT.Web and FT.Web.Dial and FT.Web.Dial()
+    if dial then lines[#lines + 1] = string.format(L["Wolf understands %d%% of the gold the auction house moves each day."], math.floor(dial.pct * 100 + 0.5)) end
     T.about:SetText(table.concat(lines, "\n"))
 end
 

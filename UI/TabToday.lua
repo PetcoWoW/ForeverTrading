@@ -131,7 +131,7 @@ local function ItemList(box, bags, wide)
                 row.right:SetText(FT.C((x.ch1 or 0) >= 0 and "up" or "down", FT.An.Pc(x.ch1 or 0)))
             end
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x) if not UI.ItemClick(x.id) then FT.PeekItem(x.id) end end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             if x.reason then
@@ -282,7 +282,7 @@ local function BuildComing(parent)
             UI.FitBits(row.name, FT.ItemText(x.id) .. FT.C("dim", "  ·  ") .. mv .. FT.C("dim", "  ·  " .. (c2.why or "")))
             row.right:SetText(FT.Ahead.SureText(c2.sure))
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x) if not UI.ItemClick(x.id) then FT.PeekItem(x.id) end end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             if x.call then
@@ -407,7 +407,7 @@ local function BuildMoves(parent)
             row.what:SetFont(UI.FONT, UI.Size(11), "")
             row.what:SetText(m.what or FT.ItemText(m.id))
         end,
-        onClick = function(m) if m.id and not UI.ItemClick(m.id) then FT.OpenItem(m.id) end end,
+        onClick = function(m) if m.id and not UI.ItemClick(m.id) then FT.PeekItem(m.id) end end,
         onEnter = function(row, m)
             if not m.id then return end
             UI.TipItem(row, m.id)
@@ -729,7 +729,7 @@ function T.FillFirstFlip(ff, bought, posted, sold)
         c.button:SetTip(L["Shopping list"], L["An Auctionator shopping list of it, stopping at the price above. Or search it at the auction house yourself."])
     else
         c.button:SetLabel(L["Its page"])
-        c.onButton = function() FT.OpenItem(ff.id) end
+        c.onButton = function() FT.PeekItem(ff.id) end
         c.button:SetTip(L["Its page"], L["What it sells for, when it sells best, and how to post it."])
     end
     c.button:FitText(24)
@@ -1067,7 +1067,7 @@ local function BagRows()
                 local verb = FT.Verdict(label or signal)
                 if verb == "SELL" or verb == "CRAFT" then
                     out[#out + 1] = { id = id, qty = n, value = v, signal = signal, strength = strength, reason = reason, label = label }
-                else
+                elseif not FT.Tradeable or FT.Tradeable(id) then
                     kept = kept + 1
                 end
                 total = total + v
@@ -1155,7 +1155,14 @@ function T.Refresh()
     T.FillMoves()
     local bags, total, kept = BagRows()
     T.bags.list:SetItems(bags, true)
-    T.bagsTotal:SetText(total > 0 and ((kept > 0 and FT.C("dim", string.format(L["%d kept  ·  "], kept)) or "") .. FT.Money(total, "gold")) or "")
+    -- (Update 84) grays: one line, what a vendor pays for them all
+    local grays, grayV = 0, 0
+    if FT.GrayValue then grays, grayV = FT.GrayValue() end
+    local bits = {}
+    if grays > 0 and grayV > 0 then bits[#bits + 1] = FT.C("dim", string.format(L["vendor your grays: %s"], FT.Money(grayV, "short"))) end
+    if kept > 0 then bits[#bits + 1] = FT.C("dim", string.format(L["%d kept"], kept)) end
+    if total > 0 then bits[#bits + 1] = FT.Money(total, "gold") end
+    T.bagsTotal:SetText(table.concat(bits, FT.C("dim", "  ·  ")))
     local rows, title, right, empty = T.Third()
     T.up.title:SetText(title)
     T.up.list:SetEmptyText(empty)

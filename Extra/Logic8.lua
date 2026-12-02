@@ -236,7 +236,7 @@ function V.Build(page)
         onClick = function(r)
             local id = r.cheapest and r.cheapest.id or r.crate
             if UI.ItemClick(id) then return end
-            FT.OpenItem(id)
+            FT.PeekItem(id)
         end,
         onEnter = function(row, r)
             UI.TipItem(row, r.cheapest and r.cheapest.id or r.crate)

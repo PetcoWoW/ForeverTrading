@@ -252,7 +252,7 @@ step("auto session", function()
   -- (Update 72) the week at a glance on the Sessions page
   local st = FT.Session.Stats(7)
   assert(st and st.n >= 1 and st.secs > 0 and (st.worldSecs + st.dungeonSecs) == st.secs, "your week of farming")
-  FT.ShowSub("make", "sessions"); mock.run(1)
+  FT.ShowSub("you", "sessions"); mock.run(1)
   print("sessions week: " .. (FT.Tabs.sessions and "shown" or "?") .. ", " .. st.n .. " sessions, " .. math.floor(st.secs / 60) .. " min")
   -- a tiny one: not kept
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
@@ -1240,7 +1240,7 @@ step("trust", function()
   local id
   local inJournal = {}
   for _, e in ipairs(FT.Journal.Events()) do if e.id then inJournal[e.id] = true end end
-  for _, c in ipairs(FT.Brain.Candidates()) do if FT.Price(c) and not inJournal[c] then id = c break end end
+  for _, c in ipairs(FT.Brain.Candidates()) do if FT.Price(c) and not inJournal[c] and FT.Tradeable(c) then id = c break end end
   assert(id, "an item with a price and no deals yet")
   local p = FT.Price(id)
   FT.db.said = { [id] = { FT.Day() - 5 } }
@@ -1956,7 +1956,7 @@ step("layout", function()
   local pages = {
     { "today", "today" },
     { "make: raid prep", "radar", function() FT.ShowSub("make", "raid") end },
-    { "make: your runs", "sessions", function() FT.ShowSub("make", "sessions") end },
+    { "you: your runs", "sessions", function() FT.ShowSub("you", "sessions") end },
     { "you: holdings, liquid", "portfolio", function() FT.ShowSub("you", "portfolio"); FT.Tabs.portfolio.donutBox.seg.buttons[3].onClick() end },
     { "you: holdings, bank only", "portfolio", function() FT.Tabs.portfolio.donutBox.seg.buttons[2].onClick(); FT.Tabs.portfolio.worth:Pick("bank") end },
     { "you: holdings, on the AH", "portfolio", function() FT.Tabs.portfolio.worth:Pick("ah") end },
@@ -3076,7 +3076,7 @@ step("v0.51", function()
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
-  assert(table.concat(keys, ",") == "dips,levelmats,de,crates,spots,dungeons,sessions", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -3618,6 +3618,99 @@ step("the web", function()
   print("[web] " .. n .. " items carry a signal")
 end)
 
+-- (Update 84) the sell gate: the auction house is the wrong place for grays, a vendor's goods, quest items
+step("sell gate", function()
+  local gray = next(FT.SRC_GRAY)
+  assert(gray and not FT.Tradeable(gray), "a gray: not for the auction house")
+  local held = FT.Port.HeldCall(gray, FT.An.Stats(gray), 5)
+  assert(held == nil, "no call on a gray")
+  local vendorGood = 159 -- Refreshing Spring Water
+  if FT.VendorItem(vendorGood) then assert(not FT.Tradeable(vendorGood), "a vendor's goods: not for the auction house") end
+  assert(FT.Tradeable(2770), "copper ore trades")
+end)
+
+-- (Update 84) Level it up as one checklist: steps with their materials, a line to learn a recipe before its step
+step("level it up checklist", function()
+  if FT.LITE then return end
+  local plan = FT.Level.PlanWay("First Aid", "guide", 80, nil)
+  assert(plan and #plan.steps > 0, "a First Aid route")
+  local c = FT.Level.Checklist(plan)
+  local learn, steps, triage = 0, 0, false
+  for _, x in ipairs(c.rows) do
+    if x.kind == "learn" then
+      learn = learn + 1
+      if (x.how or ""):find("^after ") then triage = true end
+    else
+      steps = steps + 1
+      assert(#x.mats > 0, "a step lists what it needs")
+    end
+  end
+  assert(steps == #plan.steps and learn >= 1, "every step, and a recipe to learn (the manuals): " .. learn)
+  assert(not triage, "a trainer recipe after Triage isn't a recipe to find")
+  assert(c.total >= 0 and c.all >= c.total, "what's left to buy, against the whole")
+  FT.Show("craft"); FT.Tabs.craft.SetView("level"); FT.Tabs.craft.SetProf("First Aid"); FT.Tabs.craft.RefreshPlan()
+  mock.run(1)
+end)
+
+-- (Update 84) Make gold's Invest: levelers only, and Futures; Raid & PvP's Stock ahead with the raid enchants
+step("invest and stock ahead", function()
+  if FT.LITE then return end
+  local S = FT.Tabs.signals
+  for _, x in ipairs(S.LevelMatRows()) do
+    local imp = FT.Brain.Importance(x.id, nil)
+    for _, t in ipairs(imp and imp.tags or {}) do assert(t ~= "raid" and t ~= "tier", "Levelers: nothing raiders drive (" .. x.id .. ")") end
+  end
+  assert(type(S.FutureRows()) == "table", "Futures")
+  FT.ShowSub("make", "levelmats")
+  S.investLane = "futures"; S.RefreshMats(); mock.run(1)
+  S.investLane = "level"; S.RefreshMats()
+  assert(FT.RAID_ENCHANT_MATS[16203] and FT.RAID_ENCHANT_MATS[16203].per > 10, "Greater Eternal Essence: the raid enchants' backbone")
+  local roles = FT.Playbook.Roles(16203)
+  assert(roles and roles.raidenchant, "a raid enchant material pulls with the opening")
+  local em = FT.Futures.EnchantMats(8)
+  assert(type(em) == "table", "Stock ahead's enchant materials")
+end)
+
+-- (Update 84) the item card: the web, walking it, back, closing with another tab
+step("item card", function()
+  if FT.LITE then return end
+  local IC = FT.ItemCard
+  FT.Show("today")
+  local id
+  for _, c in ipairs(FT.Brain.Candidates()) do
+    local uses = FT.Craft.BestUse(c)
+    if FT.Price(c) and uses and #uses >= 2 then id = c break end
+  end
+  assert(id, "a material with crafts")
+  FT.PeekItem(id)
+  assert(IC.Shown() and FT.currentTab == "today", "a click outside Market: its card, on the same tab")
+  local f = IC.Frame()
+  local shown, first = 0, nil
+  for _, b in ipairs(f.nodes) do if b:IsShown() then shown = shown + 1; first = first or b end end
+  assert(shown >= 2, "the web: what it crafts into")
+  local target = first.itemID
+  first:GetScript("OnClick")(first)
+  assert(f.itemID == target and f.back:IsShown(), "a node walks to its item, with a way back: " .. tostring(f.itemID) .. " " .. tostring(target) .. " " .. tostring(f.back:IsShown()))
+  IC.Back()
+  assert(f.itemID == id, "back")
+  assert((f.market.__text or ""):len() > 0, "the mini market")
+  FT.Show("market")
+  assert(not IC.Shown(), "another tab: the card goes")
+  FT.PeekItem(id)
+  assert(not IC.Shown(), "on Market, a click opens the page itself")
+end)
+
+-- (Update 84) the dial
+step("the dial", function()
+  local was = FT.FEED and FT.FEED.web
+  FT.FEED = FT.FEED or {}
+  FT.FEED.web = { v = 1, types = {}, dial = { pct = 0.727, gold = 2493429, items = 6263, blind = { { id = 1168, g = 9000, n = "Skullflame Shield", t = "Armor" } } } }
+  assert(FT.Web.Dial().pct == 0.727, "the dial from the feed")
+  FT.Show("settings"); mock.run(1)
+  assert((FT.Tabs.settings.about.__text or ""):find("73%", 1, true), "Settings > About says it")
+  FT.FEED.web = was
+end)
+
 step("one big batch", function()
   -- the search box: a pick from its drop-down leaves no page filtered
   FT.ShowSub("make", "dips")
@@ -3748,7 +3841,7 @@ step("every way to make gold", function()
   FT.ShowSub("make", "de")
   assert(FT.Tabs.signals.flipMode == "de", "Disenchant: its section")
   FT.ShowSub("make", "dips")
-  assert(FT.Tabs.signals.flipMode == "deals", "back to Cheap right now")
+  assert(FT.Tabs.signals.flipMode == (FT.LITE and "de" or "mats"), "Deals went (Update 84): Invest takes its place")
   -- who else buys it
   local d = FT.DemandLines(14047)
   assert(#d >= 1 and d[1]:find("Runecloth", 1, true), "Runecloth: reputation grinders")

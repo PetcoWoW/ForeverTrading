@@ -288,7 +288,7 @@ local function BuildDeals(p)
                 local on = FT.Carry.Toggle(d)
                 local H = FT.House
                 if on then
-                    FT.Print(string.format(L["Carry list: %s - buy at %s for up to %s each, list at %s for ~%s."],
+                    FT.Print(string.format(L["Carry list: %s - buy at %s for up to %s each, list at %s for %s."],
                         FT.ItemText(d.id), H.Name(d.buyHouse), Money(d.unit), H.Name(d.sellHouse), Money(d.target)))
                 else
                     FT.Print(string.format(L["Carry list: %s is out of it."], FT.ItemText(d.id)))
@@ -494,7 +494,7 @@ local sellView, farmView, craftView -- the Sell yours, Farm Board and Craft for 
 -- your characters' professions use), and what you paid when Wolf knows (your auction house mail, or Set what I
 -- paid on the item's page).
 ---------------------------------------------------------------------------
-T.flipMode = "deals"
+T.flipMode = FT.LITE and "de" or "mats" -- (Update 84) Deals went: Invest first
 local matsShow = "level" -- (Update 72) Flip's materials are the leveling ones (what your professions use: the Craft tab)
 local MAT_SUBS = { [9] = true, [7] = true, [5] = true, [6] = true, [12] = true, [10] = true }
 
@@ -520,7 +520,13 @@ local function LevelMatRows()
         local profs = B.Profs(id)
         -- (Update 82, the audit) leveling materials only: the raid-only ones live in Raid & PvP (and the tag filter
         -- brings them up anywhere)
-        if next(profs) ~= nil and (not prof or profs[prof]) and (not match or match(id)) then
+        local raidDriven = false
+        if not prof then
+            local imp = B.Importance(id, nil)
+            for _, t in ipairs(imp and imp.tags or {}) do if t == "raid" or t == "tier" then raidDriven = true end end
+        end
+        -- (Update 84, Jay) levelers only: what raiders drive (Cured Rugged Hide) is Raid & PvP's Stock ahead
+        if next(profs) ~= nil and not raidDriven and (not prof or profs[prof]) and (not match or match(id)) then
             local s = FT.An.Stats(id)
             local b = s and s.price and B.Call(id, s)
             -- the item's own call has the last word (a buy of a few copper isn't worth the trip)
@@ -535,9 +541,11 @@ local function LevelMatRows()
                 table.sort(names)
                 local who = #names > 0 and table.concat(names, ", ", 1, math.min(2, #names)) .. (#names > 2 and " +" .. (#names - 2) or "")
                     or L["raid crafting"]
+                -- (Update 84) a row that isn't a buy says the price to buy under, so every row says something to do
+                local under = b.entry or (mk.normal and mk.normal * 0.9)
                 local line = (verdict == "BUY" and b.say) or (verdict ~= b.verdict and L["Too small to be worth the trip"])
-                    or ((b.entry or b.verdict == "HOLD") and (b.none .. "  ·  " .. (b.plain or "")))
-                    or (b.verdict == "SELL" and (L["Don't buy"] .. "  ·  " .. (b.plain or ""))) or b.say
+                    or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  " .. (b.plain or "")))
+                    or b.say
                 local perDay = mk.perDay or 0
                 out[#out + 1] = {
                     id = id, fit = true,
@@ -559,8 +567,43 @@ end
 
 T.LevelMatRows = LevelMatRows
 
+-- (Update 84) Futures: what's worth holding for later - materials waiting on a recipe nobody has found yet, and
+-- what Intel says is coming - each with what it's waiting for, its price against its floor, and the call
+local function FutureRows()
+    local out, seen = {}, {}
+    local match = FT.NameMatcher(T.search)
+    local function Row(id, why, buy, under, score)
+        if seen[id] or (match and not match(id)) then return end
+        local s = FT.An.Stats(id)
+        if not (s and s.price) or (FT.Tradeable and not FT.Tradeable(id)) then return end
+        seen[id] = true
+        local perDay = s.sales and s.sales.perDay or 0
+        out[#out + 1] = { id = id, fit = true,
+            reason = (buy and FT.C("up", L["Buy a few"] .. (under and (" " .. L["under"] .. " " .. FT.Money(math.floor(under), "short")) or "")) .. "  ·  "
+                or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  ") or "")) .. why
+                .. FT.C("dim", "  ·  " .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
+            value = FT.C(buy and "up" or "text", FT.Money(s.price, "short")),
+            signal = buy and "BUY" or "WAIT", strength = buy and 2 or 1, rank = buy and 0 or 1, score = score or 0 }
+    end
+    for _, id in ipairs(FT.Bets and FT.Bets.Mats() or {}) do
+        local bet = FT.Bets.For(id)
+        if bet and bet.score >= 0.04 then Row(id, bet.why or L["waiting on a recipe nobody has found"], bet.buy, bet.act or bet.floor, bet.score * 1e5) end
+    end
+    if FT.Intel and FT.Intel.On("intel") then
+        for _, e in ipairs(FT.Intel.Entries()) do
+            if e.lean == "up" then
+                -- (Intel stays the brain's: the row says what it means, not the news itself)
+                for _, id in ipairs(e.items or {}) do Row(id, L["a change coming lifts it"], false, nil, (tonumber(e.strength) or 1) * 1e4) end
+            end
+        end
+    end
+    table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end return a.score > b.score end)
+    return out
+end
+T.FutureRows = FutureRows
+
 local function MatRows()
-    if matsShow == "level" then return LevelMatRows() end
+    if matsShow == "level" then return (T.investLane == "futures" and not T.levelProf) and FutureRows() or LevelMatRows() end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
     local match = FT.NameMatcher(T.search)
@@ -620,12 +663,12 @@ end
 
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
-    if v == "level" then v = "mats" end
-    if FT.LITE and v == "mats" then v = "deals" end -- (77 hotfix: Lite's Enchanting button opened Dips; Enchanting is a taste there too)
+    if v == "level" or v == "deals" then v = "mats" end -- (Update 84: Deals went; Invest takes its place)
+    if FT.LITE and v == "mats" then v = "de" end -- (Wolf Beta has no Invest: Enchanting)
     matsShow = "level"
     T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v
-    if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or (v == "crates" and "crates") or "dips") end
+    if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or (v == "crates" and "crates") or "levelmats") end
     if dealsView and dealsView.mode then dealsView.mode:SetValue(v) end
     if T.matsView and T.matsView.mode then T.matsView.mode:SetValue(v) end
     T.SetView("make")
@@ -638,8 +681,12 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    f.list:SetEmptyText(matsShow == "level" and L["No prices for leveling materials yet: they come with the next price update."]
+    f.list:SetEmptyText(T.investLane == "futures" and L["Nothing to hold for later right now: no recipe waiting to be found, nothing coming that moves a price."]
+        or matsShow == "level" and L["No prices for leveling materials yet: they come with the next price update."]
         or L["No materials with prices yet."])
+    if f.lane then f.lane:SetValue(T.investLane or "level") end
+    f.hint:SetText(T.investLane == "futures" and L["Worth holding for later: what a recipe nobody has found yet needs, and what's coming."]
+        or L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
     f.list:SetItems(rows, true)
     local now = 0
     for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
@@ -668,7 +715,7 @@ function T.SetView(view)
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
-    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "dips") end
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if deals then dstate.kind = "all" end
@@ -775,7 +822,7 @@ local function SellYours()
             x.label = (not own) and L["SELL"] or nil
             x.reason = h.reason or string.format(L["%s each here"], FT.Money(listAt, "short"))
             if st and st.bait then
-                x.reason = x.reason .. FT.C("dim", "  ·  ") .. FT.C("accent", string.format(L["list at ~%s: the cheapest one looks like bait"], FT.Money(listAt, "short")))
+                x.reason = x.reason .. FT.C("dim", "  ·  ") .. FT.C("accent", string.format(L["list at %s: the cheapest one looks like bait"], FT.Money(listAt, "short")))
             end
         end
         -- how many at once: what sells there in two days
@@ -998,7 +1045,7 @@ T.FarmRows = function() return FarmRows() end
 local function BuildSellView(p)
     local f = ListView(p, function(x)
         if UI.ItemClick(x.id) then return end
-        FT.OpenItem(x.id)
+        FT.PeekItem(x.id)
     end, function(row, x) UI.TipItem(row, x.id) end)
     f.hint:SetText(L["Everything your characters own, and the best way to turn each into gold. Characters count once they log in and open their bank and mailbox."])
     f.list:SetEmptyText(L["Nothing priced yet. Open your bags and bank once per character."])
@@ -1031,8 +1078,8 @@ local function DungeonTip(row, x)
     if d.measured then
         GameTooltip:AddLine(string.format(L["Your own runs here: %s an hour"], FT.Money(math.floor(d.measured), "gold")), 0.12, 1, 0.12, true)
     else
-        GameTooltip:AddLine(string.format(d.solo and L["About %d min a clear on your own: ~%s an hour. Run it with the session tracker on and Wolf measures it."]
-            or L["About %d min a full clear of every wing: ~%s an hour each. Run it with the session tracker on and Wolf measures it."],
+        GameTooltip:AddLine(string.format(d.solo and L["About %d min a clear on your own: %s an hour. Run it with the session tracker on and Wolf measures it."]
+            or L["About %d min a full clear of every wing: %s an hour each. Run it with the session tracker on and Wolf measures it."],
             d.min, FT.Money(math.floor(d.hour), "gold")), 0.6, 0.64, 0.7, true)
     end
     local how = FT.DUNGEON_FARMS and FT.DUNGEON_FARMS[d.name]
@@ -1568,7 +1615,7 @@ function T.Build(p)
     T.farmView = farmView
     -- (v0.62) Flip it > Materials
     do
-        local f = ListView(p, function(x) if x.id then FT.OpenItem(x.id) end end, function(row, x)
+        local f = ListView(p, function(x) if x.id then FT.PeekItem(x.id) end end, function(row, x)
             if x and x.id then
                 UI.TipItem(row, x.id)
                 -- (Update 77) the brain's reasons, short
@@ -1597,9 +1644,16 @@ function T.Build(p)
         f.count:ClearAllPoints()
         f.count:SetPoint("RIGHT", f.toRoutes, "LEFT", -12, 0)
         f.hint:ClearAllPoints()
-        f.hint:SetPoint("TOPLEFT", 0, -6)
+        f.hint:SetPoint("TOPLEFT", 190, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
         f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
+        -- (Update 84) Invest's two lanes: what the leveling routes burn now, and what's worth holding for later
+        f.lane = UI.Segmented(f, { { "level", L["Levelers"] }, { "futures", L["Futures"] } }, function(v)
+            T.investLane = v
+            T.RefreshMats()
+        end, 22)
+        f.lane:SetPoint("TOPLEFT", 0, -2)
+        f.lane:SetValue(T.investLane or "level")
         f.box:ClearAllPoints()
         f.box:SetPoint("TOPLEFT", 0, -28)
         f.box:SetPoint("BOTTOMRIGHT", 0, 0)

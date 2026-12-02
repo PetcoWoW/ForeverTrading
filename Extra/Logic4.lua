@@ -250,47 +250,73 @@ function Lv.Shopping(plan)
     return out
 end
 
--- (Update 83) the checklist's side panel: what the route (or one step of it: idx) needs - every material with how
--- many, how many you hold (bags and bank), what's left to get and what that costs (the auction house or a vendor),
--- and each recipe to learn and where. { mats = { {id, need, have, buy, unit, via, cost} }, learn = { {name, how,
--- src} }, total (what's left to get), all (the whole of it at today's prices) }
-function Lv.Need(plan, idx)
+-- (Update 84) Level it up as one checklist, top to bottom: each step with what it needs (counted against what you
+-- hold, step by step: the first steps take your stock first), and before a step whose recipe has to be bought or found,
+-- a line to learn it - where, and its auction house price when one is listed. Trainer recipes (and the ones a quest
+-- like Triage opens at the trainer) need no line.
+-- { rows = { {kind = "learn", name, how, src, icon, output} | {kind = "step", row, mats = { {id, need, have, buy, unit,
+--   via, cost} }, cost (to get), all (at today's prices)} }, total (to get), all, made (made on the way) }
+local function TrainerHow(how, access)
+    if access == "known" or how == "known" or how == "trainer" then return true end
+    return type(how) == "string" and (how:find("^after ") ~= nil or how:find("^trainer") ~= nil)
+end
+Lv.TrainerHow = TrainerHow
+
+function Lv.Checklist(plan)
     if not plan then return nil end
-    local made, need = {}, {}
+    local made = {}
     for _, row in ipairs(plan.steps) do
         if row.st.output and row.st.output > 0 then made[row.st.output] = true end
     end
-    local learn = {}
-    for i, row in ipairs(plan.steps) do
-        if not idx or i == idx then
-            local span = math.max(row.st.to - row.st.from, 1)
-            local frac = row.st.to - row.st.from <= 1 and 1 or ((row.to or row.st.to) - row.from) / span
-            for _, m in ipairs(row.st.mats) do
-                if not made[m.id] then need[m.id] = (need[m.id] or 0) + m.n * frac end
-            end
-            local how = row.st.how
-            if how ~= "known" and row.access ~= "known" and how ~= "trainer" then
-                local src = FT.Craft and FT.Craft.RecipeSource and FT.Craft.RecipeSource({ name = row.st.name })
-                learn[#learn + 1] = { name = row.st.name, how = how, src = src, from = row.from }
-            end
-        end
+    local stock = {}
+    local function Have(id)
+        if stock[id] == nil then stock[id] = (GetItemCount and GetItemCount(id, true)) or 0 end
+        return stock[id]
     end
     local out, total, all = {}, 0, 0
-    for id, n in pairs(need) do
-        local want = math.ceil(n)
-        local have = (GetItemCount and GetItemCount(id, true)) or 0
-        local buy = math.max(0, want - have)
-        local u, via = Unit(id, math.max(buy, 1))
-        local x = { id = id, need = want, have = math.min(have, want), buy = buy, unit = u, via = via, cost = u and u * buy or nil }
-        out[#out + 1] = x
-        if x.cost then total = total + x.cost end
-        if u then all = all + u * want end
+    for _, row in ipairs(plan.steps) do
+        local st = row.st
+        if not TrainerHow(st.how, row.access) then
+            local src = FT.Craft and FT.Craft.RecipeSource and FT.Craft.RecipeSource({ name = st.name })
+            local ids = src and src.items
+            out[#out + 1] = { kind = "learn", name = st.name, how = st.how, src = src, output = st.output,
+                icon = (ids and ids[1]) or (st.output and st.output > 0 and st.output) or nil, from = row.from }
+        end
+        local span = math.max(st.to - st.from, 1)
+        local frac = st.to - st.from <= 1 and 1 or ((row.to or st.to) - row.from) / span
+        local mats, cost, stepAll = {}, 0, 0
+        for _, m in ipairs(st.mats) do
+            local need = math.ceil(m.n * frac)
+            if made[m.id] then
+                mats[#mats + 1] = { id = m.id, need = need, have = need, buy = 0, made = true }
+            else
+                local h = math.min(Have(m.id), need)
+                stock[m.id] = Have(m.id) - h
+                local buy = need - h
+                local u, via = Unit(m.id, math.max(buy, 1))
+                local c = u and u * buy or nil
+                mats[#mats + 1] = { id = m.id, need = need, have = h, buy = buy, unit = u, via = via, cost = c }
+                if c then cost = cost + c end
+                if u then stepAll = stepAll + u * need end
+            end
+        end
+        out[#out + 1] = { kind = "step", row = row, mats = mats, cost = cost, all = stepAll }
+        total, all = total + cost, all + stepAll
     end
-    table.sort(out, function(a, b)
-        if (a.buy > 0) ~= (b.buy > 0) then return a.buy > 0 end
-        return (a.cost or 0) > (b.cost or 0)
-    end)
-    return { mats = out, learn = learn, total = total, all = all }
+    return { rows = out, total = total, all = all, made = made }
+end
+
+-- (Update 84) Search on AH: what the route still needs to buy (not a vendor's), and the recipes it has to learn that
+-- the auction house has
+function Lv.ShoppingAll(plan)
+    local list = Lv.Shopping(plan)
+    local c = Lv.Checklist(plan)
+    for _, x in ipairs(c and c.rows or {}) do
+        if x.kind == "learn" and x.src and x.src.ah and x.src.ah.listed and x.src.ah.listed > 0 then
+            list[#list + 1] = { id = x.src.ah.id, qty = 1, max = math.floor(x.src.ah.price * 1.3), unit = x.src.ah.price }
+        end
+    end
+    return list
 end
 
 ---------------------------------------------------------------------------

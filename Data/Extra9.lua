@@ -27,6 +27,12 @@ FT.PLAYBOOK = {
         { role = "resistance", from = 22, to = 60, lean = -0.6, why = "once the bosses are on farm, resistance falls" },
         { role = "rare", from = -28, to = -1, lean = 0.5, why = "a raid date lifts the rare raid materials" },
         { role = "rare", from = 0, to = 21, lean = 0.2, why = "a raid date lifts the rare raid materials" },
+        -- (Update 84, the raid enchant study) every raider enchants once before an opening, through an enchanter: the
+        -- materials climb into it and the first week, then fall back as the sets are done
+        { role = "raidenchant", from = -28, to = -15, lean = 0.3, why = "raiders enchant before an opening: it goes into raid enchants" },
+        { role = "raidenchant", from = -14, to = 7, lean = 0.6, why = "raiders enchant before an opening: it goes into raid enchants" },
+        { role = "raidenchant", from = 8, to = 21, lean = 0.1, why = "raiders enchant before an opening: it goes into raid enchants" },
+        { role = "raidenchant", from = 22, to = 45, lean = -0.3, why = "the raid enchants are done: their materials settle" },
     },
     -- items by role, beyond what Wolf reads itself (raid consumables: the calendar's kinds; resistance: names)
     rare = {

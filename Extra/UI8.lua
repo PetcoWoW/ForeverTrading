@@ -146,8 +146,34 @@ end
 ---------------------------------------------------------------------------
 local sigCache, sigAt = {}, 0
 
+-- (Update 84) a recipe item (a pattern, a formula, plans): the item it teaches to make, and whether it sells (recipe
+-- items sell a few a day: 5 is busy for them)
+local teaches
+local function Teaches(id)
+    if not teaches then
+        teaches = {}
+        local out = {}
+        for _, r in ipairs(FT.Craft and FT.Craft.AllRecipes and FT.Craft.AllRecipes() or {}) do
+            if type(r.name) == "string" and r.output then out[r.name:lower()] = r.output end
+        end
+        for name, ids in pairs(FT.RECIPE_ITEMS or {}) do
+            local o = out[name]
+            if o then for _, rid in ipairs(ids) do teaches[rid] = o end end
+        end
+    end
+    return teaches[id]
+end
+W.Teaches = Teaches
+FT.On("FT_RECIPES_CHANGED", function() teaches = nil end)
+local function BusyRecipe(id)
+    local r = FT.Feed and FT.Feed.Rate and FT.Feed.Rate(id)
+    return r and (r.perDay or 0) >= 5
+end
+
 function W.Signal(id)
-    if not (id and W.On()) or Vendor(id) or not Busy(id) then return nil end
+    if not (id and W.On()) or Vendor(id) then return nil end
+    local product = Teaches(id)
+    if not (Busy(id) or ((product or (FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id])) and BusyRecipe(id))) then return nil end
     if GetTime() - sigAt > 600 then wipe(sigCache); sigAt = GetTime() end
     local c = sigCache[id]
     if c ~= nil then return c or nil end
@@ -184,6 +210,15 @@ function W.Signal(id)
                 Add("cost", v, string.format(topMv > 0 and L["its materials climbed (%s %s)"] or L["its materials fell (%s %s)"],
                     FT.Name(top) or "?", FT.Outlook and FT.Outlook.P and FT.Outlook.P(topMv) or string.format("%+d%%", topMv * 100)))
             end
+        end
+    end
+
+    -- (Update 84) a recipe item: it follows what it teaches to make (weighs nothing until the learner proves it)
+    if product and Busy(product) then
+        local mv = W.Move3(product)
+        if mv and math.abs(mv) >= MOVE then
+            Add("recipe", Clip(mv), string.format(mv > 0 and L["what it teaches climbed (%s %s)"] or L["what it teaches fell (%s %s)"],
+                FT.Name(product) or "?", FT.Outlook and FT.Outlook.P and FT.Outlook.P(mv) or string.format("%+d%%", mv * 100)))
         end
     end
 
@@ -307,12 +342,26 @@ function W.Record()
     return out
 end
 
+-- (Update 84) the dial (tools/web/learn.mjs): { pct, gold, items, blind = { {id, g, n, t} } }, nil before the feed has one
+function W.Dial()
+    local f = FT.FEED and FT.FEED.web
+    return type(f) == "table" and type(f.dial) == "table" and f.dial or nil
+end
+
 function W.Print()
     local f = FT.FEED and FT.FEED.web
     FT.Print(string.format(L["The web: weights from %s"], f and string.format(L["%d days of prices"], f.days or 0) or L["Wolf's starting study"]))
     for _, x in ipairs(W.Record()) do
         FT.Print(string.format("  %s: weight %.2f, right %d%% of %d%s", x.kind, x.w, math.floor(x.hit * 100 + 0.5), x.n,
             x.mine > 0 and string.format(", here %d of %d", x.r, x.mine) or ""))
+    end
+    local d = W.Dial()
+    if d then
+        FT.Print(string.format("  dial: %.1f%% of %s gold a day (%d items); not understood yet:", (d.pct or 0) * 100, FT.Num(d.gold or 0), d.items or 0))
+        for i, b in ipairs(d.blind or {}) do
+            if i > 12 then break end
+            FT.Print(string.format("    %s  %s g/day  %s", (b.n and b.n ~= "") and b.n or FT.Name(b.id) or tostring(b.id), FT.Num(b.g or 0), b.t or ""))
+        end
     end
 end
 
@@ -329,6 +378,11 @@ local function Roles(id)
     if not book then return nil end
     local roles = {}
     if book.rare and book.rare[id] then roles.rare = true end
+    -- (Update 84) what raiders enchant with (Data\Extra6.lua): the bulk materials at full pull, the rest at half;
+    -- an enchant's formula pulls with it
+    local em = FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]
+    if em then roles.raidenchant = em.per >= 2 and 1 or 0.5 end
+    if FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id] then roles.raidenchant = 1 end
     if book.resistance and book.resistance[id] then roles.resistance = true end
     local nm = FT.Name(id)
     if nm then
@@ -374,7 +428,7 @@ function PB.For(id)
         local r = roles[w.role]
         local v = r and w.lean * (type(r) == "number" and r or 1)
         if v and d >= w.from and d <= w.to and math.abs(v) > math.abs(lean) then
-            lean, why = v, (r == 0.5 and w.lean > 0) and "raid potions are made of it, and they climb around an opening" or w.why
+            lean, why = v, (w.role == "consumable" and r == 0.5 and w.lean > 0) and "raid potions are made of it, and they climb around an opening" or w.why
         end
     end
     if lean == 0 then return nil end

@@ -714,13 +714,13 @@ function An.Risks(s, liquidity)
         out[#out + 1] = string.format(L["%s since the check %s"], FT.Pct(s.sinceP, true), FT.Ago(s.prev.t))
     end
     if s.flood then
-        out[#out + 1] = string.format(L["Flooded: %s listed, usually ~%s"], FT.Num(s.listed), FT.Num(math.floor(s.typicalQ + 0.5)))
+        out[#out + 1] = string.format(L["Flooded: %s listed, usually %s"], FT.Num(s.listed), FT.Num(math.floor(s.typicalQ + 0.5)))
     end
     if s.crowd then
-        out[#out + 1] = string.format(L["More sellers: %d, usually ~%d"], s.sellersNow, math.floor(s.typicalS + 0.5))
+        out[#out + 1] = string.format(L["More sellers: %d, usually %d"], s.sellersNow, math.floor(s.typicalS + 0.5))
     end
     if s.slow then
-        out[#out + 1] = string.format(L["Hardly bought: %s with ~%s usually listed"], FT.Sales.PerDayText(s.sales),
+        out[#out + 1] = string.format(L["Hardly bought: %s with %s usually listed"], FT.Sales.PerDayText(s.sales),
             FT.Num(math.floor((s.typicalQ or s.listed or 0) + 0.5)))
     end
     if liquidity == "low" then out[#out + 1] = L["Rarely listed: it may not sell"] end
@@ -738,10 +738,10 @@ function An.RiskNotes(s)
         out[#out + 1] = string.format(L["%s since the check %s"], FT.Pct(s.sinceP, true), FT.Ago(s.prev.t))
     end
     if s.flood then
-        out[#out + 1] = string.format(L["flooded: %s listed (usually ~%s)"], FT.Num(s.listed), FT.Num(math.floor(s.typicalQ + 0.5)))
+        out[#out + 1] = string.format(L["flooded: %s listed (usually %s)"], FT.Num(s.listed), FT.Num(math.floor(s.typicalQ + 0.5)))
     end
     if s.crowd then
-        out[#out + 1] = string.format(L["%d sellers (usually ~%d)"], s.sellersNow, math.floor(s.typicalS + 0.5))
+        out[#out + 1] = string.format(L["%d sellers (usually %d)"], s.sellersNow, math.floor(s.typicalS + 0.5))
     end
     return out
 end
@@ -1188,7 +1188,7 @@ function An.SellSignal(s)
     -- a buyout: worth selling a little under it now - it won't last
     if s.spike then
         s.conf, s.rule = "likely", "spike"
-        return "SELL", 2, string.format(L["Someone bought out the cheap ones: sell a little under ~%s now, it won't last"], FT.Money(s.fair, "short")),
+        return "SELL", 2, string.format(L["Someone bought out the cheap ones: sell a little under %s now, it won't last"], FT.Money(s.fair, "short")),
             string.format(L["%s over its fair price"], Pc(s.price / s.fair - 1))
     end
     if not Enough(s) then return "NODATA", 0, L["Not enough price history yet"] end
@@ -1540,6 +1540,8 @@ function FT.Call(id)
     local own = FT.Port and FT.Port.Count and FT.Port.Count(id) or 0
     local c = An.Call(s, own)
     c.kind = FT.ForYou(c.kind, id)
+    -- (Update 84) the auction house is the wrong place for it: no word
+    if FT.Tradeable and not FT.Tradeable(id) then c.kind, c.strength, c.size = "WAIT", 0, nil end
     return c, s
 end
 

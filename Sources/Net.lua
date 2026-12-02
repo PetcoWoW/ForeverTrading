@@ -366,7 +366,7 @@ function N.SoldText(id)
         if x.t >= from then q, v = q + x.q, v + x.u * x.q end
     end
     if q == 0 then return nil end
-    return string.format(L["Wolf users sold %s this week at ~%s"], FT.Num(q), FT.Money(math.floor(v / q), "short"))
+    return string.format(L["Wolf users sold %s this week at %s"], FT.Num(q), FT.Money(math.floor(v / q), "short"))
 end
 
 -- our sales, from the journal (the auction house mail)

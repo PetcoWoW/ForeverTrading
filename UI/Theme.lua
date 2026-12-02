@@ -635,9 +635,31 @@ function UI.Portrait(parent, size, icon)
     f.SetItem = function(self, itemID)
         local _, _, ic = FT.Item(itemID)
         self.tex:SetTexture(ic or 134400)
+        self.itemID = itemID
+        if itemID and not ic then UI.WaitIcon(self) end
     end
     return f
 end
+
+-- (Update 84) icons waiting for their item: each drawn again when the game has it (the question mark only while
+-- it loads)
+local waiting = setmetatable({}, { __mode = "k" })
+function UI.WaitIcon(icon)
+    if icon.itemID then
+        waiting[icon] = icon.itemID
+        FT.RequestItem(icon.itemID)
+    end
+end
+FT.On("FT_ITEMS_LOADED", function()
+    for icon, id in pairs(waiting) do
+        if icon.itemID ~= id then
+            waiting[icon] = nil
+        else
+            local _, _, ic = FT.Item(id)
+            if ic then waiting[icon] = nil; icon:SetItem(id) end
+        end
+    end
+end)
 
 -- a filled frame with a border (border false: none), slightly rounded
 function UI.Panel(parent, color, border)
@@ -818,6 +840,9 @@ function UI.Icon(parent, size)
     function f:SetItem(itemID)
         local _, _, icon = FT.Item(itemID)
         self.tex:SetTexture(icon or 134400)
+        -- (Update 84) not loaded yet: asked for (paced) and drawn again when it arrives
+        self.itemID = itemID
+        if itemID and not icon then UI.WaitIcon(self) end
         -- (Update 76, A's rows) the item's quality as the icon's edge (greens green, blues blue...)
         local q = itemID and FT.GetItemInfo and select(3, FT.GetItemInfo(itemID))
         local qc = q and q >= 2 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]

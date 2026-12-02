@@ -158,9 +158,9 @@ end
 function UI.RiskHead(s)
     local head = {}
     if s.spike then
-        head[#head + 1] = FT.C("accent", string.format(L["price jump (buyout?): fair ~%s"], FT.Money(s.fair, "short")))
+        head[#head + 1] = FT.C("accent", string.format(L["price jump (buyout?): fair %s"], FT.Money(s.fair, "short")))
     elseif s.falling then
-        head[#head + 1] = FT.C("down", string.format(L["falling fast: %s, fair ~%s"], FT.Pct(s.price / s.fair - 1, true), FT.Money(s.fair, "short")))
+        head[#head + 1] = FT.C("down", string.format(L["falling fast: %s, fair %s"], FT.Pct(s.price / s.fair - 1, true), FT.Money(s.fair, "short")))
     end
     for _, note in ipairs(FT.An.RiskNotes(s)) do head[#head + 1] = FT.C("down", note) end
     return head

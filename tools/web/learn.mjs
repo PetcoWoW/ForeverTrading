@@ -56,6 +56,17 @@ for (const m of recText.matchAll(/\[(\d+)\]=\{(\d+),(\d+),(\d+),"((?:[^"\\]|\\.)
   for (let i = 0; i + 1 < nums.length; i += 2) mats.push([String(nums[i]), nums[i + 1]]);
   RECIPES.push({ out: m[3], prof: m[2], name: m[5], mats });
 }
+// (Update 84) recipe items: the item each one teaches to make
+const TEACHES = new Map();
+{
+  const outByName = new Map();
+  for (const r of RECIPES) outByName.set(r.name.toLowerCase(), r.out);
+  const block = recText.match(/FT\.RECIPE_ITEMS = \{([\s\S]*?)\n\}/);
+  if (block) for (const m of block[1].matchAll(/\["((?:[^"\\]|\\.)*)"\]=\{([\d,]+)\}/g)) {
+    const o = outByName.get(m[1]);
+    if (o) for (const id of m[2].split(",")) TEACHES.set(id, o);
+  }
+}
 const VENDOR = new Set();
 const vText = fs.readFileSync(path.join(ROOT, "Data", "Vendor.lua"), "utf8");
 for (const block of vText.matchAll(/local VENDOR_(?:REAGENTS|GOODS) = \{([\s\S]*?)\n\}/g)) for (const m of block[1].matchAll(/\[(\d+)\]/g)) VENDOR.add(m[1]);
@@ -83,9 +94,17 @@ for (const house of Object.keys(lows)) {
     if (n >= MIN_DAYS && perDay >= MIN_SOLD) liquid.add(item);
   }
   if (liquid.size < 50) continue;
+  // (Update 84) recipe items sell a few a day: 5 is busy for them
+  const liquidRecipe = new Set();
+  for (const [item, li] of Object.entries(L)) {
+    if (!TEACHES.has(item) || Object.keys(li).length < MIN_DAYS) continue;
+    const vals = Object.values(S[item] || {});
+    const perDay = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+    if (perDay >= 5) liquidRecipe.add(item);
+  }
   // smoothed price: the median of a day and its neighbours
   const SS = {};
-  for (const item of liquid) {
+  for (const item of [...liquid, ...liquidRecipe]) {
     const li = L[item], o = {};
     for (const d of DAYS) {
       const v = [li[d - 1], li[d], li[d + 1]].filter((x) => x > 0);
@@ -130,6 +149,10 @@ for (const house of Object.keys(lows)) {
     }
   };
   test("cost", matProd, 1);
+  // (Update 84) a recipe item follows what it teaches to make
+  const recipePairs = [];
+  for (const rid of liquidRecipe) { const o = String(TEACHES.get(rid)); if (liquid.has(o)) recipePairs.push([o, rid]); }
+  test("recipe", recipePairs, 1);
   test("pullback", prodMat, -1);
   test("revert", [...liquid].map((i) => [i, i]), -1);
   test("sibling", sib, 1);
@@ -149,6 +172,56 @@ for (const house of Object.keys(lows)) {
   }
 }
 
+// ---- (Update 84) the dial: how much of the auction house's gold Wolf has a reason for - the items its data ties to a
+// buyer (a recipe uses or makes it, a recipe item, a leveling route, the raid study, turn-ins, crates, raid enchants,
+// a vendor's goods) - and the biggest markets it has none for, by name where the item file has it
+const KNOWN = new Set();
+for (const r of RECIPES) { KNOWN.add(r.out); for (const [m] of r.mats) KNOWN.add(m); }
+for (const id of TEACHES.keys()) KNOWN.add(id);
+for (const id of VENDOR) KNOWN.add(id);
+const idsIn = (file, res) => {
+  let t = "";
+  try { t = fs.readFileSync(path.join(ROOT, file), "utf8"); } catch { return; }
+  for (const re of res) for (const m of t.matchAll(re)) KNOWN.add(m[1]);
+};
+idsIn("Data/Futures.lua", [/\bid\s*=\s*(\d{3,6})\b/g, /\[(\d{3,6})\]\s*=/g]);
+idsIn("Data/Markets.lua", [/\[(\d{3,6})\]\s*=/g, /\bid\s*=\s*(\d{3,6})\b/g]);
+idsIn("Data/Extra6.lua", [/\b(\d{4,6})\b/g]);
+idsIn("Data/Extra8.lua", [/\b(\d{4,6})\b/g]);
+idsIn("Extra/Logic3.lua", [/\b(\d{4,6})\b/g]);
+let names = {};
+try {
+  const f = path.join(CACHE, "archive", `items-${REGION}.json.gz`);
+  names = JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString("utf8")).items || {};
+} catch { /* no item file yet */ }
+const dial = { gold: 0, known: 0, items: 0, blind: [] };
+{
+  const per = {};
+  for (const house of Object.keys(lows)) {
+    const L = lows[house], S = sold[house];
+    let last = 0;
+    for (const li of Object.values(L)) for (const d of Object.keys(li)) last = Math.max(last, Number(d));
+    for (const [item, li] of Object.entries(L)) {
+      const p = []; const q = [];
+      for (let d = last - 6; d <= last; d++) { if (li[d]) p.push(li[d]); const v = (S[item] || {})[d]; if (v !== undefined) q.push(v); }
+      if (p.length < 3 || q.length < 3) continue;
+      const perDay = q.reduce((a, b) => a + b, 0) / q.length;
+      if (perDay < 5) continue;
+      const g = med(p) * perDay / 10000;
+      per[item] = (per[item] || 0) + g;
+    }
+  }
+  const blind = [];
+  for (const [item, g] of Object.entries(per)) {
+    dial.items++; dial.gold += g;
+    if (KNOWN.has(item)) dial.known += g; else blind.push([item, g]);
+  }
+  blind.sort((a, b) => b[1] - a[1]);
+  dial.blind = blind.slice(0, 25).map(([id, g]) => ({ id, g: Math.round(g), n: names[id]?.n || "", t: names[id]?.c || "" }));
+}
+const pct = dial.gold > 0 ? dial.known / dial.gold : 0;
+console.log(`[dial] Wolf has a reason for ${(pct * 100).toFixed(1)}% of ${Math.round(dial.gold)} gold a day (${dial.items} items)`);
+
 // ---- the weights: earned only past two standard errors over a coin flip (a third of the tries count: windows overlap)
 const types = {};
 for (const [kind, t] of Object.entries(tally)) {
@@ -159,7 +232,9 @@ for (const [kind, t] of Object.entries(tally)) {
 }
 const days = daysSeen.size;
 const lua = `\nif FT.FEED then FT.FEED.web = { v = 1, t = ${Math.floor(Date.now() / 1000)}, days = ${days}, types = { ` +
-  Object.entries(types).map(([k, x]) => `${k} = { w = ${x.w}, hit = ${x.hit}, n = ${x.n}, ex = ${x.ex}, z = ${x.z} }`).join(", ") + ` } } end\n`;
+  Object.entries(types).map(([k, x]) => `${k} = { w = ${x.w}, hit = ${x.hit}, n = ${x.n}, ex = ${x.ex}, z = ${x.z} }`).join(", ") + ` },\n` +
+  `  dial = { pct = ${Math.round(pct * 1000) / 1000}, gold = ${Math.round(dial.gold)}, items = ${dial.items}, blind = { ` +
+  dial.blind.map((b) => `{ id = ${b.id}, g = ${b.g}, n = ${JSON.stringify(b.n)}, t = ${JSON.stringify(b.t)} }`).join(", ") + ` } } } end\n`;
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, lua);
 console.log(`[web] ${days} days; ` + Object.entries(types).map(([k, x]) => `${k} ${(x.hit * 100).toFixed(1)}% of ${x.n} (z ${x.z}, w ${x.w})`).join("; "));

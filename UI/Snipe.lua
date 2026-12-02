@@ -75,8 +75,8 @@ local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your au
 -- (Update 83) one verb on every row (BUY); why it's on the list starts its reason, in plain words
 local KIND_TEXT = { RAID = "for raids", PVP = "for PvP", DIP = "on a dip", MORE = "running low", WATCH = "you watch it", LEVEL = "levelers use it",
     AHEAD = "demand ahead", ROUTE = "your leveling route", KIT = "raid night", MAKE = "for Mass craft", CRATE = "crate fillers", TIER = "raid crafts",
-    BET = "waiting on a recipe" }
-local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
+    BET = "waiting on a recipe", VENDOR = "vendor flip" }
+local KIND_COLOR = { VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
 
 ---------------------------------------------------------------------------
 -- (Update 71) Buy: what to buy now, each with how many and the most to pay
@@ -277,6 +277,16 @@ function P.BuyNext(max)
                 Add({ id = d.id, kind = "DIP", qty = d.qty or 1, max = math.floor(usual * DIP_UNDER), price = d.unit,
                     gain = d.profit or 0, tip = tip, why = tie .. FT.C("dim", "  ·  ") .. string.format(L["%d%% under usual"], math.floor((1 - d.unit / usual) * 100 + 0.5)) })
             end
+        end
+    end
+    -- (Update 84) vendor flips (were Make gold's Deals): listed under what a vendor pays for it, so buy it here and
+    -- sell it to the next merchant - only where you are, at the auction house
+    for _, d in ipairs((FT.Deals.List()) or {}) do
+        if d.id and d.unit and d.kind == "VENDOR" and (d.profit or 0) > 0 then
+            local vend = FT.VendorSell(d.id)
+            Add({ id = d.id, kind = "VENDOR", qty = d.qty or 1, max = vend and math.floor(vend * 0.95) or d.unit, price = d.unit,
+                gain = d.profit or 0, why = string.format(L["a vendor pays %s for it: +%s"], FT.Money(vend or 0, "short"),
+                    FT.Money(math.floor(d.profit or 0), "short")) })
         end
     end
     -- 4. (Update 73) what you watch, on a dip and selling: buy it now
@@ -580,6 +590,7 @@ function P.SellRows()
     local out = {}
     local repost = FT.Owned and FT.Owned.repost or {}
     for id, b in pairs(Bags()) do
+        if not (FT.Tradeable and not FT.Tradeable(id)) then -- (Update 84) not for the auction house: left out
         local unit = PostPrice(id)
         local floor, floorWhy = Floor(id)
         local call, why, whyLines = SellCall(id, unit, floor, floorWhy)
@@ -607,6 +618,7 @@ function P.SellRows()
         out[#out + 1] = { id = id, qty = qty, bag = b.bag, slot = b.slot, unit = unit, floor = floor, floorWhy = floorWhy,
             call = call, why = why, whyLines = whyLines, back = back and true or false, ready = ready,
             value = (unit or 0) * b.qty }
+        end
     end
     table.sort(out, function(a, b)
         if (a.call == "SELL") ~= (b.call == "SELL") then return a.call == "SELL" end

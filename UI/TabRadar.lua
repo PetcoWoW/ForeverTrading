@@ -281,7 +281,8 @@ function T.Build(p)
             end
             row.icon:SetItem(x.id)
             row.name:SetText(FT.ItemText(x.id, 26))
-            local bits = { x.raidOnly and L["raid-only"] or string.format(L["%d recipes"], #(x.into or {})) }
+            local bits = { x.raidOnly and L["raid-only"] or x.per and string.format(L["%d raid enchants"], x.n or 0)
+                or string.format(L["%d recipes"], #(x.into or {})) }
             if x.note then bits[#bits + 1] = FT.C("accent", x.note:match(": ([^;,]+)") or "") end
             if x.capped then bits[#bits + 1] = FT.C("accent", L["capped supply"]) end
             if x.held > 0 then bits[#bits + 1] = string.format(L["you hold %s"], FT.Num(x.held)) end
@@ -291,7 +292,7 @@ function T.Build(p)
             row.ch:SetText(Change(x.market.ch7))
             row.chip:SetMove(x.move)
         end,
-        onClick = function(x) if x.id and not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x) if x.id and not UI.ItemClick(x.id) then FT.PeekItem(x.id) end end,
         onEnter = function(row, x)
             if x.pending then
                 GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -329,7 +330,7 @@ function T.Build(p)
 end
 
 function T.ShowCard(id)
-    if not T.card then return FT.OpenItem(id) end
+    if not T.card then return FT.PeekItem(id) end
     T.card:ShowItem(id)
     T.Layout()
 end
@@ -387,7 +388,18 @@ local function RaidOnlyRow()
             move = (m.ch7 and m.ch7 <= -0.1) and "DIP" or "STEADY",
             moveText = (m.ch7 and m.ch7 <= -0.1) and L["Falling as more raiders disenchant: buy when it settles"] or L["New from the raids: watch where it settles"] }
     end
-    return { pending = true, name = ro.name, ro = ro }
+    -- (Update 84, Jay) not found yet: no row (it shows the day it's first seen)
+    return nil
+end
+
+-- (Update 84, Jay) a material nobody can get yet (never seen on the auction house, none of yours holds it): left out
+-- until it first shows up
+function T.Gettable(x)
+    if not (x and x.id) then return x ~= nil end
+    if (x.held or 0) > 0 or FT.Port.Count(x.id) > 0 then return true end
+    local m = x.market
+    if m and m.price then return true end
+    return FT.Price(x.id) ~= nil or (FT.VendorItem and FT.VendorItem(x.id)) or false
 end
 
 -- the line under the sections: where the raids are, and the basket
@@ -449,9 +461,15 @@ function T.Refresh()
         local mats = {}
         -- (Update 73) the raid-only material first: watched from the day it's listed
         mats[#mats + 1] = RaidOnlyRow()
-        for _, x in ipairs(F.Materials(10)) do mats[#mats + 1] = x end
-        matTitle:SetText(L["Key materials"])
-        T.matSub:SetText(L["What most of the raid consumables are made of"])
+        for _, x in ipairs(F.Materials(10)) do if T.Gettable(x) then mats[#mats + 1] = x end end
+        -- (Update 84) Stock ahead: and what raiders enchant with
+        local seen = {}
+        for _, x in ipairs(mats) do if x.id then seen[x.id] = true end end
+        for _, x in ipairs(F.EnchantMats and F.EnchantMats(8) or {}) do
+            if not seen[x.id] then mats[#mats + 1] = x end
+        end
+        matTitle:SetText(L["Stock ahead"])
+        T.matSub:SetText(L["What raid consumables and raid enchants are made of"])
         matList:SetItems(mats, true)
     elseif state.gear == "tier" then
         -- (Update 80) the raid crafts and what they're made of

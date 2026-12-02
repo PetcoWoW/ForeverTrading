@@ -12,12 +12,18 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.84"] = {
+            { L["The item card"], L["Click an item anywhere but Market: its card opens beside the page you're on. Its web shows what it crafts into and what that earns over selling it raw; click one to walk there. Under it: the price, the week, the call, who buys it."], nil },
+            { L["Level it up, one list"], L["One total, every step with what it needs (counting what you hold), and the recipes to learn right where you need them, with where to get them."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
+            { L["Invest"], L["Make gold > Invest: what levelers burn, and Futures - what's worth holding for later. Raid & PvP's Stock ahead has the raid materials, raid enchants included."], function() FT.ShowSub("make", "levelmats") end },
+            { L["Cleaner calls"], L["Grays, vendor food and quest items never get a call; Today sums your grays in one line. No more ~ on numbers."], nil },
+        },
         ["v0.83"] = {
             { L["Four words"], L["Every call says BUY, SELL, CRAFT or KEEP - the same for everyone. Nothing to do says nothing. Hover a call: the numbers behind it."], nil },
             { L["Wolf's buys, followed through"], L["Buy what Wolf says and it tells you when to sell: take the profit, cut it, or free the gold. Today keeps its score, losers counted."], nil },
             { L["Craft, rebuilt"], L["Profit crafts (the ones you know, or every recipe), Mass craft, and Level it up: the route on the left, what it needs and costs on the right. Click a step for its part."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
             { L["What an item makes"], L["An item's page: sold as it is, against each thing it crafts into."], function() FT.Show("market") end },
-            { L["Your runs"], L["Your farming sessions moved next to the farming: Make gold > Your runs."], function() FT.ShowSub("make", "sessions") end },
+            { L["Your runs"], L["Your farming sessions moved next to the farming: Make gold > Your runs."], function() FT.ShowSub("you", "sessions") end },
         },
         ["v0.82"] = {
             { L["Intel"], L["What prices can't show: rule changes, what's coming, meta shifts and recipes nobody has found yet, with their source. In an item's hover and on Today's calendar; /wolf intel lists it."], nil },
@@ -49,7 +55,7 @@ local function News()
         ["v0.77"] = {
             { L["Wolf knows why"], L["Every call now weighs why an item matters - raids coming, what levelers burn, what it goes into, what crafters make on it - against what the market is doing. One short line: buy, buy a few, hold, wait or don't buy, with a price and the reason. Hover for more."], function() FT.Show("market") end },
             { L["Sells to levelers, full"], L["Everything levelers and raiders burn, with Wolf's call on each: buys first, then the price to buy in at. It came up nearly empty before."], function() FT.ShowSub("make", "levelmats") end },
-            { L["Fixed: craft costs and vendor items"], L["Wolf thought a vendor sold Dreamfoil, leathers and ~500 more items cheaply: their craft costs were far too low and the buy lists left them out. Level it up now starts at your skill."], function() FT.SelectTab("craft") end },
+            { L["Fixed: craft costs and vendor items"], L["Wolf thought a vendor sold Dreamfoil, leathers and 500 more items cheaply: their craft costs were far too low and the buy lists left them out. Level it up now starts at your skill."], function() FT.SelectTab("craft") end },
             { L["One search box"], L["The search at the top stays on every page, Market too, and clicking an item anywhere opens its page."], nil },
         },
         ["v0.76"] = {
@@ -78,7 +84,7 @@ local function News()
         },
         ["v0.72"] = {
             { L["Craft: its own tab"], L["Level it up first: pick a character and a way to 300 - the guide, cheapest today, trainer recipes only, or least gold out - with the cost and one shopping list. Then Best crafts, Worth learning, the queue."], function() FT.SelectTab("craft") end },
-            { L["Make gold in one row"], L["Flip: Dips, Leveling mats. Farm: Spots, Drops, Dungeons, Gathering. Raids, PvP. Everything two clicks away."], function() FT.ShowSub("make", "dips") end },
+            { L["Make gold in one row"], L["Flip: Dips, Leveling mats. Farm: Spots, Drops, Dungeons, Gathering. Raids, PvP. Everything two clicks away."], function() FT.ShowSub("make", "levelmats") end },
             { L["Watch: one click"], L["Watch puts the item on your watchlist with its materials and recipe, under its name. Click again: all off."], function() FT.Show("market"); FT.Tabs.market.SetFilter("fav") end },
             { L["A tracker that ends"], L["Farming sessions pause at your pace and end when you're done: town, a flight, your hearthstone, a dungeon. It shows active time of the whole."], nil },
         },
@@ -125,7 +131,7 @@ local function News()
         ["v0.57"] = {
             { L["Your worth at a glance"], L["You > Holdings: the total, then each part's gold and share with its top items. What it is: herbs, ore, cloth, gear..."], function() FT.ShowSub("you", "portfolio") end },
             { L["Solo dungeons"], L["Farm it > Dungeons > Solo: the whole run's loot for one, slower, well under your level. For classes that hold big pulls."], function() FT.ShowSub("make", "farm") end },
-            { L["Farming tracked by itself"], L["Your first gather starts a session quietly; 5 idle minutes pause it, 30 end it. In You > Sessions."], function() FT.ShowSub("make", "sessions") end },
+            { L["Farming tracked by itself"], L["Your first gather starts a session quietly; 5 idle minutes pause it, 30 end it. In You > Sessions."], function() FT.ShowSub("you", "sessions") end },
             { L["Quiet alerts"], L["A dot on the minimap button when fresh prices or a new Wolf are waiting; right-click it to load or update."], nil },
         },
         ["v0.56"] = {

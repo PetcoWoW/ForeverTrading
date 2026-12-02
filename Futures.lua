@@ -97,7 +97,7 @@ local function ItemMove(c, m, r, days)
     -- no one has listed or sold it: the recipe isn't found yet
     if not m.price and (m.perDay or 0) == 0 then
         if Known(r) then
-            return "CRAFT", string.format(L["You know it and no one sells it: the market is yours (materials ~%s)"],
+            return "CRAFT", string.format(L["You know it and no one sells it: the market is yours (materials %s)"],
                 FT.Money(math.floor(e and e.cost or 0), "short"))
         end
         return "NORECIPE", L["No one knows its recipe yet: its materials are the play."]
@@ -106,7 +106,7 @@ local function ItemMove(c, m, r, days)
         local margin = e.revenue > 0 and (e.revenue - e.cost) / e.revenue or 0
         local who = FT.Craft.KnownByText(r)
         if margin > 0.02 then
-            return "CRAFT", string.format(L["%s can craft it: ~%s in materials, sells ~%s (+%d%%)"], who,
+            return "CRAFT", string.format(L["%s can craft it: %s in materials, sells %s (+%d%%)"], who,
                 FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"), math.floor(margin * 100 + 0.5))
         end
         return "CRAFT", string.format(L["%s can craft it, but it sells at its materials' cost now: craft it closer to the raids"], who)
@@ -198,13 +198,13 @@ function F.Gear()
         local move, text
         if Known(r) and e and e.cost then
             move = "CRAFT"
-            text = string.format(L["%s can make it: ~%s in materials%s"], FT.Craft.KnownByText(r), FT.Money(math.floor(e.cost), "short"),
-                m.price and string.format(L[", sells ~%s"], FT.Money(m.price, "short")) or L[", none listed: name your price"])
+            text = string.format(L["%s can make it: %s in materials%s"], FT.Craft.KnownByText(r), FT.Money(math.floor(e.cost), "short"),
+                m.price and string.format(L[", sells %s"], FT.Money(m.price, "short")) or L[", none listed: name your price"])
         elseif not m.price then
-            move, text = "NONE", e and e.complete and string.format(L["None listed. Materials ~%s"], FT.Money(math.floor(e.cost), "short"))
+            move, text = "NONE", e and e.complete and string.format(L["None listed. Materials %s"], FT.Money(math.floor(e.cost), "short"))
                 or L["None listed, and some of its materials aren't on the market"]
         else
-            move, text = "STEADY", string.format(L["%s listed, ~%s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5)))
+            move, text = "STEADY", string.format(L["%s listed, %s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5)))
         end
         out[#out + 1] = { g = g, id = g.id, market = m, recipe = r, cost = e and e.cost, move = move, moveText = text,
             prof = r and r.prof }
@@ -464,8 +464,10 @@ function F.TierMats(n)
             local x = { id = id, tierMat = true, market = m, held = held, into = u.into, n = u.n, total = u.total,
                 capped = FT.FUTURES.tierCapped and FT.FUTURES.tierCapped[id] or nil,
                 score = u.n * (1 + cheap) * (m.price and 1 or 0.3) }
-            if not m.price then
-                x.move, x.moveText = "NONE", L["None listed: watch for it"]
+            if not m.price and held == 0 then
+                x = nil -- (Update 84) never seen on the auction house and nobody of yours holds it: not gettable yet
+            elseif not m.price then
+                x.move, x.moveText = "HOLD", L["You hold some: none listed yet"]
             elseif phase == "stock" and held > 0 then
                 x.move, x.moveText = "HOLD", string.format(L["Hold it for the raids (in %d days): %d raid crafts take it"], math.ceil(days), u.n)
             elseif phase == "stock" and (m.ch7 or 0) >= 0.15 then
@@ -477,6 +479,39 @@ function F.TierMats(n)
                 x.move, x.moveText = "SELL", L["The raids are open and crafters are buying: sell into it"]
             else
                 x.move, x.moveText = "STEADY", string.format(L["%d raid crafts take it"], u.n)
+            end
+            if x then out[#out + 1] = x end
+        end
+    end
+    table.sort(out, function(a, b) return a.score > b.score end)
+    if n then for i = #out, n + 1, -1 do out[i] = nil end end
+    return out
+end
+
+-- (Update 84) Stock ahead: the raid enchants' materials (Data\Extra6.lua) - every raider enchants once before an
+-- opening, so they climb into it - in the same shape as the raid crafts' materials
+function F.EnchantMats(n)
+    local days = F.Days()
+    local out = {}
+    for id, e in pairs(FT.RAID_ENCHANT_MATS or {}) do
+        local m = Market(id)
+        local held = FT.Port.Count(id)
+        if m.price or held > 0 then
+            local names = {}
+            for i = 1, math.min(2, #e.names) do names[i] = e.names[i] end
+            local x = { id = id, market = m, held = held, into = {}, n = #e.names, per = e.per,
+                note = L["raid enchants"] .. ": " .. table.concat(names, ", ") .. (#e.names > 2 and (" +" .. (#e.names - 2)) or ""),
+                score = e.per * (m.price or 0) / 10000 }
+            if days and days > 0 then
+                if held > 0 then
+                    x.move, x.moveText = "HOLD", string.format(L["Hold it: raiders enchant before the opening (in %d days)"], math.ceil(days))
+                elseif (m.ch7 or 0) >= 0.15 then
+                    x.move, x.moveText = "LATE", string.format(L["Climbing already (%s this week): raiders are buying"], FT.Pct(m.ch7))
+                else
+                    x.move, x.moveText = "STOCK", string.format(L["Stock before the opening (in %d days): %d raid enchants take it"], math.ceil(days), #e.names)
+                end
+            else
+                x.move, x.moveText = held > 0 and "SELL" or "STEADY", held > 0 and L["Raiders are enchanting now: sell into it"] or string.format(L["%d raid enchants take it"], #e.names)
             end
             out[#out + 1] = x
         end
@@ -627,7 +662,7 @@ function F.PvP(bracket)
         elseif not m.price then
             move, text = "NONE", L["None listed"]
         else
-            move, text = "STEADY", string.format(L["%s listed, ~%s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5)))
+            move, text = "STEADY", string.format(L["%s listed, %s sold a day"], FT.Num(m.listed or 0), FT.Num(math.floor((m.perDay or 0) + 0.5)))
         end
         out[#out + 1] = { id = id, rank = rank, roles = x[2], conf = x[3], note = x[4], market = m, recipe = r, move = move, moveText = text }
     end

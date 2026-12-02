@@ -731,7 +731,7 @@ local function MoverList(parent, title)
             GameTooltip:Show()
             if r.gold then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(string.format(L["~%s sold a day at ~%s: %s a day changes hands"], r.perDay >= 10 and FT.Num(math.floor(r.perDay + 0.5)) or string.format("%.1f", r.perDay),
+                GameTooltip:AddLine(string.format(L["%s sold a day at %s: %s a day changes hands"], r.perDay >= 10 and FT.Num(math.floor(r.perDay + 0.5)) or string.format("%.1f", r.perDay),
                     FT.Money(r.price, "short"), FT.Money(math.floor(r.gold), "short")), 0.85, 0.87, 0.9, true)
                 GameTooltip:Show()
             end

@@ -95,6 +95,8 @@ end
 -- the brain's, or a sell-down when it's a pile (strength 1: a slice a day, never "sell it all now")
 -- -> signal, strength, reason, label
 function P.HeldCall(id, s, total)
+    -- (Update 84) the auction house is the wrong place for it (gray, a vendor's goods, quest, conjured): no call
+    if FT.Tradeable and not FT.Tradeable(id) then return nil, 0, nil, nil end
     -- (Update 83) Wolf's own buy: its exit (Extra\UI9.lua)
     local ex, exS, exR, exL = FT.Trust and FT.Trust.Exit(id)
     if ex then return ex, exS, exR, exL end
@@ -636,7 +638,7 @@ function FT.WorthNote(itemID)
     if info.de then return string.format(FT.L["listed %s, no sale seen: valued at what it disenchants into"], FT.Money(info.listed, "short")) end
     if info.unproven then return string.format(FT.L["listed %s, no sale seen yet"], FT.Money(info.listed, "short")) end
     if info.sold and info.sold < info.listed * 0.8 then
-        return string.format(FT.L["listed %s · sells ~%s"], FT.Money(info.listed, "short"), FT.Money(math.floor(v), "short"))
+        return string.format(FT.L["listed %s · sells %s"], FT.Money(info.listed, "short"), FT.Money(math.floor(v), "short"))
     end
     return nil
 end
@@ -681,12 +683,12 @@ function FT.PaidText(itemID)
     local now = FT.Price(itemID)
     local txt
     if p.free and p.free > 0 then
-        txt = string.format(FT.L["average cost ~%s (%s farmed count free)"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.free))
+        txt = string.format(FT.L["average cost %s (%s farmed count free)"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.free))
     elseif p.manual then
-        txt = string.format(FT.L["you paid ~%s (yours)"], FT.Money(math.floor(p.unit), "short"))
+        txt = string.format(FT.L["you paid %s (yours)"], FT.Money(math.floor(p.unit), "short"))
     else
-        txt = p.qty and string.format(FT.L["you paid ~%s for %s"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.qty))
-            or string.format(FT.L["you paid ~%s"], FT.Money(math.floor(p.unit), "short"))
+        txt = p.qty and string.format(FT.L["you paid %s for %s"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.qty))
+            or string.format(FT.L["you paid %s"], FT.Money(math.floor(p.unit), "short"))
     end
     if now and p.unit > 0 then
         local ch = (now - p.unit) / p.unit
@@ -1355,21 +1357,21 @@ function FT.PositionLines(p)
         if p.bought > 0 then how[#how + 1] = string.format(L["bought %s"], FT.Num(p.bought)) end
         if p.picked > 0 then how[#how + 1] = string.format(L["picked up %s"], FT.Num(p.picked)) end
         if p.seeded then how[#how + 1] = string.format(L["held since %s"], date("%m/%d", p.since)) end
-        out[#out + 1] = { L["You got it at"], string.format("~%s %s", FT.Money(math.floor(p.unit), "short"),
+        out[#out + 1] = { L["You got it at"], string.format("%s %s", FT.Money(math.floor(p.unit), "short"),
             #how > 0 and ("(" .. table.concat(how, ", ") .. ")") or "") }
         out[#out + 1] = { L["Since then"], FT.C((p.gain or 0) >= 0 and "up" or "down", string.format("%s%s (%s)",
             (p.gain or 0) >= 0 and "+" or "-", FT.Money(math.floor(math.abs(p.gain or 0)), "short"), FT.Pct(p.pct or 0))) }
     end
     if p.demandDays then
-        out[#out + 1] = { L["Days of demand you hold"], string.format(L["~%s (it sells ~%s a day)"],
+        out[#out + 1] = { L["Days of demand you hold"], string.format(L["%s (it sells %s a day)"],
             FT.Num(math.max(1, math.floor(p.demandDays + 0.5))), FT.Num(math.floor(p.perDay + 0.5))) }
-        out[#out + 1] = { L["Selling it all"], string.format(L["~%s days at ~%s a day, so the price holds"],
+        out[#out + 1] = { L["Selling it all"], string.format(L["%s days at %s a day, so the price holds"],
             FT.Num(math.max(1, math.ceil(p.sellDays))), FT.Num(p.postToday)) }
     end
     if p.raid and p.raid.days then
         local start = math.max(0, p.raid.days - 7)
         out[#out + 1] = { L["Sell window"], start <= 0 and FT.C("up", string.format(L["now: the raids open in %d days"], p.raid.days))
-            or string.format(L["from ~%d days from now (the raids open in %d)"], start, p.raid.days) }
+            or string.format(L["from %d days from now (the raids open in %d)"], start, p.raid.days) }
     elseif p.postToday then
         out[#out + 1] = { L["Post today"], FT.Num(math.min(p.held, p.postToday)) }
     end
@@ -1418,7 +1420,7 @@ local function WeeklyRecap()
     local L = FT.L
     local bits = { string.format(L["%s from sales"], FT.Money(math.floor(tot.income), "gold")) }
     if best then bits[#bits + 1] = string.format(L["best: %s +%s"], FT.ItemText(best.id), FT.Money(best.result, "gold")) end
-    if picked >= 10000 then bits[#bits + 1] = string.format(L["picked up ~%s"], FT.Money(math.floor(picked), "gold")) end
+    if picked >= 10000 then bits[#bits + 1] = string.format(L["picked up %s"], FT.Money(math.floor(picked), "gold")) end
     if FT.ChatAction then FT.ChatAction("trades", function() FT.Show(); FT.ShowSub("you", "journal") end) end
     FT.Say(6, string.format(L["Your week: %s."], table.concat(bits, ", ")) .. " "
         .. (FT.ChatLink and FT.ChatLink("trades", L["Trades"], "") or ""), function() FT.db.told.recap = week end)

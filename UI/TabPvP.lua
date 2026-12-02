@@ -149,7 +149,7 @@ function T.Build(p)
             row.ch:SetText(R.Change(x.market.ch7))
             row.chip:SetMove(x.move)
         end,
-        onClick = function(x) if not UI.ItemClick(x.id) then FT.OpenItem(x.id) end end,
+        onClick = function(x) if not UI.ItemClick(x.id) then FT.PeekItem(x.id) end end,
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
@@ -178,7 +178,7 @@ function T.Build(p)
 end
 
 function T.ShowCard(id)
-    if not T.card then return FT.OpenItem(id) end
+    if not T.card then return FT.PeekItem(id) end
     T.card:ShowItem(id)
     T.Layout()
 end

@@ -339,7 +339,7 @@ end
 function F.TipText(t, level)
     level = level or Level()
     local zones = F.ForYou(t.id, level, 2)
-    return string.format(L["Farm tip: %s %s each, %s this week, ~%s sell a day. At %d: %s."], FT.ItemText(t.id),
+    return string.format(L["Farm tip: %s %s each, %s this week, %s sell a day. At %d: %s."], FT.ItemText(t.id),
         FT.Money(t.row.price, "short"), FT.C("up", FT.Pct(t.row.ch7)), FT.Num(math.floor(t.perDay + 0.5)), level,
         table.concat(zones, ", "))
 end
