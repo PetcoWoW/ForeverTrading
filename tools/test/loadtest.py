@@ -972,6 +972,143 @@ step("crew", function()
   FT.Crew.Remove("Sarge")
   assert(CR.Count(13463) == 0, "removed: forgotten")
 end)
+-- (Update 82) Intel: the base file, the feed's file merged over it, switches, the blocklist, scopes; recipes nobody
+-- has found (Wolf's own data and Intel's), found by a sighting; the bets on their materials; the calendar
+step("intel", function()
+  local I = FT.Intel
+  if FT.LITE then
+    assert(not I.On("intel") and #I.Entries() == 0, "Beta: no Intel")
+    return
+  end
+  local base = #I.Entries()
+  assert(base >= 4, "the base entries: " .. base)
+  local was = FT.FEED and FT.FEED.intel
+  FT.FEED = FT.FEED or {}
+  FT.FEED.intel = { v = 1, switches = { off = { ["enh-str"] = true } }, block = { "goldsite" }, entries = {
+    { id = "new-one", kind = "discovery", text = "A new find", items = { 12360 }, lean = "up", strength = 2, src = "icyveins", seen = date("%Y-%m-%d") },
+    { id = "bad-one", kind = "meta", text = "from a gold seller", url = "https://goldsite.com/x" },
+    { id = "realm-one", kind = "meta", text = "one realm only", scope = "realm:Elsewhere" },
+    { id = "odd-kind", kind = "weather", text = "a kind Wolf doesn't know yet" },
+  } }
+  I.Changed()
+  local ids = {}
+  for _, e in ipairs(I.Entries()) do ids[e.id] = true end
+  assert(ids["new-one"] and ids["odd-kind"], "the feed's entries come in (an unknown kind too)")
+  assert(not ids["enh-str"], "a switch turns one entry off")
+  assert(not ids["bad-one"], "a blocked source never gets through")
+  assert(not ids["realm-one"], "one realm's entry waits for the realm switch")
+  assert(I.Line(12360) and I.Line(12360):find("A new find"), "an item's Intel line")
+  local ev = 0
+  for _, e in ipairs(FT.Ahead.Events(7, nil, true)) do if e.kind == "intel" then ev = ev + 1 end end
+  assert(ev >= 1, "new Intel is on today's calendar")
+  for _, e in ipairs(FT.Ahead.Events(7)) do assert(e.kind ~= "intel", "only the calendar asks for Intel") end
+  -- recipes nobody has found
+  local open, flask = 0, nil
+  for _, r in ipairs(FT.Craft.AllRecipes()) do
+    if I.Unfound(r) then open = open + 1 end
+    if r.output == 274273 then flask = r end
+  end
+  print("intel: " .. #I.Entries() .. " entries, " .. open .. " recipes nobody has found")
+  assert(flask and I.Unfound(flask), "Intel says the Hyjal flask's recipe isn't found")
+  local w = I.Waiting(248822)
+  assert(#w >= 1, "Death Lotus waits on the flasks: " .. #w)
+  -- a sighting: found, and Today says so once
+  I.Found(flask, "ah")
+  assert(not I.Unfound(flask), "found")
+  local card = FT.Tabs.today.RecipeFound()
+  assert(card and card.label, "Today: a recipe found")
+  -- the bets and the Outlook's hold
+  for _, id in ipairs({ 248821, 248823, 11382 }) do
+    local b = FT.Bets.For(id)
+    local o = FT.Outlook.For(id)
+    print(string.format("intel: bet on %d: %s  ·  %s", id, b and string.format("score %.2f, keep %d", b.score, b.cap) or "none",
+      o and FT.Outlook.Line(o) or "no outlook"))
+  end
+  assert(type(FT.Bets.Buys(4)) == "table", "the bets' buys")
+  I.Note(); I.Grade()
+  I.Print()
+  FT.db.intel.found = {}
+  FT.FEED.intel = was
+  I.Changed()
+end)
+-- (Update 82, the audit) one call per item: the raid page's market calls are the brain's; a held pile says the same
+-- on Today, Holdings and the Sell view
+step("one call", function()
+  if FT.LITE then return end
+  for _, x in ipairs(FT.Futures.Consumables("all")) do
+    local b = FT.Brain.Call(x.id, FT.An.Stats(x.id))
+    if b and (x.move == "BUY" or x.move == "DIP") then
+      assert(b.verdict == "BUY", "the raid page buys only what the brain buys: " .. x.id .. " " .. b.verdict)
+    end
+  end
+  for _, r in ipairs(FT.Port.Rows()) do
+    local sig, _, _, label = FT.Port.HeldCall(r.id, r.stats, r.qty)
+    assert(sig == r.signal and label == r.label, "one held call: " .. r.id)
+  end
+end)
+-- (Update 82, the audit) the tags every list shares
+step("tags", function()
+  local TG = FT.Tags
+  assert(#TG.Options() >= (FT.LITE and 4 or 7), "the tags: " .. #TG.Options())
+  local rows = FT.Port.Rows()
+  local yours = TG.Keep(rows, "yours")
+  assert(#yours == #rows, "everything you hold is yours")
+  if FT.LITE then return end
+  for _, key in ipairs({ "tier", "raid", "recipe", "turnin", "up", "intel" }) do
+    local n = #TG.Keep(FT.Brain.Candidates(), key)
+    print("tags: " .. key .. " " .. n)
+  end
+  FT.S.tagPick = { market = "yours", level = "raid", holdings = "up", ahbuy = "recipe" }
+  FT.SelectTab("market"); FT.Tabs.market.RefreshList()
+  FT.ShowSub("make", "levelmats")
+  FT.SelectTab("you"); if FT.Tabs.portfolio.RefreshList then FT.Tabs.portfolio.RefreshList() end
+  FT.SnipePanel.BuyRows()
+  FT.S.tagPick = nil
+end)
+-- (Update 82) the Wolf Pack: the Wolfs you know answer a check; an invite waits with Accept / Not now; a whisper
+-- check is answered only for a friend; the page lays out
+step("pack", function()
+  local PK = FT.Pack
+  if FT.LITE then
+    assert(not PK.On(), "Beta: no Pack")
+    assert(FT.PackPanel.Button(UIParent) == nil, "Beta: no Pack button")
+    return
+  end
+  for _, n in ipairs(FT.Crew.Members()) do FT.Crew.Remove(n) end
+  local sent = {}
+  local real = C_ChatInfo.SendAddonMessage
+  C_ChatInfo.SendAddonMessage = function(p, t, k, to) if p == "WOLFPACK" then sent[#sent + 1] = t:sub(1, 1) .. "|" .. k .. "|" .. tostring(to) end end
+  mock.fire("CHAT_MSG_ADDON", "WOLFPACK", "Y\t1", "WHISPER", "Kev-Doomhowl")
+  local known = PK.Known()
+  assert(#known >= 1 and known[1].display == "Kev", "Kev's Wolf answered")
+  mock.fire("CHAT_MSG_ADDON", "WOLFPACK", "I\t1", "WHISPER", "Dane-Doomhowl")
+  assert(#PK.Invites() == 1, "Dane's invite waits")
+  -- a whisper check from someone not on your friends list: no answer; your guild's: answered
+  mock.fire("CHAT_MSG_ADDON", "WOLFPACK", "P\t1", "WHISPER", "Stranger-Doomhowl")
+  assert(#sent == 0, "a stranger's check goes unanswered: " .. table.concat(sent, " "))
+  mock.fire("CHAT_MSG_ADDON", "WOLFPACK", "P\t1", "GUILD", "Guildie-Doomhowl")
+  -- (after the test's reload the first run's Wolf answers too)
+  assert(#sent >= 1 and (mock.reloaded or #sent == 1), "your guild's check is answered once: " .. table.concat(sent, " "))
+  for _, x in ipairs(sent) do assert(x:find("^Y|WHISPER|Guildie"), "answered to Guildie: " .. x) end
+  FT.PackPanel.Toggle(true)
+  mock.run(5)
+  PK.Accept(PK.Invites()[1].name)
+  assert(#PK.Invites() == 0 and FT.Crew.IsMember("Dane"), "accepted: Dane is in your pack")
+  PK.Invite("Kev")
+  assert(FT.Crew.IsMember("Kev") and table.concat(sent, " "):find("I|WHISPER|Kev", 1, true), "invited: Kev")
+  FT.PackPanel.Refresh()
+  local frame = FT.PackPanel.Frame()
+  mock.layout.Settle(frame)
+  local found, texts = mock.layout.Overlaps(frame)
+  for _, o in ipairs(found) do print(string.format("OVERLAP [pack] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
+  for _, t in ipairs(texts) do if t.cut then print(string.format("CUT [pack] %q", t.text:sub(1, 60))) end end
+  assert(#found == 0, "the Pack page lays out")
+  C_ChatInfo.SendAddonMessage = real
+  PK.Leave("Dane"); PK.Leave("Kev")
+  FT.PackPanel.Toggle(false)
+  assert(#FT.Crew.Members() == 0, "left")
+  print("pack: " .. #sent .. " messages")
+end)
 -- (Update 80) Waylaid Crates: every crate, its cheapest fill and its room; the brain weighs it; Make gold > Crates
 step("crates", function()
   local CR = FT.Crates
@@ -2101,6 +2238,19 @@ step("layout", function()
     FT.SnipePanel.SetView(view)
     mock.layout.Settle(ah)
     local found, texts = mock.layout.Overlaps(ah)
+    local shots = os and os.getenv and os.getenv("WOLF_SHOTS")
+    if shots and shots ~= "" then
+      local fh = io.open(shots .. "/ah_" .. view .. ".txt", "w")
+      if fh then
+        local wr = mock.layout.Rect(ah)
+        fh:write(string.format("WIN %d %d %d %d\n", wr[1], wr[2], wr[3], wr[4]))
+        for _, t in ipairs(texts) do
+          local r = t.ink
+          fh:write(string.format("T %d %d %d %d %d %s\n", r[1], r[2], r[3], r[4], t.f.__fsize or 12, (t.text:gsub("\n", " "))))
+        end
+        fh:close()
+      end
+    end
     for _, o in ipairs(found) do
       total = total + 1
       print(string.format("OVERLAP [ah tab: %s] %q x %q  (%dx%d px)", view, o[1].text:sub(1, 50), o[2].text:sub(1, 50), o[3], o[4]))

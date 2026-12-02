@@ -1,5 +1,42 @@
 # Wolf
 
+## Update 82 - Intel, recipe bets, the Wolf Pack, one call per item
+
+- **Intel:** what Wolf can't see in prices - rule changes, what's coming, meta shifts, discoveries and recipes nobody
+  has found yet - in one shape, from several inputs, merged before anything reads it. What ships with the addon, and a
+  file the hourly feed carries (a daily look through Blizzard's hotfixes and the sites that cover and datamine
+  Forever, approved before it goes out, written to its own branch so it never makes a new Wolf). Switches in the feed
+  turn a feature, a kind or a single entry on or off without an update. Sites that sell gold, boosts or carries are
+  never taken. Every entry that leans an item is checked 5-9 days later and its source earns (or loses) trust by it.
+  On an item page: in the call's hover, with its source. On Today's calendar: what's new, and what's coming on its
+  day. /wolf intel lists it all.
+- **Recipes nobody has found yet:** Wolf works them out from its own data - no source with a real chance, never seen
+  on the auction house, no vendor seen, nobody of yours knows it (about 135 on today's prices) - and Intel adds the
+  ones it knows of (the four Hyjal flasks, Frozen Heart of the Mountain). One turning up on the auction house (your
+  scans or the feed), or one of your characters learning it, marks it found, and Today says so: its materials just
+  got a buyer.
+- **Waiting-on-a-recipe bets:** a material such a recipe needs has a buyer coming its price can't show. It's held,
+  not called a falling knife: the Outlook says "Hold: waiting on a recipe", the sell-down keeps a few days of the
+  demand to come, a fall isn't news on Today. Cheap against its floor and done falling, it's a small buy - a flask or
+  potion (bought every raid week) above a one-time rush, thin supply above plenty - capped at a few days of the
+  demand expected and a twentieth of your gold. Confidence fades the longer a recipe stays unfound. The auction
+  house's Buy list has them (RECIPE BET); the brain's scorecard grades them.
+- **The Wolf Pack** (what was Crew): a Pack button in the window's header. Wolfs you know: one quiet check of your
+  guild, group and online friends shows whose Wolf is there (nobody else is asked; no server-wide channel), each with
+  Invite. Their Pack page shows your invite with Accept / Not now and a dot on the button - no pop-up. Accepting adds
+  you back, and the shares start, as before only once both have added each other. Right-click a name: Invite to Wolf
+  Pack, where the game's menus allow it. Each member says where it stands: sharing (and since when), or waiting for
+  them. /wolf pack.
+- **One call per item:** every page says the same thing about an item. What the brain holds for a reason (the raids,
+  the raid crafts, rising demand) is no longer sold down on Holdings while Today and Raid & PvP say hold; a pile's
+  sell-down shows on Today and Holdings too; the Raid page's buy calls are the brain's (Flask of the Titans read
+  BUY NOW there and WAIT on its page).
+- **One tag filter:** Market (in Filter), Sells to levelers, Holdings and the auction house's Buy list share the same
+  tags - yours, raid crafts, raid demand, waiting on a recipe, turn-ins and writs, leaning up, Intel.
+- **Less said twice:** Sells to levelers is leveling materials only (raid-only ones are in Raid & PvP and under the
+  raid tag); the Outlook's range is on the call's line and not again in the hover; Best crafts shows the profit chart,
+  the price chart a click away.
+
 ## Update 81.1 - fix
 
 - **PASS says what it means: NOT NOW.** On something you don't hold, a call on the selling side (priced high, or

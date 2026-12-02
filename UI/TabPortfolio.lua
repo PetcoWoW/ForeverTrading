@@ -60,6 +60,13 @@ function T.Build(p)
     T.byWho = UI.Segmented(p, { { "portfolio", L["By item"] }, { "chars", L["By character"] } }, function(v) T.SetView(v) end, 22)
     T.byWho:SetPoint("TOPRIGHT", -12, -8)
     sub:SetPoint("RIGHT", T.byWho, "LEFT", -12, 0)
+    -- (Update 82, the audit) the tags every list shares (By item)
+    if FT.Tags then
+        T.tagDD = FT.Tags.Dropdown(p, "holdings", function() T.RefreshList() end, 140)
+        T.tagDD:SetHeight(22)
+        T.tagDD:SetPoint("RIGHT", T.byWho, "LEFT", -8, 0)
+        sub:SetPoint("RIGHT", T.tagDD, "LEFT", -12, 0)
+    end
 
     cards = {}
     local titles = { L["Total worth"], L["Items"], L["Gold"], L["Positions"] }
@@ -154,7 +161,7 @@ function T.Build(p)
             row.cells.ch7:SetText(FT.Pct(x.ch7))
             local m = FT.Market.Row(x.id)
             local wk = x.ch7 or 0
-            row.cells.signal:Set(x.signal, nil, x.strength)
+            row.cells.signal:Set(x.signal, x.label, x.strength)
         end,
         onClick = function(x)
             if x.header then
@@ -492,8 +499,8 @@ function T.SliceRows(rows)
             local base = piece.row
             if not base then
                 local s = piece.stats
-                local signal, strength, reason = FT.An.SellSignal(s)
-                base = { id = piece.id, price = s.price, ch7 = s.ch7, stats = s, signal = signal, strength = strength, reason = reason, chars = {} }
+                local signal, strength, reason, label = FT.Port.HeldCall(piece.id, s)
+                base = { id = piece.id, price = s.price, ch7 = s.ch7, stats = s, signal = signal, strength = strength, reason = reason, chars = {}, label = label }
             end
             local key = base.id
             local x = byId[key]
@@ -672,6 +679,7 @@ function T.SetView(view)
     if FT.GroupShows and view ~= "sell" then FT.GroupShows("you", view == "chars" and "portfolio" or view) end
     if T.byWho then
         T.byWho:SetShown(view == "portfolio" or view == "chars")
+        if T.tagDD then T.tagDD:SetShown(view == "portfolio") end
         T.byWho:SetValue(view == "chars" and "chars" or "portfolio")
     end
     local j, ch, sl = view == "journal", view == "chars", view == "sell"
@@ -772,6 +780,7 @@ end
 
 function T.RefreshList()
     local rows = T.SliceRows and T.SliceRows(T.rows or {}) or (T.rows or {})
+    if FT.Tags and FT.Tags.Pick("holdings") ~= "all" then rows = FT.Tags.Keep(rows, FT.Tags.Pick("holdings")) end
     local get = SORT_GET[state.sort] or SORT_GET.value
     local missing = state.desc and -math.huge or math.huge
     table.sort(rows, function(a, b)

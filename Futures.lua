@@ -130,6 +130,24 @@ local function ItemMove(c, m, r, days)
     return "STEADY", L["About its usual price"]
 end
 
+-- (Update 82, the audit) one call per item: a market call here (buy, buy the dip, steady) is the brain's call, the
+-- one the item page and every list show; the calls about you (you hold it, you craft it, nobody knows its recipe,
+-- climbing too late) stay this page's own
+local MARKET_MOVES = { BUY = true, DIP = true, STEADY = true }
+function F.OneCall(id, move, text)
+    if not MARKET_MOVES[move] then return move, text end
+    local b = FT.Brain and FT.S and FT.S.brain ~= false and FT.Brain.Call(id, FT.An.Stats(id))
+    if not b or not b.say then return move, text end
+    local say = b.say
+    if b.verdict == "BUY" then
+        return move == "STEADY" and "BUY" or move, (move == "STEADY") and say or (text .. "  ·  " .. b.plain)
+    elseif b.verdict == "SELL" then
+        return "STEADY", say
+    end
+    -- the brain holds off: no "buy" here either
+    return "STEADY", say
+end
+
 -- the consumables, best first: { c, id, rank, market, recipe, move, moveText }
 -- (Update 73) which raid a consumable is worth using in: "all", "hyjal" (Hyjal Summit, the Barrow Deeps: the Natural
 -- flasks work there) or "onyxia" (the Classic flasks, and fire resistance)
@@ -162,6 +180,7 @@ function F.ConsumablesNow(raid)
         local m = Market(c.id)
         local r = Recipe(c.id)
         local move, text = ItemMove(c, m, r, days)
+        move, text = F.OneCall(c.id, move, text)
         out[#out + 1] = { c = c, id = c.id, rank = c.rank, market = m, recipe = r, move = move, moveText = text }
       end
     end

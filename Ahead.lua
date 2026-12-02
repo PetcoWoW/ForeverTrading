@@ -22,7 +22,7 @@ local SHORT = { faire = "Faire", bg = "BG week", veil = "Winter Veil", lunar = "
 
 -- events that touch the next `days` days: { t, ends, kind, name, where, short }, soonest first; the raids' opening
 -- (Raid prep's study) is one of them
-function A.Events(days, now)
+function A.Events(days, now, withIntel)
     now = now or time()
     local upto = now + (days or 7) * DAY
     local out = {}
@@ -38,6 +38,20 @@ function A.Events(days, now)
     local _, ev = FT.Futures and FT.Futures.Days and FT.Futures.Days()
     if ev and ev.t and ev.t < upto and ev.t + DAY > now then
         out[#out + 1] = { t = ev.t, ends = ev.t + DAY, kind = "raid", name = ev.name or L["The raids open"], short = L["Raids"] }
+    end
+    -- (Update 82) Intel on the calendar: what's coming on its day, and what's new in the last three days on today
+    local I = FT.Intel
+    if withIntel and I and I.On("intel") then
+        local today = FT.Day()
+        for _, e in ipairs(I.Entries()) do
+            local onDay = I.DayOf(e.on)
+            local seen = I.DayOf(e.seen)
+            local t = onDay and FT.DayStart(onDay) or (seen and today - seen <= 3 and FT.DayStart(today)) or nil
+            if t and t + DAY > now and t < upto then
+                out[#out + 1] = { t = t, ends = t + DAY, kind = "intel", name = I.KindWord(e.kind) .. ": " .. (e.text or ""),
+                    short = L["Intel"], intel = e }
+            end
+        end
     end
     table.sort(out, function(a, b) return a.t < b.t end)
     return out

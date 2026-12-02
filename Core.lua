@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.81"
+local RELEASE = "v0.82"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -1241,6 +1241,8 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
         elseif FT.ErrorReport then FT.ErrorReport() end
     elseif cmd == "signups" and FT.Signup then
         FT.Signup.Print() -- (Update 81) the closed beta's sign-ups (Petco's Wolf)
+    elseif cmd == "intel" and FT.Intel then
+        FT.Intel.Print() -- (Update 82) what Intel knows now, and how each source has done
     elseif cmd == "news" then
         FT.News.Show()
     elseif cmd == "build" then

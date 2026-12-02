@@ -68,6 +68,14 @@ function SD.Pile(id, qty, price)
     if not price or price * qty < MIN_WORTH then return nil end
     local perDay = Rate(id)
     if perDay <= 0 then return nil end
+    -- (Update 82, the audit) one call per item: what the brain says to hold for a reason (the raids, the raid crafts,
+    -- rising demand) isn't sold down - every page then says the same thing about it
+    local b = FT.Brain and FT.Brain.Call and FT.Brain.Call(id, FT.An.Stats(id))
+    if b and (b.verdict == "BUY" or (b.imp and b.imp.dir == "up")) then return nil end
+    -- (Update 82) what a recipe bet keeps isn't part of the pile
+    local bet = FT.Bets and FT.Bets.For(id)
+    if bet and bet.score >= 0.04 then qty = qty - bet.cap end
+    if qty <= 0 or price * qty < MIN_WORTH then return nil end
     local days = qty / (perDay * SHARE)
     if days <= PILE_DAYS then return nil end
     return { days = days, perDay = perDay }
@@ -102,6 +110,13 @@ function SD.Make(id, qty)
         local share = math.min(0.5, math.max(0.1, ol.move * 2))
         plan.hold = math.floor(qty * share)
         plan.holdWhy = ol.why[1] or L["the Outlook leans up"]
+        sell = qty - plan.hold
+    end
+    -- (Update 82) waiting on a recipe nobody has found: keep a few days of the demand to come (Extra\Logic14.lua)
+    local bet = FT.Bets and FT.Bets.For(id)
+    if bet and bet.score >= 0.04 then
+        plan.hold = math.min(qty, math.max(plan.hold or 0, bet.cap))
+        plan.holdWhy = bet.why
         sell = qty - plan.hold
     end
     plan.spike = ol and ol.mv and ol.mv >= 0.10 and ol.lean == "down" or false

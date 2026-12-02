@@ -442,15 +442,38 @@ local function BuildDetail(p)
     end
 
     -- two charts: the item's price, and the profit of one craft (zero in the middle)
+    -- (Update 82, the audit) the profit chart only, unless you ask for the price one too: the card was the densest
+    -- page in Wolf, and the item's price chart is a click away (More, the Market)
     d.chart = UI.Chart(d)
     d.chart:SetPoint("TOPLEFT", 1, -top)
     d.chart:SetPoint("TOPRIGHT", -1, -top)
     d.chart:SetHeight(120)
-    d.more = UI.MoreButton(d.chart, function() return d.r and d.r.output end)
     d.pchart = UI.Chart(d)
-    d.pchart:SetPoint("TOPLEFT", d.chart, "BOTTOMLEFT", 0, -4)
-    d.pchart:SetPoint("TOPRIGHT", d.chart, "BOTTOMRIGHT", 0, -4)
     d.pchart:SetHeight(120)
+    d.more = UI.MoreButton(d.pchart, function() return d.r and d.r.output end)
+    local function Charts()
+        local both = FT.S and FT.S.craftPriceChart
+        d.chart:SetShown(both and true or false)
+        d.pchart:ClearAllPoints()
+        if both then
+            d.pchart:SetPoint("TOPLEFT", d.chart, "BOTTOMLEFT", 0, -4)
+            d.pchart:SetPoint("TOPRIGHT", d.chart, "BOTTOMRIGHT", 0, -4)
+        else
+            d.pchart:SetPoint("TOPLEFT", 1, -top)
+            d.pchart:SetPoint("TOPRIGHT", -1, -top)
+        end
+        if d.priceBtn then d.priceBtn:SetActive(both and true or false) end
+    end
+    d.priceBtn = UI.Button(d, L["Price chart"], 10, 18, "default", function()
+        FT.S.craftPriceChart = not FT.S.craftPriceChart
+        Charts()
+        local fn = d:GetScript("OnSizeChanged")
+        if fn then fn(d, d:GetWidth(), d:GetHeight()) end
+    end)
+    d.priceBtn:FitText(14)
+    d.priceBtn:SetPoint("BOTTOMRIGHT", d.pchart, "TOPRIGHT", -2, 2)
+    d.priceBtn:SetTip(L["Price chart"], L["Show the item's price chart above the profit chart."])
+    Charts()
     -- the materials under the charts (the compact window has no room for them: the charts take it, "More" and
     -- the Market show them)
     d.matsArea = CreateFrame("Frame", nil, d)
@@ -460,7 +483,8 @@ local function BuildDetail(p)
         self.matsArea:SetShown(not compact)
         -- the charts give way so at least four materials stay visible
         local free = compact and (h - top - 4 - 44 - 8) or (h - top - 4 - 44 - 22 - 4 * 22)
-        local each = math.max(80, math.min(compact and 300 or 150, math.floor(free / 2)))
+        local n = (FT.S and FT.S.craftPriceChart) and 2 or 1
+        local each = math.max(80, math.min(compact and 300 or 150, math.floor(free / n)))
         self.chart:SetHeight(each)
         self.pchart:SetHeight(each)
     end)
@@ -579,6 +603,9 @@ function T.ShowDetail(keepView)
     -- (Update 74) the labels and the item's buttons too: "Pick a recipe" alone, nothing under it (Jay's screenshot)
     for _, l in pairs(d.labels or {}) do l:SetShown(show) end
     if d.more then d.more:SetShown(show) end
+    -- (Update 82) the price chart only when asked for
+    d.chart:SetShown(show and FT.S.craftPriceChart and true or false)
+    if d.priceBtn then d.priceBtn:SetShown(show) end
     d.empty:SetShown(not show)
     if not r then
         d.btnOpen:Hide()
@@ -755,7 +782,7 @@ local function BuildQueue(p)
         { key = "name", title = L["Recipe"], width = "fill", make = NameCell, cellHeight = 26 },
         { key = "crafts", title = L["Crafts"], width = 104, justify = "CENTER", make = CraftsCell, cellHeight = 22 },
         { key = "can", title = L["Can make"], width = 70, justify = "RIGHT",
-            tip = L["How many crafts what you hold makes: all your characters (bags, bank, mail) and your crew's share."] },
+            tip = L["How many crafts what you hold makes: all your characters (bags, bank, mail) and your Wolf Pack's share."] },
         { key = "profit", title = L["Profit"], width = 86, justify = "RIGHT" },
         { key = "days", title = L["To sell"], width = 64, justify = "RIGHT",
             tip = L["How long what the crafts make takes to sell at what really sells a day (seen from the listings)."] },
@@ -908,15 +935,12 @@ local function BuildQueue(p)
     f.clear:FitText(24)
 
     -- (Update 80) your crew: who shares materials with you (they add you too); in the footer's place while open
-    f.crewBtn = UI.Button(f, L["Crew"], 10, 24, "default", function()
-        f.crewOpen = not f.crewOpen
-        f.crewBar:SetShown(f.crewOpen)
-        f.total:SetShown(not f.crewOpen)
-        f.crewBtn:SetActive(f.crewOpen)
-        T.FillCrew()
+    -- (Update 82) the Wolf Pack's page (the header's Pack button opens it too; Extra\UI7.lua)
+    f.crewBtn = UI.Button(f, L["Pack"], 10, 24, "default", function()
+        if FT.PackPanel then FT.PackPanel.Toggle() end
     end)
     f.crewBtn:FitText(24)
-    f.crewBtn:SetTip(L["Crew"], L["You and a friend who make things together: each adds the other, and your Wolfs share what you hold of materials (counts only, by hidden whisper). Production then counts theirs and says how a batch splits."])
+    f.crewBtn:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share what you hold of materials (counts only, by hidden whisper). Production then counts theirs and says how a batch splits."])
     f.crewBar = CreateFrame("Frame", nil, f)
     f.crewBar:SetHeight(24)
     f.crewBar:Hide()
@@ -1113,7 +1137,7 @@ function T.FillCrew()
         -- (nothing comes until they add you too)
         bits[#bits + 1] = FT.Crew.Display(n) .. FT.C("dim", s and (" " .. FT.Ago(s.t)) or (" " .. L["waiting for them to add you"]))
     end
-    UI.FitBits(f.crewList, #bits > 0 and (L["Crew"] .. ": " .. table.concat(bits, FT.C("dim", "  ·  ")))
+    UI.FitBits(f.crewList, #bits > 0 and (L["Wolf Pack"] .. ": " .. table.concat(bits, FT.C("dim", "  ·  ")))
         or FT.C("dim", L["No crew yet: add your partner's name, and they add yours."]))
 end
 FT.On("FT_CREW_CHANGED", function() T.FillCrew(); T.RefreshQueue() end)
@@ -1140,7 +1164,7 @@ function T.FillCard(card, x)
     x.suggest = x.batch and math.max(1, math.min(x.batch, can > 0 and can or x.batch)) or (can > 0 and can or nil)
     card.batch:SetUsable(x.suggest ~= nil)
     local crew = (x.canMine or can) < can and FT.Crew and FT.Crew.Members()[1]
-    local L1 = (crew and string.format(L["Can make %s with your crew's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
+    local L1 = (crew and string.format(L["Can make %s with your pack's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
         or string.format(L["Can make %s from what you hold"], FT.C("accent", FT.Num(can))))
         .. (x.scarce and FT.C("dim", "  ·  " .. string.format(L["%s runs out first"], FT.ItemText(x.scarce, 22))) or "")
     -- (Update 80.2) four lines: what it sells for and how fast, then the profit two ways

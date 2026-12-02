@@ -371,6 +371,17 @@ local function UpdateActive()
             T.RefreshList()
         end }
     end
+    -- (Update 82) the tag picked
+    local tag = FT.Tags and FT.Tags.Pick("market")
+    if tag and tag ~= "all" then
+        local label = tag
+        for _, o in ipairs(FT.Tags.Options()) do if o[1] == tag then label = o[2] end end
+        parts[#parts + 1] = { label, function()
+            FT.S.tagPick.market = "all"
+            if T.tagDD then T.tagDD:SetValue("all") end
+            T.RefreshList()
+        end }
+    end
     if FiltersOn() then
         parts[#parts + 1] = { L["Filters"], function()
             T.ResetFilters()
@@ -402,6 +413,11 @@ function T.RefreshList(keepOffset)
     UpdateSubs()
     UpdateActive()
     local items, count = Filtered()
+    -- (Update 82) the tag filter (Extra\Logic15.lua), after the rest
+    if items and FT.Tags and FT.Tags.Pick("market") ~= "all" then
+        items = FT.Tags.Keep(items, FT.Tags.Pick("market"))
+        count = #items
+    end
     if not items then
         list:SetEmptyText(FT.Market.Building() and L["Reading the market..."] or
             L["No market data yet: open the auction house and press Full scan."])
@@ -1496,7 +1512,7 @@ local function BuildItemView(parent)
     if v.callText.SetWordWrap then v.callText:SetWordWrap(true) end
     if v.callText.SetMaxLines then v.callText:SetMaxLines(4) end
     v.call:SetScript("OnEnter", function(self)
-        if not (v.callWhy or v.callExtra or v.callRecord or v.callOutlook) then return end
+        if not (v.callWhy or v.callExtra or v.callRecord or v.callOutlook or v.callIntel) then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["The call"], 1, 1, 1)
         GameTooltip:AddLine(v.callWhy, 0.85, 0.87, 0.9, true)
@@ -1506,6 +1522,11 @@ local function BuildItemView(parent)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L["Outlook"], 1, 0.82, 0)
             GameTooltip:AddLine(v.callOutlook, 0.85, 0.87, 0.9, true)
+        end
+        if v.callIntel then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L["Intel"], 1, 0.82, 0)
+            GameTooltip:AddLine(v.callIntel, 0.85, 0.87, 0.9, true)
         end
         if v.callRecord then GameTooltip:AddLine(string.format(L["This rule's record: %s"], v.callRecord), 0.6, 0.64, 0.7, true) end
         GameTooltip:AddLine(L["Sure: this item did it before. Likely: items like it did. Guess: little to go by yet."], 0.6, 0.64, 0.7, true)
@@ -1649,15 +1670,21 @@ function T.ShowItem(id, keepView)
     if call.when then extra[#extra + 1] = call.when end
     -- (Update 81) the Outlook's week, short, on the line when it fits; the whole of it in the hover
     local ol = FT.Outlook and FT.Outlook.For(id)
-    v.callOutlook = ol and FT.Outlook.Line(ol) or nil
-    if ol and ol.lean ~= "flat" then
+    -- (Update 82, the audit) said once each: the week's range on the line, the Outlook in the hover without a reason
+    -- the call's own reasons already give
+    local dup = ol and ol.why[1] and call.detail and tostring(call.detail):find(ol.why[1], 1, true)
+    v.callOutlook = ol and FT.Outlook.Line(ol, dup) or nil
+    local extraHover = #extra > 0 and table.concat(extra, "  ·  ") or nil
+    if ol and (ol.lean ~= "flat" or ol.hold) then
         extra[#extra + 1] = string.format(L["week: %s to %s"], FT.Outlook.P(ol.low), FT.Outlook.P(ol.high))
     end
-    -- (on the line when it fits beside a short reason; always in the call's hover)
+    -- (Update 82) Intel on this item: in the hover, with its source
+    v.callIntel = FT.Intel and FT.Intel.Line(id) or nil
+    -- (on the line when it fits beside a short reason; the rest in the call's hover)
     local extraText = #extra > 0 and table.concat(extra, "  ·  ") or nil
     local short = extraText and #(call.text or "") + #extraText <= 80
     v.callText:SetText((call.text or "") .. (short and FT.C("dim", "  ·  " .. extraText) or ""))
-    v.callExtra = extraText
+    v.callExtra = short and extraHover or extraText
     -- a long reason takes a second line: the panel grows, the chart and the sections move down
     -- (v0.52: up to four in the compact window at the largest text, never cut)
     -- (three lines at most: past that the text steps down a size or two rather than squeezing the chart)
@@ -1844,6 +1871,16 @@ local function BuildFilters()
     T.subDD = subDD
     y = y - 34
 
+    -- (Update 82, the audit) the tags every list shares
+    if FT.Tags then
+        Title(L["Tags"])
+        local tagDD = FT.Tags.Dropdown(p, "market", function() T.RefreshList() end, 192)
+        tagDD:SetHeight(22)
+        tagDD:SetPoint("TOPLEFT", 14, y)
+        T.tagDD = tagDD
+        y = y - 34
+    end
+
     -- the order (clicking a column title in the list sorts too)
     Title(L["Sort"])
     local sortOptions = {
@@ -1864,6 +1901,8 @@ local function BuildFilters()
 
     p.reset = UI.Button(p, L["Reset"], 10, 22, "default", function()
         T.ResetFilters()
+        if FT.S.tagPick then FT.S.tagPick.market = "all" end
+        if T.tagDD then T.tagDD:SetValue("all") end
         state.cls, state.sub = "all", "all"
         T.clsDD:SetValue("all")
         T.SyncFilters()

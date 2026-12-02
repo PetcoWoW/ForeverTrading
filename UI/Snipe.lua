@@ -73,8 +73,8 @@ end
 
 local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your auctions"] } }
 local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK", WATCH = "WATCHED", LEVEL = "LEVELING",
-    AHEAD = "DEMAND AHEAD", ROUTE = "YOUR ROUTE", KIT = "RAID NIGHT", MAKE = "PRODUCTION", CRATE = "CRATES", TIER = "RAID CRAFTS" }
-local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange" }
+    AHEAD = "DEMAND AHEAD", ROUTE = "YOUR ROUTE", KIT = "RAID NIGHT", MAKE = "PRODUCTION", CRATE = "CRATES", TIER = "RAID CRAFTS", BET = "RECIPE BET" }
+local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
 
 ---------------------------------------------------------------------------
 -- (Update 71) Buy: what to buy now, each with how many and the most to pay
@@ -390,6 +390,18 @@ function P.BuyNext(max)
             end
         end
     end
+    -- 12. (Update 82) waiting on a recipe nobody has found (Extra\Logic14.lua): a small bet at its floor, up to a few
+    -- days of the demand to come once the recipe turns up
+    if FT.Bets then
+        for _, x in ipairs(FT.Bets.Buys(4)) do
+            local b = x.bet
+            Add({ id = x.id, kind = "BET", qty = x.want, max = b.act, price = b.price,
+                gain = (b.act * 1.3 * cut - b.price) * x.want * 0.3 + 1,
+                why = string.format(L["for %s: nobody has its recipe yet"], b.name) .. FT.C("dim", "  ·  ")
+                    .. (b.repeats and L["a consumable: it keeps selling"] or L["a one-time rush"]),
+                tip = L["A recipe nobody has found yet takes this. It fell with no one able to make it; the day a source turns up, crafters want it. Bought small, at its floor, a few days of the demand to come."] })
+        end
+    end
     -- 9. (Update 80) what your Production is missing (Craft > Production): you've said you'll make it
     if FT.Queue and FT.Queue.Size() > 0 then
         local _, mats = FT.Queue.Plan()
@@ -481,6 +493,8 @@ function P.BuyRows()
         if ra ~= rb then return ra < rb end
         return a.seq < b.seq
     end)
+    -- (Update 82, the audit) the tags every list shares
+    if FT.Tags and FT.Tags.Pick("ahbuy") ~= "all" then out = FT.Tags.Keep(out, FT.Tags.Pick("ahbuy")) end
     return out
 end
 
@@ -1001,6 +1015,12 @@ local function Build(parent)
     end)
     f.under:FitText(20)
     f.under:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
+    -- (Update 82, the audit) Buy: the tags every list shares, as a dropdown (the window is small)
+    if FT.Tags then
+        f.tagDD = FT.Tags.Dropdown(f, "ahbuy", function() P.Refresh() end, 130)
+        f.tagDD:SetHeight(22)
+        f.tagDD:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
+    end
     f.under:SetTip(L["Undercut"], L["Off: post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
     f.sub:SetPoint("RIGHT", f.under, "LEFT", -12, 0)
 
@@ -1164,6 +1184,10 @@ function P.SetView(view)
     panel.seg:SetValue(view)
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
     panel.under:SetShown(view == "sell")
+    if panel.tagDD then
+        panel.tagDD:SetShown(view == "buy")
+        panel.sub:SetPoint("RIGHT", view == "buy" and panel.tagDD or panel.under, "LEFT", -12, 0)
+    end
     P.Refresh()
 end
 

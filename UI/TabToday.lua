@@ -112,7 +112,7 @@ local function ItemList(box, bags, wide)
                 row.heat:SetWidth(math.max(2, (row:GetWidth() or 200) * x.heat))
             end
             if bags then
-                row.badge:Set(x.signal or "NODATA", nil, x.strength, x.id)
+                row.badge:Set(x.signal or "NODATA", x.label, x.strength, x.id)
                 UI.Ellipsis(row.name, name, 13)
                 row.right:SetText(FT.Money(x.value, "gold"))
             elseif x.gold then
@@ -200,7 +200,7 @@ local function DayCell(c, parent)
     d:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(date("%A %b %d", self.t), 1, 0.82, 0)
-        for _, e in ipairs(self.events or {}) do GameTooltip:AddLine(e.name .. (e.where and (" (" .. e.where .. ")") or ""), 0.85, 0.87, 0.9) end
+        for _, e in ipairs(self.events or {}) do GameTooltip:AddLine(e.name .. (e.where and (" (" .. e.where .. ")") or ""), 0.85, 0.87, 0.9, true) end
         if not self.events or #self.events == 0 then GameTooltip:AddLine(L["Nothing on the calendar"], 0.6, 0.6, 0.6) end
         local e = self.events and self.events[1]
         if e and (e.kind == "bg" or e.kind == "raid") then
@@ -311,7 +311,7 @@ function T.FillComing()
     c.all:SetLabel(four and L["This week"] or L["All of it"])
     c.all:FitText(16)
     local first = DayStart(c.from or now)
-    local events = FT.Ahead.Events(c.weeks * 7 + 1, first)
+    local events = FT.Ahead.Events(c.weeks * 7 + 1, first, true)
     for i, d in ipairs(c.days) do
         if i > c.weeks * 7 then break end
         local t = DayStart(first + (i - 1) * DAY + 3600) -- (an hour in: a clock change doesn't slip a day)
@@ -539,12 +539,35 @@ local function CrateBuzz()
 end
 T.CrateBuzz = CrateBuzz
 
+-- (Update 82) a recipe nobody could learn has been found: its materials just got a buyer (Intel, Extra\Logic13.lua)
+local function RecipeFound()
+    local I = FT.Intel
+    if not (I and I.On("bets")) then return nil end
+    for _, f in ipairs(I.NewlyFound()) do
+        local r = f.r
+        local mat, held = nil, 0
+        for _, rg in ipairs(r.reagents or {}) do
+            local n = FT.Port and FT.Port.Count(rg.itemID) or 0
+            if rg.itemID and not (FT.VendorItem and FT.VendorItem(rg.itemID)) and (not mat or n > held) then mat, held = rg.itemID, n end
+        end
+        if mat then
+            return { id = mat, kind = "BUY", label = L["RECIPE FOUND"], gold = "", amount = 5e7,
+                what = string.format(held > 0 and L["%s can be made now: your %s just got a buyer"] or L["%s can be made now: %s just got a buyer"],
+                    FT.ItemText(r.output, 22), FT.ItemText(mat, 20)),
+                tip = f.how == "learned" and L["One of your characters learned it."] or f.how == "feed" and L["It turned up on the auction house (the price feed)."]
+                    or L["It turned up in your auction house scan."] }
+        end
+    end
+    return nil
+end
+T.RecipeFound = RecipeFound
+
 local function MoveCards()
     local cards = FT.TopMoves(8)
     -- (Update 74, the UI study) at most three: your listings undercut and what to post tonight first, then the
     -- wolf's moves (your best asset is Holdings')
     local extras = {}
-    for _, x in ipairs({ Cooldown() or false, Crate() or false, CrateBuzz() or false, Undercuts() or false, PostTonight() or false }) do
+    for _, x in ipairs({ RecipeFound() or false, Cooldown() or false, Crate() or false, CrateBuzz() or false, Undercuts() or false, PostTonight() or false }) do
         if x then extras[#extras + 1] = x end
     end
     for _, x in ipairs(extras) do
@@ -1037,9 +1060,9 @@ local function BagRows()
         if type(id) == "number" and type(n) == "number" and n > 0 then
             local s = FT.An.Stats(id)
             if s.price then
-                local signal, strength, reason = FT.An.SellSignal(s)
+                local signal, strength, reason, label = FT.Port.HeldCall(id, s)
                 local v = s.price * n
-                out[#out + 1] = { id = id, qty = n, value = v, signal = signal, strength = strength, reason = reason }
+                out[#out + 1] = { id = id, qty = n, value = v, signal = signal, strength = strength, reason = reason, label = label }
                 total = total + v
             end
         end

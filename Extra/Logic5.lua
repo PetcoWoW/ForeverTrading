@@ -505,6 +505,7 @@ local PLAIN = {
     swing = "normal ups and downs", byproduct = "levelers keep making it", overcost = "crafters will undercut",
     cheapbet = "cheap, could go higher", fading = "demand is fading",
     tier = "raid crafts need it", tierdip = "raid crafts need it, cheap now",
+    recipebet = "waiting on a recipe nobody has found, cheap now", recipewait = "waiting on a recipe nobody has found",
 }
 B.PLAIN = PLAIN
 
@@ -652,6 +653,20 @@ function B.Call(id, s)
                 end
             end
         end
+        -- (Update 82) waiting on a recipe nobody has found yet (Extra\Logic14.lua): a small bet at its floor, and never a
+        -- sell at the bottom of a fall that has a buyer coming
+        local bet = FT.Bets and FT.Bets.For(id)
+        if bet and bet.score >= 0.04 then
+            if bet.buy and o.verdict ~= "BUY" then
+                o.verdict, o.size, o.tag = "BUY", "small", "recipebet"
+                o.act = bet.act
+            elseif o.verdict == "SELL" or o.verdict == "WAIT" or (o.verdict == "HOLD" and (o.tag == "fading" or o.tag == "noedge" or o.tag == "fair")) then
+                o.verdict, o.size, o.tag = "HOLD", "", "recipewait"
+            end
+            table.insert(imp.why, 1, bet.why)
+        else
+            bet = nil
+        end
         if o.verdict == "BUY" and not o.act then
             local target = mk.normal * ((imp.dir == "up") and ((imp.toEvent or 99) <= 14 and 1.05 or 0.97) or 0.90)
             o.act = mk.state == "dip" and mk.now or min(mk.now, target)
@@ -677,7 +692,7 @@ function B.Call(id, s)
         local ol = FT.Outlook and FT.Outlook.For(id)
         if ol then
             if (o.verdict == "HOLD" or o.verdict == "WAIT") and ol.lean == "down" and ol.conf == "likely" and ol.move <= -0.2
-                and not imp.upside and not (imp.dir == "up") then
+                and not imp.upside and not (imp.dir == "up") and not bet then
                 have = L["Sell some"]
             end
         end
@@ -699,6 +714,8 @@ function B.Candidates()
     for id, v in pairs(pressure) do if v >= 0.12 then Add(id) end end
     for id in pairs(FT.TURNINS or {}) do Add(id) end
     for id in pairs((FT.BRAIN_KB or {}).skillSkip or {}) do Add(id) end
+    -- (Update 82) what recipes nobody has found yet are made of
+    if FT.Bets then for _, id in ipairs(FT.Bets.Mats()) do Add(id) end end
     return out
 end
 
@@ -716,7 +733,7 @@ function B.Kinds(c)
 end
 
 -- the scorecard: a brain rule's call was right when... (p: the price called at, later: 5-9 days on)
-local BRAIN_BUY = { raidprep = true, raiddip = true, input = true, inputdip = true, tier = true, tierdip = true, undercost = true, stapledip = true,
+local BRAIN_BUY = { raidprep = true, raiddip = true, input = true, inputdip = true, tier = true, tierdip = true, undercost = true, stapledip = true, recipebet = true,
     growing = true, realbuyers = true, cheapbet = true }
 local BRAIN_SELL = { split = true, pushed = true, overcost = true, fading = true }
 function B.Right(rule, p, later)

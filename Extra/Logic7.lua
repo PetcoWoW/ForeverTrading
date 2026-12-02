@@ -4,7 +4,7 @@
 -- needs a restart.
 local _, FT = ...
 
--- (Update 80) Crew: you and a friend who make things together (Jay's herbs, Sarge's alchemy). Each adds the other
+-- (Update 80) Crew - the Wolf Pack since Update 82 (Extra\Logic16.lua: invites, the Wolfs you know): you and a friend who make things together (Jay's herbs, Sarge's alchemy). Each adds the other
 -- (Settings > Basics > Crew, or /wolf crew add Name); then your Wolfs tell each other what you hold of crafting
 -- materials (herbs, ore, cloth, leather, reagents: counts only, nothing else) by hidden whisper, the one message the
 -- live Forever realms surely carry. Production counts the crew's share: "can make 340, 220 from Sarge's", says
@@ -78,11 +78,11 @@ function CR.Members()
 end
 
 function CR.Add(name)
-    if FT.LITE then FT.Print(L["Crew comes with Wolf's closed beta."]) return end
+    if FT.LITE then FT.Print(L["The Wolf Pack comes with Wolf's closed beta."]) return end
     name = Full(name and name:gsub("^%s+", ""):gsub("%s+$", ""))
     if not name then return end
     DB().members[name] = true
-    FT.Print(string.format(L["%s is in your crew. Nothing of yours is sent until they add you too."], CR.Display(name)))
+    FT.Print(string.format(L["%s is in your Wolf Pack. Nothing of yours is sent until they add you too."], CR.Display(name)))
     CR.Ask(name)
     FT.Fire("FT_CREW_CHANGED")
 end
@@ -272,7 +272,7 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
             local m = CR.Members()
             local shown = {}
             for i, n in ipairs(m) do shown[i] = CR.Display(n) end
-            FT.Print(#m > 0 and (L["Your crew"] .. ": " .. table.concat(shown, ", ")) or L["No crew yet: /wolf crew add Name"])
+            FT.Print(#m > 0 and (L["Your Wolf Pack"] .. ": " .. table.concat(shown, ", ")) or L["No Wolf Pack yet: /wolf pack invite Name"])
             CR.AskAll(true)
         end
         return

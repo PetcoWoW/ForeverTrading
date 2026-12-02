@@ -12,6 +12,12 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.82"] = {
+            { L["Intel"], L["What prices can't show: rule changes, what's coming, meta shifts and recipes nobody has found yet, with their source. In an item's hover and on Today's calendar; /wolf intel lists it."], nil },
+            { L["Recipe bets"], L["A material waiting on a recipe nobody has found is held, not dumped - and a small buy at its floor. The auction house's Buy list has them; Today says when one is found."], nil },
+            { L["The Wolf Pack"], L["The Pack button: invite the Wolfs among your guild, group and friends, accept invites, and see who's sharing. Right-click a name to invite."], function() if FT.PackPanel then FT.PackPanel.Toggle(true) end end },
+            { L["One call, one filter"], L["Every page says the same thing about an item, and the lists share one tag filter."], nil },
+        },
         ["v0.81"] = {
             { L["The Outlook"], L["Every item's week: leaning up, down or steady, a likely range and why - the market's tide, what its price just did, and what's coming at the end of its web. On each item page (hover the call)."], nil },
             { L["Sell down"], L["Holdings > Sell yours: more of something than sells in three days gets a plan - each day's share as it is and into what you can craft, never under its usual price. Right-click: today's crafts go into Production."], function() FT.SelectTab("portfolio"); FT.Tabs.portfolio.SetView("sell") end },

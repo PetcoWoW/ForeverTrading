@@ -192,24 +192,34 @@ function O.For(id)
             end
         end
     end
+    -- (Update 82) waiting on a recipe nobody has found: not a falling knife but a hold until the recipe turns up
+    local bet = FT.Bets and FT.Bets.For(id)
+    local hold
+    if bet and bet.score >= 0.04 then
+        table.insert(why, 1, bet.why)
+        if move < 0 then move, low = 0, math.max(low, -0.1) end
+        high = math.max(high, 0.3)
+        conf, hold = "guess", true
+    end
     local lean = move >= LEAN and "up" or move <= -LEAN and "down" or "flat"
     -- its record: a lean that keeps being wrong says "guess"; one right 65%+ over 20+ calls may say "likely"
     local r, n = record(lean)
     if n >= 20 then conf = (r / n >= 0.65) and "likely" or (r / n < 0.5) and "guess" or conf end
     c = { at = GetTime(), id = id, lean = lean, move = move, low = math.min(low, move), high = math.max(high, move),
-        conf = conf, why = why, until_ = until_, tide = t, mv = mv, price = price }
+        conf = conf, why = why, until_ = until_, tide = t, mv = mv, price = price, hold = hold }
     cache[id] = c
-    O.Note(c)
+    if not hold then O.Note(c) end -- (a recipe bet is judged by the brain's scorecard, over longer than a week)
     return c
 end
 
 -- one line: "Leaning up (guess) · +5% to +25% this week · raid consumables, raids in 8 days"
-function O.Line(c)
+function O.Line(c, noWhy)
     if not c then return nil end
-    local lean = c.lean == "up" and FT.C("up", L["Leaning up"]) or c.lean == "down" and FT.C("down", L["Leaning down"]) or L["Steady"]
+    local lean = c.hold and FT.C("accent", L["Hold: waiting on a recipe"]) or c.lean == "up" and FT.C("up", L["Leaning up"])
+        or c.lean == "down" and FT.C("down", L["Leaning down"]) or L["Steady"]
     local range = string.format(L["%s to %s"], P(c.low), P(c.high))
     return lean .. FT.C("dim", " (" .. FT.An.ConfText(c.conf):lower() .. ")") .. FT.C("dim", "  ·  ") .. range
-        .. " " .. (c.until_ and L["by the raids"] or L["this week"]) .. (c.why[1] and (FT.C("dim", "  ·  ") .. c.why[1]) or "")
+        .. " " .. (c.until_ and L["by the raids"] or L["this week"]) .. ((c.why[1] and not noWhy) and (FT.C("dim", "  ·  ") .. c.why[1]) or "")
 end
 
 ---------------------------------------------------------------------------

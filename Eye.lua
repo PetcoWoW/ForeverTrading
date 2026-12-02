@@ -289,6 +289,12 @@ local function Sellable(id, have)
 end
 
 -- what you hold: sell high, sliding, a big move today
+-- (Update 82) waiting on a recipe nobody has found: its fall isn't news to act on (Extra\Logic14.lua)
+local function Waiting(id)
+    local b = FT.Bets and FT.Bets.For(id)
+    return b and b.score >= 0.04 or false
+end
+
 local function FromHoldings(out, p)
     for _, h in ipairs(FT.Port.Rows()) do
         local s, qty = h.stats, h.qty
@@ -305,7 +311,7 @@ local function FromHoldings(out, p)
                     value = "+" .. FT.Money(math.floor(math.max(gain, 0)), "short"),
                 }
             -- (Update 74) the one call: a panic dump of yours is a hold, not "dropping, sell"
-            elseif s.ch7 and s.ch7 <= -0.15 and (s.falling or (s.ch1 or 0) < 0) and FT.Verdict(h.signal) ~= "HOLD" then
+            elseif s.ch7 and s.ch7 <= -0.15 and (s.falling or (s.ch1 or 0) < 0) and FT.Verdict(h.signal) ~= "HOLD" and not Waiting(h.id) then
                 local loss = h.value * math.min(-s.ch7, 0.3)
                 out[#out + 1] = {
                     id = h.id, kind = "SLIDING", label = L["DROPPING"], gold = loss * 0.6,
@@ -315,7 +321,7 @@ local function FromHoldings(out, p)
                         .. FT.Money(math.floor(loss), "short") .. ".",
                     value = FT.Money(math.floor(h.value), "short"),
                 }
-            elseif s.ch1 and math.abs(s.ch1) >= 0.15 and h.value * math.abs(s.ch1) >= CHAT_GOLD then
+            elseif s.ch1 and math.abs(s.ch1) >= 0.15 and h.value * math.abs(s.ch1) >= CHAT_GOLD and not (s.ch1 < 0 and Waiting(h.id)) then
                 local moved = h.value - h.value / (1 + s.ch1)
                 local up = s.ch1 > 0
                 out[#out + 1] = {

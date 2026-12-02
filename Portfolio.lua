@@ -91,6 +91,19 @@ function P.Gold()
     return total
 end
 
+-- (Update 82, the audit) the one call on something you hold, wherever it shows (Today, Holdings, the Sell view):
+-- the brain's, or a sell-down when it's a pile (strength 1: a slice a day, never "sell it all now")
+-- -> signal, strength, reason, label
+function P.HeldCall(id, s, total)
+    local signal, strength, reason = FT.An.SellSignal(s)
+    total = total or P.Count(id)
+    local pile = signal ~= "VENDOR" and FT.SellDown and FT.SellDown.Pile(id, total, s.price)
+    if pile then
+        return "SELL", 1, string.format(L["Sell down: about %d days of what one seller moves"], math.min(30, math.ceil(pile.days))), L["SELL DOWN"]
+    end
+    return signal, strength, reason, nil
+end
+
 -- priced holdings, the most valuable first: { id, qty, price, value, ch7, stats, signal, reason, chars }
 function P.Rows()
     local out, total, total7 = {}, 0, 0
@@ -98,9 +111,9 @@ function P.Rows()
         local s = FT.An.Stats(id)
         if s.price then
             local value = s.price * h.total
-            local signal, strength, reason = FT.An.SellSignal(s)
+            local signal, strength, reason, label = P.HeldCall(id, s, h.total)
             out[#out + 1] = { id = id, qty = h.total, price = s.price, value = value, ch7 = s.ch7, stats = s,
-                signal = signal, strength = strength, reason = reason, chars = h.chars }
+                signal = signal, strength = strength, reason = reason, chars = h.chars, label = label }
             total = total + value
             total7 = total7 + (s.ch7 and value / (1 + s.ch7) or value)
         end

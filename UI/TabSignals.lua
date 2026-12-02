@@ -517,7 +517,9 @@ local function LevelMatRows()
     if not B then return out end
     for _, id in ipairs(B.Candidates()) do
         local profs = B.Profs(id)
-        if (not prof or profs[prof]) and (not match or match(id)) then
+        -- (Update 82, the audit) leveling materials only: the raid-only ones live in Raid & PvP (and the tag filter
+        -- brings them up anywhere)
+        if next(profs) ~= nil and (not prof or profs[prof]) and (not match or match(id)) then
             local s = FT.An.Stats(id)
             local b = s and s.price and B.Call(id, s)
             -- the item's own call has the last word (a buy of a few copper isn't worth the trip)
@@ -635,6 +637,7 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
+    if matsShow == "level" and FT.Tags then rows = FT.Tags.Keep(rows, FT.Tags.Pick("level")) end
     f.list:SetEmptyText(matsShow == "level" and L["No prices for leveling materials yet: they come with the next price update."]
         or L["No materials with prices yet."])
     f.list:SetItems(rows, true)
@@ -1590,12 +1593,20 @@ function T.Build(p)
         f.allRoutes:FitText(20)
         f.allRoutes:SetPoint("RIGHT", f.toRoutes, "LEFT", -8, 0)
         f.allRoutes:Hide()
+        -- (Update 82, the audit) the tags every list shares
+        if FT.Tags then
+            f.tagDD = FT.Tags.Dropdown(f, "level", function() T.RefreshMats() end, 150)
+            f.tagDD:SetHeight(22)
+            f.tagDD:SetPoint("RIGHT", f.toRoutes, "LEFT", -8, 0)
+            f.allRoutes:ClearAllPoints()
+            f.allRoutes:SetPoint("RIGHT", f.tagDD, "LEFT", -8, 0)
+        end
         f.count:ClearAllPoints()
-        f.count:SetPoint("RIGHT", f.toRoutes, "LEFT", -12, 0)
+        f.count:SetPoint("RIGHT", f.tagDD or f.toRoutes, "LEFT", -12, 0)
         f.hint:ClearAllPoints()
         f.hint:SetPoint("TOPLEFT", 0, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
-        f.hint:SetText(L["What levelers and raiders burn, each with Wolf's call: buys first, then the price to buy in at."])
+        f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
         f.box:ClearAllPoints()
         f.box:SetPoint("TOPLEFT", 0, -28)
         f.box:SetPoint("BOTTOMRIGHT", 0, 0)

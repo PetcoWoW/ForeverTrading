@@ -647,17 +647,21 @@ local function Build()
     end, function()
         if FT.QuickSearchEnter then FT.QuickSearchEnter(quickSearch) end
     end)
-    quickSearch:SetPoint("RIGHT", gearBtn, "LEFT", -12, 0)
+    -- (Update 82) the Wolf Pack, beside the gear (Extra\UI7.lua; not in Wolf Beta)
+    local packBtn = FT.PackPanel and FT.PackPanel.Button and FT.PackPanel.Button(header)
+    if packBtn then packBtn:SetPoint("RIGHT", gearBtn, "LEFT", -6, 0) end
+    local rightOf = packBtn or gearBtn
+    quickSearch:SetPoint("RIGHT", rightOf, "LEFT", -12, 0)
     -- (Update 75) an x while there's text: clears the box and the page it filters
     UI.ClearButton(quickSearch, function() if FT.ClearPageFilter then FT.ClearPageFilter() end end)
 
     scanText = UI.Text(header, 11, "muted", "RIGHT")
-    scanText:SetPoint("RIGHT", gearBtn, "LEFT", -14, 0)
+    scanText:SetPoint("RIGHT", rightOf, "LEFT", -14, 0)
     scanText:Hide()
     scanDot = UI.Dot(header, 7, "dim", 1, "OVERLAY")
     scanDot:SetPoint("RIGHT", scanText, "LEFT", -7, 0)
     scanDot:Hide()
-    BuildScanBox(header, scanDot, gearBtn)
+    BuildScanBox(header, scanDot, rightOf)
     FT.UpdateScanBox()
     -- what the tour points at
     FT.MainRefs = { nav = nav, pill = pill, house = houseChip, gear = gearBtn, scan = scanBox, search = quickSearch }
