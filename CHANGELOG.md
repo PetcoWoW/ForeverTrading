@@ -1,5 +1,16 @@
 # Wolf
 
+## Update 82.1 - Forever's names, a skill under a collapsed header
+
+- **Forever's two names:** a hidden message to another player now goes to "First Surname" - Forever reads whatever
+  follows a "-" as the surname, so "Name-Realm" never arrived. The Wolf Pack's invites, checks and shares, and the
+  closed beta's sign-ups (now to Petco Forever, not Petco) reach their player. Names keep both capitals ("Kev Smith",
+  not "Kev smith"); a first name typed alone finds its one match among the Wolfs that answered, your friends and your
+  guild, else Wolf asks for the full name.
+- **A profession's skill from its own window:** opening First Aid (or any profession) keeps its skill, so Level it up
+  starts from where you are. A collapsed header on the Skills tab (Secondary Skills) hid First Aid from the list,
+  and what was read before was lost; it's kept now.
+
 ## Update 82 - Intel, recipe bets, the Wolf Pack, one call per item
 
 - **Intel:** what Wolf can't see in prices - rule changes, what's coming, meta shifts, discoveries and recipes nobody

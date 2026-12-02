@@ -61,7 +61,8 @@ end
 local function Send(kind, channel, to)
     if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
     if InCombatLockdown and InCombatLockdown() then return end
-    pcall(C_ChatInfo.SendAddonMessage, PREFIX, kind .. "\t" .. PROTO, channel, to)
+    -- (82.1) a whisper wants "First Surname" (Forever reads what follows a "-" as the surname)
+    pcall(C_ChatInfo.SendAddonMessage, PREFIX, kind .. "\t" .. PROTO, channel, to and CR.Short(to) or nil)
 end
 
 -- ask the people you know whose Wolf is there: one message to the guild, one to the group, a whisper to each online
@@ -96,10 +97,37 @@ end
 ---------------------------------------------------------------------------
 -- Invites
 ---------------------------------------------------------------------------
+-- (82.1) a name typed without its surname: Forever needs "First Surname" to whisper. Found among the Wolfs that
+-- answered, your friends and your guild when only one there has that first name; else nil (and why)
+function PK.Resolve(name)
+    name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if name == "" then return nil end
+    if name:find(" ", 1, true) or name:find("-", 1, true) then return CR.Full(name) end
+    local first = name:lower()
+    local hits = {}
+    local function Try(full)
+        local f = full and CR.Short(full):match("^(%S+)")
+        if f and f:lower() == first then hits[CR.Full(full)] = true end
+    end
+    for n in pairs(seen) do Try(n) end
+    for n in pairs(Friends()) do Try(n) end
+    if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
+        for i = 1, GetNumGuildMembers() do Try((GetGuildRosterInfo(i))) end
+    end
+    local list = {}
+    for n in pairs(hits) do list[#list + 1] = n end
+    if #list == 1 then return list[1] end
+    return nil, #list > 1 and "many" or "none"
+end
+
 function PK.Invite(name)
     if not PK.On() then FT.Print(L["The Wolf Pack comes with Wolf's closed beta."]) return end
-    local full = CR.Full(name and name:gsub("^%s+", ""):gsub("%s+$", ""))
-    if not full then return end
+    local full, why = PK.Resolve(name)
+    if not full then
+        if why then FT.Print(string.format(why == "many" and L["More than one %s: type the full name (first and last), like Petco Forever."]
+            or L["Type the full name (first and last), like Petco Forever: Forever needs both to reach %s."], name)) end
+        return
+    end
     CR.Add(full)
     Send("I", "WHISPER", full)
     FT.Fire("FT_CREW_CHANGED")
@@ -153,7 +181,7 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     local kind, proto = strsplit("\t", text)
     if proto ~= PROTO then return end
     local who = CR.Full(sender)
-    if not who or who == CR.Full(UnitName("player")) then return end
+    if not who or who == CR.Me() then return end
     if kind == "P" then
         -- a check: answered for your guild and group, and by whisper only for a friend
         if channel == "WHISPER" and not IsFriend(who) then return end
@@ -194,7 +222,7 @@ local function AddMenus()
             if not name or name == "" then return end
             if ctx.server and ctx.server ~= "" and not name:find("-", 1, true) then name = name .. "-" .. ctx.server end
             local full = CR.Full(name)
-            if not full or full == CR.Full(UnitName("player")) or DB().members[full] then return end
+            if not full or full == CR.Me() or DB().members[full] then return end
             if root.CreateDivider then root:CreateDivider() end
             root:CreateButton(L["Invite to Wolf Pack"], function() PK.Invite(full) end)
         end)

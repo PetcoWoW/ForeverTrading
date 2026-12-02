@@ -13,12 +13,23 @@ local SU = {}
 FT.Signup = SU
 
 local PREFIX = "WOLFBETA"
-local TO = "Petco"
+-- (82.1) Forever names are "First Surname", and a whisper needs both: "Petco" alone never arrived
+local TO_FIRST, TO_LAST = "Petco", "Forever"
+local TO = TO_FIRST .. " " .. TO_LAST
 local RETRY = 15 * 60 -- an unanswered sign-up asks again this often (seconds)
 local NOTE_MAX = 120
 
-local function Me() return (UnitName and UnitName("player")) or "?" end
-local function IsPetco() return not FT.LITE and Me() == TO end
+local function Me()
+    if not UnitName then return "?" end
+    local first, second = UnitName("player")
+    if type(second) == "string" and second ~= "" then return (first or "?") .. " " .. second end
+    return first or "?"
+end
+local function IsPetco()
+    if FT.LITE or not UnitName then return false end
+    local first, second = UnitName("player")
+    return first == TO_FIRST and (second == nil or second == "" or second == TO_LAST)
+end
 SU.IsPetco = IsPetco
 
 -- the hidden message to Petco, quiet when he's offline (the game's "No player named..." is kept out of chat)
@@ -100,7 +111,7 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
         local isNew = FT.db.signups[key] == nil
         FT.db.signups[key] = { name = Clean(name), realm = Clean(realm), class = Clean(class), level = tonumber(level) or 0,
             guild = Clean(guild), faction = Clean(faction), note = Clean(note, NOTE_MAX), t = time() }
-        Send("OK", "", sender)
+        Send("OK", "", (sender or ""):gsub("%-.*$", ""))
         if isNew then FT.Print(string.format(L["New closed beta sign-up: %s (/wolf signups)"], Clean(name))) end
     elseif kind == "OK" and FT.LITE then
         local s = SU.Mine()
@@ -117,7 +128,8 @@ if ChatFrame_AddMessageEventFilter and ERR_CHAT_PLAYER_NOT_FOUND_S then
     local pattern = "^" .. ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
     ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
         local name = type(msg) == "string" and msg:match(pattern)
-        return name ~= nil and name:gsub("%-.*$", "") == TO and GetTime() - askedAt < 10
+        local short = name and name:gsub("%-.*$", "")
+        return name ~= nil and (short == TO or short == TO_FIRST) and GetTime() - askedAt < 10
     end)
 end
 

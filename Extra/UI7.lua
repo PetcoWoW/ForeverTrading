@@ -130,7 +130,7 @@ local function Build()
         local t = (p.add:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if t ~= "" then FT.Pack.Invite(t); p.add:SetValue(""); PP.Refresh() end
     end
-    p.add = UI.Input(p, 180, 22, L["or a name: Sarge"], nil, AddTyped)
+    p.add = UI.Input(p, 180, 22, L["or a full name: Petco Forever"], nil, AddTyped)
     p.addBtn = UI.Button(p, L["Invite"], 10, 22, "default", AddTyped)
     p.addBtn:FitText(16)
     p.addBtn:SetPoint("BOTTOMRIGHT", -14, 12)

@@ -962,7 +962,8 @@ step("crew", function()
   sent, texts = {}, {}
   mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "H\t1", "WHISPER", "Sarge-Doomhowl")
   mock.run(30)
-  for _, t in ipairs(texts) do assert(t:find("|Sarge%-Doomhowl$"), "only to Sarge of your realm: " .. t) end
+  -- (82.1) whispered as "First Surname": Forever reads what follows a "-" as the surname
+  for _, t in ipairs(texts) do assert(t:find("|Sarge$"), "only to Sarge, without the realm: " .. t) end
   C_ChatInfo.SendAddonMessage = real
   -- (not after the test's reload: the first run's Wolf answers too, on its own queue)
   if not mock.reloaded then
@@ -1096,6 +1097,10 @@ step("pack", function()
   assert(#PK.Invites() == 0 and FT.Crew.IsMember("Dane"), "accepted: Dane is in your pack")
   PK.Invite("Kev")
   assert(FT.Crew.IsMember("Kev") and table.concat(sent, " "):find("I|WHISPER|Kev", 1, true), "invited: Kev")
+  for _, x in ipairs(sent) do assert(not x:find("|WHISPER|[^|]*%-"), "a whisper never carries the realm: " .. x) end
+  -- (82.1) Forever's "First Surname": kept with both capitals; a first name alone finds its one match
+  assert(FT.Crew.Full("kev smith") == "Kev Smith-" .. FT.Crew.Full("x"):match("%-(.+)$"), "First Surname: " .. FT.Crew.Full("kev smith"))
+  assert(PK.Resolve("Nobodyhere") == nil, "an unknown first name: ask for the full name")
   FT.PackPanel.Refresh()
   local frame = FT.PackPanel.Frame()
   mock.layout.Settle(frame)
@@ -1207,6 +1212,17 @@ step("not now", function()
   assert(FT.VerdictLabel("PASS") == FT.L["NOT NOW"], "a card's label")
 end)
 
+-- (82.1) a profession's skill from its own window: First Aid under a collapsed Skills header is still found
+step("skill from the window", function()
+  local c = FT.db.chars[FT.charKey]
+  local was = c.profs and c.profs["First Aid"]
+  FT.Craft.NoteSkill("First Aid", 137)
+  assert(FT.Me.MyProfs()["First Aid"] == 137, "First Aid 137 kept")
+  if FT.Level and FT.Level.Skill then
+    assert(FT.Level.Skill("First Aid") == 137, "Level it up starts from 137")
+  end
+  c.profs["First Aid"] = was
+end)
 step("beta sign-ups", function()
   local SU = FT.Signup
   local sent = {}
@@ -1215,7 +1231,7 @@ step("beta sign-ups", function()
   if FT.LITE then
     SU.Request("Kev's guildie\twith a tab")
     assert(SU.Mine() and not SU.Mine().sent, "saved, not yet received")
-    assert(#sent == 1 and sent[1]:find("^SU\t") and sent[1]:find("|Petco$"), "to Petco only: " .. tostring(sent[1]))
+    assert(#sent == 1 and sent[1]:find("^SU\t") and sent[1]:find("|Petco Forever$"), "to Petco Forever only: " .. tostring(sent[1]))
     assert(not SU.Mine().note:find("\t"), "the note cleaned")
     mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "OK\t", "WHISPER", "Petco")
     assert(SU.Mine().sent, "Petco's Wolf has it")
@@ -1232,7 +1248,7 @@ step("beta sign-ups", function()
     assert(#list == 1 and list[1].name == "Kev" and list[1].level == 42, "Petco's list")
     -- (after the test's reload the first run's Wolf answers too: each answer goes to Kev)
     assert(#sent >= 1, "an answer")
-    for _, t in ipairs(sent) do assert(t:find("^OK") and t:find("|Kev%-Doomhowl$"), "the answer: " .. t) end
+    for _, t in ipairs(sent) do assert(t:find("^OK") and t:find("|Kev$"), "the answer, to Kev without the realm: " .. t) end
     SU.Print()
     UnitName = realName
     FT.db.signups = nil

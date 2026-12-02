@@ -40,10 +40,18 @@ local function Full(name)
     local n, realm = name:match("^([^%-]+)%-(.+)$")
     n = n or name
     realm = realm and realm:gsub("[%s%-]", "") or MyRealm()
-    n = n:sub(1, 1):upper() .. n:sub(2):lower()
+    -- (82.1) Forever names are "First Surname": each part capitalized the game's way (it was "First surname")
+    n = n:gsub("%s+", " "):gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end)
     return realm ~= "" and (n .. "-" .. realm) or n
 end
 CR.Full = Full
+-- (82.1) a whisper wants "First Surname": on Forever whatever follows a "-" is read as the surname, so "-Realm" goes
+CR.Short = Short
+function CR.Me()
+    local first, second = UnitName("player")
+    if type(second) == "string" and second ~= "" then return Full(first .. " " .. second) end
+    return Full(first)
+end
 
 local migrated
 local function DB()
@@ -52,12 +60,15 @@ local function DB()
     -- (names from before the realm was kept: they were added on your realm)
     if not migrated then
         migrated = true
+        local moves = {}
         for n in pairs(d.members) do
-            if not n:find("-", 1, true) then
-                d.members[n] = nil
-                d.members[Full(n)] = true
-                d.stock[n] = nil
-            end
+            if Full(n) ~= n then moves[#moves + 1] = n end
+        end
+        -- (names from before the realm was kept, and (82.1) "First surname" from before surnames kept their capital)
+        for _, n in ipairs(moves) do
+            d.members[n] = nil
+            d.members[Full(n)] = true
+            if d.stock[n] then d.stock[Full(n)] = d.stock[n]; d.stock[n] = nil end
         end
     end
     return d
@@ -151,7 +162,7 @@ local function Pump()
     if InCombatLockdown and InCombatLockdown() then return end
     local m = table.remove(queue, 1)
     if m and C_ChatInfo and C_ChatInfo.SendAddonMessage then
-        pcall(C_ChatInfo.SendAddonMessage, PREFIX, m.text, "WHISPER", m.to)
+        pcall(C_ChatInfo.SendAddonMessage, PREFIX, m.text, "WHISPER", Short(m.to))
     end
     if #queue == 0 and ticker then ticker:Cancel(); ticker = nil end
 end

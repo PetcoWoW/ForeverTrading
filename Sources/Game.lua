@@ -95,8 +95,10 @@ end
 local function ScanTradeClassic()
     if not (GetTradeSkillLine and GetNumTradeSkills) then return end
     if IsTradeSkillLinked and IsTradeSkillLinked() then return end
-    local prof = GetTradeSkillLine()
+    local prof, rank = GetTradeSkillLine()
     if not prof or prof == "UNKNOWN" or not HasSkill(prof) then return end
+    -- (82.1) the window says your skill too: kept, whatever the Skills tab shows
+    if FT.Craft and FT.Craft.NoteSkill then FT.Craft.NoteSkill(prof, rank) end
     local list = {}
     for i = 1, GetNumTradeSkills() do
         local name, kind = GetTradeSkillInfo(i)
@@ -160,6 +162,12 @@ local function ScanTradeModern()
     local base = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
     local prof = base and base.professionName
     if not prof or prof == "" then return false end -- not this client's window: the classic API reads it
+    -- (82.1) the window says your skill too: kept, whatever the Skills tab shows
+    if FT.Craft and FT.Craft.NoteSkill then
+        local info = T.GetChildProfessionInfo and T.GetChildProfessionInfo()
+        local rank = (type(info) == "table" and info.skillLevel and info.skillLevel > 0 and info.skillLevel) or base.skillLevel
+        FT.Craft.NoteSkill(prof, rank)
+    end
     local ids = T.GetAllRecipeIDs() or {}
     -- Switching windows, the game names the new profession while it still lists the previous one's recipes
     -- for a moment (Mastercraft's author saw it too): saved under the new name, they overwrote its recipes and

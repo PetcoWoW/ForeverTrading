@@ -778,17 +778,37 @@ local function ReadSkill()
     local c = FT.charKey and FT.db.chars[FT.charKey]
     if not (c and GetNumSkillLines and GetSkillLineInfo) then return end
     local profs = {}
+    local collapsed = false
     for i = 1, GetNumSkillLines() do
-        local name, isHeader, _, rank = GetSkillLineInfo(i)
+        local name, isHeader, isExpanded, rank = GetSkillLineInfo(i)
+        if isHeader and not isExpanded then collapsed = true end
         local key = not isHeader and FT.ProfKey(name)
         if key and PROF_SET[key] and type(rank) == "number" then
             profs[key] = rank
             if key == "Enchanting" then c.enchanting = rank end
         end
     end
+    -- (82.1) a collapsed header (Secondary Skills, on the Skills tab) hides its lines from the game's list: what
+    -- was read before stays (an alt's First Aid vanished, and Level it up couldn't find its skill)
+    if collapsed and type(c.profs) == "table" then
+        for key, rank in pairs(c.profs) do if profs[key] == nil then profs[key] = rank end end
+    end
     -- (Update 73.1) the skill list read (it always has weapons and languages): no profession at all is an answer
     -- too - kept as {} so Spots leaves the profession loops out (Dane's Gollum showed every mining loop)
     if next(profs) or GetNumSkillLines() > 0 then c.profs = profs end
+end
+
+-- (82.1) a profession's skill as its own window says it (opened, it's read: First Aid under a collapsed header too)
+function C.NoteSkill(name, rank)
+    local c = FT.charKey and FT.db and FT.db.chars and FT.db.chars[FT.charKey]
+    local key = name and FT.ProfKey(name)
+    if not (c and key and PROF_SET[key] and type(rank) == "number" and rank > 0) then return end
+    c.profs = type(c.profs) == "table" and c.profs or {}
+    if c.profs[key] ~= rank then
+        c.profs[key] = rank
+        if key == "Enchanting" then c.enchanting = rank end
+        FT.Debounce("profSkill", 1, function() FT.Fire("FT_RECIPES_CHANGED") end)
+    end
 end
 
 -- "Jay: Mining 300, Engineering 285 · Bankalt: Enchanting 300" (nil: none seen yet)
