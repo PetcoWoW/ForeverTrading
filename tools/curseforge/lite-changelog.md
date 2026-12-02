@@ -1,3 +1,13 @@
+**Wolf Beta - Update 82**
+
+- **Sign-ups reach Petco:** Forever's names are first and last, and the sign-up went to "Petco" alone, so it never
+  arrived. It goes to Petco Forever now - if you signed up before, it's sent again on its own.
+- **One tag filter:** Market (in Filter), Holdings and the auction house's Buy list share one set of tags - yours,
+  raid crafts, turn-ins and writs.
+- **One call per item:** every page says the same thing about an item.
+- **Less said twice:** Sells to levelers is leveling materials only; Best crafts shows the profit chart, the price
+  chart a click away.
+
 **Wolf Beta - Update 81.1**
 
 - **PASS now reads NOT NOW:** not a buy right now (priced high, or likely to come down), with its reason beside it.
