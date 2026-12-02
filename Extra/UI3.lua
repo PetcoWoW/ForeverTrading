@@ -20,6 +20,44 @@ if FT.LITE and FT.TAB_ORDER then
     table.insert(order, at, "full")
 end
 
+---------------------------------------------------------------------------
+-- (Update 85, Jay) the weekly invite: once a week, each Wolf Beta account rolls 1 in 200 by itself (no server: about
+-- one player a week across Wolf Beta's). Picked: the Closed beta tab says so and hands over the full Wolf's companion
+-- (it brings the full Wolf with it), the minimap button glows until the tab is opened, and a CurseForge comment is
+-- asked for, not required. No pop-up, nothing in chat, and nobody is told who it was. The link is kept scrambled in
+-- this file: it's never shown to anyone the roll didn't pick.
+---------------------------------------------------------------------------
+local ODDS = 200
+local WEEK = 7 * 86400
+local LINK = { 111,119,127,117,128,65,50,58,108,118,123,107,128,103,59,106,114,120,52,93,108,119,110,116,100,118,90,58,75,124,121,104,129,106,127,91,117,108,105,118,117,106,58,119,114,115,104,108,120,114,122,50,111,116,132,117,111,122,102,113,54,102,122,114,125,104,113,116,116,123,54,90,122,113,115,87,117,116,104,114,122,86,112,121,130,119,49,112,125,114 }
+local KEY = { 7, 3, 11, 5, 13 }
+T.ODDS = ODDS
+function T.Link()
+    local out = {}
+    for i, n in ipairs(LINK) do out[i] = string.char(n - KEY[(i - 1) % #KEY + 1]) end
+    return table.concat(out)
+end
+
+-- this account's draw: one roll a week (the account's, not a character's: alts and relogs don't roll again); once
+-- picked, it stays picked so the link is still there later
+function T.Picked()
+    if not (FT.LITE and FT.db) then return false end
+    local inv = FT.db.invite
+    if type(inv) ~= "table" then inv = {}; FT.db.invite = inv end
+    if inv.picked then return true end
+    local week = math.floor((time() or 0) / WEEK)
+    if inv.week ~= week then
+        inv.week = week
+        if math.random(ODDS) == 1 then inv.picked = week end
+    end
+    return inv.picked ~= nil
+end
+-- picked, and the tab not opened since: the minimap button's glow says something's waiting
+function T.InviteWaiting() return T.Picked() and not (FT.db.invite and FT.db.invite.seen) end
+FT.On("FT_READY", function()
+    if FT.LITE and T.Picked() and FT.UpdateMinimapDot then C_Timer.After(6, FT.UpdateMinimapDot) end
+end)
+
 function T.Build(p)
     local col = CreateFrame("Frame", nil, p)
     col:SetPoint("TOP", 0, -36)
@@ -63,13 +101,26 @@ function T.Build(p)
     closed:SetPoint("LEFT", col, "LEFT", 10, 0)
     closed:SetPoint("RIGHT", col, "RIGHT", -10, 0)
     if closed.SetWordWrap then closed:SetWordWrap(true) end
-    closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Post your character's name (and Alliance or Horde) in those comments. Testers are picked at random, and Petco reaches out in the game."])
-    local btn = UI.Button(col, L["CurseForge page"], 10, 26, "primary", function()
+    local picked = T.Picked()
+    if picked then
+        -- (Update 85) the weekly invite: this account was picked
+        title:SetText(L["You've been picked for Wolf's closed beta"])
+        closed:SetText(L["Here's the full Wolf: its prices companion installs it and keeps it up to date. If Wolf's been useful, a quick comment on the CurseForge page helps a lot."])
+        FT.db.invite.seen = true
+        if FT.UpdateMinimapDot then FT.UpdateMinimapDot() end
+    else
+        closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Every week, one Wolf Beta player is picked at random for the full Wolf: it shows up right here."])
+    end
+    local btn = UI.Button(col, picked and L["Get the full Wolf"] or L["CurseForge page"], 10, 26, "primary", function()
+        if picked then
+            FT.ShowLink(L["The full Wolf"], L["Copy the link into your browser: it downloads the Wolf prices companion (Windows), which installs the full Wolf."], T.Link())
+            return
+        end
         FT.ShowLink(L["Wolf Beta on CurseForge"], L["Copy the link, open it in your browser, and post in the Comments tab:"], FT.URL_CURSEFORGE)
     end)
     btn:FitText(28)
     btn:SetPoint("TOP", closed, "BOTTOM", 0, -16)
-    btn:SetTip(L["CurseForge page"], L["The link to Wolf Beta's page, to copy into your browser. The Comments tab is where to post."])
+    if not picked then btn:SetTip(L["CurseForge page"], L["The link to Wolf Beta's page, to copy into your browser. The Comments tab is where to post."]) end
     local foot = UI.Text(col, 11, "muted", "CENTER")
     foot:SetPoint("TOP", btn, "BOTTOM", 0, -22)
     foot:SetText(string.format(L["Made by %s."], WHO))

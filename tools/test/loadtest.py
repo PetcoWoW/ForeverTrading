@@ -3869,6 +3869,29 @@ step("shopping list", function()
   end
 end)
 
+-- (Update 85, Jay) Wolf Beta's weekly invite: one roll a week an account, 1 in 200; picked stays picked
+step("beta invite", function()
+  local B = FT.Tabs.full
+  local wasLite, wasInv, wasRand = FT.LITE, FT.db.invite, math.random
+  assert(B.Link():find("^https://github.com/PetcoWoW/ForeverTrading/releases/download/companion/WolfPricesSetup.exe$"), "the link")
+  assert(B.ODDS == 200, "1 in 200")
+  FT.LITE = true
+  FT.db.invite = nil
+  local rolls = 0
+  math.random = function(n) rolls = rolls + 1; return 2 end
+  assert(not B.Picked() and rolls == 1, "a roll, not picked")
+  assert(not B.Picked() and rolls == 1, "one roll a week")
+  FT.db.invite.week = FT.db.invite.week - 1
+  math.random = function(n) rolls = rolls + 1; return 1 end
+  assert(B.Picked() and rolls == 2, "next week: rolled again, picked")
+  assert(B.InviteWaiting(), "the glow until the tab is seen")
+  FT.db.invite.week = FT.db.invite.week - 5
+  assert(B.Picked() and rolls == 2, "picked stays picked, no more rolls")
+  FT.LITE = false
+  assert(not B.Picked(), "the full Wolf never rolls")
+  math.random, FT.LITE, FT.db.invite = wasRand, wasLite, wasInv
+end)
+
 -- (Update 85, Jay) Today on a leveling alt: the road, not the money desk
 step("today on an alt", function()
   local me = FT.db.chars[FT.charKey]

@@ -491,6 +491,7 @@ end
 -- (Update 84) Stock ahead: the raid enchants' materials (Data\Extra6.lua) - every raider enchants once before an
 -- opening, so they climb into it - in the same shape as the raid crafts' materials
 function F.EnchantMats(n)
+    if FT.LITE then return {} end -- (Update 85, Jay) the raid enchant study is the full Wolf's
     local days = F.Days()
     local out = {}
     for id, e in pairs(FT.RAID_ENCHANT_MATS or {}) do

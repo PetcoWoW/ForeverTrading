@@ -79,7 +79,9 @@ end
 function FT.UpdateMinimapDot()
     if not (mb and mb.ring) then return end
     local fresh, newer = FT.Alerts()
-    local on = fresh or newer ~= nil
+    -- (Update 85) Wolf Beta: picked for the closed beta, and the tab not opened yet
+    local invite = FT.LITE and FT.Tabs.full and FT.Tabs.full.InviteWaiting and FT.Tabs.full.InviteWaiting()
+    local on = fresh or newer ~= nil or invite
     mb.ring:SetShown(on)
     -- (Update 85, Dane) tinted, never filled: SetColorTexture swapped the soft glow for a solid square
     local c = UI.C[fresh and "up" or "accent"] or UI.C.accent
