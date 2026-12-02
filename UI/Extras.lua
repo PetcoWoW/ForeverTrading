@@ -81,7 +81,9 @@ function FT.UpdateMinimapDot()
     local fresh, newer = FT.Alerts()
     local on = fresh or newer ~= nil
     mb.ring:SetShown(on)
-    UI.SetTexColor(mb.ring, fresh and "up" or "accent", 1)
+    -- (Update 85, Dane) tinted, never filled: SetColorTexture swapped the soft glow for a solid square
+    local c = UI.C[fresh and "up" or "accent"] or UI.C.accent
+    mb.ring:SetVertexColor(c[1], c[2], c[3], 1)
     if mb.breathe then
         if on and not mb.breathe:IsPlaying() then mb.breathe:Play() elseif not on then mb.breathe:Stop() end
     end
@@ -170,7 +172,7 @@ local function BuildMinimap()
     -- slowly - green: newer prices, /reload; gold: a newer Wolf. (The ring before showed as a square on Forever:
     -- its round mask isn't in this game's files.) The minimap button's own hover glow, tinted and added on.
     mb.ring = mb:CreateTexture(nil, "BORDER")
-    mb.ring:SetSize(34, 34)
+    mb.ring:SetSize(36, 36)
     mb.ring:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     mb.ring:SetBlendMode("ADD")
     mb.ring:SetPoint("CENTER", 0, 0)
@@ -178,15 +180,16 @@ local function BuildMinimap()
     local breathe = mb.ring:CreateAnimationGroup()
     breathe:SetLooping("BOUNCE")
     local fade = breathe:CreateAnimation("Alpha")
-    fade:SetFromAlpha(0.45)
-    fade:SetToAlpha(0.95)
-    fade:SetDuration(1.6)
+    fade:SetFromAlpha(0.2)
+    fade:SetToAlpha(0.6)
+    fade:SetDuration(2.2)
     fade:SetSmoothing("IN_OUT")
     mb.breathe = breathe
     local icon = mb:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetTexture(ICON)
-    if icon.SetMask then icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    -- (Update 85) the round mask from the minimap's own files (TempPortraitAlphaMask isn't in Forever's)
+    if icon.SetMask then icon:SetMask("Interface\\Minimap\\UI-Minimap-Background") end
     icon:SetPoint("CENTER")
     local border = mb:CreateTexture(nil, "OVERLAY")
     border:SetSize(52, 52)
@@ -488,7 +491,9 @@ local function TipLines(itemID, detail)
         out[#out + 1] = { "|cfff0b90bWolf|r " .. name, FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or "") }
         -- 2: what to do with it (CASH OUT, HODL...), today's move beside it
         -- (Update 83) one of the four verbs; nothing to do says no word (the move still shows)
-        local word = sig ~= "NODATA" and FT.SignalText(sig) or ""
+        -- (Update 85) and the quiet WAIT stays out of tooltips: lists say it, a tooltip says what to do
+        local tv = FT.Verdict(sig)
+        local word = (sig ~= "NODATA" and tv ~= "WAIT" and tv ~= "PASS") and FT.SignalText(sig) or ""
         if word ~= "" then
             out[#out + 1] = { FT.C(FT.SIGNAL_COLORS[sig] or "muted", word),
                 s.ch1 and (FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"])) or "" }
@@ -530,6 +535,7 @@ local function TipLines(itemID, detail)
     end
     return out
 end
+FT.TooltipLines = function(id, detail) return TipLines(id, detail) end -- (Update 85, for the tests)
 
 -- Our lines go right under Auctionator's (Vendor / Auction / Disenchant), not after every other addon's (bag counts,
 -- drop sources): the lines between move down. Only when it's safe: Auctionator's lines are found, and no line in
@@ -1568,11 +1574,11 @@ local function CraftWindow()
         for _, p in ipairs(d.parts or {}) do
             if p.source ~= "vendor" then ids[#ids + 1] = { id = p.itemID, qty = p.qty, max = p.unit and p.unit * 1.1 } end
         end
-        FT.ToAuctionator(L["Wolf: "] .. (FT.Item(d.itemID) or "craft"), ids)
+        FT.Shop.Click(d.shop, L["Wolf: "] .. (FT.Item(d.itemID) or "craft"), ids)
     end)
     d.shop:FitText(24)
     d.shop:SetPoint("RIGHT", d.chart, "LEFT", -6, 0)
-    d.shop:SetTip(L["Shopping list"], L["The materials to buy (not the vendor ones) as an Auctionator shopping list."])
+    d.shop:SetTip(L["Shopping list"], L["The materials to buy (not the vendor ones) on the auction house tab's Buy list, and an Auctionator shopping list too when it's installed."])
     -- v0.43: where the recipe comes from, and whether it's on the auction house (click: the recipe in Market)
     d.recipe = CreateFrame("Button", nil, d)
     d.recipe:SetPoint("TOPLEFT", 16, -56)

@@ -70,40 +70,70 @@ function FT.TopMoves(n)
     return cards, personal > 0
 end
 
-local function Box(parent, title)
+-- (Update 85, the art pass) each panel's title with one small game icon beside it, and a thin gold rule under it
+local ICONS = { bags = "Interface\\Icons\\INV_Misc_Bag_08", purse = "Interface\\Icons\\INV_Misc_Coin_02",
+    moves = "Interface\\Icons\\INV_Misc_Map_01", mail = "Interface\\Icons\\INV_Letter_15", loot = "Interface\\Icons\\INV_Misc_Gem_Pearl_04",
+    cal = "Interface\\Icons\\INV_Misc_Note_01", road = "Interface\\Icons\\Ability_Hunter_Pathfinding" }
+T.ICONS = ICONS
+local function TitleIcon(b, icon)
+    b.ticon = b:CreateTexture(nil, "ARTWORK")
+    b.ticon:SetSize(14, 14)
+    b.ticon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.ticon:SetPoint("TOPLEFT", 12, -10)
+    b.ticon:SetTexture(icon or ICONS.bags)
+    b.title:ClearAllPoints()
+    b.title:SetPoint("LEFT", b.ticon, "RIGHT", 7, 0)
+    b.rule = UI.Tex(b, "BORDER", "line", 0.5)
+    b.rule:SetHeight(1)
+    b.rule:SetPoint("TOPLEFT", 8, -31)
+    b.rule:SetPoint("TOPRIGHT", -8, -31)
+    function b:SetIcon(i) self.ticon:SetTexture(i) end
+end
+T.TitleIcon = TitleIcon
+local function Box(parent, title, icon)
     local b = UI.Panel(parent, "bg1", "line")
     b.title = UI.Text(b, 13, "muted")
     b.title:SetPoint("TOPLEFT", 12, -10)
     b.title:SetText(title)
+    TitleIcon(b, icon)
     return b
 end
 
 -- a scrolling list of items: name, price, today's move (or, for your bags, the verdict and worth)
+-- (Update 85, the mock-up's rows) the item's icon in its quality's frame, its name over one line of why, its worth on
+-- the right and, for your bags, its tag at the far right
 local function ItemList(box, bags, wide)
     local list = UI.List(box, {
-        rowHeight = UI.RowH(bags and 28 or 24),
+        rowHeight = UI.RowH(bags and 44 or 40),
         setup = function(row)
+            row.icon = UI.Icon(row, 28)
+            row.icon:SetPoint("LEFT", 6, 0)
+            if bags then
+                row.badge = UI.Badge(row, 60, 18)
+                row.badge:SetPoint("RIGHT", -6, 0)
+            end
             row.right = UI.Text(row, 13, "text", "RIGHT")
-            row.right:SetPoint("RIGHT", -4, 0)
-            row.right:SetWidth(UI.RowH((bags or wide) and 72 or 52) + 4 * (tonumber(FT.S.textSize) or 0))
-            row.mid = UI.Text(row, 12, "muted", "RIGHT")
-            row.mid:SetPoint("RIGHT", row.right, "LEFT", -8, 0)
-            row.mid:SetWidth(UI.RowH(70) + 4 * (tonumber(FT.S.textSize) or 0))
+            row.right:SetPoint("RIGHT", bags and row.badge or row, bags and "LEFT" or "RIGHT", bags and -10 or -6, 0)
+            row.right:SetWidth(UI.RowH((bags or wide) and 80 or 60) + 4 * (tonumber(FT.S.textSize) or 0))
             -- (v0.63) your movers: a bar behind the row, as long as its gold move is next to the biggest
             row.heat = UI.Tex(row, "BACKGROUND", "up", 0.10)
             row.heat:SetPoint("TOPLEFT", 0, -1)
             row.heat:SetPoint("BOTTOMLEFT", 0, 1)
             row.heat:Hide()
-            if bags then
-                row.badge = UI.Badge(row, 60, 18)
-                row.badge:SetPoint("LEFT", 4, 0)
-                row.mid:Hide()
-            end
             row.name = UI.Text(row, 13, "text")
-            row.name:SetPoint("LEFT", bags and row.badge or row, bags and "RIGHT" or "LEFT", bags and 8 or 6, 0)
-            row.name:SetPoint("RIGHT", bags and row.right or row.mid, "LEFT", -6, 0)
+            row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 10, 1)
+            row.name:SetPoint("RIGHT", row.right, "LEFT", -8, 0)
+            row.sub = UI.Text(row, 11, "dim")
+            row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+            row.sub:SetPoint("RIGHT", row.right, "LEFT", -8, 0)
+            if row.sub.SetWordWrap then row.sub:SetWordWrap(false) end
+            row.mid = row.sub -- (the old middle column: now the line under the name)
+            row.line = UI.HLine(row, "line", 0.35)
+            row.line:SetPoint("BOTTOMLEFT", 8, 0)
+            row.line:SetPoint("BOTTOMRIGHT", -8, 0)
         end,
         update = function(row, x)
+            row.icon:SetItem(x.id)
             -- (v0.63) every name the same size: a long one ends in "..." (the count first, so it stays)
             local name = (x.qty and FT.C("dim", FT.Num(x.qty) .. "× ") or "") .. FT.ItemText(x.id)
             row.heat:SetShown(x.heat ~= nil)
@@ -111,23 +141,21 @@ local function ItemList(box, bags, wide)
                 UI.SetTexColor(row.heat, x.gold >= 0 and "up" or "down", 0.10)
                 row.heat:SetWidth(math.max(2, (row:GetWidth() or 200) * x.heat))
             end
+            UI.Ellipsis(row.name, name, 13)
             if bags then
                 row.badge:Set(x.signal or "NODATA", x.label, x.strength, x.id)
-                UI.Ellipsis(row.name, name, 13)
+                UI.FitBits(row.sub, x.reason or "")
                 row.right:SetText(FT.Money(x.value, "gold"))
             elseif x.gold then
                 -- (v0.52) your movers: today's move, and what it did to what you hold
-                UI.Ellipsis(row.name, name, 13)
-                row.mid:SetText(FT.C(x.ch1 >= 0 and "up" or "down", FT.An.Pc(x.ch1)))
+                UI.FitBits(row.sub, FT.C(x.ch1 >= 0 and "up" or "down", FT.An.Pc(x.ch1)))
                 row.right:SetText(FT.C(x.gold >= 0 and "up" or "down", (x.gold >= 0 and "+" or "-") .. FT.Money(math.abs(math.floor(x.gold)), "gold")))
             elseif x.what then
                 -- (v0.52) while you were away: sold, came back, bought; (v0.63) your auctions, what you picked up
-                UI.Ellipsis(row.name, name, 13)
-                row.mid:SetText(x.what)
+                UI.FitBits(row.sub, x.what)
                 row.right:SetText(x.value or "")
             else
-                UI.Ellipsis(row.name, FT.ItemText(x.id), 13)
-                row.mid:SetText(FT.Money(x.price, "short"))
+                UI.FitBits(row.sub, FT.Money(x.price, "short"))
                 row.right:SetText(FT.C((x.ch1 or 0) >= 0 and "up" or "down", FT.An.Pc(x.ch1 or 0)))
             end
         end,
@@ -141,7 +169,7 @@ local function ItemList(box, bags, wide)
             end
         end,
     })
-    list:SetPoint("TOPLEFT", 6, -34)
+    list:SetPoint("TOPLEFT", 6, -36)
     list:SetPoint("BOTTOMRIGHT", -4, 6)
     return list
 end
@@ -219,6 +247,7 @@ local function BuildComing(parent)
     c.title = UI.Text(c, 13, "muted")
     c.title:SetPoint("TOPLEFT", 12, -10)
     c.title:SetText(L["Coming up"])
+    TitleIcon(c, ICONS.cal)
     -- (v0.51) "All of it": four weeks right here; again, back to this week
     c.all = UI.Button(c, L["All of it"], 10, 18, "default", function()
         c.weeks = (c.weeks == 1) and 4 or 1
@@ -374,55 +403,106 @@ end
 -- Your best moves (v0.50): one card, it scrolls - your best asset first, then the wolf's moves for you and today's
 -- market (a flip, a farm, a craft, a disenchant, a vendor deal)
 ---------------------------------------------------------------------------
+-- (Update 85, the mock-up) Your next moves as three cards side by side: what kind of move (POST, UNDERCUT, CRAFT
+-- IT...), the item, the gold, the one line of why, and its tag. The first one is lit: do it first. On a leveling alt
+-- the same three cards say what helps on the road (Extra\UI6.lua: CG.Farm, CG.Gather, the mailbox).
+local function MoveCard(parent)
+    local m = CreateFrame("Button", nil, parent)
+    UI.Fill(m, "bg0")
+    m.edge = UI.Border(m, "line")
+    m.head = UI.Text(m, 10, "dim")
+    m.head:SetPoint("TOPLEFT", 10, -9)
+    m.head:SetPoint("RIGHT", -8, 0)
+    if m.head.SetWordWrap then m.head:SetWordWrap(false) end
+    m.icon = UI.Icon(m, 28)
+    m.icon:SetPoint("TOPLEFT", m.head, "BOTTOMLEFT", 0, -7)
+    m.name = UI.Text(m, 13, "text")
+    m.name:SetPoint("LEFT", m.icon, "RIGHT", 8, 0)
+    m.name:SetPoint("RIGHT", -8, 0)
+    if m.name.SetWordWrap then m.name:SetWordWrap(false) end
+    m.gold = UI.Text(m, 12, "accent")
+    m.gold:SetPoint("TOPLEFT", m.icon, "BOTTOMLEFT", 0, -7)
+    m.gold:SetPoint("RIGHT", -8, 0)
+    if m.gold.SetWordWrap then m.gold:SetWordWrap(false) end
+    m.what = UI.Text(m, 11, "dim")
+    m.what:SetPoint("TOPLEFT", m.gold, "BOTTOMLEFT", 0, -5)
+    m.what:SetPoint("RIGHT", -8, 0)
+    m.what:SetJustifyV("TOP")
+    if m.what.SetWordWrap then m.what:SetWordWrap(true) end
+    if m.what.SetMaxLines then m.what:SetMaxLines(3) end
+    m.badge = UI.Badge(m, 64, 18)
+    m.badge:SetPoint("BOTTOMLEFT", 10, 9)
+    m:SetScript("OnClick", function(self)
+        local x = self.move
+        if x and x.click then return x.click() end
+        if x and x.id and not UI.ItemClick(x.id) then FT.PeekItem(x.id) end
+    end)
+    m:SetScript("OnEnter", function(self)
+        local x = self.move
+        if not (x and x.id) then return end
+        UI.TipItem(self, x.id)
+        if x.tip then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(x.tip, 0.85, 0.87, 0.9, true)
+        end
+        GameTooltip:AddLine(L["Click: its card"], 0.58, 0.55, 0.5)
+        GameTooltip:Show()
+    end)
+    m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function m:Fill(x, first)
+        self.move = x
+        UI.FitBits(self.head, ((x.head or x.label or "") .. ""):upper())
+        if x.id then self.icon:SetItem(x.id) elseif x.icon then self.icon:SetIcon(x.icon) end
+        self.icon:SetShown(x.id ~= nil or x.icon ~= nil)
+        UI.FitBits(self.name, x.name or (x.id and FT.ItemText(x.id, 28)) or "")
+        UI.FitBits(self.gold, x.gold or "")
+        self.what:SetText(x.what or "")
+        -- the tag: one of the verbs (a move's own kind, else the item's call: a mover "UP TODAY" says SELL or KEEP)
+        local kind = x.kind
+        if kind and not FT.Verdict(kind) and x.id then
+            local call = FT.Call(x.id)
+            kind = call and call.kind
+        end
+        self.badge:SetShown(kind ~= nil)
+        if kind then self.badge:Set(kind, x.tag, x.strength, x.id) end
+        if self.verdictEdge then self.verdictEdge:Hide() end -- (a card has its gold edge, not a row's)
+        if self.SetBorderColor then self:SetBorderColor(first and "accent" or "line") end
+    end
+    return m
+end
+
 local function BuildMoves(parent)
     local c = UI.Panel(parent, "bg1", "line")
     c:EnableMouse(true)
     c.title = UI.Text(c, 13, "muted")
     c.title:SetPoint("TOPLEFT", 12, -10)
     c.title:SetText(L["Your next moves"])
-    c.list = UI.List(c, {
-        rowHeight = UI.RowH(62),
-        setup = function(row)
-            -- (v0.68) the first move: lit, it's the one to do first
-            row.first = UI.Tex(row, "BACKGROUND", "accent", 0.07)
-            row.first:SetAllPoints()
-            row.first:Hide()
-            row.badge = UI.Badge(row, 64 + 6 * (tonumber(FT.S.textSize) or 0), 18)
-            row.badge:SetPoint("TOPLEFT", 4, -4)
-            row.gold = UI.Text(row, 13, "text", "RIGHT")
-            row.gold:SetPoint("TOPRIGHT", -4, -4)
-            row.gold:SetPoint("LEFT", row.badge, "RIGHT", 6, 0)
-            row.what = UI.Text(row, 12, "muted")
-            row.what:SetPoint("TOPLEFT", row.badge, "BOTTOMLEFT", 2, -4)
-            row.what:SetPoint("RIGHT", -4, 0)
-            row.what:SetPoint("BOTTOM", row, "BOTTOM", 0, 3)
-            row.what:SetJustifyV("TOP")
-            if row.what.SetWordWrap then row.what:SetWordWrap(true) end
-            if row.what.SetMaxLines then row.what:SetMaxLines(2) end
-        end,
-        update = function(row, m)
-            row.first:SetShown(T.moves and T.moves.list.items and T.moves.list.items[1] == m)
-            row.badge:Set(m.kind, m.label)
-            row.gold:SetText(m.gold or "")
-            row.what:SetFont(UI.FONT, UI.Size(11), "")
-            row.what:SetText(m.what or FT.ItemText(m.id))
-        end,
-        onClick = function(m) if m.id and not UI.ItemClick(m.id) then FT.PeekItem(m.id) end end,
-        onEnter = function(row, m)
-            if not m.id then return end
-            UI.TipItem(row, m.id)
-            if m.tip then
-                GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(m.tip, 0.85, 0.87, 0.9, true)
-            end
-            GameTooltip:AddLine(L["Click: its page"], 0.58, 0.55, 0.5)
-            GameTooltip:Show()
-        end,
-    })
-    c.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
-    c.list:SetPoint("TOPLEFT", 6, -32)
-    c.list:SetPoint("BOTTOMRIGHT", -4, 6)
-    c.list:SetEmptyText(L["Nothing right now: new prices come every hour."])
+    TitleIcon(c, ICONS.moves)
+    c.cards = {}
+    for i = 1, 3 do c.cards[i] = MoveCard(c) end
+    c.empty = UI.Text(c, 12, "dim", "CENTER")
+    c.empty:SetPoint("CENTER", 0, -12)
+    c.empty:SetText(L["Nothing right now: new prices come every hour."])
+    UI.OnSize(c, function(self, w, h)
+        local cw = math.floor((w - 20 - 16) / 3)
+        for i, m in ipairs(self.cards) do
+            m:ClearAllPoints()
+            m:SetPoint("TOPLEFT", self, "TOPLEFT", 10 + (i - 1) * (cw + 8), -40)
+            m:SetSize(cw, math.max(60, h - 50))
+        end
+    end)
+    -- (the list it was, for whoever reads it: its items and a redraw)
+    c.list = { items = {} }
+    function c.list.SetItems(_, items)
+        c.list.items = items or {}
+        for i, m in ipairs(c.cards) do
+            local x = c.list.items[i]
+            if x then m:Fill(x, i == 1); m:Show() else m:Hide() end
+        end
+        c.empty:SetShown(#c.list.items == 0)
+    end
+    function c.list.Refresh() c.list:SetItems(c.list.items) end
+    function c.list.SetEmptyText(_, t) c.empty:SetText(t or "") end
     return c
 end
 
@@ -578,8 +658,58 @@ local function MoveCards()
     return cards
 end
 
+-- (Update 85, Jay) Today on a leveling alt (Extra\UI6.lua: FT.CharGold): nil on your main, a bank alt or an alt at
+-- the level cap - those keep the usual Today
+function T.Alt()
+    local CG = FT.CharGold
+    return CG and CG.Leveling and CG.Leveling() or false
+end
+
+-- On your way: a farm near you, what's worth gathering on your route, what to mail your main
+function T.RoadCards()
+    local CG = FT.CharGold
+    local out = {}
+    local f = CG.Farm()
+    if f then
+        local each = FT.Money(f.price, "short")
+        out[#out + 1] = { head = L["Farm near you"], id = f.id, gold = f.what and (L[f.what] or f.what) or (L[f.zone] or f.zone),
+            what = (f.here and L["Here, at your level"] or string.format(L["%s, at your level"], L[f.zone] or f.zone)) .. "  ·  " .. string.format(L["%s each"], each),
+            tip = L["From mobs your level: what drops it and sells best, the zone you're in first."] }
+    end
+    local g = CG.Gather()
+    if g then
+        out[#out + 1] = { head = L["Gather on the route"], id = g.id,
+            gold = string.format(L["%s each  ·  sells %s a day"], FT.Money(g.price, "short"), FT.Num(math.floor(g.perDay + 0.5))),
+            what = g.here and L["It grows (or veins run) in this zone"] or string.format(L["In %s, at your level"], L[g.zone] or g.zone),
+            tip = L["What your gathering skill picks in the zones of your level, by the gold it moves."] }
+    end
+    local trip = CG.Trip()
+    local mail = {}
+    for _, x in ipairs(trip) do if x.signal == "MAIL" then mail[#mail + 1] = x end end
+    if #mail > 0 then
+        local names = {}
+        for i = 1, math.min(3, #mail) do names[#names + 1] = FT.Name(mail[i].id) or "?" end
+        local _, main = CG.Main()
+        out[#out + 1] = { head = L["At the mailbox"], icon = ICONS.mail,
+            name = string.format(#mail == 1 and L["%d thing for %s"] or L["%d things for %s"], #mail, main and main.name or L["your main"]),
+            gold = table.concat(names, ", ") .. (#mail > 3 and FT.C("dim", " +" .. (#mail - 3)) or ""),
+            what = L["Your main crafts with them"] }
+    end
+    return out
+end
+
 function T.FillMoves()
     if not T.moves then return end
+    if T.Alt() then
+        T.moves.title:SetText(L["On your way"])
+        T.moves:SetIcon(ICONS.road)
+        T.moves.list:SetEmptyText(L["Nothing for the road yet: Wolf learns your professions when you open their windows."])
+        T.moves.list:SetItems(T.RoadCards())
+        return
+    end
+    T.moves.title:SetText(L["Your next moves"])
+    T.moves:SetIcon(ICONS.moves)
+    T.moves.list:SetEmptyText(L["Nothing right now: new prices come every hour."])
     T.moves.list:SetItems(MoveCards())
 end
 
@@ -725,8 +855,8 @@ function T.FillFirstFlip(ff, bought, posted, sold)
     end
     if nextStep == 2 then
         c.button:SetLabel(L["Shopping list"])
-        c.onButton = function() FT.ToAuctionator(L["Wolf: first flip"], { { id = ff.id, qty = ff.qty, max = ff.buyAt } }) end
-        c.button:SetTip(L["Shopping list"], L["An Auctionator shopping list of it, stopping at the price above. Or search it at the auction house yourself."])
+        c.onButton = function() FT.Shop.Click(c.button, L["Wolf: first flip"], { { id = ff.id, qty = ff.qty, max = ff.buyAt } }) end
+        c.button:SetTip(L["Shopping list"], L["On the auction house tab's Buy list, stopping at the price above (and an Auctionator shopping list too when it's installed)."])
     else
         c.button:SetLabel(L["Its page"])
         c.onButton = function() FT.PeekItem(ff.id) end
@@ -744,9 +874,23 @@ function T.Build(p)
     own:SetPoint("TOPRIGHT", -PAD, -PAD)
     own:SetHeight(UI.RowH(78))
     own:EnableMouse(true)
+    -- (Update 85, the art pass) the zone you're in, from the game's own map, faint behind the strip
+    T.artFrame = CreateFrame("Frame", nil, own)
+    T.artFrame:SetPoint("TOPLEFT", 1, -1)
+    T.artFrame:SetPoint("BOTTOMRIGHT", -1, 1)
+    T.artFrame:SetFrameLevel(own:GetFrameLevel())
+    T.artFrame.tiles = {}
+    T.own = own
+    local purse = own:CreateTexture(nil, "ARTWORK")
+    purse:SetSize(14, 14)
+    purse:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    purse:SetTexture(ICONS.purse)
+    purse:SetPoint("TOPLEFT", 16, -11)
+    T.purse = purse
     local label = UI.Text(own, 12, "muted")
-    label:SetPoint("TOPLEFT", 16, -12)
+    label:SetPoint("LEFT", purse, "RIGHT", 7, 0)
     label:SetText(L["Your gold and items"])
+    T.label = label
     -- (Update 80) the character you're on, when it isn't your main: what it made today and this session
     T.charLine = UI.Text(own, 11, "muted", "RIGHT")
     T.charLine:SetPoint("TOPRIGHT", own, "TOPRIGHT", -(12 + 3 * 50 + 2 * 4 + 16), -12)
@@ -762,7 +906,7 @@ function T.Build(p)
     end)
     T.charBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     T.worth = UI.Text(own, 26, "text")
-    T.worth:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
+    T.worth:SetPoint("TOPLEFT", purse, "BOTTOMLEFT", 0, -6)
     T.update = UI.Text(own, 13, "up")
     T.update:SetPoint("TOPLEFT", T.worth, "TOPRIGHT", 18, -1)
     T.since = UI.Text(own, 11, "muted")
@@ -795,6 +939,28 @@ function T.Build(p)
         T.tile.days[i] = d
     end
     T.tile:SetScript("OnClick", function() T.ToggleCalendar() end)
+    -- (Update 85) a leveling alt: its next gold goal, in the tile's place
+    T.goal = CreateFrame("Frame", nil, own)
+    T.goal:SetPoint("TOPRIGHT", -16, -14)
+    T.goal:SetPoint("BOTTOMRIGHT", -16, 12)
+    T.goal:SetWidth(UI.RowH(340))
+    T.goal.name = UI.Text(T.goal, 13, "text")
+    T.goal.name:SetPoint("TOPLEFT", 0, 0)
+    T.goal.have = UI.Text(T.goal, 13, "accent", "RIGHT")
+    T.goal.have:SetPoint("TOPRIGHT", 0, 0)
+    T.goal.bar = CreateFrame("Frame", nil, T.goal)
+    T.goal.bar:SetHeight(8)
+    T.goal.bar:SetPoint("TOPLEFT", T.goal.name, "BOTTOMLEFT", 0, -7)
+    T.goal.bar:SetPoint("RIGHT", 0, 0)
+    UI.Fill(T.goal.bar, "bg0")
+    UI.Border(T.goal.bar, "line")
+    T.goal.fill = UI.Tex(T.goal.bar, "ARTWORK", "accent", 0.75)
+    T.goal.fill:SetPoint("TOPLEFT", 1, -1)
+    T.goal.fill:SetPoint("BOTTOMLEFT", 1, 1)
+    T.goal.sub = UI.Text(T.goal, 11, "dim")
+    T.goal.sub:SetPoint("TOPLEFT", T.goal.bar, "BOTTOMLEFT", 0, -7)
+    T.goal.sub:SetPoint("RIGHT", 0, 0)
+    T.goal:Hide()
     T.tile:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
         GameTooltip:AddLine(L["Coming up"], 1, 0.82, 0)
@@ -861,7 +1027,7 @@ function T.Build(p)
     T.coming = BuildComing(top)
     T.moves = BuildMoves(top)
     T.first = BuildFirstFlip(top)
-    T.up = Box(top, L["While you were away"])
+    T.up = Box(top, L["While you were away"], ICONS.mail)
     T.awayTotal = UI.Text(T.up, 13, "text", "RIGHT")
     T.awayTotal:SetPoint("TOPRIGHT", -12, -10)
     T.up.list = ItemList(T.up, false, true)
@@ -883,7 +1049,7 @@ function T.Build(p)
     local bottom = CreateFrame("Frame", nil, p)
     bottom:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -GAP)
     bottom:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-    T.bags = Box(bottom, L["In your bags"])
+    T.bags = Box(bottom, L["In your bags"], ICONS.bags)
     T.bagsTotal = UI.Text(T.bags, 13, "text", "RIGHT")
     T.bagsTotal:SetPoint("TOPRIGHT", -12, -10)
     T.bags.list = ItemList(T.bags, true, true)
@@ -905,6 +1071,8 @@ function T.Middle()
     if not built then return end
     local ff, a, b, c = T.FirstFlip()
     local which = T.calOpen and "cal" or (ff and not ff.done and "first") or "moves"
+    -- (Update 85) a leveling alt: On your way, always
+    if T.Alt() then which = "moves" end
     T.coming:SetShown(which == "cal")
     T.first:SetShown(which == "first")
     T.moves:SetShown(which == "moves")
@@ -1110,8 +1278,92 @@ local function SoldToday()
 end
 T.SoldToday = SoldToday
 
+-- (Update 85, the art pass) the zone you're in, from the game's own map art, faint behind the strip. Clipped to the
+-- strip; a client without the map's art (or clipping) keeps the strip plain
+function T.ZoneArt()
+    local f = T.artFrame
+    if not f then return false end
+    for _, t in ipairs(f.tiles) do t:Hide() end
+    if not (f.SetClipsChildren and C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapArtLayers and C_Map.GetMapArtLayerTextures) then return false end
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    if not ok or not map then return false end
+    local ok2, layers = pcall(C_Map.GetMapArtLayers, map)
+    local ly = ok2 and type(layers) == "table" and layers[1]
+    local ok3, tex = pcall(C_Map.GetMapArtLayerTextures, map, 1)
+    if not (ly and ok3 and type(tex) == "table" and #tex > 0 and ly.layerWidth and ly.tileWidth) then return false end
+    pcall(f.SetClipsChildren, f, true)
+    local w, h = f:GetWidth() or 0, f:GetHeight() or 0
+    if w < 50 then return false end
+    local cols = math.max(1, math.ceil(ly.layerWidth / ly.tileWidth))
+    local scale = w / ly.layerWidth
+    local tw, th = ly.tileWidth * scale, (ly.tileHeight or ly.tileWidth) * scale
+    -- the map's middle band, behind the strip
+    local off = (ly.layerHeight * scale - h) / 2
+    for i, fid in ipairs(tex) do
+        local t = f.tiles[i]
+        if not t then
+            t = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+            f.tiles[i] = t
+        end
+        local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
+        t:SetTexture(fid)
+        t:SetSize(tw + 1, th + 1)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", f, "TOPLEFT", c * tw, -(r * th - off))
+        if t.SetDesaturated then t:SetDesaturated(true) end
+        t:SetVertexColor(1, 0.85, 0.55)
+        t:SetAlpha(0.08)
+        t:Show()
+    end
+    T.artMap = map
+    return true
+end
+FT.On("ZONE_CHANGED_NEW_AREA", function() if built and T.own and T.own:IsVisible() then T.ZoneArt() end end)
+
+-- the strip on a leveling alt: who and where, this session's gold and an hour's, the next goal
+local function FillAltStrip()
+    local CG = FT.CharGold
+    local c = FT.db.chars[FT.charKey] or {}
+    local zone = (GetRealZoneText and GetRealZoneText()) or ""
+    T.label:SetText(string.format(L["%s  ·  level %d"], c.name or "?", tonumber(c.level) or 0) .. (zone ~= "" and ("  ·  " .. zone) or ""))
+    T.purse:SetTexture(ICONS.road)
+    local made, _, hour = CG.Session()
+    local today = CG.Made()
+    made = made or 0
+    T.worth:SetText((made >= 0 and "+" or "-") .. FT.Money(math.abs(made), "gold"))
+    T.update:SetText(FT.C("muted", L["this session"] .. ((hour and hour >= 100) and ("  ·  " .. string.format(L["%s an hour"], FT.Money(math.floor(hour), "gold"))) or "")))
+    UI.FitBits(T.since, (today and (L["Today"] .. " " .. Signed(today)) or "") .. FT.C("dim", "  ·  " .. L["your gold across characters: Holdings"]))
+    local g = CG.Goal()
+    T.goal:SetShown(g ~= nil)
+    T.tile:Hide()
+    if g then
+        T.goal.name:SetText(g.name)
+        T.goal.have:SetText(string.format(L["%s of %s"], FT.Money(math.min(g.have, g.gold), "gold"), FT.Money(g.gold, "gold")))
+        local share = math.max(0, math.min(1, g.have / g.gold))
+        local bw = T.goal.bar:GetWidth() or 300
+        T.goal.fill:SetWidth(math.max(1, (bw - 2) * share))
+        T.goal.fill:SetShown(share > 0)
+        local bits = {}
+        if g.left == 0 then bits[#bits + 1] = FT.C("up", L["you have it: off to the trainer"])
+        elseif g.hours then bits[#bits + 1] = string.format(g.hours < 1.5 and L["about an hour at your pace"] or L["about %d hours at your pace"], math.floor(g.hours + 0.5)) end
+        if g.levels > 0 then bits[#bits + 1] = string.format(g.levels == 1 and L["%d level to go"] or L["%d levels to go"], g.levels) end
+        UI.FitBits(T.goal.sub, table.concat(bits, "  ·  "))
+    end
+end
+
 function T.FillWorth()
     if not built then return end
+    if T.Alt() then
+        UI.FitBits(T.charLine, "")
+        T.charBtn:Hide()
+        T.comingBtn:Hide()
+        FillAltStrip()
+        return
+    end
+    T.label:SetText(L["Your gold and items"])
+    T.purse:SetTexture(ICONS.purse)
+    T.goal:Hide()
+    T.tile:Show()
     local line = FT.CharGold and FT.CharGold.Line()
     UI.FitBits(T.charLine, line or "")
     T.charBtn:SetShown(line ~= nil)
@@ -1153,6 +1405,29 @@ function T.Refresh()
     T.Middle()
     if T.calOpen then T.FillComing() end
     T.FillMoves()
+    if T.ZoneArt and T.artMap == nil then T.ZoneArt() end
+    if T.Alt() then
+        -- (Update 85) a leveling alt: what you picked up this session, and this trip's bags - SELL or MAIL
+        local CG = FT.CharGold
+        local rows, ah, vend, junk, junkV = CG.Trip()
+        T.bags.title:SetText(L["From this trip"])
+        T.bags.list:SetEmptyText(L["Nothing worth more than a vendor pays in your bags yet."])
+        T.bags.list:SetItems(rows, true)
+        local bits = {}
+        if junk > 0 and junkV > 0 then bits[#bits + 1] = FT.C("dim", string.format(L["%d grays and junk: %s at a vendor"], junk, FT.Money(junkV, "short"))) end
+        bits[#bits + 1] = FT.C("dim", L["at a vendor"] .. " " .. FT.Money(vend, "short"))
+        bits[#bits + 1] = FT.C("dim", L["on the AH"] .. " ") .. FT.C("up", FT.Money(ah, "short"))
+        T.bagsTotal:SetText(table.concat(bits, FT.C("dim", "  ·  ")))
+        local got, worth = CG.Picked()
+        T.up.title:SetText(L["Picked up this session"])
+        T.up:SetIcon(ICONS.loot)
+        T.up.list:SetEmptyText(L["Nothing picked up since you logged in."])
+        T.up.list:SetItems(got, true)
+        T.awayTotal:SetText(worth > 0 and FT.Money(math.floor(worth), "gold") or "")
+        return
+    end
+    T.bags.title:SetText(L["In your bags"])
+    T.up:SetIcon(ICONS.mail)
     local bags, total, kept = BagRows()
     T.bags.list:SetItems(bags, true)
     -- (Update 84) grays: one line, what a vendor pays for them all

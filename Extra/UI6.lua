@@ -37,7 +37,7 @@ end
 FT.On("FT_LOGIN", function()
     local c = Me()
     if not c then return end
-    session.start, session.own = GetMoney(), 0
+    session.start, session.own, session.t = GetMoney(), 0, time()
     Today(c)
     FT.S.charRole = c.role or "auto"
 end)
@@ -251,4 +251,181 @@ function UI.Web(parent)
     end
     w:SetScript("OnSizeChanged", function(self) self:Draw() end)
     return w
+end
+
+---------------------------------------------------------------------------
+-- (Update 85, Jay) Today on a leveling alt. Your main's Today is the money desk; on an alt you're leveling it says
+-- what helps on the road: this session's gold and gold an hour, the next gold goal (riding), a farm near you, what's
+-- worth gathering on your route, what to mail your main, and what you picked up - each tagged SELL (worth more on the
+-- auction house than at a vendor) or MAIL (your main crafts with it, or its leveling route takes it).
+---------------------------------------------------------------------------
+local MAX = 60
+-- (WoW Forever's riding: Apprentice at 40 is 100 gold with your first mount; Journeyman at 60, 1,000 gold - the
+-- trainers' prices before a reputation discount; Method, Warcraft Tavern, Dec 2026)
+local GOALS = { { level = 40, gold = 1000000, name = "Riding at 40" }, { level = 60, gold = 10000000, name = "Riding at 60" } }
+CG.GOALS = GOALS
+
+-- leveling: an alt (not your main, not a bank alt) under the level cap
+function CG.Leveling()
+    local c = Me()
+    if not c or CG.Role() ~= "alt" then return false end
+    local lv = tonumber(c.level) or (UnitLevel and UnitLevel("player")) or MAX
+    return lv < MAX, lv
+end
+
+-- this session: what it made, for how long, gold an hour (nil before ten minutes)
+function CG.Session()
+    if not session.start then return nil end
+    local made = GetMoney() - session.start + session.own
+    local secs = time() - (session.t or time())
+    local hour = secs >= 600 and made * 3600 / secs or nil
+    return made, secs, hour
+end
+
+-- the next gold goal: { name, gold (copper), have, left, hours (at this session's pace) }
+function CG.Goal()
+    local ok, lv = CG.Leveling()
+    if not ok then return nil end
+    for _, g in ipairs(GOALS) do
+        if lv < g.level then
+            local have = GetMoney()
+            local left = math.max(0, g.gold - have)
+            local _, _, hour = CG.Session()
+            return { name = L[g.name], gold = g.gold, have = have, left = left, levels = g.level - lv,
+                hours = (hour and hour > 0 and left > 0) and left / hour or nil }
+        end
+    end
+    return nil
+end
+
+local function Zone() return (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText()) or "" end
+local function Worth(id) local p = FT.Price(id); local s = FT.An.Stats(id); return p, s and s.sales and s.sales.perDay or 0 end
+
+-- a spot of an item for your level: in the zone you're in first, then the closest to your level
+local function SpotFor(entry, lv, here)
+    local best, bestScore
+    for _, sp in ipairs(entry.spots or {}) do
+        local lo, hi = sp[2], sp[3]
+        if lo and hi and lv >= lo - 3 and lv <= hi + 3 then
+            local score = (sp[1] == here and 100 or 0) - math.abs(lv - (lo + hi) / 2)
+            if not bestScore or score > bestScore then best, bestScore = sp, score end
+        end
+    end
+    return best, bestScore
+end
+
+-- what's worth farming near you: cloth, leather (with a skinner) and elementals from mobs of your level, by the gold
+-- they move a day; { id, zone, what, price, here }
+function CG.Farm()
+    local ok, lv = CG.Leveling()
+    if not ok then return nil end
+    local here, mine = Zone(), (FT.Me and FT.Me.MyProfs()) or {}
+    local best, bestV
+    for id, e in pairs(FT.FarmSpots or {}) do
+        if type(id) == "number" and type(e) == "table" and (e.kind == "cloth" or e.kind == "elemental" or (e.kind == "leather" and (mine.Skinning or 0) > 0)) then
+            local sp = SpotFor(e, lv, here)
+            local p, perDay = Worth(id)
+            if sp and p and perDay >= 5 then
+                local v = p * math.min(perDay, 500) * (sp[1] == here and 2 or 1)
+                if not bestV or v > bestV then best, bestV = { id = id, zone = sp[1], what = sp[4], price = p, here = sp[1] == here }, v end
+            end
+        end
+    end
+    return best
+end
+
+-- what this character can gather on its route: herbs and ore its skill picks, in the zones of its level
+function CG.Gather()
+    local ok, lv = CG.Leveling()
+    if not ok then return nil end
+    local here, mine = Zone(), (FT.Me and FT.Me.MyProfs()) or {}
+    local skills = { herb = mine.Herbalism or 0, ore = mine.Mining or 0 }
+    if skills.herb == 0 and skills.ore == 0 then return nil end
+    local best, bestV
+    for id, e in pairs(FT.FarmSpots or {}) do
+        local sk = type(e) == "table" and skills[e.kind]
+        if type(id) == "number" and sk and sk > 0 and sk >= (e.skill or 1) then
+            local sp = SpotFor(e, lv, here)
+            local p, perDay = Worth(id)
+            if sp and p and perDay >= 5 then
+                local v = p * math.min(perDay, 500) * (sp[1] == here and 2 or 1)
+                if not bestV or v > bestV then best, bestV = { id = id, zone = sp[1], price = p, perDay = perDay, here = sp[1] == here }, v end
+            end
+        end
+    end
+    return best
+end
+
+-- your main: its key and record (nil: none known)
+function CG.Main()
+    for g, c in pairs(FT.db and FT.db.chars or {}) do
+        if FT.SameSide(c.side) and CG.Role(g) == "main" then return g, c end
+    end
+    return nil
+end
+
+-- what your main wants of an item: "crafts" (a recipe of its professions takes it) or nil
+function CG.MainWants(id)
+    local _, main = CG.Main()
+    local profs = main and type(main.profs) == "table" and main.profs
+    if not profs then return nil end
+    for _, r in ipairs((FT.Craft and FT.Craft.UsedIn and FT.Craft.UsedIn(id)) or {}) do
+        local rank = r.prof and profs[r.prof]
+        if type(rank) == "number" and rank > 0 then return r.prof end
+    end
+    return nil
+end
+
+-- From this trip: this character's bags, each SELL (the auction house pays more than a vendor) or MAIL (your main
+-- crafts with it); the rest (grays, vendor junk) is one line. -> rows, AH total, vendor total, junk count, junk value
+function CG.Trip()
+    local out, ah, vend, junk, junkV = {}, 0, 0, 0, 0
+    local inv = FT.charKey and FT.db.inv and FT.db.inv[FT.charKey]
+    for id, n in pairs(inv and inv.bags or {}) do
+        if type(id) == "number" and type(n) == "number" and n > 0 and (not FT.Tradeable or FT.Tradeable(id)) then
+            local _, _, _, _, _, _, _, _, _, _, sell = FT.GetItemInfo and FT.GetItemInfo(id)
+            local vendorEach = tonumber(sell) or 0
+            local p = FT.Price(id)
+            local prof = CG.MainWants(id)
+            vend = vend + vendorEach * n
+            if prof then
+                out[#out + 1] = { id = id, qty = n, value = (p or vendorEach) * n, signal = "MAIL", label = L["MAIL"], prof = prof,
+                    reason = string.format(L["Your main's %s takes it"], L[prof] or prof) .. (p and FT.C("dim", "  ·  " .. string.format(L["or the AH at %s"], FT.Money(p, "short"))) or "") }
+                ah = ah + (p or vendorEach) * n
+            elseif p and p > vendorEach * 1.15 then
+                out[#out + 1] = { id = id, qty = n, value = p * n, signal = "SELL", strength = 2,
+                    reason = string.format(L["The AH pays %s, a vendor %s"], FT.Money(p * n, "short"), FT.Money(vendorEach * n, "short")) }
+                ah = ah + p * n
+            else
+                junk, junkV = junk + 1, junkV + vendorEach * n
+                ah = ah + vendorEach * n
+            end
+        end
+    end
+    local grays, grayV = 0, 0
+    if FT.GrayValue then grays, grayV = FT.GrayValue() end
+    junk, junkV, vend = junk + grays, junkV + grayV, vend + grayV
+    ah = ah + grayV
+    table.sort(out, function(a, b) if (a.signal == "SELL") ~= (b.signal == "SELL") then return a.signal == "SELL" end return a.value > b.value end)
+    return out, ah, vend, junk, junkV
+end
+
+-- picked up this session: your best drop first; { id, qty, value, what }, total
+function CG.Picked()
+    local got = FT.Eye and FT.Eye.LootedSession and FT.Eye.LootedSession() or {}
+    local out, total = {}, 0
+    for id, n in pairs(got) do
+        local v = FT.Worth(id)
+        if v and v * n >= 1 and not FT.IsGray(id) then
+            local st = FT.An.Stats(id)
+            local ch = st and st.ch1
+            out[#out + 1] = { id = id, qty = n, sort = v * n, value = FT.Money(math.floor(v * n), "gold"),
+                what = ch and math.abs(ch) >= 0.01 and FT.C(ch >= 0 and "up" or "down", FT.An.Pc(ch) .. " " .. L["today"]) or FT.C("dim", L["steady"]) }
+            total = total + v * n
+        end
+    end
+    table.sort(out, function(a, b) return a.sort > b.sort end)
+    if out[1] then out[1].what = FT.C("accent", L["best drop"]) .. FT.C("dim", "  ·  ") .. (out[1].what or "") end
+    while #out > 30 do table.remove(out) end
+    return out, total
 end

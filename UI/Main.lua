@@ -15,7 +15,7 @@ FT.Tabs = {}
 local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
-    calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
+    calc = "Calculator", mass = "Make gold", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
     full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
@@ -26,6 +26,8 @@ FT.GROUPS = {
     -- (Update 84) Invest (was Deals and Sells to levelers): what the leveling routes burn, and what's worth holding
     -- for later; vendor flips went to the auction house's Buy list
     make = { { "levelmats", "Invest", "signals", "make", flip = "level", full = true },
+        -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle)
+        { "mass", "Mass craft", "mass" },
         -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
         { "de", "Enchanting", "signals", "make", flip = "de" },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
@@ -40,7 +42,7 @@ FT.GROUPS = {
         { "sessions", "Your runs", "sessions", show = function() return FT.Session and FT.Session.List and #FT.Session.List() > 0 end } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
+local GROUP_OF = { signals = "make", mass = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
 local groupBars = { make = {}, you = {}, raidpvp = {} }
 local groupLast = { make = "levelmats", you = "portfolio", raidpvp = "raid" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
@@ -802,8 +804,14 @@ function FT.ShowSub(group, key)
         if e[1] == key and not (e.full and FT.LITE) then found = true end
     end
     if not found then
-        for _, e in ipairs(FT.GROUPS[group] or {}) do
-            if not (e.full and FT.LITE) and not (e.show and not e.show()) then key = e[1] break end
+        -- (Update 85) a section of the same page first (Wolf Beta's Make gold falls back to Enchanting, as before
+        -- Mass craft came in)
+        for pass = 1, 2 do
+            for _, e in ipairs(FT.GROUPS[group] or {}) do
+                if not found and not (e.full and FT.LITE) and not (e.show and not e.show()) and (pass == 2 or e[3] == "signals" or group ~= "make") then
+                    key, found = e[1], true
+                end
+            end
         end
     end
     for _, e in ipairs(FT.GROUPS[group] or {}) do

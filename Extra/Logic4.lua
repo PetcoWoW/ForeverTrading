@@ -306,6 +306,38 @@ function Lv.Checklist(plan)
     return { rows = out, total = total, all = all, made = made }
 end
 
+-- (Update 85, Jay) Everything: the checklist's materials once each - the whole route's need, what you hold of it, what's
+-- left to get and what that costs - the biggest buys first, then what you have all of. Made on the way: not on it
+function Lv.Everything(check)
+    if not check then return {} end
+    local by, out = {}, {}
+    for _, x in ipairs(check.rows or {}) do
+        if x.kind == "step" then
+            for _, m in ipairs(x.mats) do
+                if not m.made then
+                    local e = by[m.id]
+                    if not e then
+                        e = { kind = "mat", id = m.id, need = 0, have = 0, buy = 0, cost = 0, steps = 0, via = m.via, unit = m.unit }
+                        by[m.id] = e
+                        out[#out + 1] = e
+                    end
+                    e.need, e.have, e.buy = e.need + m.need, e.have + m.have, e.buy + m.buy
+                    e.cost = e.cost + (m.cost or 0)
+                    e.steps = e.steps + 1
+                    if m.unit and not e.unit then e.unit, e.via = m.unit, m.via end
+                    if not m.cost and m.buy > 0 then e.unpriced = true end
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.buy > 0) ~= (b.buy > 0) then return a.buy > 0 end
+        if a.cost ~= b.cost then return a.cost > b.cost end
+        return a.need > b.need
+    end)
+    return out
+end
+
 -- (Update 84) Search on AH: what the route still needs to buy (not a vendor's), and the recipes it has to learn that
 -- the auction house has
 function Lv.ShoppingAll(plan)

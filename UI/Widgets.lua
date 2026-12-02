@@ -999,15 +999,15 @@ function UI.List(parent, opts)
         end
         row:SetScript("OnEnter", function(self)
             self.hover:Show()
-            if opts.onEnter and self.item then opts.onEnter(self, self.item) end
+            if opts.onEnter and self.item and not self.item.divider then opts.onEnter(self, self.item) end
         end)
         row:SetScript("OnLeave", function(self)
             self.hover:Hide()
-            if opts.onLeave and self.item then opts.onLeave(self, self.item) end
+            if opts.onLeave and self.item and not self.item.divider then opts.onLeave(self, self.item) end
             GameTooltip:Hide()
         end)
         row:SetScript("OnClick", function(self, button)
-            if opts.onClick and self.item then opts.onClick(self.item, button, self) end
+            if opts.onClick and self.item and not self.item.divider then opts.onClick(self.item, button, self) end
         end)
         f.rows[i] = row
         return row
@@ -1045,7 +1045,27 @@ function UI.List(parent, opts)
         for i, row in ipairs(self.rows) do
             local idx = self.offset + i
             local item = self.items[idx]
-            if i <= n and item then
+            if i <= n and item and item.divider then
+                -- (Update 85) a thin line with a word in the row's place ("Not yet: ..."): the row itself is hidden
+                -- and a line of the list's own stands where it was
+                self.divs = self.divs or {}
+                local d = self.divs[i]
+                if not d then
+                    d = CreateFrame("Frame", nil, self)
+                    d:SetAllPoints(row)
+                    d.text = UI.Text(d, 11, "dim", "LEFT")
+                    d.text:SetPoint("BOTTOMLEFT", 12, 6)
+                    d.line = UI.HLine(d, "line", 0.9)
+                    d.line:SetPoint("BOTTOMLEFT", 10, 2)
+                    d.line:SetPoint("BOTTOMRIGHT", -10, 2)
+                    self.divs[i] = d
+                end
+                d.text:SetText(item.text or "")
+                d:Show()
+                row.item, row.index = nil, idx
+                row:Hide()
+            elseif i <= n and item then
+                if self.divs and self.divs[i] then self.divs[i]:Hide() end
                 row.item, row.index = item, idx
                 local sel = opts.isSelected and opts.isSelected(item)
                 row.sel:SetShown(sel and true or false)
@@ -1054,6 +1074,7 @@ function UI.List(parent, opts)
                 if row.live then row.live:Set(FT.Scanner.LiveTick(opts.liveID(item))) end
                 row:Show()
             else
+                if self.divs and self.divs[i] then self.divs[i]:Hide() end
                 row.item = nil
                 row:Hide()
             end
@@ -1206,8 +1227,10 @@ function UI.Badge(parent, w, h)
         end
         local word = label and FT.VerdictLabel(label) or FT.SignalText(kind)
         self.text:SetText(word)
-        -- (Update 83) nothing to do: no word, no chip
-        self.bg:SetShown(word ~= nil and word ~= "")
+        -- (Update 83) no word, no chip. (Update 85, Jay) WAIT is the quiet one: grey words, no chip
+        local v = FT.Verdict(label and FT.Verdict(label) and label or kind)
+        self.quiet = (v == "WAIT" or v == "PASS" or kind == "NODATA")
+        self.bg:SetShown(word ~= nil and word ~= "" and not self.quiet)
         -- a longer word (DIAMOND HANDS, Plain English) gets smaller type to fit, never a wider badge: a wider
         -- one spilled out of its column and past the window's edge
         self:SetWidth(self.baseW)

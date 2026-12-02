@@ -889,11 +889,11 @@ local function BrainCall(s, own, b, health)
         call.quiet = true
     end
     if call.kind == "BUY" then
-        local qty, days = An.BuySize(s)
+        local qty, days, capped = An.BuySize(s)
         if qty then
             local k = BRAIN_SIZE[b.size] or 1
             qty = math.max(1, math.floor(qty / k))
-            call.size, call.sizeDays = qty, days and days / k
+            call.size, call.sizeDays, call.afford = qty, days and days / k, capped or nil
         end
     end
     call.entry = b.entry or b.act or An.Entry(s)
@@ -926,7 +926,11 @@ function An.Call(s, own)
     end
     call.record = call.rule and An.RecordText(call.rule) or nil
     -- (Update 74) a buy says how many and when
-    if call.kind == "BUY" then call.size, call.sizeDays = An.BuySize(s) end
+    if call.kind == "BUY" then
+        local capped
+        call.size, call.sizeDays, capped = An.BuySize(s)
+        call.afford = capped or nil
+    end
     call.entry = An.Entry(s)
     call.when = An.WhenText(s)
     return call
@@ -935,17 +939,26 @@ end
 -- (Update 74, the rulebook 6) a buy's size: a share of what sells a day for a few days, and no more than a slice of
 -- your gold. qty, days of sales (nil: no sales seen)
 local SIZE_SHARE, SIZE_DAYS, SIZE_GOLD = 0.2, 3, 0.15
-function An.BuySize(s)
+-- (Update 85) market: the market's size alone, not your gold (whether a buy is worth the trip is the market's
+-- question; the gold on the character you're on only says how much of it you can take). The third return: your
+-- gold is what cut it
+function An.BuySize(s, market)
     local perDay = s and s.sales and s.sales.perDay
     if not (perDay and perDay > 0 and s.price and s.price > 0) then return nil end
     local qty = math.max(1, math.floor(perDay * SIZE_SHARE * SIZE_DAYS))
     -- never more than half of what's up now: past that you're buying the expensive ones
     if s.listed and s.listed > 0 then qty = math.min(qty, math.max(1, math.floor(s.listed / 2))) end
-    local gold = GetMoney and GetMoney() or 0
-    if gold > 0 then qty = math.max(1, math.min(qty, math.floor(gold * SIZE_GOLD / s.price))) end
     -- (Update 76) sliding for weeks: half as many
     if s.sinking then qty = math.max(1, math.floor(qty / 2)) end
-    return qty, qty / perDay
+    local capped = false
+    if not market then
+        local gold = GetMoney and GetMoney() or 0
+        if gold > 0 then
+            local can = math.max(1, math.floor(gold * SIZE_GOLD / s.price))
+            if can < qty then qty, capped = can, true end
+        end
+    end
+    return qty, qty / perDay, capped
 end
 
 -- (Update 74, the rulebook 8) when: its cheapest and best weekday, when they differ enough to act on ("cheapest
@@ -1375,7 +1388,7 @@ function An.BuySignal(s)
         s.rule = b.rule
         s.conf = (b.imp and ((b.imp.conf or 0) >= 0.8 and "sure" or (b.imp.conf or 0) >= 0.5 and "likely")) or "guess"
         if kind == "BUY" and s.price then
-            local qty = An.BuySize(s) or 1
+            local qty = An.BuySize(s, true) or 1
             if qty * s.price < 2 * MIN_GAIN then
                 s.rule = "small"
                 return "FAIR", 1, L["Too small to be worth the trip"], nil
@@ -1387,7 +1400,7 @@ function An.BuySignal(s)
     end
     local kind, str, why, detail = BuySignalCore(s)
     if kind == "BUY" and s.price and s.avg and s.avg > s.price then
-        local qty = An.BuySize(s) or 1
+        local qty = An.BuySize(s, true) or 1
         local gain = qty * (s.avg - s.price) * (1 - FT.Cut())
         if gain < MIN_GAIN then
             s.rule = "small"
@@ -1504,6 +1517,8 @@ local VERDICT = {
     WATCH = "WAIT", EXPENSIVE = "WAIT", RISKY = "WAIT", AVOID = "WAIT", LOSS = "WAIT", UNDERCUT = "WAIT", WAIT = "WAIT",
     CRAFT = "CRAFT", DE = "CRAFT", RAIDCRAFT = "CRAFT",
     FARM = "FARM",
+    NONE = "NONE", -- (Update 85) no word: not something for the auction house
+    MAIL = "MAIL", -- (Update 85) on a leveling alt: your main crafts with it
     -- the Eye's moves and the cards' labels
     SLIDING = "SELL", FLIP = "BUY",
     ["SELL NOW"] = "SELL", ["DROPPING"] = "SELL", ["VENDOR IT"] = "SELL", ["CASH OUT"] = "SELL", ["SELL HALF"] = "SELL",
@@ -1514,7 +1529,7 @@ local VERDICT = {
     ["SELL DOWN"] = "SELL", ["KEEP"] = "HOLD",
 }
 FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM", "PASS" }
-FT.VERDICT_COLOR = { BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "muted", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim" }
+FT.VERDICT_COLOR = { MAIL = "orange", BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "dim", CRAFT = "purple", FARM = "orange", PASS = "dim", NODATA = "dim" }
 
 -- (Update 73) a signal, said to you: about investing when you don't hold it (BUY, WAIT, PASS), about selling when
 -- you do (SELL, HOLD). HOLD on something you don't have means "not yet": WAIT; SELL on it means it's high: PASS;
@@ -1541,7 +1556,7 @@ function FT.Call(id)
     local c = An.Call(s, own)
     c.kind = FT.ForYou(c.kind, id)
     -- (Update 84) the auction house is the wrong place for it: no word
-    if FT.Tradeable and not FT.Tradeable(id) then c.kind, c.strength, c.size = "WAIT", 0, nil end
+    if FT.Tradeable and not FT.Tradeable(id) then c.kind, c.strength, c.size = "NONE", 0, nil end
     return c, s
 end
 
@@ -1571,12 +1586,72 @@ function FT.SignalText(kind)
     return FT.VerbWord(v)
 end
 
--- (Update 83) four verbs, the same for everyone: BUY, SELL, CRAFT, KEEP. Holding is KEEP; nothing to do (wait, not
--- worth it) says no word at all - its badge stays empty and the reason line says why
+-- (Update 83) four verbs, the same for everyone: BUY, SELL, CRAFT, KEEP. Holding is KEEP.
+-- (Update 85, Jay) and WAIT for "not yet" (the old WAIT and NOT NOW): a row on a list always says something. WAIT
+-- is quiet - grey words, no chip - so the four that want doing still stand out. NONE: no word (the auction house is
+-- the wrong place for it)
 function FT.VerbWord(v)
     if v == "HOLD" then return L["KEEP"] end
-    if v == "WAIT" or v == "PASS" then return "" end
+    if v == "WAIT" or v == "PASS" then return L["WAIT"] end
+    if v == "NONE" then return "" end
     return L[v]
+end
+
+-- (Update 85, Jay) every list in the same order, so the eye finds the doing first: BUY, SELL, CRAFT, KEEP, then WAIT
+local TAG_RANK = { BUY = 1, SELL = 2, CRAFT = 3, FARM = 3, MAIL = 3, HOLD = 4, WAIT = 5, PASS = 5 }
+-- the verdict a badge shows for a row (as UI.Badge works it out: said to you, a card's label by what it means)
+function FT.TagOf(kind, label, id)
+    if id then
+        local was = kind
+        kind = FT.ForYou(kind, id)
+        if kind ~= was or (label and FT.ForYou(label, id) ~= label) then label = nil end
+    end
+    local v = label and FT.Verdict(label) or FT.Verdict(kind)
+    if not v then return kind == "NODATA" and "NODATA" or (kind == "NONE" and "NONE") or "WAIT" end
+    return v
+end
+function FT.TagRank(kind, label, id)
+    return TAG_RANK[FT.TagOf(kind, label, id)] or 6
+end
+
+-- (Update 85) a list's rows in tag order (each tag keeps the list's own order inside it), at most WAIT_MAX "not yet"
+-- rows (the list's best first), under a thin "Not yet" line. A list with nothing to do still shows its best not-yets
+-- rather than going empty. get(row) -> kind, label, id (default: row.signal, row.label, row.id)
+FT.WAIT_MAX = 10
+function FT.TagOrder(rows, get, waitMax)
+    get = get or function(x) return x.signal, x.label, x.id end
+    local keyed = {}
+    for i, x in ipairs(rows or {}) do
+        if not x.divider then
+            local k, lb, id = get(x)
+            keyed[#keyed + 1] = { x = x, r = FT.TagRank(k, lb, id), i = i }
+        end
+    end
+    table.sort(keyed, function(a, b) if a.r ~= b.r then return a.r < b.r end return a.i < b.i end)
+    local out, waits, cap = {}, 0, waitMax or FT.WAIT_MAX
+    for _, e in ipairs(keyed) do
+        if e.r >= 5 then
+            if waits == 0 then out[#out + 1] = { divider = true, text = L["Not yet: the price to get in at"] } end
+            waits = waits + 1
+            if waits <= cap then out[#out + 1] = e.x end
+        else
+            out[#out + 1] = e.x
+        end
+    end
+    return out
+end
+
+-- how many rows of a list show BUY (the "N to buy now" counts)
+function FT.BuyCount(rows, get)
+    get = get or function(x) return x.signal, x.label, x.id end
+    local n = 0
+    for _, x in ipairs(rows or {}) do
+        if not x.divider then
+            local k, lb, id = get(x)
+            if FT.TagOf(k, lb, id) == "BUY" then n = n + 1 end
+        end
+    end
+    return n
 end
 
 -- a card's own label ("SELL NOW", "HOLD FOR RAID"): the verdict it means, or itself with meme mode on

@@ -16,12 +16,21 @@ local state = { section = "consumables", raid = "all", role = "melee", gear = "b
 local list, matList, head, sub, seg, box, matBox, matTitle, raidDD, roleSeg, kitShop
 
 -- each move's colour, and its word on the chip
+-- (Update 85, Jay) the same words as everywhere: BUY, SELL, CRAFT, KEEP and the quiet WAIT (gatherers keep GATHER:
+-- it's what to do with a profession that picks it). The line beside says which kind of buy or wait it is
 local MOVES = {
-    CRAFT = { "CRAFT IT", "up" }, HOLD = { "HOLD", "accent" }, SELL = { "SELL", "up" }, BUY = { "BUY NOW", "blue" },
-    DIP = { "BUY THE DIP", "blue" }, STOCK = { "STOCK UP", "blue" }, GATHER = { "GATHER", "accent" },
-    LATE = { "CLIMBING", "down" }, NORECIPE = { "NO RECIPE", "muted" }, NONE = { "NONE LISTED", "muted" },
-    STEADY = { "STEADY", "muted" },
+    CRAFT = { "CRAFT", "purple" }, HOLD = { "KEEP", "accent" }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
+    DIP = { "BUY", "blue" }, STOCK = { "BUY", "blue" }, GATHER = { "GATHER", "orange" },
+    LATE = { "WAIT", "dim", true }, NORECIPE = { "WAIT", "dim", true }, NONE = { "WAIT", "dim", true },
+    STEADY = { "WAIT", "dim", true },
 }
+-- a move's place in the tag order
+local MOVE_VERB = { CRAFT = "CRAFT", HOLD = "HOLD", SELL = "SELL", BUY = "BUY", DIP = "BUY", STOCK = "BUY", GATHER = "FARM",
+    LATE = "WAIT", NORECIPE = "WAIT", NONE = "WAIT", STEADY = "WAIT" }
+T.MOVE_VERB = MOVE_VERB
+local function MoveOrder(rows)
+    return FT.TagOrder(rows, function(x) return MOVE_VERB[x.move or "STEADY"] or "WAIT" end)
+end
 local CONF_WORD = { confirmed = "confirmed", likely = "likely", unknown = "unknown" }
 
 local function Chip(parent)
@@ -33,7 +42,7 @@ local function Chip(parent)
     c.text:SetPoint("CENTER")
     function c:SetMove(move)
         local m = MOVES[move] or MOVES.STEADY
-        UI.SetTexColor(self.bg, m[2], 0.22)
+        UI.SetTexColor(self.bg, m[2], m[3] and 0 or 0.22)
         UI.SetTextColor(self.text, m[2])
         self.text:SetText(L[m[1]])
     end
@@ -165,12 +174,12 @@ function T.Build(p)
         local kit = FT.Futures.Kit(state.role, state.raid)
         local items = {}
         for _, x in ipairs(kit) do items[#items + 1] = { id = x.id, qty = x.uses, max = x.price and math.floor(x.price * 1.1) or nil } end
-        FT.ToAuctionator(L["Wolf: raid night"], items)
+        FT.Shop.Click(kitShop, L["Wolf: raid night"], items) -- (Update 85) Wolf's Buy list, and Auctionator's
     end)
     kitShop:FitText(20)
     kitShop:SetPoint("TOPRIGHT", -8, -34)
     roleSeg:SetPoint("RIGHT", kitShop, "LEFT", -8, 0)
-    kitShop:SetTip(L["Shopping list"], L["One raid night of this kit as an Auctionator shopping list (a tenth over today's price at most)."])
+    kitShop:SetTip(L["Shopping list"], L["One raid night of this kit on the auction house tab's Buy list, first (a tenth over today's price at most), and an Auctionator shopping list too when it's installed."])
     sub:ClearAllPoints()
     sub:SetPoint("TOPLEFT", 14, -38)
     sub.allBits = true -- (a page's strip)
@@ -470,7 +479,7 @@ function T.Refresh()
         end
         matTitle:SetText(L["Stock ahead"])
         T.matSub:SetText(L["What raid consumables and raid enchants are made of"])
-        matList:SetItems(mats, true)
+        matList:SetItems(MoveOrder(mats), true)
     elseif state.gear == "tier" then
         -- (Update 80) the raid crafts and what they're made of
         UI.FitBits(sub, F.TierHeadline())
@@ -481,7 +490,7 @@ function T.Refresh()
         matTitle:SetText(L["Stock for raid crafts"])
         T.matSub:SetText(L["What they're made of: bought from the day the raids open"])
         matList:SetEmptyText(L["Working out the materials..."])
-        matList:SetItems(mats, true)
+        matList:SetItems(MoveOrder(mats), true)
     elseif state.gear == "fire" then
         UI.FitBits(sub, Strip())
         list:SetEmptyText(L["Nothing on the fire list."])

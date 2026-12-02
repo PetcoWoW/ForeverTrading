@@ -75,8 +75,8 @@ local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your au
 -- (Update 83) one verb on every row (BUY); why it's on the list starts its reason, in plain words
 local KIND_TEXT = { RAID = "for raids", PVP = "for PvP", DIP = "on a dip", MORE = "running low", WATCH = "you watch it", LEVEL = "levelers use it",
     AHEAD = "demand ahead", ROUTE = "your leveling route", KIT = "raid night", MAKE = "for Mass craft", CRATE = "crate fillers", TIER = "raid crafts",
-    BET = "waiting on a recipe", VENDOR = "vendor flip" }
-local KIND_COLOR = { VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
+    BET = "waiting on a recipe", VENDOR = "vendor flip", SHOP = "your shopping list" }
+local KIND_COLOR = { SHOP = "accent", VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
 
 ---------------------------------------------------------------------------
 -- (Update 71) Buy: what to buy now, each with how many and the most to pay
@@ -170,13 +170,14 @@ function P.BuyNext(max)
     -- how many one seller can move in the days there are (a week at most)
     local function Sellable(perDay, days) return math.floor((perDay or 0) * SHARE * math.min(days or DAYS_MAX, DAYS_MAX)) end
     local function Add(x)
-        if x.qty and x.max and x.max > 0 then x.qty = math.min(x.qty, math.floor(gold * BUDGET / x.max)) end
+        -- (Update 85) a shopping list you made is yours to fill: only your whole gold caps it, not a sixth of it
+        if x.qty and x.max and x.max > 0 then x.qty = math.min(x.qty, math.floor(gold * (x.kind == "SHOP" and 1 or BUDGET) / x.max)) end
         if not (x.qty and x.qty > 0 and x.max and x.max > 0) then return end
         if x.price and x.price > x.max then return end -- (not at a price that pays today)
         if FT.VendorSkip(x.id, x.price) then return end -- (Update 73) a vendor's: buy it there
         -- (Update 81) not into a spike the Outlook expects back down (Production's own missing materials excepted:
         -- those are bought to make something)
-        if x.kind ~= "MAKE" and FT.Outlook then
+        if x.kind ~= "MAKE" and x.kind ~= "SHOP" and FT.Outlook then
             local ol = FT.Outlook.For(x.id)
             if ol and ol.lean == "down" and ol.conf == "likely" and ol.mv and ol.mv >= 0.10 and ol.move <= -0.12 then return end
         end
@@ -188,6 +189,18 @@ function P.BuyNext(max)
     end
     local wanted = Wanted()
     local cut = 1 - FT.Cut()
+    -- 0. (Update 85, Jay) your shopping list (Level it up, Mass craft, raid night...): first, each up to its most to
+    -- pay, counting down as it comes into your bags
+    if FT.Shop then
+        local items, name = FT.Shop.Items()
+        for _, m in ipairs(items) do
+            local price = FT.Price(m.id)
+            Add({ id = m.id, kind = "SHOP", qty = m.qty, max = m.max or (price and math.floor(price * 1.3)), price = price,
+                gain = 1e9 + (m.max or 0) * m.qty,
+                why = string.format(L["your shopping list needs %s more"], FT.Num(m.qty)),
+                tip = string.format(L["On your shopping list (%s): up to its most to pay."], name or "") })
+        end
+    end
     -- 1. what your stock goes into, when its demand climbs: the other mats to make it all
     for id, h in pairs(holdings) do
         for _, r in ipairs((FT.Craft.UsedIn(id)) or {}) do
@@ -422,13 +435,16 @@ function P.BuyNext(max)
                 local price = FT.Price(m.id)
                 Add({ id = m.id, kind = "MAKE", qty = m.buy, max = math.floor(m.unit * 1.1), price = price,
                     gain = (m.cost or m.unit * m.buy) + 1e6,
-                    why = string.format(L["your production needs %s more"], FT.Num(m.buy)),
-                    tip = L["Craft > Mass craft is short of this: up to a tenth over today's price."] })
+                    why = string.format(L["Mass craft needs %s more"], FT.Num(m.buy)),
+                    tip = L["Make gold > Mass craft is short of this: up to a tenth over today's price."] })
             end
         end
     end
     table.sort(out, function(a, b) return a.gain > b.gain end)
-    for i = #out, (max or BUY_NEXT) + 1, -1 do out[i] = nil end
+    -- (Update 85) a shopping list shows whole, however long
+    local keep = max or BUY_NEXT
+    if not max then for _, x in ipairs(out) do if x.kind == "SHOP" then keep = keep + 1 end end end
+    for i = #out, keep + 1, -1 do out[i] = nil end
     if not max then
         P.cache = P.cache or {}
         P.cache.next = out
@@ -1142,7 +1158,7 @@ local function Build(parent)
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.why or "")
         if x.ready then row.chip:Paint("accent", L["READY"])
-        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("muted", L["KEEP"]) end
+        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("accent", L["KEEP"]) end
     end, function(x)
         GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["KEEP"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
         for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end
@@ -1306,3 +1322,12 @@ for _, e in ipairs({ "FT_INVENTORY_CHANGED", "FT_DEALS_READY", "FT_PRICES_CHANGE
         if panel and panel:IsShown() then FT.Debounce("ahMine", 1, P.Refresh) end
     end)
 end
+
+-- (Update 85) the shopping list changed, or what you bought came into your bags: the Buy list follows
+FT.On("FT_SHOP_CHANGED", function() P.cache = nil; if panel and panel:IsShown() then P.Refresh() end end)
+FT.On("BAG_UPDATE_DELAYED", function()
+    if FT.db and FT.db.shop then
+        P.cache = nil
+        if panel and panel:IsShown() then FT.Debounce("ahShopBags", 0.5, P.Refresh) end
+    end
+end)

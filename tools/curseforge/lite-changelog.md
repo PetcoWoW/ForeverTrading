@@ -1,3 +1,16 @@
+**Wolf Beta - Update 85** (testing new looks with you - tell us what you think in the comments)
+
+- **The item card:** click an item anywhere but Market and its card opens in the middle of the screen: a web of what
+  it crafts into, the strands thicker the more gold each craft earns over selling it raw. Click a node to walk there.
+  Drag the card wherever you like it.
+- **Every row says something:** BUY, SELL, CRAFT, KEEP, and WAIT in grey for what's not time yet - every list in that
+  order, the doing first.
+- **Today, dressed up:** your zone's map faint behind your gold, icons on each panel, your next moves as three cards.
+- **Today on your alt:** leveling an alt? Today shows this session's gold, your riding goal, a farm near you, what to
+  mail your main, and what you picked up.
+- **Shopping lists without Auctionator:** what's left to buy goes on the auction house tab's Buy list, counting down.
+- **A softer minimap glow** (thanks for the feedback).
+
 **Wolf Beta - Update 82.2**
 
 - **What you paid, averaged** (asked for in these comments - thank you): your auction house buys count at what you

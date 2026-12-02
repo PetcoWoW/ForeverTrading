@@ -10,6 +10,8 @@ FT.Tabs.craft = T
 local state = { prof = "all", char = "all", profitable = false, search = "", sort = "profit", desc = true, selected = nil,
     view = "recipes" } -- (Update 83) the Craft tab opens on Profit crafts
 local queueView -- the craft queue (FT.Queue): what is queued, and what to buy for it
+-- (Update 85) Mass craft's page line (the page is Make gold's now; T.Mass)
+local function M_SUB() return T.Mass and T.Mass.sub end
 local page, list, summary, detail, profChips, charDD
 local DETAIL_W = 350
 
@@ -155,7 +157,8 @@ local function BuildToolbar(p)
     -- the recipes, or the craft queue
     -- (Update 72) leveling first: the route to 300; then what to craft for profit, what to learn, the queue
     -- (Update 83) three: what pays (the ones you know, or every recipe), making a lot of one, leveling
-    T.viewSeg = UI.Segmented(bar2, { { "recipes", L["Profit crafts"] }, { "queue", L["Mass craft"] }, { "level", L["Level it up"] } },
+    -- (Update 85, Jay) two: Mass craft moved to Make gold (it's a way to make gold, and sat in the middle here)
+    T.viewSeg = UI.Segmented(bar2, { { "recipes", L["Profit crafts"] }, { "level", L["Level it up"] } },
         function(v) T.SetView(v == "recipes" and state.knowView == "all" and "learn" or v) end, 22)
     T.viewSeg:SetPoint("LEFT", 0, 0)
     T.viewSeg:SetValue(state.view == "learn" and "recipes" or state.view)
@@ -400,7 +403,7 @@ local function BuildDetail(p)
     end)
     d.btnQueue:FitText(18)
     d.btnQueue:SetPoint("TOPRIGHT", -12, -12)
-    d.btnQueue:SetTip(L["Make it"], L["Click: one craft more in Mass craft, Shift-click: five. Mass craft (above) says how many you can make, what it costs and brings, and puts what's missing on the auction house tab's Buy list."])
+    d.btnQueue:SetTip(L["Make it"], L["Click: one craft more in Mass craft, Shift-click: five. Mass craft (Make gold > Mass craft) says how many you can make, what it costs and brings, and puts what's missing on the auction house tab's Buy list."])
     d.name = UI.Text(d, 14, "text")
     d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -1)
     d.name:SetPoint("RIGHT", d.btnQueue, "LEFT", -8, 0)
@@ -672,7 +675,7 @@ function T.ShowDetail(keepView)
     -- (Update 83) Craft speaks crafting only: CRAFT, or nothing (selling what you hold is Holdings' and Today's)
     d.labels.sell:SetText(L["Craft now?"])
     local word = e.signal
-    local said = word == "CRAFT" and FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word)) or FT.C("dim", L["not now"])
+    local said = word == "CRAFT" and FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word)) or FT.C("dim", FT.SignalText("WAIT"))
     FitOr(d.cells.sell, said .. FT.C("dim", "  ||  ")
         .. (sales and (FT.C(e.stats.slow and "down" or "text", L["sells"] .. " " .. sales))
             or FT.C("dim", L["sells"] .. " " .. liqNames[e.liquidity])), said)
@@ -773,9 +776,9 @@ local function DaysWords(days)
     return string.format(L["about %s days"], FT.Num(math.floor(days + 0.5)))
 end
 
-local function BuildQueue(p)
+local function BuildQueue(p, top)
     local f = CreateFrame("Frame", nil, p)
-    f:SetPoint("TOPLEFT", 8, -70)
+    f:SetPoint("TOPLEFT", 8, top or -70)
     f:SetPoint("BOTTOMRIGHT", -8, 8)
     f:Hide()
     queueView = f
@@ -835,7 +838,7 @@ local function BuildQueue(p)
     })
     f.list:SetPoint("TOPLEFT", f.lhead, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
-    f.list:SetEmptyText(L["Nothing in production: add any recipe with the box above, or press Make it in Best crafts."])
+    f.list:SetEmptyText(L["Nothing in Mass craft yet: add any recipe with the box above, or press Make it on a recipe in Craft."])
 
     -- (Update 80) the production card: one recipe, the numbers a crafter decides on
     local card = UI.Panel(f, "bg1", "line")
@@ -922,16 +925,17 @@ local function BuildQueue(p)
     -- totals, and the buttons
     f.total = UI.Text(f, 12, "text")
     -- (v0.68) what's left to buy as an Auctionator shopping list: how many of each, and the most to pay
-    f.shop = UI.Button(f, L["Shopping list"], 10, 24, "default", function()
+    -- (Update 85, Jay) the shopping list for everyone: Wolf's own Buy list, and Auctionator's too when it's there
+    f.shop = UI.Button(f, L["Shopping list"], 10, 24, "default", function(self)
         local _, mats = FT.Queue.Plan()
         local list = {}
         for _, m in ipairs(mats) do
             if m.buy > 0 and m.source == "ah" then list[#list + 1] = { id = m.id, qty = m.buy, max = m.unit and m.unit * 1.1 } end
         end
-        FT.ToAuctionator(L["Wolf: Mass craft"], list)
+        FT.Shop.Click(f.shop, L["Wolf: Mass craft"], list)
     end)
     f.shop:FitText(24)
-    f.shop:SetTip(L["Shopping list"], L["What's left to buy, as an Auctionator shopping list: how many of each, and at most a tenth over today's price."])
+    f.shop:SetTip(L["Shopping list"], L["What's left to buy goes on the auction house tab's Buy list, first: how many of each, at most a tenth over today's price, counting down as you buy. With Auctionator installed, it's an Auctionator shopping list too."])
     f.clear = UI.Button(f, L["Clear"], 10, 24, "default", function()
         UI.Confirm({ owner = "queueClear", title = L["Clear Mass craft"], text = L["Take every recipe out of Mass craft?"],
             ok = L["Clear"], cancel = L["Cancel"], onOK = function() FT.Queue.Clear() end })
@@ -939,12 +943,7 @@ local function BuildQueue(p)
     f.clear:FitText(24)
 
     -- (Update 80) your crew: who shares materials with you (they add you too); in the footer's place while open
-    -- (Update 82) the Wolf Pack's page (the header's Pack button opens it too; Extra\UI7.lua)
-    f.crewBtn = UI.Button(f, L["Pack"], 10, 24, "default", function()
-        if FT.PackPanel then FT.PackPanel.Toggle() end
-    end)
-    f.crewBtn:FitText(24)
-    f.crewBtn:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share what you hold of materials (counts only, by hidden whisper). Mass craft then counts theirs and says how a batch splits."])
+    -- (Update 85, Jay) one Pack button: the window's own, at the top (Extra\UI7.lua); Mass craft's went
     f.crewBar = CreateFrame("Frame", nil, f)
     f.crewBar:SetHeight(24)
     f.crewBar:Hide()
@@ -977,14 +976,12 @@ local function BuildQueue(p)
         self.clear:SetPoint("BOTTOMRIGHT", 0, 6)
         self.shop:ClearAllPoints()
         self.shop:SetPoint("RIGHT", self.clear, "LEFT", -8, 0)
-        self.crewBtn:ClearAllPoints()
-        self.crewBtn:SetPoint("RIGHT", self.shop, "LEFT", -8, 0)
         self.crewBar:ClearAllPoints()
         self.crewBar:SetPoint("LEFT", self, "BOTTOMLEFT", 4, 18)
-        self.crewBar:SetPoint("RIGHT", self.crewBtn, "LEFT", -12, 0)
+        self.crewBar:SetPoint("RIGHT", self.shop, "LEFT", -12, 0)
         self.total:ClearAllPoints()
         self.total:SetPoint("LEFT", self, "BOTTOMLEFT", 4, 18)
-        self.total:SetPoint("RIGHT", self.crewBtn, "LEFT", -12, 0)
+        self.total:SetPoint("RIGHT", self.shop, "LEFT", -12, 0)
     end)
 end
 
@@ -1016,7 +1013,7 @@ function T.AddRecipe(r)
     if not (r and r.key) then return end
     FT.Queue.Add(r.key, 1)
     T.prodSel = r.key
-    FT.Print(string.format(L["In production: %s. Set how many with - and +."], FT.ItemText(r.output, 40)))
+    FT.Print(string.format(L["In Mass craft: %s. Set how many with - and +."], FT.ItemText(r.output, 40)))
 end
 
 function T.BuildRecipeFind(f)
@@ -1127,8 +1124,10 @@ function T.RefreshQueue()
     end
     f.total.allBits = true
     UI.FitBits(f.total, table.concat(parts, FT.C("dim", "   ||   ")))
-    summary.fitText = nil
-    summary:SetText(#rows > 0 and string.format(L["%d recipes in production"], #rows) or "")
+    if M_SUB() then
+        M_SUB():SetText(#rows > 0 and string.format(L["%d recipes in Mass craft"], #rows)
+            or L["Make a lot of one thing: add any recipe"])
+    end
 end
 
 -- (Update 80) the crew line: who, and when each last shared
@@ -1153,7 +1152,10 @@ function T.FillCard(card, x)
     card.icon:SetShown(show)
     card.batch:SetShown(show)
     card.empty:SetShown(not show)
-    for _, t in ipairs(card.lines) do t:SetText("") end
+    -- (Update 85) and wordless while a recipe shows: nothing can bring it back over the card's lines
+    card.empty:SetText(show and "" or L["Pick a recipe on the left: how many you can make, what it costs and what it brings."])
+    -- (FitBits keeps a text to fit again on a resize: cleared the same way, or the last recipe's lines come back)
+    for _, t in ipairs(card.lines) do UI.FitBits(t, "") end
     if not x then
         card.name:SetText("")
         card.sub:SetText("")
@@ -1222,7 +1224,7 @@ local function PlanView(p, key, cols, update, onEnter, empty, rowHeight)
         onClick = function(x, button)
             if key == "route" then
                 -- (Update 84) a step or a recipe to learn: its item (Shift: a chat link)
-                local id = x.kind == "learn" and x.icon or (x.row and x.row.st.output and x.row.st.output > 0 and x.row.st.output)
+                local id = (x.kind == "mat" and x.id) or x.kind == "learn" and x.icon or (x.row and x.row.st.output and x.row.st.output > 0 and x.row.st.output)
                     or (x.row and x.row.st.mats[1] and x.row.st.mats[1].id)
                 if id and not UI.ItemClick(id) then FT.PeekItem(id) end
                 return
@@ -1328,6 +1330,25 @@ local function BuildPlans(p)
             tip = L["What you still have to buy for this step at today's prices (the auction house, or a vendor), after what you hold."] },
     }, function(row, x)
         local c = row.cells.name
+        if x.kind == "mat" then
+            -- (Update 85, Jay) Everything: one material, the whole route's worth
+            row.cells.skill:SetText(FT.Num(x.need))
+            c.icon:SetItem(x.id)
+            UI.FitBits(c.text, FT.ItemText(x.id, 34) .. ((x.via == "vendor" or x.via == "vendor~") and FT.C("dim", "  ·  " .. L["vendor"]) or ""))
+            local bits = {}
+            if x.buy == 0 then bits[#bits + 1] = FT.C("up", L["you hold all of it"])
+            else
+                if x.have > 0 then bits[#bits + 1] = string.format(L["you hold %s"], FT.Num(x.have)) end
+                bits[#bits + 1] = string.format(L["get %s"], FT.Num(x.buy))
+                    .. (x.unit and FT.C("dim", " " .. string.format(L["at %s"], FT.Money(math.floor(x.unit + 0.5), "short"))) or "")
+            end
+            bits[#bits + 1] = FT.C("dim", string.format(x.steps == 1 and L["%d step"] or L["%d steps"], x.steps))
+            UI.FitBits(c.sub, table.concat(bits, FT.C("dim", "  ·  ")))
+            row.cells.crafts:SetText(x.have > 0 and FT.Num(x.have) or FT.C("dim", "0"))
+            row.cells.cost:SetText(x.buy == 0 and FT.C("up", L["have it all"]) or (x.cost > 0 and FT.Money(math.floor(x.cost + 0.5), "short"))
+                or FT.C("dim", L["no price yet"]))
+            return
+        end
         if x.kind == "learn" then
             row.cells.skill:SetText("")
             c.icon:SetItem(x.icon)
@@ -1355,6 +1376,15 @@ local function BuildPlans(p)
         row.cells.crafts:SetText(FT.Num(r.crafts))
         row.cells.cost:SetText(x.cost > 0 and FT.Money(math.floor(x.cost + 0.5), "short") or FT.C("up", L["have it all"]))
     end, function(row, x)
+        if x.kind == "mat" then
+            UI.TipItem(row, x.id)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddDoubleLine(L["The route takes"], FT.Num(x.need), 0.6, 0.64, 0.7, 1, 1, 1)
+            GameTooltip:AddDoubleLine(L["You hold"], FT.Num(x.have), 0.6, 0.64, 0.7, 1, 1, 1)
+            GameTooltip:AddDoubleLine(L["Left to get"], FT.Num(x.buy) .. (x.cost > 0 and ("  " .. FT.Money(math.floor(x.cost + 0.5), "short")) or ""), 0.6, 0.64, 0.7, 1, 1, 1)
+            GameTooltip:Show()
+            return
+        end
         if x.kind == "learn" then
             if x.icon then UI.TipItem(row, x.icon) else GameTooltip:SetOwner(row, "ANCHOR_RIGHT") end
             GameTooltip:AddLine(" ")
@@ -1389,12 +1419,12 @@ local function BuildPlans(p)
         end
         GameTooltip:Show()
     end, L["No route for this profession."], 46)
-    rf.shop = UI.Button(p, L["Search on AH"], 10, 22, "default", function()
-        FT.ToAuctionator(L["Wolf: Level it up"], FT.Level and FT.Level.ShoppingAll(T.routePlan) or {})
+    rf.shop = UI.Button(p, L["Shopping list"], 10, 22, "default", function()
+        FT.Shop.Click(rf.shop, L["Wolf: Level it up"], FT.Level and FT.Level.ShoppingAll(T.routePlan) or {})
     end)
     rf.shop:FitText(22)
     rf.shop:SetPoint("BOTTOMRIGHT", -10, 8)
-    rf.shop:SetTip(L["Search on AH"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, and the recipes it needs that the auction house has, as an Auctionator shopping list: how many, and the most to pay (30% over today's price). Vendor materials aren't on it."])
+    rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, and the recipes it needs that the auction house has: on the auction house tab's Buy list, first, each with how many and the most to pay (30% over today's price), counting down as you buy. With Auctionator installed, it's an Auctionator shopping list too. Vendor materials aren't on it: Everything shows them."])
     rf.shop:Hide()
     -- (Update 72) whose route, and which way: the guide, the cheapest today, a trainer's recipes only, the least gold
     -- out of pocket - above the route
@@ -1416,6 +1446,10 @@ local function BuildPlans(p)
         { "back", L["Least gold out"] } }, function(v) state.routeWay = v; T.RefreshPlan() end, 22)
     ctrl.way:SetPoint("LEFT", ctrl.who, "RIGHT", 16, 0)
     ctrl.way:SetValue(state.routeWay or "guide")
+    -- (Update 85, Jay) the steps, or everything the route takes at once
+    ctrl.show = UI.Segmented(ctrl, { { "steps", L["Steps"] }, { "all", L["Everything"] } }, function(v) state.routeShow = v; T.RefreshPlan() end, 22)
+    ctrl.show:SetPoint("RIGHT", 0, 0)
+    ctrl.show:SetValue(state.routeShow or "steps")
     rf.foot:ClearAllPoints()
     rf.foot:SetPoint("BOTTOMLEFT", 12, 12)
     rf.foot:SetPoint("RIGHT", rf.shop, "LEFT", -12, 0)
@@ -1491,7 +1525,17 @@ function T.RefreshPlan()
             T.routePlan, T.routeProf = plan, prof
             -- (Update 84) one checklist and one total: what's left to buy, after what you hold
             local check = FT.Level.Checklist(plan)
-            route.list:SetItems(check and check.rows or {}, true)
+            -- (Update 85) Steps, or Everything: each material once
+            local all = state.routeShow == "all"
+            route.ctrl.show:SetValue(all and "all" or "steps")
+            local hc = route.head and route.head.cells
+            if hc then
+                hc.skill.text:SetText(all and L["Takes"] or L["Skill"])
+                hc.name.text:SetText(all and L["Material"] or L["Step"])
+                hc.crafts.text:SetText(all and L["You hold"] or L["Crafts"])
+            end
+            route.list:SetItems(all and FT.Level.Everything(check) or (check and check.rows) or {}, T.routeShowWas == all)
+            T.routeShowWas = all
             local skill = plan and plan.skill or 1
             local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end
             local line = string.format(L["%d to 300: %s to buy"], skill, money(check and check.total))
@@ -1537,6 +1581,8 @@ end
 function T.View() return state.view end
 
 function T.SetView(view)
+    -- (Update 85) Mass craft lives in Make gold now: the old way there still gets there
+    if view == "queue" then return FT.ShowSub("make", "mass") end
     state.view = view
     if T.viewSeg then T.viewSeg:SetValue(view == "learn" and "recipes" or view) end
     local profit = view == "recipes" or view == "learn"
@@ -1550,7 +1596,6 @@ function T.SetView(view)
     if T.tablePanel then T.tablePanel:SetShown(view == "recipes") end
     -- (Update 83) the recipe's materials and total stay on the right for every recipe, known or not
     if detail then detail:SetShown(profit) end
-    if queueView then queueView:SetShown(q) end
     for k, f in pairs(planViews) do
         f:SetShown(k == view)
         f.foot:SetShown(k == view)
@@ -1581,8 +1626,30 @@ function T.Build(p)
     BuildToolbar(p)
     BuildTable(p)
     BuildDetail(p)
-    BuildQueue(p)
     BuildPlans(p)
+end
+
+---------------------------------------------------------------------------
+-- (Update 85, Jay) Mass craft: its own section of Make gold, after Invest
+---------------------------------------------------------------------------
+local M = {}
+FT.Tabs.mass = M
+T.Mass = M
+function M.Build(p)
+    M.page = p
+    M.bar = UI.GroupBar(p, "make")
+    M.bar:SetPoint("TOPLEFT", 12, -8)
+    M.sub = UI.Text(p, 11, "dim")
+    M.sub:SetPoint("LEFT", M.bar, "RIGHT", 14, 0)
+    M.sub:SetPoint("RIGHT", p, "RIGHT", -280, 0)
+    if M.sub.SetWordWrap then M.sub:SetWordWrap(false) end
+    -- (once: a second build would leave the first one's card behind it)
+    if not queueView then BuildQueue(p, -72) end
+    queueView:Show()
+end
+function M.OnShow()
+    if queueView then queueView:Show() end
+    T.RefreshQueue()
 end
 
 function T.Select(key)

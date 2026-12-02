@@ -1668,7 +1668,9 @@ function T.ShowItem(id, keepView)
     v.callSure:SetText(call.conf and FT.An.ConfText(call.conf) or "")
     -- (Update 74) a buy says how many (days of sales) and the week's cheapest and best day
     local extra = {}
-    if call.size then extra[#extra + 1] = string.format(L["buy about %s (%s of sales)"], FT.Num(call.size),
+    -- (Update 85) your gold is what cuts it: say so instead of a smaller number that reads like the market's
+    if call.size and call.afford then extra[#extra + 1] = L["buy what you can afford"]
+    elseif call.size then extra[#extra + 1] = string.format(L["buy about %s (%s of sales)"], FT.Num(call.size),
         call.sizeDays and call.sizeDays >= 1 and string.format(L["%d days"], math.floor(call.sizeDays + 0.5)) or L["under a day"]) end
     if call.when then extra[#extra + 1] = call.when end
     -- (Update 81) the Outlook's week, short, on the line when it fits; the whole of it in the hover

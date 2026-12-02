@@ -1239,7 +1239,7 @@ end
 ---------------------------------------------------------------------------
 -- (v0.68) each entry an itemID, or { id, qty (how many to buy), max (the most to pay a unit, copper) }: the list
 -- then stops at your price and counts down to your number, in Auctionator
-function FT.ToAuctionator(listName, ids)
+function FT.ToAuctionator(listName, ids, quiet)
     local names, seen, opts = {}, {}, {}
     for _, x in ipairs(ids or {}) do
         local id = type(x) == "table" and x.id or x
@@ -1251,7 +1251,7 @@ function FT.ToAuctionator(listName, ids)
         end
     end
     if #names == 0 then
-        FT.Tell(L["Nothing to put in a list yet."])
+        if not quiet then FT.Tell(L["Nothing to put in a list yet."]) end
         return false
     end
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
@@ -1274,11 +1274,11 @@ function FT.ToAuctionator(listName, ids)
         if api.DeleteShoppingList then pcall(api.DeleteShoppingList, caller, listName) end
         local ok = pcall(api.CreateShoppingList, caller, listName, terms)
         if ok then
-            FT.Tell(string.format(L["Auctionator shopping list \"%s\": %d items. Open Auctionator's Shopping tab at the auction house."], listName, #names))
+            if not quiet then FT.Tell(string.format(L["Auctionator shopping list \"%s\": %d items. Open Auctionator's Shopping tab at the auction house."], listName, #names)) end
             return true
         end
     end
-    FT.Tell(string.format(L["Search these in Auctionator: %s"], table.concat(names, ", ")))
+    if not quiet then FT.Tell(string.format(L["Search these in Auctionator: %s"], table.concat(names, ", "))) end
     return false
 end
 

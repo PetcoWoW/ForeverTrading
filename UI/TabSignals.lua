@@ -530,7 +530,8 @@ local function LevelMatRows()
             local s = FT.An.Stats(id)
             local b = s and s.price and B.Call(id, s)
             -- the item's own call has the last word (a buy of a few copper isn't worth the trip)
-            local kind = b and FT.An.BuySignal(s)
+            local kind, _, kindWhy = nil, nil, nil
+            if b then kind, _, kindWhy = FT.An.BuySignal(s) end
             if b and b.verdict ~= "SKIP" and b.market and not FT.VendorSkip(id, s.price) then
                 local mk = b.market
                 local verdict = (b.verdict == "BUY" and kind ~= "BUY") and "HOLD" or b.verdict
@@ -543,7 +544,8 @@ local function LevelMatRows()
                     or L["raid crafting"]
                 -- (Update 84) a row that isn't a buy says the price to buy under, so every row says something to do
                 local under = b.entry or (mk.normal and mk.normal * 0.9)
-                local line = (verdict == "BUY" and b.say) or (verdict ~= b.verdict and L["Too small to be worth the trip"])
+                -- (Update 85) the brain's buy the buy rules held back says why (it was always "too small")
+                local line = (verdict == "BUY" and b.say) or (verdict ~= b.verdict and (kindWhy or L["Not now"]))
                     or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  " .. (b.plain or "")))
                     or b.say
                 local perDay = mk.perDay or 0
@@ -687,9 +689,11 @@ function T.RefreshMats()
     if f.lane then f.lane:SetValue(T.investLane or "level") end
     f.hint:SetText(T.investLane == "futures" and L["Worth holding for later: what a recipe nobody has found yet needs, and what's coming."]
         or L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
+    -- (Update 85, Jay) BUY first, then SELL, CRAFT, KEEP, and the best not-yets under a thin line; the count is the
+    -- rows that show BUY
+    local now = FT.BuyCount(rows)
+    rows = FT.TagOrder(rows)
     f.list:SetItems(rows, true)
-    local now = 0
-    for _, x in ipairs(rows) do if x.rank == 0 or x.signal == "BUY" then now = now + 1 end end
     f.count:SetText(now > 0 and FT.C("up", string.format(matsShow == "level" and L["%d to buy now"] or L["%d under their buy-below now"], now)) or "")
     -- (Update 77) the old line counting why each material wasn't a dip went with the dip-only list
     local line

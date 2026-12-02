@@ -142,7 +142,8 @@ function V.Build(page)
             if math.abs(x.dev) >= 0.05 then
                 bits[#bits + 1] = FT.C(x.dev < 0 and "up" or "accent", string.format(x.dev < 0 and L["%d%% under last week"] or L["%d%% over last week"], pct))
             end
-            if c.kind == "BUY" and c.size then bits[#bits + 1] = string.format(L["buy about %s"], FT.Num(c.size))
+            if c.kind == "BUY" and c.size and c.afford then bits[#bits + 1] = L["buy what you can afford"]
+            elseif c.kind == "BUY" and c.size then bits[#bits + 1] = string.format(L["buy about %s"], FT.Num(c.size))
             elseif c.entry then bits[#bits + 1] = string.format(L["buy under %s"], FT.Money(c.entry, "short")) end
             if x.viaDE then
                 -- (Update 84) the disenchanting side, on the same row: the listed piece that gives it cheapest
@@ -200,9 +201,10 @@ function V.Refresh()
     f.matDD:SetShown(side == "de")
     f.matDD:SetValue(state.mat)
     if side == "invest" then
+        local get = function(x) return x.call and x.call.kind, nil, x.id end
         local rows = InvestRows()
-        local buys = 0
-        for _, x in ipairs(rows) do if x.order == 0 then buys = buys + 1 end end
+        local buys = FT.BuyCount(rows, get)
+        rows = FT.TagOrder(rows, get) -- (Update 85) BUY first, the not-yets last under a line
         UI.FitBits(f.hint, string.format(L["Dust, essences and shards: %d worth buying now, and where disenchanting listed gear gets one cheaper."], buys))
         f.list:SetEmptyText(L["No enchanting materials with prices yet."])
         f.list:SetItems(rows, true)

@@ -1,5 +1,27 @@
 # Wolf
 
+## Update 85 - Every row says something, the item card as drawn, Today on your alt
+
+- **Tags:** WAIT is back for what's not time yet (the old WAIT and NOT NOW), grey words with no chip; tooltips stay
+  quiet on it. Every list runs BUY, SELL, CRAFT, KEEP, then the best ten not-yets under a thin "Not yet" line with the
+  price to get in at. "N to buy now" counts only rows that show BUY. Raid & PvP's chips use the same words (they had
+  BUY NOW, STOCK UP, HOLD, STEADY, CLIMBING).
+- **The buy size:** sized from the market, not the gold on the character you're on (a buy on a low-gold character read
+  "too small to be worth the trip"); when your gold is what limits it, the call says "buy what you can afford".
+- **The item card, built to the mock-up:** its own window in the middle of the screen over a dimmed Wolf, moved by its
+  title bar and kept where you leave it; the web of round icons with curved strands that thicken with the gold, faint
+  rings and spokes; three short lines and Open in Market / Watch. Wolf Beta has it too.
+- **Mass craft** is Make gold's, after Invest, with one Pack button (the window's). Craft is Profit crafts and Level it
+  up.
+- **Shopping lists, Auctionator or not:** Level it up, Mass craft, raid night, a recipe's card and your first flip put
+  what's left to buy first on the auction house tab's Buy list (how many, the most to pay), counting down as it comes
+  into your bags; with Auctionator installed, an Auctionator shopping list too. No chat: the button says where it
+  went. Level it up has Steps / Everything: each material once, what the route takes, what you hold, what's left.
+- **Today:** the art pass - your zone's map faint behind the gold strip, an icon on each panel, item icons in their
+  quality's frame, rows with a line of why. Your next moves are three cards. On a leveling alt: this session's gold
+  and gold an hour, the riding goal (WoW Forever: 100 gold at 40, 1,000 at 60), On your way (a farm near you, what to
+  gather on your route, what to mail your main), Picked up this session, and From this trip tagged SELL or MAIL.
+
 ## Update 84 - The item card, Level it up as one list, Invest, raid enchants in the brain
 
 - **The item card:** a click on an item anywhere but Market opens its card beside the page you're on, instead of
