@@ -3818,6 +3818,13 @@ step("item card", function()
   assert(slots and #slots == shown, "a place for each node")
   -- (Update 85.1) a strand as thick as its share of the best, whole pixels
   assert(IC.Weight(1) == IC.W_MAX and IC.Weight(0) == IC.W_MIN and IC.Weight(0.5) == 3, "the strands' weights")
+  -- (85.1 fix) the nodes show their item's own icon, not the question mark
+  for _, b in ipairs(f.nodes) do
+    if b:IsShown() and b.itemID and not b.enchant then
+      local want = select(3, FT.Item(b.itemID))
+      if want then assert(b.icon.__tex == want, "a node's icon: " .. tostring(b.icon.__tex) .. " for " .. b.itemID .. " (" .. tostring(want) .. ")") end
+    end
+  end
   -- labels inside the web
   for _, lab in ipairs(f.labels) do
     if lab:IsShown() then

@@ -1,5 +1,17 @@
 # Wolf
 
+## Update 85.2 - The item card's icons and strands
+
+- **Icons:** the card's nodes and middle showed the question mark for every item (one line kept only the first of
+  what an item lookup returns); they show the item now. The threads past each node end in a soft glow, not a square.
+- **Strands:** 2 to 4 pixels, brighter with the gold (85.1 drew one thick strand and hairlines); a craft that loses
+  against selling raw is a faint red line.
+- **Enchanting:** an enchanting material's raid enchants read by their own name, with the slot under it ("Mighty
+  Intellect", "Weapon, x15 a raider"); the Enchanting page and Invest say "wait for X or less" on rows that aren't a
+  buy (they said "buy under", with no BUY tag over it).
+- **Same kind of slip, fixed elsewhere:** the alt's trip line now counts vendor prices; the raids' opening reaches the
+  calendar and phases again; closed-beta sign-ups send your class.
+
 ## Update 85.1 - Buys at a price, tags you act on, the item card fixed
 
 - **The calls, tuned on what prices did next:** every release since 68 was run on the same prices and scored on what

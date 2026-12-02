@@ -43,8 +43,9 @@ local SLOTS = {
     [5] = { { 88, 50 }, { 292, 50 }, { 52, 140 }, { 328, 140 }, { 190, 218 } },
     [6] = { { 88, 50 }, { 292, 50 }, { 52, 140 }, { 328, 140 }, { 136, 218 }, { 244, 218 } },
 }
--- a strand's thickness: 1 (nothing over selling it raw) to 5 (the best gold of the web), whole pixels
-local W_MIN, W_MAX = 1, 5
+-- a strand's thickness: 2 (nothing over selling it raw) to 4 (the best gold of the web), whole pixels. (85.1, Jay: 1
+-- to 5 straight by share drew one thick strand and hairlines - the square root keeps the small ones visible)
+local W_MIN, W_MAX = 2, 4
 local WEIGHT = { 5, 4, 3, 3, 2, 1 } -- (85's by rank; kept for older callers)
 -- a soft round glow from the minimap's own files: tinted and added on, it's round in any client (masks aren't)
 local GLOW = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
@@ -58,7 +59,7 @@ C.LABEL_W, C.W_MIN, C.W_MAX = LABEL_W, W_MIN, W_MAX
 -- a strand's thickness for a share of the best (0..1)
 local function Weight(share)
     if not share or share <= 0 then return W_MIN end
-    return math.floor(W_MIN + (W_MAX - W_MIN) * math.min(1, share) + 0.5)
+    return math.floor(W_MIN + (W_MAX - W_MIN) * math.sqrt(math.min(1, share)) + 0.5)
 end
 C.Weight = Weight
 
@@ -162,7 +163,7 @@ function C.Enchants(id, nodes)
     for _, e in ipairs(FT.RAID_ENCHANTS) do
         local rg = e[4]
         for i = 1, #rg, 2 do
-            if rg[i] == id then list[#list + 1] = { name = e[1], qty = rg[i + 1], formula = e.formula } end
+            if rg[i] == id then list[#list + 1] = { name = e[1], qty = rg[i + 1], formula = e.formula, slot = e[2] } end
         end
     end
     table.sort(list, function(a, b) return a.qty > b.qty end)
@@ -170,8 +171,12 @@ function C.Enchants(id, nodes)
     local added = false
     for _, x in ipairs(list) do
         if #nodes >= MAX_NODES then break end
-        nodes[#nodes + 1] = { enchant = x.name, id = x.formula, w = Weight(x.qty / most), color = "purple",
-            sub = FT.C("purple", "x" .. x.qty .. " " .. L["a raider"]) }
+        -- (85.1, Jay) "Weapon - Mighty Intellect" cut off at two lines: the enchant's own name on the node, its slot
+        -- in the line under it
+        local short = x.name:match("^.- %- (.+)$") or x.name
+        local slot = x.slot and (x.slot:sub(1, 1):upper() .. x.slot:sub(2))
+        nodes[#nodes + 1] = { enchant = x.name, short = short, id = x.formula, w = Weight(x.qty / most), color = "purple",
+            sub = FT.C("purple", (slot and (L[slot] .. ", ") or "") .. "x" .. x.qty .. " " .. L["a raider"]) }
         added = true
     end
     return added
@@ -193,7 +198,9 @@ local function Round(parent, size, ring)
     f.icon:SetPoint("BOTTOMRIGHT", -ring, ring)
     f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     function f:SetItem(itemID, enchant)
-        local _, _, icon = itemID and FT.Item(itemID)
+        -- (85.1 fix: "itemID and FT.Item()" kept only its first value, so every icon was the question mark)
+        local icon
+        if itemID then icon = select(3, FT.Item(itemID)) end
         self.icon:SetTexture(icon or (enchant and ENCHANT_ICON) or 134400)
         self.itemID = itemID
         if itemID and not icon then UI.WaitIcon(self) end
@@ -212,6 +219,17 @@ local function Round(parent, size, ring)
     -- UI.WaitIcon draws an icon again with SetItem when it arrives
     f.tex = f.icon
     return f
+end
+
+-- a small soft glow (round in any client), tinted the web's line colour
+function C.Glow(parent, size)
+    local t = parent:CreateTexture(nil, "BORDER")
+    t:SetSize(size, size)
+    t:SetTexture(GLOW)
+    t:SetBlendMode("ADD")
+    local c = UI.C.line
+    t:SetVertexColor(c[1], c[2], c[3], 0.9)
+    return t
 end
 
 local function Dot(parent, x, y, size, color, alpha)
@@ -351,7 +369,8 @@ local function Build()
         local s = {}
         for k = 1, SEGS do s[k] = UI.NewLine(web, "ARTWORK") end
         f.strands[i] = s
-        f.threads[i] = { UI.NewLine(web, "BORDER"), UI.NewLine(web, "BORDER"), Dot(web, 0, 0, 6, "line", 0.8), Dot(web, 0, 0, 6, "line", 0.8) }
+        -- (85.1, Jay) the threads end in a soft glow, not a square dot
+        f.threads[i] = { UI.NewLine(web, "BORDER"), UI.NewLine(web, "BORDER"), C.Glow(web, 14), C.Glow(web, 14) }
         local b = Round(web, NODE, 2)
         b:SetFrameLevel(web:GetFrameLevel() + 3)
         b:SetScript("OnClick", function(self)
@@ -468,7 +487,7 @@ local function Layout(f, web)
             local lx = math.max(LABEL_W / 2 + 4, math.min(WEB_W - LABEL_W / 2 - 4, nx))
             lab:SetPoint("TOP", f.web, "TOPLEFT", lx, -(ny + NODE / 2 + 6))
             lab.cx = lx
-            if x.enchant then lab:SetText(FT.C("purple", x.enchant))
+            if x.enchant then lab:SetText(FT.C("purple", x.short or x.enchant))
             else lab:SetText(FT.Name(x.id) and FT.ItemText(x.id, 26) or "?") end
             lab.sub = lab.sub or UI.Text(f.web, 11, "up", "CENTER")
             lab.sub:ClearAllPoints()
@@ -477,8 +496,11 @@ local function Layout(f, web)
             lab:Show(); lab.sub:Show()
             -- the strand: as thick as its share of the best, from the middle's edge to the node's (whole pixels, one
             -- straight line: no joints to draw thick and thin)
-            local w = x.w or 1
+            local w = x.w or W_MIN
             local color = x.color or ((x.gain and x.gain < 0) and "down" or "accent")
+            -- brighter with the gold; a craft that loses against selling raw: faint red, thinnest
+            local alpha = 0.5 + 0.2 * (w - W_MIN)
+            if x.gain and x.gain < 0 then w, alpha = W_MIN, 0.45 end
             local dx0, dy0 = nx - CX, ny - CY
             local d0 = math.sqrt(dx0 * dx0 + dy0 * dy0)
             if d0 < 1 then d0 = 1 end
@@ -488,7 +510,7 @@ local function Layout(f, web)
             for k = 1, SEGS do
                 local t = k / SEGS
                 local qx, qy = sx + (tx - sx) * t, sy + (ty - sy) * t
-                UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, 0.85)
+                UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, alpha)
                 px, py = qx, qy
             end
             -- two faint threads past it, each to a dot

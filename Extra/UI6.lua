@@ -383,7 +383,9 @@ function CG.Trip()
     local inv = FT.charKey and FT.db.inv and FT.db.inv[FT.charKey]
     for id, n in pairs(inv and inv.bags or {}) do
         if type(id) == "number" and type(n) == "number" and n > 0 and (not FT.Tradeable or FT.Tradeable(id)) then
-            local _, _, _, _, _, _, _, _, _, _, sell = FT.GetItemInfo and FT.GetItemInfo(id)
+            -- (85.1 fix: "FT.GetItemInfo and FT.GetItemInfo(id)" kept only the first value: the vendor price was lost)
+            local sell
+            if FT.GetItemInfo then sell = select(11, FT.GetItemInfo(id)) end
             local vendorEach = tonumber(sell) or 0
             local p = FT.Price(id)
             local prof = CG.MainWants(id)

@@ -543,10 +543,11 @@ local function LevelMatRows()
                 local who = #names > 0 and table.concat(names, ", ", 1, math.min(2, #names)) .. (#names > 2 and " +" .. (#names - 2) or "")
                     or L["raid crafting"]
                 -- (Update 84) a row that isn't a buy says the price to buy under, so every row says something to do
+                -- (85.1: as "wait for X or less" - the row has no BUY tag, so its line can't say buy)
                 local under = b.entry or (mk.normal and mk.normal * 0.9)
                 -- (Update 85) the brain's buy the buy rules held back says why (it was always "too small")
                 local line = (verdict == "BUY" and b.say) or (verdict ~= b.verdict and (kindWhy or L["Not now"]))
-                    or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  " .. (b.plain or "")))
+                    or (under and (string.format(L["wait for %s or less"], FT.Money(math.floor(under), "short")) .. "  ·  " .. (b.plain or "")))
                     or b.say
                 local perDay = mk.perDay or 0
                 out[#out + 1] = {
@@ -582,7 +583,7 @@ local function FutureRows()
         local perDay = s.sales and s.sales.perDay or 0
         out[#out + 1] = { id = id, fit = true,
             reason = (buy and FT.C("up", L["Buy a few"] .. (under and (" " .. L["under"] .. " " .. FT.Money(math.floor(under), "short")) or "")) .. "  ·  "
-                or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  ") or "")) .. why
+                or (under and (string.format(L["wait for %s or less"], FT.Money(math.floor(under), "short")) .. "  ·  ") or "")) .. why
                 .. FT.C("dim", "  ·  " .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
             value = FT.C(buy and "up" or "text", FT.Money(s.price, "short")),
             signal = buy and "BUY" or "WAIT", strength = buy and 2 or 1, rank = buy and 0 or 1, score = score or 0 }

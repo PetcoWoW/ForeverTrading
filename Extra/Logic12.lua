@@ -62,7 +62,8 @@ function SU.Try(force)
     local s = SU.Mine()
     if not s or s.sent then return end
     if not force and GetTime() - askedAt < RETRY then return end
-    local _, class = UnitClass and UnitClass("player")
+    local class -- (85.1 fix: "UnitClass and UnitClass()" kept only the first value: the class was never sent)
+    if UnitClass then class = select(2, UnitClass("player")) end
     local guild = GetGuildInfo and GetGuildInfo("player")
     local realm = GetNormalizedRealmName and GetNormalizedRealmName() or ""
     local faction = UnitFactionGroup and UnitFactionGroup("player") or ""

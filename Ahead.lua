@@ -35,7 +35,8 @@ function A.Events(days, now)
             out[#out + 1] = { t = t, ends = ends, kind = kind, name = name, where = where ~= "" and where or nil, short = short }
         end
     end
-    local _, ev = FT.Futures and FT.Futures.Days and FT.Futures.Days()
+    local ev -- (85.1 fix: "a and b()" kept only b's first value: the raids' opening never reached here)
+    if FT.Futures and FT.Futures.Days then ev = select(2, FT.Futures.Days()) end
     if ev and ev.t and ev.t < upto and ev.t + DAY > now then
         out[#out + 1] = { t = ev.t, ends = ev.t + DAY, kind = "raid", name = ev.name or L["The raids open"], short = L["Raids"] }
     end
@@ -51,7 +52,8 @@ A.PHASES = {
 }
 function A.Phases()
     local out = {}
-    local _, ev = FT.Futures and FT.Futures.Days and FT.Futures.Days()
+    local ev -- (85.1 fix: "a and b()" kept only b's first value: the raids' opening never reached here)
+    if FT.Futures and FT.Futures.Days then ev = select(2, FT.Futures.Days()) end
     for _, ph in ipairs(A.PHASES) do
         local t = ph.t
         if ph.from == "radar" then t = ev and ev.t end

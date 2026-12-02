@@ -1,3 +1,8 @@
+**Wolf Beta - Update 85.2**
+
+- **The item card:** real item icons (they showed a question mark), even strands brighter with the gold, soft glows
+  where the threads end.
+
 **Wolf Beta - Update 85.1** - thanks for the notes on the card
 
 - **The item card, cleaned up:** a muted dark grey card, soft glows behind the icons instead of squares, strands as
