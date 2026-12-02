@@ -85,6 +85,31 @@ jobs:
             fi
           done
 
+      - name: Bring back the archive if the cache lost it
+        # (Update 83) every month of daily prices ever recorded (tools/feed/build.mjs, writeArchive): the build adds to
+        # the months it still covers and never shrinks one; a branch that exists but can't be read is left alone
+        id: archive
+        run: |
+          mkdir -p tools/feed/cache/archive
+          if git ls-remote --exit-code --heads origin feed-archive >/dev/null 2>&1; then
+            if git fetch -q --depth=1 origin feed-archive 2>/dev/null; then
+              had=0
+              for f in $(git ls-tree --name-only FETCH_HEAD); do
+                case "$f" in
+                  *.json.gz)
+                    had=$((had + 1))
+                    [ -f "tools/feed/cache/archive/$f" ] || git show "FETCH_HEAD:$f" > "tools/feed/cache/archive/$f"
+                    ;;
+                esac
+              done
+              echo "had=$had" >> "$GITHUB_OUTPUT"
+            else
+              echo "skip=1" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "had=0" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build the price feed
         id: feed
         env:
@@ -102,6 +127,15 @@ jobs:
           FEED_KEEP_DAYS: "90"
           FEED_SHIP_DAYS: "30"
         run: node tools/feed/build.mjs
+
+      - name: Teach the web
+        # (Update 83) which routes through the web called the next price move right, on every day kept (tools/web/
+        # learn.mjs): once a day (the 07:00 UTC check, or a run by hand or a merge); the weights ride in every feed
+        env:
+          FEED_REGIONS: ${{ vars.FEED_REGIONS || 'us' }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f tools/feed/cache/web.lua ] && { [ "$(date -u +%H)" != "07" ] || [ "$(date -u +%M)" -ge 15 ]; }; then exit 0; fi
+          node tools/web/learn.mjs tools/feed/cache tools/feed/cache/web.lua || echo "::warning::the web's learner failed: yesterday's weights stay"
 
       - name: Save the download and the history
         if: steps.feed.outputs.changed != 'false'
@@ -125,6 +159,26 @@ jobs:
           git -c user.name="price-feed" -c user.email="price-feed@users.noreply.github.com" commit -q -m "Feed history as of $(date -u '+%Y-%m-%d %H:%M') UTC"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" feed-history
 
+      - name: Keep the archive in the feed-archive branch
+        # (Update 83) once a day (the 07:00 UTC check, or any run started by hand or by a merge): every month, in one
+        # commit replaced each time so the repository doesn't grow. Never pushed with fewer months than the branch has.
+        if: steps.archive.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAD: ${{ steps.archive.outputs.had || '0' }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && { [ "$(date -u +%H)" != "07" ] || [ "$(date -u +%M)" -ge 15 ]; }; then exit 0; fi
+          n=$(ls tools/feed/cache/archive/*.json.gz 2>/dev/null | wc -l)
+          if [ "$n" -eq 0 ]; then echo "no archive yet"; exit 0; fi
+          if [ "$n" -lt "$HAD" ]; then echo "::warning::the archive has $n months and the branch $HAD: not pushed"; exit 0; fi
+          rm -rf /tmp/archive && mkdir -p /tmp/archive
+          cp tools/feed/cache/archive/*.json.gz /tmp/archive/
+          cd /tmp/archive
+          git init -q -b feed-archive
+          git add .
+          git -c user.name="price-feed" -c user.email="price-feed@users.noreply.github.com" commit -q -m "Price archive as of $(date -u '+%Y-%m-%d %H:%M') UTC ($n months)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" feed-archive
+
       - name: Package the addon with the feed
         if: steps.feed.outputs.changed != 'false'
         env:
@@ -145,6 +199,10 @@ jobs:
           # never makes a new Wolf), checked field by field and turned into data; a bad file is skipped, not shipped
           if git fetch -q --depth 1 origin intel 2>/dev/null && git show FETCH_HEAD:intel.json > /tmp/intel.json 2>/dev/null; then
             node tools/intel/tolua.mjs /tmp/intel.json >> Data/Feed.lua || true
+          fi
+          # (Update 83) the web's learned weights (numbers only, written by tools/web/learn.mjs)
+          if [ -f tools/feed/cache/web.lua ] && grep -q '^if FT.FEED then FT.FEED.web = {' tools/feed/cache/web.lua; then
+            cat tools/feed/cache/web.lua >> Data/Feed.lua
           fi
           mkdir -p dist/WolfOfBootyBay
           git archive HEAD | tar -x -C dist/WolfOfBootyBay

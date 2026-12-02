@@ -180,6 +180,14 @@ function O.For(id)
         until_ = ev.name
         conf = "guess"
     end
+    -- (Update 83) the living web (Extra\UI8.lua): what reached it along the routes that have earned a weight
+    local web = FT.Web and FT.Web.Signal(id)
+    if web and math.abs(web.move) >= 0.01 then
+        move = move + web.move
+        if web.move > 0 then high = high + web.move else low = low + web.move end
+        if web.why[1] then table.insert(why, 1, web.why[1]) end
+        FT.Web.Note(web, price)
+    end
     if imp and imp.tags then
         for _, tag in ipairs(imp.tags) do
             if tag == "tier" or tag == "turnin" or tag == "crate" then

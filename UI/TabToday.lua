@@ -311,7 +311,7 @@ function T.FillComing()
     c.all:SetLabel(four and L["This week"] or L["All of it"])
     c.all:FitText(16)
     local first = DayStart(c.from or now)
-    local events = FT.Ahead.Events(c.weeks * 7 + 1, first, true)
+    local events = FT.Ahead.Events(c.weeks * 7 + 1, first)
     for i, d in ipairs(c.days) do
         if i > c.weeks * 7 then break end
         local t = DayStart(first + (i - 1) * DAY + 3600) -- (an hour in: a clock change doesn't slip a day)
@@ -887,7 +887,7 @@ function T.Build(p)
     T.bagsTotal = UI.Text(T.bags, 13, "text", "RIGHT")
     T.bagsTotal:SetPoint("TOPRIGHT", -12, -10)
     T.bags.list = ItemList(T.bags, true, true)
-    T.bags.list:SetEmptyText(L["Nothing priced in your bags."])
+    T.bags.list:SetEmptyText(L["Nothing to do with what's in your bags: keep it."])
     T.bags:SetAllPoints(bottom)
     built = true
 end
@@ -1053,8 +1053,10 @@ function T.Third()
 end
 
 -- what this character carries, priced, the most valuable first, with what to do with each
+-- (Update 83) what in your bags wants doing (sell it, sell some down, take a profit, vendor it): the rest is kept and
+-- only counts in the total
 local function BagRows()
-    local out, total = {}, 0
+    local out, total, kept = {}, 0, 0
     local inv = FT.charKey and FT.db.inv and FT.db.inv[FT.charKey]
     for id, n in pairs(inv and inv.bags or {}) do
         if type(id) == "number" and type(n) == "number" and n > 0 then
@@ -1062,13 +1064,18 @@ local function BagRows()
             if s.price then
                 local signal, strength, reason, label = FT.Port.HeldCall(id, s)
                 local v = s.price * n
-                out[#out + 1] = { id = id, qty = n, value = v, signal = signal, strength = strength, reason = reason, label = label }
+                local verb = FT.Verdict(label or signal)
+                if verb == "SELL" or verb == "CRAFT" then
+                    out[#out + 1] = { id = id, qty = n, value = v, signal = signal, strength = strength, reason = reason, label = label }
+                else
+                    kept = kept + 1
+                end
                 total = total + v
             end
         end
     end
     table.sort(out, function(a, b) return a.value > b.value end)
-    return out, total
+    return out, total, kept
 end
 
 -- (v0.63) the last day's change, split: what the prices did (each update's move) and what you did (the rest: what
@@ -1124,6 +1131,9 @@ function T.FillWorth()
     end
     local n, v = SoldToday()
     if n > 0 then parts[#parts + 1] = FT.C("up", string.format(L["sold %s today, +%s"], FT.Num(n), FT.Money(math.floor(v), "gold"))) end
+    -- (Update 83) Wolf's own score, losers counted
+    local score = FT.Trust and FT.Trust.Line()
+    if score then parts[#parts + 1] = FT.C("muted", score) end
     UI.FitBits(T.since, table.concat(parts, FT.C("dim", "  ·  ")))
     T.spark:Hide() -- (Update 75) the calendar tile took its place
     local prices, you = Split()
@@ -1143,9 +1153,9 @@ function T.Refresh()
     T.Middle()
     if T.calOpen then T.FillComing() end
     T.FillMoves()
-    local bags, total = BagRows()
+    local bags, total, kept = BagRows()
     T.bags.list:SetItems(bags, true)
-    T.bagsTotal:SetText(total > 0 and FT.Money(total, "gold") or "")
+    T.bagsTotal:SetText(total > 0 and ((kept > 0 and FT.C("dim", string.format(L["%d kept  ·  "], kept)) or "") .. FT.Money(total, "gold")) or "")
     local rows, title, right, empty = T.Third()
     T.up.title:SetText(title)
     T.up.list:SetEmptyText(empty)

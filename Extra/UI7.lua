@@ -111,7 +111,7 @@ local function Build()
     p.sub:SetHeight(SUB_H)
     p.sub:SetJustifyV("TOP")
     if p.sub.SetWordWrap then p.sub:SetWordWrap(true) end
-    p.sub:SetText(L["Friends who craft together: your Wolfs share how many crafting materials each of you holds (counts only), and Production counts them. Same realm and faction."])
+    p.sub:SetText(L["Friends who craft together: your Wolfs share how many crafting materials each of you holds (counts only), and Mass craft counts them. Same realm and faction."])
 
     p.invites = Section(p, L["Invites"])
     p.members = Section(p, L["Your pack"])
@@ -206,7 +206,7 @@ function PP.Button(header)
     if FT.LITE then return nil end
     local b = UI.Button(header, L["Pack"], 10, 24, "default", function() PP.Toggle() end)
     b:FitText(16)
-    b:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share material counts, and Production counts theirs. Invites, and the Wolfs you know."])
+    b:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share material counts, and Mass craft counts theirs. Invites, and the Wolfs you know."])
     b.dot = UI.Dot(b, 7, "accent", 1, "OVERLAY")
     b.dot:SetPoint("TOPRIGHT", -2, -2)
     b.dot:Hide()

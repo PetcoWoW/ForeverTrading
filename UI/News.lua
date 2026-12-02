@@ -12,6 +12,13 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.83"] = {
+            { L["Four words"], L["Every call says BUY, SELL, CRAFT or KEEP - the same for everyone. Nothing to do says nothing. Hover a call: the numbers behind it."], nil },
+            { L["Wolf's buys, followed through"], L["Buy what Wolf says and it tells you when to sell: take the profit, cut it, or free the gold. Today keeps its score, losers counted."], nil },
+            { L["Craft, rebuilt"], L["Profit crafts (the ones you know, or every recipe), Mass craft, and Level it up: the route on the left, what it needs and costs on the right. Click a step for its part."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
+            { L["What an item makes"], L["An item's page: sold as it is, against each thing it crafts into."], function() FT.Show("market") end },
+            { L["Your runs"], L["Your farming sessions moved next to the farming: Make gold > Your runs."], function() FT.ShowSub("make", "sessions") end },
+        },
         ["v0.82"] = {
             { L["Intel"], L["What prices can't show: rule changes, what's coming, meta shifts and recipes nobody has found yet, with their source. In an item's hover and on Today's calendar; /wolf intel lists it."], nil },
             { L["Recipe bets"], L["A material waiting on a recipe nobody has found is held, not dumped - and a small buy at its floor. The auction house's Buy list has them; Today says when one is found."], nil },
@@ -118,7 +125,7 @@ local function News()
         ["v0.57"] = {
             { L["Your worth at a glance"], L["You > Holdings: the total, then each part's gold and share with its top items. What it is: herbs, ore, cloth, gear..."], function() FT.ShowSub("you", "portfolio") end },
             { L["Solo dungeons"], L["Farm it > Dungeons > Solo: the whole run's loot for one, slower, well under your level. For classes that hold big pulls."], function() FT.ShowSub("make", "farm") end },
-            { L["Farming tracked by itself"], L["Your first gather starts a session quietly; 5 idle minutes pause it, 30 end it. In You > Sessions."], function() FT.ShowSub("you", "sessions") end },
+            { L["Farming tracked by itself"], L["Your first gather starts a session quietly; 5 idle minutes pause it, 30 end it. In You > Sessions."], function() FT.ShowSub("make", "sessions") end },
             { L["Quiet alerts"], L["A dot on the minimap button when fresh prices or a new Wolf are waiting; right-click it to load or update."], nil },
         },
         ["v0.56"] = {

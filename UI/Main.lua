@@ -15,7 +15,7 @@ FT.Tabs = {}
 local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
-    calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Sessions", settings = "Settings",
+    calc = "Calculator", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
     full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
@@ -23,22 +23,23 @@ FT.GROUPS = {
     -- (Update 72) one row, two clicks to anything: Flip (Dips, Leveling mats), Farm (Spots, Drops, Dungeons,
     -- Gathering), Raids, PvP. Crafting is its own tab.
     -- (Update 75) five sections: Spots, Drops and Gathering are one Farm (its Show picks herbs, mining, mob drops...)
-    make = { { "dips", "Dips", "signals", "make", flip = "deals" },
+    make = { { "dips", "Deals", "signals", "make", flip = "deals" },
         { "levelmats", "Leveling mats", "signals", "make", flip = "level", full = true },
         -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
         { "de", "Enchanting", "signals", "make", flip = "de" },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
         { "crates", "Crates", "signals", "make", flip = "crates" },
         { "spots", "Farm", "signals", "farm", farm = "spots" },
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" } },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" },
+        -- (Update 83) your farming runs (were Sessions, under Holdings): with the farming they come from
+        { "sessions", "Your runs", "sessions" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     -- (Update 75) what to buy for raid night or PvP
     raidpvp = { { "raid", "Raid", "radar" }, { "pvp", "PvP", "pvp" } },
-    you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
-        { "sessions", "Sessions", "sessions" } },
+    you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
+local GROUP_OF = { signals = "make", portfolio = "you", sessions = "make", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
 local groupBars = { make = {}, you = {}, raidpvp = {} }
 local groupLast = { make = "dips", you = "portfolio", raidpvp = "raid" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
@@ -589,7 +590,7 @@ local function Build()
         make = L["Ways to make gold: cheap buys to resell, enchanting, farms and dungeons."],
         craft = L["Level a profession for less, and the crafts that pay."],
         raidpvp = L["What to buy for raid night or PvP, and what it costs."],
-        you = L["What you own, what you traded and your farming sessions."],
+        you = L["What you own and what you traded."],
         full = L["What the full Wolf adds, and who to ask for it (free)."],
     }
     for _, b in ipairs(nav.tabs or {}) do
@@ -965,7 +966,7 @@ FT.On("FT_LOGIN", function()
     local ui = FT.db.ui or {}
     if ui.groupLast then
         if ui.groupLast.you == "chars" then ui.groupLast.you = "portfolio" end
-        if ui.groupLast.you and not ({ portfolio = 1, journal = 1, sessions = 1 })[ui.groupLast.you] then ui.groupLast.you = "portfolio" end
+        if ui.groupLast.you and not ({ portfolio = 1, journal = 1 })[ui.groupLast.you] then ui.groupLast.you = "portfolio" end
     end
     if ui.lastTab == "calc" then ui.lastTab = "today" end
     if FT.freshInstall then return end

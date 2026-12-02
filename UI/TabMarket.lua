@@ -371,17 +371,6 @@ local function UpdateActive()
             T.RefreshList()
         end }
     end
-    -- (Update 82) the tag picked
-    local tag = FT.Tags and FT.Tags.Pick("market")
-    if tag and tag ~= "all" then
-        local label = tag
-        for _, o in ipairs(FT.Tags.Options()) do if o[1] == tag then label = o[2] end end
-        parts[#parts + 1] = { label, function()
-            FT.S.tagPick.market = "all"
-            if T.tagDD then T.tagDD:SetValue("all") end
-            T.RefreshList()
-        end }
-    end
     if FiltersOn() then
         parts[#parts + 1] = { L["Filters"], function()
             T.ResetFilters()
@@ -414,10 +403,6 @@ function T.RefreshList(keepOffset)
     UpdateActive()
     local items, count = Filtered()
     -- (Update 82) the tag filter (Extra\Logic15.lua), after the rest
-    if items and FT.Tags and FT.Tags.Pick("market") ~= "all" then
-        items = FT.Tags.Keep(items, FT.Tags.Pick("market"))
-        count = #items
-    end
     if not items then
         list:SetEmptyText(FT.Market.Building() and L["Reading the market..."] or
             L["No market data yet: open the auction house and press Full scan."])
@@ -1061,7 +1046,7 @@ end
 local function SEC_W() return (FT.Compact() and 270 or 310) + 14 * (tonumber(FT.S and FT.S.textSize) or 0) end
 -- (Update 75) the price section has no title (the page is about the item already); When it sells, Market and
 -- Price history folded into it
-local SEC_TITLE = { price = "", crafts = L["Goes into"], make = L["Crafted from"], farm = L["Where to get it"], compare = L["Compare with"] }
+local SEC_TITLE = { price = "", crafts = L["Makes"], make = L["Crafted from"], farm = L["Where to get it"], compare = L["Compare with"] }
 -- the sections that are lists: every line one size
 local LIST_SECTION = { crafts = true, make = true, farm = true, compare = true }
 
@@ -1190,21 +1175,27 @@ local function SectionTexts(key, id, s)
         local first = table.remove(out, 1)
         return first, out
     elseif key == "crafts" then
-        local uses, raw = FT.Craft.BestUse(id)
-        local out = {}
+        -- (Update 83) the encyclopedia: what one of it brings sold as it is, then crafted into each thing it makes -
+        -- the best first, each against selling it raw
+        local uses, raw, via = FT.Craft.BestUse(id)
+        local out, made = {}, 0
         for _, x in ipairs(uses or {}) do
             if x.each then
-                local gain = raw and (x.each - raw) or nil
-                out[#out + 1] = FT.ItemText(x.recipe.output, 26) .. ": " .. FT.Money(math.floor(x.each), "short") .. FT.C("dim", " " .. L["a use"])
-                    .. (gain and ("  " .. Signed(math.floor(gain))) or "")
+                made = made + 1
+                if #out < 5 then
+                    local gain = raw and (x.each - raw) or nil
+                    out[#out + 1] = FT.ItemText(x.recipe.output, 24) .. ": " .. FT.Money(math.floor(x.each), "short") .. FT.C("dim", " " .. L["each"])
+                        .. (gain and ("  " .. Signed(math.floor(gain)) .. FT.C("dim", " " .. L["vs raw"])) or "")
+                end
             end
-            if #out >= 4 then break end
         end
-        if #out == 0 then
-            return FT.C("dim", L["Nothing made from it has a price yet"]), {}, { L["All"], function() FT.ShowBestUse(id) end }
+        local head = raw and (L["Sold as it is"] .. ": " .. FT.Money(math.floor(raw), "short") .. FT.C("dim", " " .. L["each"]
+            .. (via == "vendor" and (" (" .. L["vendor"] .. ")") or ""))) or FT.C("dim", L["No price for it as it is yet"])
+        if made == 0 then
+            return head, { FT.C("dim", L["Nothing made from it has a price yet"]) }, { L["All"], function() FT.ShowBestUse(id) end }
         end
-        local first = table.remove(out, 1)
-        return first, out, { L["All"], function() FT.ShowBestUse(id) end }
+        if made > #out then out[#out + 1] = FT.C("dim", string.format(L["%d more: All"], made - #out)) end
+        return head, out, { L["All"], function() FT.ShowBestUse(id) end }
     elseif key == "make" then
         local rs = FT.Craft.ByOutput(id)
         local r = FT.Craft.Best and FT.Craft.Best(id) or (rs and rs[1])
@@ -1524,7 +1515,7 @@ local function BuildItemView(parent)
     if v.callText.SetWordWrap then v.callText:SetWordWrap(true) end
     if v.callText.SetMaxLines then v.callText:SetMaxLines(4) end
     v.call:SetScript("OnEnter", function(self)
-        if not (v.callWhy or v.callExtra or v.callRecord or v.callOutlook or v.callIntel) then return end
+        if not (v.callWhy or v.callExtra or v.callProof or v.callOutlook) then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["The call"], 1, 1, 1)
         GameTooltip:AddLine(v.callWhy, 0.85, 0.87, 0.9, true)
@@ -1535,12 +1526,12 @@ local function BuildItemView(parent)
             GameTooltip:AddLine(L["Outlook"], 1, 0.82, 0)
             GameTooltip:AddLine(v.callOutlook, 0.85, 0.87, 0.9, true)
         end
-        if v.callIntel then
+        -- (Update 83) the proof: the same lines under every call
+        if v.callProof and #v.callProof > 0 then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(L["Intel"], 1, 0.82, 0)
-            GameTooltip:AddLine(v.callIntel, 0.85, 0.87, 0.9, true)
+            GameTooltip:AddLine(L["The numbers"], 1, 0.82, 0)
+            for _, line in ipairs(v.callProof) do GameTooltip:AddLine(line, 0.85, 0.87, 0.9, true) end
         end
-        if v.callRecord then GameTooltip:AddLine(string.format(L["This rule's record: %s"], v.callRecord), 0.6, 0.64, 0.7, true) end
         GameTooltip:AddLine(L["Sure: this item did it before. Likely: items like it did. Guess: little to go by yet."], 0.6, 0.64, 0.7, true)
         GameTooltip:Show()
     end)
@@ -1675,7 +1666,6 @@ function T.ShowItem(id, keepView)
     v.callBadge:Set(call.kind, nil, call.strength, id)
     -- (Update 74) how sure, on the line; its record in the hover (the reason keeps the room)
     v.callSure:SetText(call.conf and FT.An.ConfText(call.conf) or "")
-    v.callRecord = call.record
     -- (Update 74) a buy says how many (days of sales) and the week's cheapest and best day
     local extra = {}
     if call.size then extra[#extra + 1] = string.format(L["buy about %s (%s of sales)"], FT.Num(call.size),
@@ -1691,8 +1681,8 @@ function T.ShowItem(id, keepView)
     if ol and (ol.lean ~= "flat" or ol.hold) then
         extra[#extra + 1] = string.format(L["week: %s to %s"], FT.Outlook.P(ol.low), FT.Outlook.P(ol.high))
     end
-    -- (Update 82) Intel on this item: in the hover, with its source
-    v.callIntel = FT.Intel and FT.Intel.Line(id) or nil
+    -- (Update 83) Intel feeds the brain only (the call's reasons carry it); the hover shows the numbers behind the call
+    v.callProof = FT.Trust and FT.Trust.Proof(id, call) or nil
     -- (on the line when it fits beside a short reason; the rest in the call's hover)
     local extraText = #extra > 0 and table.concat(extra, "  ·  ") or nil
     local short = extraText and #(call.text or "") + #extraText <= 80
@@ -1884,15 +1874,6 @@ local function BuildFilters()
     T.subDD = subDD
     y = y - 34
 
-    -- (Update 82, the audit) the tags every list shares
-    if FT.Tags then
-        Title(L["Tags"])
-        local tagDD = FT.Tags.Dropdown(p, "market", function() T.RefreshList() end, 192)
-        tagDD:SetHeight(22)
-        tagDD:SetPoint("TOPLEFT", 14, y)
-        T.tagDD = tagDD
-        y = y - 34
-    end
 
     -- the order (clicking a column title in the list sorts too)
     Title(L["Sort"])

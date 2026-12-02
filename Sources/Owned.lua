@@ -36,7 +36,7 @@ local function Failed(p, why)
     if p and p.said then bits[#bits + 1] = p.said end
     if why then bits[#bits + 1] = why end
     if #bits > 0 then text = text .. " (" .. table.concat(bits, "; ") .. ")" end
-    FT.Print(text)
+    FT.Tell(text)
 end
 
 local function Saved()
@@ -441,7 +441,7 @@ FT.On("OWNED_AUCTIONS_UPDATED", function()
                 return
             end
         end
-        FT.Print(L["That auction isn't up any more (sold or ended)."])
+        FT.Tell(L["That auction isn't up any more (sold or ended)."])
     end
 end)
 
@@ -492,7 +492,7 @@ end
 
 local function InTheGamesWindow()
     FT.ShowGameAH()
-    FT.Print(L["The game stopped Wolf's take-off this time: take it off in the game's Auctions tab."])
+    FT.Tell(L["The game stopped Wolf's take-off this time: take it off in the game's Auctions tab."])
 end
 
 function O.Blocked()
@@ -505,11 +505,11 @@ function O.Cancel(a, opts)
         return false
     end
     if not O.Possible() or not Game.CancelAuction then
-        FT.Print(FT.House.Why(L["Talk to an auctioneer to cancel."]))
+        FT.Tell(FT.House.Why(L["Talk to an auctioneer to cancel."]))
         return false
     end
     if cancelling or (FT.Buy and FT.Buy.Busy()) or (FT.Sell and FT.Sell.Busy()) then
-        FT.Print(L["Finish the purchase or posting under way first."])
+        FT.Tell(L["Finish the purchase or posting under way first."])
         return false
     end
     if a.sold then return false end
@@ -531,7 +531,7 @@ function O.Cancel(a, opts)
         if ok and type(cost) == "number" and cost > 0 then
             text = text .. "\n" .. string.format(L["Cancelling costs %s."], FT.Money(cost))
             if GetMoney() < cost then
-                FT.Print(string.format(L["Not enough gold: %s needed."], FT.Money(cost)))
+                FT.Tell(string.format(L["Not enough gold: %s needed."], FT.Money(cost)))
                 return false
             end
         end

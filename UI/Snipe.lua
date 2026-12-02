@@ -72,8 +72,10 @@ local function Box(parent)
 end
 
 local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your auctions"] } }
-local KIND_TEXT = { RAID = "FOR RAIDS", PVP = "FOR PVP", DIP = "ON A DIP", MORE = "RESTOCK", WATCH = "WATCHED", LEVEL = "LEVELING",
-    AHEAD = "DEMAND AHEAD", ROUTE = "YOUR ROUTE", KIT = "RAID NIGHT", MAKE = "PRODUCTION", CRATE = "CRATES", TIER = "RAID CRAFTS", BET = "RECIPE BET" }
+-- (Update 83) one verb on every row (BUY); why it's on the list starts its reason, in plain words
+local KIND_TEXT = { RAID = "for raids", PVP = "for PvP", DIP = "on a dip", MORE = "running low", WATCH = "you watch it", LEVEL = "levelers use it",
+    AHEAD = "demand ahead", ROUTE = "your leveling route", KIT = "raid night", MAKE = "for Mass craft", CRATE = "crate fillers", TIER = "raid crafts",
+    BET = "waiting on a recipe" }
 local KIND_COLOR = { DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
 
 ---------------------------------------------------------------------------
@@ -411,7 +413,7 @@ function P.BuyNext(max)
                 Add({ id = m.id, kind = "MAKE", qty = m.buy, max = math.floor(m.unit * 1.1), price = price,
                     gain = (m.cost or m.unit * m.buy) + 1e6,
                     why = string.format(L["your production needs %s more"], FT.Num(m.buy)),
-                    tip = L["Craft > Production is short of this: up to a tenth over today's price."] })
+                    tip = L["Craft > Mass craft is short of this: up to a tenth over today's price."] })
             end
         end
     end
@@ -494,7 +496,6 @@ function P.BuyRows()
         return a.seq < b.seq
     end)
     -- (Update 82, the audit) the tags every list shares
-    if FT.Tags and FT.Tags.Pick("ahbuy") ~= "all" then out = FT.Tags.Keep(out, FT.Tags.Pick("ahbuy")) end
     return out
 end
 
@@ -567,7 +568,7 @@ local function SellCall(id, unit, floor, floorWhy)
         if raid and raid.days and raid.days > 7 then
             return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], raid.days)
         end
-        return "HOLD", (b.have or L["Hold"]) .. "  ·  " .. (b.plain or ""), b.why
+        return "HOLD", (b.have or L["Keep"]) .. "  ·  " .. (b.plain or ""), b.why
     end
     if raid and raid.days and raid.days > 7 then
         return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], raid.days)
@@ -823,7 +824,7 @@ function P.Press()
         local n = math.min(x.buyQty or x.qty, math.floor(left / math.max(x.max, 1)))
         if n < 1 then
             inPress = false
-            FT.Print(string.format(L["This visit's budget is spent (%s of your gold). Settings > Basics to change it."], (tonumber(FT.S.ahBudget) or 25) .. "%"))
+            FT.Tell(string.format(L["This visit's budget is spent (%s of your gold). Settings > Basics to change it."], (tonumber(FT.S.ahBudget) or 25) .. "%"))
             P.DrawBar()
             return
         end
@@ -834,7 +835,7 @@ function P.Press()
             spec.ask, spec.close = Ask, Close
             FT.Sell.Post(spec)
         else
-            FT.Print(L["The auction house won't take that one: skipped."])
+            FT.Tell(L["The auction house won't take that one: skipped."])
             P.skip.sell[x.id] = true
         end
     else
@@ -1015,12 +1016,6 @@ local function Build(parent)
     end)
     f.under:FitText(20)
     f.under:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
-    -- (Update 82, the audit) Buy: the tags every list shares, as a dropdown (the window is small)
-    if FT.Tags then
-        f.tagDD = FT.Tags.Dropdown(f, "ahbuy", function() P.Refresh() end, 130)
-        f.tagDD:SetHeight(22)
-        f.tagDD:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
-    end
     f.under:SetTip(L["Undercut"], L["Off: post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
     f.sub:SetPoint("RIGHT", f.under, "LEFT", -12, 0)
 
@@ -1116,10 +1111,11 @@ local function Build(parent)
             .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or "")
             .. (x.bought and FT.C("up", "  ·  " .. L["bought"]) or x.moved and FT.C("down", "  ·  " .. L["its price moved over the most to pay"])
                 or x.none and FT.C("down", "  ·  " .. L["none listed under it now"]) or ""))
+        local kind = KIND_TEXT[x.kind] and FT.C(KIND_COLOR[x.kind] or "blue", L[KIND_TEXT[x.kind]]) .. FT.C("dim", ":  ") or ""
         UI.FitBits(row.note, (x.hot and FT.C("accent", string.format(L["listed at %s right now"], FT.Money(x.low, "short")) .. "  ·  ") or "")
-            .. (x.why or "") .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
+            .. kind .. (x.why or "") .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
         row.hot:SetShown(x.hot and true or false)
-        row.chip:Paint(KIND_COLOR[x.kind] or "blue", L[KIND_TEXT[x.kind]] or "")
+        row.chip:Paint("blue", L["BUY"])
     end, function(x)
         GameTooltip:AddLine(x.tip or x.why, 0.85, 0.87, 0.9, true)
         if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end
@@ -1134,9 +1130,9 @@ local function Build(parent)
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.why or "")
         if x.ready then row.chip:Paint("accent", L["READY"])
-        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("muted", L["HOLD"]) end
+        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("muted", L["KEEP"]) end
     end, function(x)
-        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["HOLD"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
+        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["KEEP"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
         for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end
         if x.floor and x.floor > 0 then
             GameTooltip:AddLine(string.format(L["Never posted under %s: %s."], FT.Money(x.floor), x.floorWhy or ""), 0.6, 0.64, 0.7, true)
@@ -1184,10 +1180,6 @@ function P.SetView(view)
     panel.seg:SetValue(view)
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
     panel.under:SetShown(view == "sell")
-    if panel.tagDD then
-        panel.tagDD:SetShown(view == "buy")
-        panel.sub:SetPoint("RIGHT", view == "buy" and panel.tagDD or panel.under, "LEFT", -12, 0)
-    end
     P.Refresh()
 end
 

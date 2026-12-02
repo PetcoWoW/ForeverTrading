@@ -319,6 +319,64 @@ function processHouse(region, houseId, got, hist) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// (Update 83) The archive: every house's daily lows and sales, kept for good. The history above keeps KEEP_DAYS (it
+// is what each run works from); the archive keeps one file a month (tools/feed/cache/archive/<region>-<YYYY-MM>.json
+// .gz): { v, region, month, houses: { <house>: { seen: [days], items: { <item>: { l: { day: low }, s: { day: sold } } } } } }.
+// Each run rewrites the months the history still covers, so a month is whole once it has passed; the workflow keeps
+// every month in the feed-archive branch and never removes one. Days are UTC day numbers (unix time / 86400).
+// ---------------------------------------------------------------------------------------------------------------
+const ARCHIVE = path.join(CACHE, "archive");
+const monthOf = (d) => new Date(d * 86400 * 1000).toISOString().slice(0, 7);
+
+function writeArchive(region, hist) {
+  const months = {};
+  for (const [houseId, h] of Object.entries(hist)) {
+    if (!h || !h.items) continue;
+    const put = (d) => {
+      const m = monthOf(Number(d));
+      const mo = months[m] || (months[m] = {});
+      return mo[houseId] || (mo[houseId] = { seen: [], items: {} });
+    };
+    for (const d of Object.keys(h.seen || {})) put(d).seen.push(Number(d));
+    for (const [item, r] of Object.entries(h.items)) {
+      for (const [d, low] of Object.entries(r.l || {})) {
+        const x = put(d);
+        const it = x.items[item] || (x.items[item] = { l: {}, s: {} });
+        it.l[d] = low;
+      }
+      for (const [d, sold] of Object.entries(r.s || {})) {
+        const x = put(d);
+        const it = x.items[item] || (x.items[item] = { l: {}, s: {} });
+        it.s[d] = sold;
+      }
+    }
+  }
+  fs.mkdirSync(ARCHIVE, { recursive: true });
+  for (const [m, houses] of Object.entries(months)) {
+    for (const x of Object.values(houses)) x.seen.sort((a, b) => a - b);
+    const file = path.join(ARCHIVE, `${region}-${m}.json.gz`);
+    // a month already archived keeps the days it has that the history no longer does (never shrinks)
+    let old = null;
+    try { old = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString("utf8")); } catch { old = null; }
+    if (old && old.houses) {
+      for (const [houseId, ox] of Object.entries(old.houses)) {
+        const x = houses[houseId] || (houses[houseId] = { seen: [], items: {} });
+        const seen = new Set(x.seen);
+        for (const d of ox.seen || []) seen.add(d);
+        x.seen = [...seen].sort((a, b) => a - b);
+        for (const [item, oi] of Object.entries(ox.items || {})) {
+          const it = x.items[item] || (x.items[item] = { l: {}, s: {} });
+          for (const [d, v] of Object.entries(oi.l || {})) if (it.l[d] === undefined) it.l[d] = v;
+          for (const [d, v] of Object.entries(oi.s || {})) if (it.s[d] === undefined) it.s[d] = v;
+        }
+      }
+    }
+    fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ v: 1, region, month: m, houses }), { level: 9 }));
+  }
+  log(`${region}: archive written for ${Object.keys(months).sort().join(", ")}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Backfill: daily lows from before the robot started (tools/feed/backfill/<house>-*.json.gz, e.g. converted from
 // Auctionator's price history). Fills only days the robot has no price of its own for, inside the window and
 // before today; every run, so a history restored or lost gets them again. Days scanned whole count as seen.
@@ -584,6 +642,7 @@ async function main() {
         (est ? `, sales started from ${est.from} (${est.missing.toFixed(0)} h estimated, market x${est.scale.toFixed(2)})` : ""));
     }
     writeJSON(histFile, hist);
+    writeArchive(region, hist);
   }
   if (total === 0) throw new Error("no listings downloaded: nothing written");
   writeLua(results);

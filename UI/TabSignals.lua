@@ -232,7 +232,8 @@ local function BuildDeals(p)
     f.age:SetPoint("LEFT", f.ageLabel, "RIGHT", 6, 0)
     f.age:SetValue(dstate.age)
     -- (v0.62) Flip it's two rows: Deals now / Materials, then the mode's own choice
-    f.mode = UI.Segmented(f, { { "deals", L["Dips"] }, { "mats", L["Materials"] } }, function(v) T.SetFlipMode(v) end, 22)
+    -- (Update 83) plain words: a vendor buys it for more, or it's under its normal price
+    f.mode = UI.Segmented(f, { { "deals", L["Vendor flips"] }, { "mats", L["Under price"] } }, function(v) T.SetFlipMode(v) end, 22)
     f.mode:SetPoint("TOPLEFT", 0, -1)
     f.mode:SetValue("deals")
     f.check = UI.Button(f, L["Check order books"], 10, 24, "default", function() T.CheckBooks() end)
@@ -575,9 +576,9 @@ local function MatRows()
                 local sig, _, why = FT.An.BuySignal(s)
                 local below = s.avg and s.avg * (1 - th) or nil
                 local label, signal, strength
-                if sig == "BUY" then label, signal, strength = L["BUY NOW"], "BUY", 3
-                elseif sig == "EXPENSIVE" or sig == "WATCH" then label, signal, strength = L["WAIT"], "WAIT", 2
-                elseif sig == "FAIR" then label, signal, strength = L["FAIR"], "HOLD", 1
+                if sig == "BUY" then label, signal, strength = L["BUY"], "BUY", 3
+                elseif sig == "EXPENSIVE" or sig == "WATCH" then label, signal, strength = nil, "WAIT", 2
+                elseif sig == "FAIR" then label, signal, strength = nil, "WAIT", 1
                 else label, signal, strength = nil, "NODATA", 0 end
                 local bits = {}
                 if below then bits[#bits + 1] = string.format(L["buy below %s"], FT.Money(math.floor(below), "short")) end
@@ -637,7 +638,6 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    if matsShow == "level" and FT.Tags then rows = FT.Tags.Keep(rows, FT.Tags.Pick("level")) end
     f.list:SetEmptyText(matsShow == "level" and L["No prices for leveling materials yet: they come with the next price update."]
         or L["No materials with prices yet."])
     f.list:SetItems(rows, true)
@@ -798,7 +798,7 @@ local function SellYours()
                 local lines = FT.SellDown.Lines(plan)
                 local crafts = false
                 for _, t in ipairs(plan.today) do if t.kind == "craft" and t.known then crafts = true end end
-                if crafts then lines[#lines + 1] = FT.C("accent", L["Right-click: today's crafts go into Production."]) end
+                if crafts then lines[#lines + 1] = FT.C("accent", L["Right-click: today's crafts go into Mass craft."]) end
                 x.why = table.concat(lines, "\n")
                 x.sortV = x.sortV * 1.5 -- (the piles first)
             end
@@ -817,7 +817,8 @@ local FARM_KINDS = {
 }
 -- (v0.55) what Farm it shows: materials (their kind in a dropdown), Drops, Dungeons, Spots (v0.63: the open-world
 -- farms; Next week's calls stay on Today's Coming up)
-local FARM_MODES = { { "all", "Materials" }, { "drops", "Drops" }, { "dungeons", "Dungeons" }, { "spots", "Spots" } }
+-- (Update 83) Dungeons once: its own section
+local FARM_MODES = { { "all", "Materials" }, { "drops", "Drops" }, { "spots", "Spots" } }
 local farmMode = "all"
 local dropSort, dropDungeon, dungeonMode = "price", nil, "full"
 local FARM_CLASS = FT.Farm.CLASS -- the item classes and subclasses of each (FT.Farm)
@@ -1593,16 +1594,8 @@ function T.Build(p)
         f.allRoutes:FitText(20)
         f.allRoutes:SetPoint("RIGHT", f.toRoutes, "LEFT", -8, 0)
         f.allRoutes:Hide()
-        -- (Update 82, the audit) the tags every list shares
-        if FT.Tags then
-            f.tagDD = FT.Tags.Dropdown(f, "level", function() T.RefreshMats() end, 150)
-            f.tagDD:SetHeight(22)
-            f.tagDD:SetPoint("RIGHT", f.toRoutes, "LEFT", -8, 0)
-            f.allRoutes:ClearAllPoints()
-            f.allRoutes:SetPoint("RIGHT", f.tagDD, "LEFT", -8, 0)
-        end
         f.count:ClearAllPoints()
-        f.count:SetPoint("RIGHT", f.tagDD or f.toRoutes, "LEFT", -12, 0)
+        f.count:SetPoint("RIGHT", f.toRoutes, "LEFT", -12, 0)
         f.hint:ClearAllPoints()
         f.hint:SetPoint("TOPLEFT", 0, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)

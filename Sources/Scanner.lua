@@ -414,11 +414,11 @@ end
 
 local function NeedAH(quiet)
     if not Modern() then
-        if not quiet then FT.Print(L["This client's auction house can't be scanned by Wolf."]) end
+        if not quiet then FT.Tell(L["This client's auction house can't be scanned by Wolf."]) end
         return false
     end
     if not FT.ahOpen then
-        if not quiet then FT.Print(FT.House.Why(L["Open the auction house first."])) end
+        if not quiet then FT.Tell(FT.House.Why(L["Open the auction house first."])) end
         return false
     end
     return true
@@ -481,7 +481,7 @@ end
 function S.StartFull(quiet)
     if not NeedAH(quiet) then return false end
     if S.mode == "full" then
-        if not quiet then FT.Print(L["A scan is already running."]) end
+        if not quiet then FT.Tell(L["A scan is already running."]) end
         return false
     end
     -- the full scan takes over from "my items" (what it read is kept)
@@ -497,7 +497,7 @@ function S.StartFull(quiet)
         end)
     else
         if FT.S.deepFull and not quiet then
-            FT.Print(string.format(L["A deep scan is allowed once every 15 minutes (next in %s): reading the browse list instead."], Clock(S.DeepWait())))
+            FT.Tell(string.format(L["A deep scan is allowed once every 15 minutes (next in %s): reading the browse list instead."], Clock(S.DeepWait())))
         end
         S.deep, S.asked, S.sum, S.waitFrom = false, false, S.NewSummary(), GetTime()
         S.ticker = C_Timer.NewTicker(0.2, BrowseStep)
@@ -688,7 +688,7 @@ end
 function S.AskMine()
     if not NeedAH(false) then return false end
     if S.mode then
-        FT.Print(L["A scan is already running."])
+        FT.Tell(L["A scan is already running."])
         return false
     end
     S.LoadListed()
@@ -708,7 +708,7 @@ end
 function S.StartMine(quiet, ids)
     if not NeedAH(quiet) then return false end
     if S.mode then
-        if not quiet then FT.Print(L["A scan is already running."]) end
+        if not quiet then FT.Tell(L["A scan is already running."]) end
         return false
     end
     -- without a recent full scan: one first (a few seconds) - it tells which items are listed at all and
@@ -724,7 +724,7 @@ function S.StartMine(quiet, ids)
     end
     local queue = ids or S.MineList()
     if #queue == 0 then
-        if not quiet then FT.Print(L["Nothing to scan: your items were all seen in the last 10 minutes (or no recipes are known yet)."]) end
+        if not quiet then FT.Tell(L["Nothing to scan: your items were all seen in the last 10 minutes (or no recipes are known yet)."]) end
         return false
     end
     for _, id in ipairs(queue) do FT.RequestItem(id) end

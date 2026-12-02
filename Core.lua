@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.82"
+local RELEASE = "v0.83"
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
@@ -875,9 +875,23 @@ end
 ---------------------------------------------------------------------------
 -- Messages
 ---------------------------------------------------------------------------
-function FT.Print(msg)
+-- (Update 83) Wolf keeps out of chat: people open the window, they don't read chat. A line reaches chat only when
+-- you asked for it (a /wolf command, and its answers for a little while after: some come back from other players),
+-- with debug on, or through FT.Tell (the few that must: an action of yours that needs saying and has nowhere else to
+-- show). The rest goes to a short log in memory (/wolf log: for bug reports).
+local chatAskedAt = -1e9
+local chatLog = {}
+FT.CHAT_LOG = chatLog
+function FT.ChatAsked() chatAskedAt = GetTime() end
+local function ToChat(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cfff0b90bWolf|r: " .. tostring(msg))
 end
+function FT.Print(msg)
+    if FT.debug or GetTime() - chatAskedAt <= 15 then return ToChat(msg) end
+    chatLog[#chatLog + 1] = date("%H:%M ") .. tostring(msg)
+    if #chatLog > 60 then table.remove(chatLog, 1) end
+end
+function FT.Tell(msg) ToChat(msg) end
 
 function FT.Debug(...)
     if FT.debug then
@@ -1161,29 +1175,15 @@ end
 SLASH_WOLFOFBOOTYBAY1 = "/wolf"
 SLASH_WOLFOFBOOTYBAY2 = "/wolfbb"
 SLASH_WOLFOFBOOTYBAY3 = "/booty"
--- Every chat command, once: the list in Settings > Chat commands and /wolf help both read it. Rarely needed:
--- the window, the minimap button and Settings do all of it.
+-- (Update 83) One chat command: /wolf opens the window. The window, the minimap button and Settings do the rest.
 FT.COMMANDS = {
     { "/wolf", "open or close the window" },
-    { "/wolf market | signals | radar | portfolio | sessions | settings", "open that page" },
-    { "/wolf farm", "start or stop a session (/wolf farm pause: pause it)" },
-    { "/wolf scan", "a full scan at the auction house (Auctionator's when it's installed)" },
-    { "/wolf scan mine", "check the prices of your own auctions" },
-    { "/wolf stop", "stop a scan" },
-    { "/wolf share", "ask guild and group for fresher prices (/wolf share test: check it works)" },
-    { "/wolf news", "what's new in this version" },
-    { "/wolf words plain | trader", "plain words or trader terms" },
-    { "/wolf reset", "put the window back in the middle" },
-    { "/wolf perf", "how fast it runs and the memory it takes" },
-    { "/wolf errors", "the errors Wolf caught (clear: empty the list)" },
-    { "/wolf usage", "which Wolf pages your guild uses (counts, no names)" },
-    { "/wolf debug", "extra lines in chat, for bug reports" },
-    { "/wolf curseforge", "the link to the newest version" },
-    { "/wolf build", "which build runs, and what the prices companion last put in" },
-    { "/wolf github | credits", "where the code is, who it's built on" },
 }
+-- (Update 83) the rest still work, unlisted: page names, farm, scan, stop, share, reset, news, signups (Petco's), and
+-- for bug reports only (when Petco asks): errors, debug, perf, usage, build, log, intel, web
 
 SlashCmdList.WOLFOFBOOTYBAY = function(msg)
+    FT.ChatAsked()
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     if cmd == "" then
@@ -1243,6 +1243,8 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
         FT.Signup.Print() -- (Update 81) the closed beta's sign-ups (Petco's Wolf)
     elseif cmd == "intel" and FT.Intel then
         FT.Intel.Print() -- (Update 82) what Intel knows now, and how each source has done
+    elseif cmd == "web" and FT.Web then
+        FT.Web.Print() -- (Update 83) the web's routes: their weights and records
     elseif cmd == "news" then
         FT.News.Show()
     elseif cmd == "build" then
@@ -1256,9 +1258,12 @@ SlashCmdList.WOLFOFBOOTYBAY = function(msg)
         else
             FT.Print(FT.C("dim", L["No prices companion seen (Settings > About)."]))
         end
+    elseif cmd == "log" then
+        -- (Update 83) what Wolf would have said in chat, for a bug report
+        for _, line in ipairs(FT.CHAT_LOG) do FT.Print(FT.C("dim", line)) end
+        if #FT.CHAT_LOG == 0 then FT.Print(FT.C("dim", "(empty)")) end
     else
-        for _, c in ipairs(FT.COMMANDS) do FT.Print(FT.C("accent", c[1]) .. "  " .. FT.C("dim", L[c[2]])) end
-        FT.Print(FT.C("dim", L["Also /wolfbb and /booty. Every one is in Settings > Chat commands."]))
+        FT.Toggle() -- (Update 83) anything else: the window
     end
 end
 
@@ -1268,6 +1273,6 @@ FT.On("FT_READY", function()
     local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("ForeverTrading"))
         or (IsAddOnLoaded and IsAddOnLoaded("ForeverTrading"))
     if loaded then
-        FT.Print(FT.L["ForeverTrading is also turned on: Wolf does everything it does. Turn ForeverTrading off in the AddOns list so they don't scan and fill your tooltips twice."])
+        FT.Tell(FT.L["ForeverTrading is also turned on: Wolf does everything it does. Turn ForeverTrading off in the AddOns list so they don't scan and fill your tooltips twice."])
     end
 end)

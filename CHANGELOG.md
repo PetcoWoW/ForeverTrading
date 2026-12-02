@@ -1,5 +1,34 @@
 # Wolf
 
+## Update 83 - The second brain: a living web, four verbs, Wolf's buys followed through, Craft rebuilt
+
+- **A living web under every call:** items connect through recipes, Intel and the Classic phase playbook, and a move
+  at one reaches the items around it. Each kind of route weighs what its record has earned: a learner in the hourly
+  feed re-tests them on every day of prices kept (a material's move passes on to what it makes; crafting turning
+  profitable lifts its materials; crafts sharing a material move together; a craft's spike pulling its materials back
+  and same-kind crafts moving together are coin flips, so they say nothing). Every lean the web adds is graded a
+  week later, and a route wrong on your server most of the time weighs half. It shows only as the Outlook's range and a
+  plain reason on the call.
+- **The phase playbook:** how Classic's auction houses moved around raid openings (forums, Reddit, Almar's and Bitts'
+  phase guides), as directions and timing, never gold amounts: consumables climb before an opening and through the
+  first two raid weeks; resistance holds until the bosses are on farm, then falls; a raid date lifts the rare raid
+  materials - unless the Black Market's cap holds them.
+- **Every day of prices kept for good:** the feed's history is written monthly to its own branch, never shrinking.
+- **Four verbs:** BUY, SELL, CRAFT, KEEP - the same for everyone, everywhere. Nothing to do shows no word.
+- **Wolf's buys, followed through:** a buy you make after Wolf says BUY is Wolf's; it calls the exit (take the
+  profit, cut it, free the gold) and keeps an honest score on Today. A kind of call that's been wrong here more than
+  right stays quiet. The same numbers under every call: price, margin after the cut, how fast it sells, what your
+  buying does to the price, the record.
+- **Craft:** Profit crafts (the ones you know, or every recipe - its materials and total on the right either way),
+  Mass craft (was Production), Level it up with what the route needs on the right: total, every material with what
+  you hold, the recipes to learn and where (the auction house or the vendor). No trading words in Craft.
+- **Cleaner pages:** Today's bags list only what wants doing; the tag filter and Intel's surfaces are gone (Intel
+  feeds the brain); Make gold says Vendor flips and Under price, Dungeons once, and Your runs (was Sessions) beside
+  the farming; the auction house's Buy list says BUY with its reason; an item's page shows what it makes against
+  selling it raw; soulbound items get no Wolf lines.
+- **Out of chat:** one command (/wolf opens the window); Wolf says nothing in chat unless you asked or an action of
+  yours needs it.
+
 ## Update 82.2 - What you paid, averaged; Wolf Beta's feedback
 
 - **What you paid, averaged over what you hold** (a request from CurseForge's comments): what you bought at the

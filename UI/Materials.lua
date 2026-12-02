@@ -68,7 +68,7 @@ local function Advice(id, r, e, known)
             local held = FT.Port.Count(mid)
             local value = held * (part.unit or 0)
             if held > 0 and ch >= RISING then
-                notes[#notes + 1] = { w = value * ch, text = FT.C("accent", L["Hold"]) .. " " .. string.format(L["your %s %s: %s this week"],
+                notes[#notes + 1] = { w = value * ch, text = FT.C("accent", L["Keep"]) .. " " .. string.format(L["your %s %s: %s this week"],
                     FT.Num(held), FT.ItemText(mid), FT.Pct(ch)) }
             elseif held > 0 and ch <= FALLING then
                 notes[#notes + 1] = { w = value * -ch, text = FT.C("down", L["Sell"]) .. " " .. string.format(L["your %s %s if you won't craft: %s this week"],

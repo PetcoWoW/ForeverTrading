@@ -94,7 +94,7 @@ local function Arm(p)
     p.deadline = GetTime() + WAIT
     C_Timer.After(WAIT + 0.1, function()
         if pending ~= p or p.asking or GetTime() < p.deadline then return end
-        if p.confirmed then FT.Print(L["No answer from the server about the purchase: check your bags and mailbox."]) end
+        if p.confirmed then FT.Tell(L["No answer from the server about the purchase: check your bags and mailbox."]) end
         Done(true)
     end)
 end
@@ -141,24 +141,24 @@ end
 -- Buy: qty of itemID (gear: one auction); expectedUnit: what the book showed, to warn when it went up
 function B.Start(itemID, qty, expectedUnit, opts)
     if not B.Possible() then
-        FT.Print(FT.House.Why(L["Talk to an auctioneer to buy."]))
+        FT.Tell(FT.House.Why(L["Talk to an auctioneer to buy."]))
         return false
     end
     if pending then
-        FT.Print(pending.asking and L["Answer the question about the purchase first."] or L["A purchase is waiting for the server."])
+        FT.Tell(pending.asking and L["Answer the question about the purchase first."] or L["A purchase is waiting for the server."])
         return false
     end
     if (FT.Sell and FT.Sell.Busy()) or (FT.Owned and FT.Owned.Busy()) then
-        FT.Print(L["Finish the purchase or posting under way first."])
+        FT.Tell(L["Finish the purchase or posting under way first."])
         return false
     end
     if FT.Scanner.AHBusy() then
-        FT.Print(L["The game's auction house window is busy buying or selling: finish there first."])
+        FT.Tell(L["The game's auction house window is busy buying or selling: finish there first."])
         return false
     end
     local commodity = B.IsCommodity(itemID)
     if commodity == nil then
-        FT.Print(L["The item is still loading: try again in a moment."])
+        FT.Tell(L["The item is still loading: try again in a moment."])
         return false
     end
     qty = math.floor(qty or 1)
@@ -173,7 +173,7 @@ function B.Start(itemID, qty, expectedUnit, opts)
         ourCallAt = GetTime()
         if not pcall(Game.StartCommoditiesPurchase, itemID, qty) then
             pending = nil
-            FT.Print(L["The purchase didn't go through."])
+            FT.Tell(L["The purchase didn't go through."])
             return false
         end
     else
@@ -187,7 +187,7 @@ function B.Start(itemID, qty, expectedUnit, opts)
         S.sending = false
         if not ok then
             pending = nil
-            FT.Print(L["The purchase didn't go through."])
+            FT.Tell(L["The purchase didn't go through."])
             return false
         end
     end
@@ -207,7 +207,7 @@ FT.On("COMMODITY_PRICE_UPDATED", function(unit, total)
     -- a new price after you confirmed: the server asks again
     p.confirmed = false
     if GetMoney() < total then
-        FT.Print(string.format(L["Not enough gold: %s needed."], FT.Money(total)))
+        FT.Tell(string.format(L["Not enough gold: %s needed."], FT.Money(total)))
         pending = nil
         Close(p)
         if Game.CancelCommoditiesPurchase then pcall(Game.CancelCommoditiesPurchase) end
@@ -230,7 +230,7 @@ FT.On("COMMODITY_PRICE_UPDATED", function(unit, total)
             local quote = p.quote
             C_Timer.After(left, function()
                 if pending == p and p.asking and p.quote == quote then
-                    FT.Print(L["The server's price ran out: press Buy again."])
+                    FT.Tell(L["The server's price ran out: press Buy again."])
                     Close(p)
                 end
             end)
@@ -243,7 +243,7 @@ FT.On("COMMODITY_PRICE_UNAVAILABLE", function()
     if not (p and p.kind == "commodity") then return end
     pending = nil
     Close(p)
-    FT.Print(L["The price isn't available any more: the lots changed. Try again."])
+    FT.Tell(L["The price isn't available any more: the lots changed. Try again."])
     if FT.ahOpen then FT.Scanner.LiveNow(p.itemID) end
 end)
 
@@ -258,7 +258,7 @@ end)
 FT.On("COMMODITY_PURCHASE_FAILED", function()
     local p = pending
     if not (p and p.kind == "commodity" and p.confirmed) then return end
-    FT.Print(L["The purchase didn't go through."])
+    FT.Tell(L["The purchase didn't go through."])
     Done(true)
 end)
 
@@ -287,14 +287,14 @@ local function OnItemResults(itemKey)
     local full = not AH.HasFullItemSearchResults or AH.HasFullItemSearchResults(itemKey)
     if not best then
         if full then
-            FT.Print(L["No auction of it to buy out right now."])
+            FT.Tell(L["No auction of it to buy out right now."])
             pending = nil
         end
         return -- more results may come
     end
     p.auctionID, p.price = best.auctionID, best.buyoutAmount
     if GetMoney() < p.price then
-        FT.Print(string.format(L["Not enough gold: %s needed."], FT.Money(p.price)))
+        FT.Tell(string.format(L["Not enough gold: %s needed."], FT.Money(p.price)))
         pending = nil
         return
     end
@@ -319,7 +319,7 @@ end)
 FT.On("AUCTION_HOUSE_SHOW_ERROR", function()
     local p = pending
     if not (p and p.kind == "item" and p.confirmed) then return end
-    FT.Print(L["The purchase didn't go through."])
+    FT.Tell(L["The purchase didn't go through."])
     Done(true)
 end)
 
@@ -331,14 +331,14 @@ FT.On("FT_BLOCKED", function(func)
     if not (type(func) == "string" and (func:find("Purchase", 1, true) or func:find("PlaceBid", 1, true))) then return end
     FT.ShowGameAH()
     if pending and pending.itemID then FT.SearchItems({ pending.itemID }) end
-    FT.Print(L["The game stopped Wolf's purchase this time: its own window is searching the item - buy there."])
+    FT.Tell(L["The game stopped Wolf's purchase this time: its own window is searching the item - buy there."])
     pending = nil
 end)
 
 FT.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
     local p = pending
     if not p or p.asking or p.confirmed then return end
-    FT.Print(L["The auction house is busy: try again in a few seconds."])
+    FT.Tell(L["The auction house is busy: try again in a few seconds."])
     pending = nil
 end)
 

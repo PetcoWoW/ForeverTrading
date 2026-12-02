@@ -506,6 +506,7 @@ local PLAIN = {
     cheapbet = "cheap, could go higher", fading = "demand is fading",
     tier = "raid crafts need it", tierdip = "raid crafts need it, cheap now",
     recipebet = "waiting on a recipe nobody has found, cheap now", recipewait = "waiting on a recipe nobody has found",
+    webup = "what it's made from or into is rising: it usually follows", webdown = "what it's made from is falling: it usually follows",
 }
 B.PLAIN = PLAIN
 
@@ -667,6 +668,18 @@ function B.Call(id, s)
         else
             bet = nil
         end
+        -- (Update 83) the living web (Extra\UI8.lua): a strong pull through the routes that have earned it - don't sell
+        -- into a rise its makers are carrying, don't buy ahead of a fall its materials started
+        local web = FT.Web and FT.Web.Signal(id)
+        if web and not bet then
+            if web.score >= 0.3 and o.verdict == "SELL" and mk.state ~= "spike" then
+                o.verdict, o.size, o.tag = "HOLD", "", "webup"
+            elseif web.score <= -0.2 and o.verdict == "BUY" and o.size ~= "full" then
+                o.verdict, o.size, o.tag = "WAIT", "", "webdown"
+                o.act = nil
+            end
+            if web.why[1] and math.abs(web.score) >= 0.1 then table.insert(imp.why, 1, web.why[1]) end
+        end
         if o.verdict == "BUY" and not o.act then
             local target = mk.normal * ((imp.dir == "up") and ((imp.toEvent or 99) <= 14 and 1.05 or 0.97) or 0.90)
             o.act = mk.state == "dip" and mk.now or min(mk.now, target)
@@ -679,13 +692,13 @@ function B.Call(id, s)
             why[#why + 1] = L["why it's up: "] .. B.SpikeReason(id, imp, mk)
         end
         if stepped then why[#why + 1] = string.format(L["stepped up from %s and held: %s is normal now"], M(stepped), M(mk.normal)) end
-        local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Wait"], HOLD = L["Hold"] })[o.verdict]
+        local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Not now"], HOLD = L["Keep"] })[o.verdict]
         local price = (o.verdict == "BUY" and o.act) and (" " .. L["under"] .. " " .. M(o.act))
             or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
         local plain = L[PLAIN[o.tag] or o.tag]
-        local have = ({ BUY = o.growing and L["Add more"] or L["Hold, add more"], SELL = L["Sell"], WAIT = L["Hold"], HOLD = L["Hold"] })[o.verdict]
-        local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Wait"],
-            HOLD = L["Hold off"] })[o.verdict]
+        local have = ({ BUY = o.growing and L["Add more"] or L["Keep, add more"], SELL = L["Sell"], WAIT = L["Keep"], HOLD = L["Keep"] })[o.verdict]
+        local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Not now"],
+            HOLD = L["Not now"] })[o.verdict]
         if entry then none = string.format(L["Buy a few under %s"], M(entry)) end
         -- (Update 81) the Outlook rides along (the item page shows it); a holder of something likely to come back
         -- down - no reason ahead to hold it for - is told to sell some
@@ -698,9 +711,11 @@ function B.Call(id, s)
         end
         c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
             say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,
-            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol }
+            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol, paths = web and web.paths or nil }
     end
     callCache[id] = c
+    -- (Update 83) a BUY is remembered: a buy that follows it is Wolf's, and Wolf tells you when to get out
+    if c and c.verdict == "BUY" and FT.Trust then FT.Trust.Said(id) end
     return c or nil
 end
 
@@ -742,5 +757,7 @@ function B.Right(rule, p, later)
     if BRAIN_BUY[t] then return later >= p * 1.03 end
     if BRAIN_SELL[t] then return later <= p end
     if t == "pricedin" then return later < p * 1.03 end
+    if t == "webup" then return later >= p end
+    if t == "webdown" then return later <= p end
     return nil
 end

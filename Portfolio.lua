@@ -95,6 +95,9 @@ end
 -- the brain's, or a sell-down when it's a pile (strength 1: a slice a day, never "sell it all now")
 -- -> signal, strength, reason, label
 function P.HeldCall(id, s, total)
+    -- (Update 83) Wolf's own buy: its exit (Extra\UI9.lua)
+    local ex, exS, exR, exL = FT.Trust and FT.Trust.Exit(id)
+    if ex then return ex, exS, exR, exL end
     local signal, strength, reason = FT.An.SellSignal(s)
     total = total or P.Count(id)
     local pile = signal ~= "VENDOR" and FT.SellDown and FT.SellDown.Pile(id, total, s.price)
@@ -747,7 +750,7 @@ function Ses.Start(auto)
     FT.db.session = { start = time(), since = time(), secs = 0, items = {}, money = 0, zone = Zone(), auto = auto or nil,
         lastAt = time(), loots = 0, instance = inside and ikind or nil }
     if not auto then
-        FT.Print(L["Session started: everything you loot counts. Stop it with a right-click on the minimap button, or /wolf farm."])
+        FT.Print(L["Session started: everything you loot counts. Stop it with a right-click on the minimap button."])
     end
     FT.Fire("FT_SESSION_CHANGED")
 end
@@ -1246,7 +1249,7 @@ function FT.ToAuctionator(listName, ids)
         end
     end
     if #names == 0 then
-        FT.Print(L["Nothing to put in a list yet."])
+        FT.Tell(L["Nothing to put in a list yet."])
         return false
     end
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
@@ -1269,11 +1272,11 @@ function FT.ToAuctionator(listName, ids)
         if api.DeleteShoppingList then pcall(api.DeleteShoppingList, caller, listName) end
         local ok = pcall(api.CreateShoppingList, caller, listName, terms)
         if ok then
-            FT.Print(string.format(L["Auctionator shopping list \"%s\": %d items. Open Auctionator's Shopping tab at the auction house."], listName, #names))
+            FT.Tell(string.format(L["Auctionator shopping list \"%s\": %d items. Open Auctionator's Shopping tab at the auction house."], listName, #names))
             return true
         end
     end
-    FT.Print(string.format(L["Search these in Auctionator: %s"], table.concat(names, ", ")))
+    FT.Tell(string.format(L["Search these in Auctionator: %s"], table.concat(names, ", ")))
     return false
 end
 

@@ -112,12 +112,12 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
         FT.db.signups[key] = { name = Clean(name), realm = Clean(realm), class = Clean(class), level = tonumber(level) or 0,
             guild = Clean(guild), faction = Clean(faction), note = Clean(note, NOTE_MAX), t = time() }
         Send("OK", "", (sender or ""):gsub("%-.*$", ""))
-        if isNew then FT.Print(string.format(L["New closed beta sign-up: %s (/wolf signups)"], Clean(name))) end
+        if isNew then FT.Tell(string.format(L["New closed beta sign-up: %s (/wolf signups)"], Clean(name))) end
     elseif kind == "OK" and FT.LITE then
         local s = SU.Mine()
         if s and not s.sent then
             s.sent = true
-            FT.Print(L["Your closed beta sign-up reached Petco."])
+            FT.Tell(L["Your closed beta sign-up reached Petco."])
             FT.Fire("FT_SIGNUP_CHANGED")
         end
     end

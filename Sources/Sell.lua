@@ -159,7 +159,7 @@ local function Arm(p)
     p.deadline = GetTime() + WAIT
     C_Timer.After(WAIT + 0.1, function()
         if pending ~= p or p.asking or GetTime() < p.deadline then return end
-        if p.posted then FT.Print(L["No answer from the server about the posting: look in the auction house window."]) end
+        if p.posted then FT.Tell(L["No answer from the server about the posting: look in the auction house window."]) end
         Done(true)
     end)
 end
@@ -189,7 +189,7 @@ local function Ask(p, text, okLabel, warn)
             if pending ~= p then return end
             p.asking = false
             if not Still(p) then
-                FT.Print(L["Your bags changed: the posting is cancelled. Check it and press Post again."])
+                FT.Tell(L["Your bags changed: the posting is cancelled. Check it and press Post again."])
                 Done(false)
                 return
             end
@@ -218,22 +218,22 @@ end
 -- p = { kind, itemID, loc, guid, qty, unit, duration, deposit, link, warnings, severe }: asks, then posts
 function Sell.Post(p)
     if not Sell.Possible() then
-        FT.Print(FT.House.Why(L["Talk to an auctioneer to sell."]))
+        FT.Tell(FT.House.Why(L["Talk to an auctioneer to sell."]))
         return false
     end
     if pending or (FT.Buy and FT.Buy.Busy()) or (FT.Owned and FT.Owned.Busy()) then
-        FT.Print(L["Finish the purchase or posting under way first."])
+        FT.Tell(L["Finish the purchase or posting under way first."])
         return false
     end
     if FT.Scanner.AHBusy() then
-        FT.Print(L["The game's auction house window is busy buying or selling: finish there first."])
+        FT.Tell(L["The game's auction house window is busy buying or selling: finish there first."])
         return false
     end
     if not (p.loc and p.kind and p.qty and p.qty > 0 and p.unit and p.unit > 0) then return false end
     if p.kind ~= "commodity" then p.qty = 1 end
     p.unit = Sell.Price(p.unit)
     if p.deposit and GetMoney() < p.deposit then
-        FT.Print(string.format(L["Not enough gold for the deposit: %s needed."], FT.Money(p.deposit)))
+        FT.Tell(string.format(L["Not enough gold for the deposit: %s needed."], FT.Money(p.deposit)))
         return false
     end
     local text = Sell.Text(p)
@@ -290,7 +290,7 @@ FT.On("AUCTION_HOUSE_SHOW_ERROR", function(code)
         if p.said then bits[#bits + 1] = p.said end
         local name = ErrorName(code)
         if name then bits[#bits + 1] = name end
-        FT.Print(L["The posting didn't go through: check the auction house window."]
+        FT.Tell(L["The posting didn't go through: check the auction house window."]
             .. (#bits > 0 and (" (" .. table.concat(bits, "; ") .. ")") or ""))
     end)
 end)
@@ -314,7 +314,7 @@ end)
 FT.On("FT_BLOCKED", function(func)
     if not (type(func) == "string" and (func:find("Post", 1, true))) then return end
     FT.ShowGameAH()
-    FT.Print(L["The game stopped Wolf's posting this time: post it in the game's Sell tab (Wolf's price still holds)."])
+    FT.Tell(L["The game stopped Wolf's posting this time: post it in the game's Sell tab (Wolf's price still holds)."])
     if pending then Done(false) end
 end)
 
@@ -322,7 +322,7 @@ end)
 FT.On("BAG_UPDATE_DELAYED", function()
     local p = pending
     if p and p.asking and not Still(p) then
-        FT.Print(L["Your bags changed: the posting is cancelled. Check it and press Post again."])
+        FT.Tell(L["Your bags changed: the posting is cancelled. Check it and press Post again."])
         Close(p)
     end
 end)

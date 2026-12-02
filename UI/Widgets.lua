@@ -1204,7 +1204,10 @@ function UI.Badge(parent, w, h)
         if not label and strength and strength >= 3 and FT.S.meme then
             if kind == "BUY" then label = L["APE IN"] elseif kind == "HOLD" then label = L["DIAMOND HANDS"] end
         end
-        self.text:SetText(label and FT.VerdictLabel(label) or FT.SignalText(kind))
+        local word = label and FT.VerdictLabel(label) or FT.SignalText(kind)
+        self.text:SetText(word)
+        -- (Update 83) nothing to do: no word, no chip
+        self.bg:SetShown(word ~= nil and word ~= "")
         -- a longer word (DIAMOND HANDS, Plain English) gets smaller type to fit, never a wider badge: a wider
         -- one spilled out of its column and past the window's edge
         self:SetWidth(self.baseW)

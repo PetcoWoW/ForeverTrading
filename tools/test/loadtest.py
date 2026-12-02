@@ -252,7 +252,7 @@ step("auto session", function()
   -- (Update 72) the week at a glance on the Sessions page
   local st = FT.Session.Stats(7)
   assert(st and st.n >= 1 and st.secs > 0 and (st.worldSecs + st.dungeonSecs) == st.secs, "your week of farming")
-  FT.ShowSub("you", "sessions"); mock.run(1)
+  FT.ShowSub("make", "sessions"); mock.run(1)
   print("sessions week: " .. (FT.Tabs.sessions and "shown" or "?") .. ", " .. st.n .. " sessions, " .. math.floor(st.secs / 60) .. " min")
   -- a tiny one: not kept
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF, herb))
@@ -420,8 +420,8 @@ step("chart marks and listings", function()
   if s.avg then
     local cheap = FT.BuyerTip(id, { unit = s.avg * 0.5 })
     local dear = FT.BuyerTip(id, { unit = s.avg * 2 })
-    assert(cheap[2] and cheap[2][1]:find("BUY NOW", 1, true), "a cheap listing: BUY NOW")
-    assert(dear[2] and dear[2][1]:find("WAIT", 1, true), "a dear one: WAIT")
+    assert(cheap[2] and cheap[2][1]:find("BUY", 1, true), "a cheap listing: BUY")
+    assert(dear[2] and dear[2][1]:find("over its", 1, true) and not dear[2][1]:find("WAIT", 1, true), "a dear one: no verb, the reason")
     print("buyer tip: " .. cheap[2][1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " / " .. dear[2][1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
   end
   -- (v0.62) what an item really goes for: a pattern with no sale seen counts at a careful share of its listing
@@ -1017,10 +1017,8 @@ step("intel", function()
   assert(not ids["bad-one"], "a blocked source never gets through")
   assert(not ids["realm-one"], "one realm's entry waits for the realm switch")
   assert(I.Line(12360) and I.Line(12360):find("A new find"), "an item's Intel line")
-  local ev = 0
-  for _, e in ipairs(FT.Ahead.Events(7, nil, true)) do if e.kind == "intel" then ev = ev + 1 end end
-  assert(ev >= 1, "new Intel is on today's calendar")
-  for _, e in ipairs(FT.Ahead.Events(7)) do assert(e.kind ~= "intel", "only the calendar asks for Intel") end
+  -- (Update 83) Intel never shows on the calendar: it feeds the brain
+  for _, e in ipairs(FT.Ahead.Events(7)) do assert(e.kind ~= "intel", "no Intel on the calendar") end
   -- recipes nobody has found
   local open, flask = 0, nil
   for _, r in ipairs(FT.Craft.AllRecipes()) do
@@ -1066,23 +1064,8 @@ step("one call", function()
   end
 end)
 -- (Update 82, the audit) the tags every list shares
-step("tags", function()
-  local TG = FT.Tags
-  assert(#TG.Options() >= (FT.LITE and 4 or 7), "the tags: " .. #TG.Options())
-  local rows = FT.Port.Rows()
-  local yours = TG.Keep(rows, "yours")
-  assert(#yours == #rows, "everything you hold is yours")
-  if FT.LITE then return end
-  for _, key in ipairs({ "tier", "raid", "recipe", "turnin", "up", "intel" }) do
-    local n = #TG.Keep(FT.Brain.Candidates(), key)
-    print("tags: " .. key .. " " .. n)
-  end
-  FT.S.tagPick = { market = "yours", level = "raid", holdings = "up", ahbuy = "recipe" }
-  FT.SelectTab("market"); FT.Tabs.market.RefreshList()
-  FT.ShowSub("make", "levelmats")
-  FT.SelectTab("you"); if FT.Tabs.portfolio.RefreshList then FT.Tabs.portfolio.RefreshList() end
-  FT.SnipePanel.BuyRows()
-  FT.S.tagPick = nil
+step("no tags", function()
+  assert(FT.Tags == nil, "Update 83: the tag filter is gone")
 end)
 -- (Update 82) the Wolf Pack: the Wolfs you know answer a check; an invite waits with Accept / Not now; a whisper
 -- check is answered only for a friend; the page lays out
@@ -1224,10 +1207,64 @@ step("outlook, turn-ins, sell-down", function()
 end)
 
 -- (Update 81) closed beta sign-ups: Wolf Beta's side, and Petco's
--- (81.1) PASS reads NOT NOW
-step("not now", function()
-  assert(FT.SignalText("PASS") == FT.L["NOT NOW"] and FT.SignalText("BUY") == FT.L["BUY"], "the words")
-  assert(FT.VerdictLabel("PASS") == FT.L["NOT NOW"], "a card's label")
+-- (Update 83) four verbs: BUY, SELL, CRAFT, KEEP; nothing to do says no word
+step("four verbs", function()
+  assert(FT.SignalText("PASS") == "" and FT.SignalText("WAIT") == "" and FT.SignalText("EXPENSIVE") == "", "nothing to do: no word")
+  assert(FT.SignalText("BUY") == FT.L["BUY"] and FT.SignalText("HOLD") == FT.L["KEEP"] and FT.SignalText("CRAFT") == FT.L["CRAFT"], "the words")
+  assert(FT.VerdictLabel("PASS") == "" and FT.VerdictLabel("HOLD FOR RAID") == FT.L["KEEP"] and FT.VerdictLabel("SELL DOWN") == FT.L["SELL"], "a card's label")
+  local b = FT.UI.Badge(UIParent)
+  b:Set("WAIT")
+  assert(not b.bg:IsShown(), "an empty badge shows no chip")
+  b:Set("BUY")
+  assert(b.bg:IsShown(), "a verb's chip shows")
+end)
+
+-- (Update 83) Wolf keeps out of chat unless asked
+step("chat", function()
+  mock.run(16, 4) -- (past the last command's answers)
+  local n = #mock.prints
+  FT.Print("an unasked line")
+  local logged = FT.CHAT_LOG[#FT.CHAT_LOG]
+  assert(logged and logged:find("an unasked line", 1, true), "logged")
+  SlashCmdList.WOLFOFBOOTYBAY("errors")
+  assert(#mock.prints > n, "asked: said")
+  FT.Tell("must say")
+  assert(mock.prints[#mock.prints]:find("must say", 1, true), "Tell always says")
+  assert(#FT.COMMANDS == 1, "one command listed")
+end)
+
+-- (Update 83) Wolf's own buys: remembered, an exit called, the score kept honestly
+step("trust", function()
+  local T = FT.Trust
+  if FT.LITE then return end
+  local id
+  local inJournal = {}
+  for _, e in ipairs(FT.Journal.Events()) do if e.id then inJournal[e.id] = true end end
+  for _, c in ipairs(FT.Brain.Candidates()) do if FT.Price(c) and not inJournal[c] then id = c break end end
+  assert(id, "an item with a price and no deals yet")
+  local p = FT.Price(id)
+  FT.db.said = { [id] = { FT.Day() - 5 } }
+  FT.Journal.Add("B", id, 40, 40 * math.floor(p * 0.6), 0, time() - 4 * 86400)
+  FT.Fire("FT_JOURNAL_CHANGED")
+  mock.run(2, 0.5)
+  local b = T.Buy(id)
+  assert(b and b.qty == 40, "a buy after a BUY call is Wolf's")
+  local sig, _, why = T.Exit(id)
+  assert(sig == "SELL" and why:find("Take the profit", 1, true), "up 50%+ on what was paid: take the profit (" .. tostring(why) .. ")")
+  local held = FT.Port.HeldCall(id, FT.An.Stats(id), 40)
+  assert(held == "SELL", "the held call takes the exit")
+  FT.Journal.Add("S", id, 40, 40 * math.floor(p), 0, time() - 3600)
+  FT.Fire("FT_JOURNAL_CHANGED")
+  mock.run(2, 0.5)
+  local won, closed = T.Results(30)
+  assert(closed >= 1 and won >= 1, "a closed winner counts")
+  assert(T.Exit(id) == nil, "sold: no exit")
+  local proof = T.Proof(id, FT.Call(id))
+  assert(#proof >= 1 and proof[1]:find("Price", 1, true), "the proof starts with the price")
+  print("[trust] " .. table.concat(proof, " | "))
+  -- (Update 83, a CurseForge request) typed gold, and the average over what's held
+  assert(FT.ParseGold("1g 20s") == 12000 and FT.ParseGold("1.5") == 15000 and FT.ParseGold("45s 3c") == 4503 and FT.ParseGold("x") == nil, "typed gold")
+  FT.db.said = {}
 end)
 
 -- (82.1) a profession's skill from its own window: First Aid under a collapsed Skills header is still found
@@ -1919,7 +1956,7 @@ step("layout", function()
   local pages = {
     { "today", "today" },
     { "make: raid prep", "radar", function() FT.ShowSub("make", "raid") end },
-    { "you: sessions", "sessions", function() FT.ShowSub("you", "sessions") end },
+    { "make: your runs", "sessions", function() FT.ShowSub("make", "sessions") end },
     { "you: holdings, liquid", "portfolio", function() FT.ShowSub("you", "portfolio"); FT.Tabs.portfolio.donutBox.seg.buttons[3].onClick() end },
     { "you: holdings, bank only", "portfolio", function() FT.Tabs.portfolio.donutBox.seg.buttons[2].onClick(); FT.Tabs.portfolio.worth:Pick("bank") end },
     { "you: holdings, on the AH", "portfolio", function() FT.Tabs.portfolio.worth:Pick("ah") end },
@@ -2605,12 +2642,15 @@ step("network", function()
   Msg("Friend-Realm", "S", "1", FT.houseKey, enc(id), enc(2000), enc(5), wire)
   assert(N.SoldText(id) and N.SoldText(id):find("5"), "a sale heard")
   -- (the reload's pass has the first pass's addon still listening in this fake game: count what the second call adds)
-  local said = #mock.prints
+  -- (Update 83) out of chat: Wolf's log keeps it
+  mock.run(16, 4)
+  local said, logN = #mock.prints, #FT.CHAT_LOG
   Msg("Friend-Realm", "G", "1", FT.houseKey, enc(id), enc(900), enc(25))
-  local afterFirst = #mock.prints
+  local afterFirst = #FT.CHAT_LOG
   Msg("Friend-Realm", "G", "1", FT.houseKey, enc(id), enc(900), enc(25))
-  assert(afterFirst > said and (mock.prints[afterFirst]:find("25% under usual", 1, true) or mock.prints[afterFirst]:find("25% under normal", 1, true)), "a deal call says it")
-  assert(#mock.prints == afterFirst, "the same deal again: nothing more")
+  local last = FT.CHAT_LOG[#FT.CHAT_LOG] or ""
+  assert(#mock.prints == said and (logN >= 60 or afterFirst > logN) and (last:find("25% under usual", 1, true) or last:find("25% under normal", 1, true)), "a deal call: logged, not said")
+  assert(#FT.CHAT_LOG == afterFirst, "the same deal again: nothing more")
   -- another auction house's: nothing
   Msg("Friend-Realm", "S", "1", "otherhouse", enc(id + 1), enc(2000), enc(5), wire)
   assert(not N.SoldText(id + 1), "another house's sale isn't taken")
@@ -2778,6 +2818,7 @@ step("v0.50", function()
   -- the version line: once per new version, then quiet - from the network (the version rides on every message)
   -- and from the price file. (v0.61: heard from the network only on the companion's lane)
   FT.db.told = {}
+  FT.ChatAsked() -- (Update 83: what it says, as if asked; out of chat otherwise - "chat" checks that)
   local realNote = FT.COMPANION
   FT.COMPANION = { version = "1.1.2", checked = time() - 60, built = time(), t = time() }
   local said0 = #mock.prints
@@ -3034,8 +3075,8 @@ step("v0.51", function()
   -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
-  -- (Update 75) five: Spots, Drops and Gathering are one Farm
-  assert(table.concat(keys, ",") == "dips,levelmats,de,crates,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
+  assert(table.concat(keys, ",") == "dips,levelmats,de,crates,spots,dungeons,sessions", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -3542,6 +3583,41 @@ oldEngine("the brain", function()
 end)
 
 -- Update 75: the search filter, Raid & PvP, the item page, Enchanting, Farm
+step("the web", function()
+  local W = FT.Web
+  if FT.LITE then
+    assert(W.Signal(2770) == nil, "Beta: no web")
+    return
+  end
+  assert(W.Weight("pullback") == 0 and W.Weight("substitute") == 0, "unproven routes weigh nothing")
+  assert(W.Weight("cost") > 0 and W.Weight("margin") > 0, "the proven ones weigh something")
+  local was = FT.FEED and FT.FEED.web
+  FT.FEED = FT.FEED or {}
+  FT.FEED.web = { v = 1, days = 40, types = { cost = { w = 0, hit = 0.49, n = 100, ex = 0 } } }
+  assert(W.Weight("cost") == 0 and W.Weight("margin") > 0, "the feed's weights win, the rest stay")
+  FT.FEED.web = was
+  local n, bad = 0, nil
+  mock.fire("FT_SCAN_DONE")
+  for _, id in ipairs(FT.Brain.Candidates()) do
+    local s = W.Signal(id)
+    if s then
+      n = n + 1
+      if not (s.score >= -1 and s.score <= 1 and math.abs(s.move) <= 0.15 and type(s.why) == "table") then bad = id end
+      for k in pairs(s.paths) do if W.Weight(k) <= 0 then bad = id end end
+    end
+  end
+  assert(not bad, "a signal out of bounds or along an unproven route: " .. tostring(bad))
+  -- the local record: a route wrong here most of the time weighs half
+  FT.db.web = { pending = {}, rec = { margin = { r = 5, n = 40 } }, n = 0 }
+  local full = (FT.WEB_BASE.types.margin.w)
+  assert(math.abs(W.Weight("margin") - full * 0.5) < 1e-6, "a route wrong here fades")
+  FT.db.web = { pending = { [2770] = { d = FT.Day() - 6, p = 1, paths = { cost = 1 } } }, rec = {}, n = 1 }
+  W.Grade()
+  assert(FT.db.web.n == 0 and FT.db.web.rec.cost and FT.db.web.rec.cost.n == 1, "a lean is graded after five days")
+  FT.db.web = nil
+  print("[web] " .. n .. " items carry a signal")
+end)
+
 step("one big batch", function()
   -- the search box: a pick from its drop-down leaves no page filtered
   FT.ShowSub("make", "dips")

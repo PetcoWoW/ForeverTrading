@@ -124,7 +124,7 @@ function PK.Invite(name)
     if not PK.On() then FT.Print(L["The Wolf Pack comes with Wolf's closed beta."]) return end
     local full, why = PK.Resolve(name)
     if not full then
-        if why then FT.Print(string.format(why == "many" and L["More than one %s: type the full name (first and last), like Petco Forever."]
+        if why then FT.Tell(string.format(why == "many" and L["More than one %s: type the full name (first and last), like Petco Forever."]
             or L["Type the full name (first and last), like Petco Forever: Forever needs both to reach %s."], name)) end
         return
     end

@@ -459,16 +459,16 @@ end
 -- ask guild, then group, then by whisper; manual: said in chat how it went
 function X.Ask(manual)
     if ask or out or X.Receiving() then
-        if manual then FT.Print(L["The price exchange is already running."]) end
+        if manual then FT.Tell(L["The price exchange is already running."]) end
         return false
     end
     local channels = Channels()
     if #channels == 0 then
-        if manual then FT.Print(L["The price exchange needs a guild or a group with other Wolf users."]) end
+        if manual then FT.Tell(L["The price exchange needs a guild or a group with other Wolf users."]) end
         return false
     end
     AskRoster()
-    if manual then FT.Print(L["Asking Wolf users in your guild and group for fresher prices..."]) end
+    if manual then FT.Tell(L["Asking Wolf users in your guild and group for fresher prices..."]) end
     channels[#channels + 1] = "W"
     ask = { channels = channels, i = 0, manual = manual, replies = {} }
     NextChannel()
@@ -681,13 +681,13 @@ local function OnBegin(channel, sender, side, tWire, countText, dense)
     end
     -- not fresher than ours: nothing to take
     if t < FT.Hist.MarketTime() + NEWER_BY or Count(streams) >= 2 then
-        if manual then FT.Print(L["Nobody in your guild or group has fresher prices right now."]) end
+        if manual then FT.Tell(L["Nobody in your guild or group has fresher prices right now."]) end
         return
     end
     FT.Debug("share: receiving", count, "prices from", Short(sender), "-", FT.Ago(t))
     streams[sender] = { t = t, count = count, got = 0, taken = 0, value = 0, lastAt = GetTime(), shownAt = GetTime(),
         from = Short(sender), dense = dense }
-    if manual then FT.Print(string.format(L["Receiving prices from %s (their scan: %s)..."], Short(sender), FT.Ago(t))) end
+    if manual then FT.Tell(string.format(L["Receiving prices from %s (their scan: %s)..."], Short(sender), FT.Ago(t))) end
 end
 
 -- one price of a transfer: item, price, listed (nil: not known), age (minutes before their scan)

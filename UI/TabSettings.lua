@@ -318,7 +318,7 @@ function T.Build(p)
             okStyle = "down",
             onOK = function()
                 FT.Hist.ClearAll()
-                FT.Print(L["Price history cleared."])
+                FT.Tell(L["Price history cleared."])
                 T.Refresh()
             end,
         })
@@ -332,7 +332,7 @@ function T.Build(p)
     local drop = UI.Button(dt, L["Remove"], 10, 24, "default", function()
         local items, chars = FT.Hist.DropUnseen(UNSEEN_DAYS, false)
         if items == 0 then
-            FT.Print(string.format(L["Nothing to remove: every item was seen in the last %d days (or matters to you)."], UNSEEN_DAYS))
+            FT.Tell(string.format(L["Nothing to remove: every item was seen in the last %d days (or matters to you)."], UNSEEN_DAYS))
             return
         end
         UI.Confirm({
@@ -343,7 +343,7 @@ function T.Build(p)
             okStyle = "down",
             onOK = function()
                 local n, c = FT.Hist.DropUnseen(UNSEEN_DAYS, true)
-                FT.Print(string.format(L["Removed the history of %s items not seen for %d days (about %s KB): the saved file is smaller from the next logout or /reload."],
+                FT.Tell(string.format(L["Removed the history of %s items not seen for %d days (about %s KB): the saved file is smaller from the next logout or /reload."],
                     FT.Num(n), UNSEEN_DAYS, FT.Num(math.ceil(c / 1024))))
                 T.unseenAt = nil
                 T.Refresh()
@@ -378,25 +378,6 @@ function T.Build(p)
     news:FitText(28)
     news:SetPoint("BOTTOMLEFT", support, "TOPLEFT", 0, 8)
 
-    -- every chat command, for reference (all of them have a button somewhere: these are the rare way)
-    local cm = Section(right, L["Chat commands"], #FT.COMMANDS + 1)
-    local cy = -40
-    local hint = UI.Text(cm, 11, "dim")
-    hint:SetPoint("TOPLEFT", 14, cy)
-    hint:SetPoint("RIGHT", cm, "RIGHT", -14, 0)
-    hint:SetText(L["Rarely needed: the window and the minimap button do all of it. Type them in chat."])
-    cy = cy - ROW
-    for _, c in ipairs(FT.COMMANDS) do
-        local k = UI.Text(cm, 11, "accent")
-        k:SetPoint("TOPLEFT", 14, cy)
-        k:SetText(c[1])
-        local d = UI.Text(cm, 11, "muted")
-        d:SetPoint("TOPLEFT", k, "BOTTOMLEFT", 0, -1)
-        d:SetPoint("RIGHT", cm, "RIGHT", -14, 0)
-        d:SetText(L[c[2]])
-        cy = cy - ROW
-    end
-
     local function Stack(col, sections)
         local y = 0
         for _, s in ipairs(sections) do
@@ -424,7 +405,7 @@ function T.Build(p)
         local all = FT.S.showAdvanced
         for _, s in ipairs({ g, sc, so, pr, sg, ex, dt }) do s:SetShown(all and true or false) end
         local h1 = Stack(left, all and { bs, g, sc, so, pr, al } or { bs, al })
-        local h2 = Stack(right, all and { sg, ex, dt, ab, cm } or { ab, cm })
+        local h2 = Stack(right, all and { sg, ex, dt, ab } or { ab })
         left:SetHeight(h1)
         right:SetHeight(h2)
         content:SetHeight(math.max(h1, h2))
@@ -466,7 +447,7 @@ function T.Refresh()
         "Wolf  ||  " .. FT.C("text", FT.VERSION_NAME) .. FT.C("dim", " (" .. FT.VERSION .. ")"),
         "Auctionator: " .. (FT.Atr.Loaded() and FT.C("up", L["connected"]) or FT.C("down", L["not loaded"])),
         L["Prices: Blizzard's hourly API, and your auction house scans (scan in Auctionator: it's taken right away). Recipes: every one in WoW Forever, from Blizzard."],
-        "/wolf  ||  /wolf tour  ||  /wolf reset",
+        L["Type /wolf to open or close this window."],
     }
     T.about:SetText(table.concat(lines, "\n"))
 end

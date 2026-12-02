@@ -36,7 +36,7 @@ function T.Build(p)
     -- (Update 81) Wolf Beta: the open part of Wolf's beta. The closed beta is invite-only: no button to whisper
     intro:SetText(L["Wolf Beta is the open part of Wolf's beta: prices and a taste of the tools. The closed beta is the full Wolf, and adds:"])
     local lines = {
-        L["Wolf's brain, its Outlook and Intel: every call weighs raids, recipes, the market's week and what's coming"],
+        L["Wolf's brain: every call weighs raids, recipes, the market's week and what's coming"],
         L["The auction house's Buy list, and sell-down plans for what you hold a lot of"],
         L["Mass crafting as big as you like, and the Wolf Pack to craft with friends"],
         L["Every list in full: crates, raid crafts, what levelers and raiders burn"],

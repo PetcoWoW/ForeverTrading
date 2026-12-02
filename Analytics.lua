@@ -881,6 +881,13 @@ local function BrainCall(s, own, b, health)
         end
     end
     call.record = An.RecordText(b.rule)
+    -- (Update 83) a rule whose calls here have mostly been wrong stays quiet: no BUY or SELL on its word
+    local right, n = An.RuleRecord(b.rule)
+    if n and n >= 10 and right / n < 0.45 and (call.kind == "BUY" or call.kind == "SELL") then
+        call.kind, call.strength = (own and own > 0) and "HOLD" or "WAIT", 1
+        call.text = ((own and own > 0) and L["Keep"] or L["Not now"]) .. "  ·  " .. string.format(L["this kind of call has been wrong here more than right (%s)"], call.record or "")
+        call.quiet = true
+    end
     if call.kind == "BUY" then
         local qty, days = An.BuySize(s)
         if qty then
@@ -1504,6 +1511,7 @@ local VERDICT = {
     ["CRAFT IT"] = "CRAFT", ["CRAFT FOR RAID"] = "CRAFT", ["CRAFT + DE"] = "CRAFT", ["DE IT"] = "CRAFT",
     ["GATHER"] = "FARM", ["FARM IT"] = "FARM", ["FILL IT"] = "FARM",
     ["HOLD FOR RAID"] = "HOLD", ["HODL"] = "HOLD", ["DIAMOND HANDS"] = "HOLD",
+    ["SELL DOWN"] = "SELL", ["KEEP"] = "HOLD",
 }
 FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM", "PASS" }
 FT.VERDICT_COLOR = { BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "muted", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim" }
@@ -1558,8 +1566,14 @@ function FT.SignalText(kind)
     if FT.S and FT.S.meme and MEME[kind] then return L[MEME[kind]] end
     if FT.S and FT.S.meme and VERDICT[kind] == nil and type(kind) == "string" then return kind end
     local v = FT.Verdict(kind) or kind
-    -- (Update 81.1) PASS read as nothing to anyone: it says what it means
-    if v == "PASS" then return L["NOT NOW"] end
+    return FT.VerbWord(v)
+end
+
+-- (Update 83) four verbs, the same for everyone: BUY, SELL, CRAFT, KEEP. Holding is KEEP; nothing to do (wait, not
+-- worth it) says no word at all - its badge stays empty and the reason line says why
+function FT.VerbWord(v)
+    if v == "HOLD" then return L["KEEP"] end
+    if v == "WAIT" or v == "PASS" then return "" end
     return L[v]
 end
 
@@ -1567,6 +1581,5 @@ end
 function FT.VerdictLabel(label)
     if FT.S and FT.S.meme then return label end
     local v = FT.Verdict(label)
-    if v == "PASS" then return L["NOT NOW"] end
-    return v and L[v] or label
+    return v and FT.VerbWord(v) or label
 end

@@ -457,13 +457,14 @@ local function BuyerLines(itemID, view)
         local dev = (price - usual) / usual
         local sig, color, why
         if dev <= -th then
-            sig, color, why = L["BUY NOW"], "up", string.format(L["%d%% under its usual"], math.floor(-dev * 100 + 0.5))
+            sig, color, why = L["BUY"], "up", string.format(L["%d%% under its usual"], math.floor(-dev * 100 + 0.5))
         elseif dev >= th then
-            sig, color, why = L["WAIT"], "orange", string.format(L["%d%% over its usual"], math.floor(dev * 100 + 0.5))
+            sig, color, why = "", "orange", string.format(L["%d%% over its usual"], math.floor(dev * 100 + 0.5))
         else
-            sig, color, why = L["FAIR"], "muted", L["about its usual"]
+            sig, color, why = "", "muted", L["about its usual"]
         end
-        out[#out + 1] = { FT.C(color, sig) .. "  " .. FT.C("dim", why), FT.C("dim", L["usually"] .. " ") .. FT.Money(math.floor(usual), "short") }
+        -- (Update 83) the four verbs: only a buy says a word here
+        out[#out + 1] = { (sig ~= "" and (FT.C(color, sig) .. "  ") or "") .. FT.C(sig ~= "" and "dim" or color, why), FT.C("dim", L["usually"] .. " ") .. FT.Money(math.floor(usual), "short") }
     end
     local note = FT.WorthNote(itemID)
     if note then out[#out + 1] = { FT.C("orange", note) } end
@@ -486,8 +487,10 @@ local function TipLines(itemID, detail)
         local _, name, age = FT.PriceTag(s.source, s.t)
         out[#out + 1] = { "|cfff0b90bWolf|r " .. name, FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or "") }
         -- 2: what to do with it (CASH OUT, HODL...), today's move beside it
-        if sig ~= "NODATA" then
-            out[#out + 1] = { FT.C(FT.SIGNAL_COLORS[sig] or "muted", FT.SignalText(sig)),
+        -- (Update 83) one of the four verbs; nothing to do says no word (the move still shows)
+        local word = sig ~= "NODATA" and FT.SignalText(sig) or ""
+        if word ~= "" then
+            out[#out + 1] = { FT.C(FT.SIGNAL_COLORS[sig] or "muted", word),
                 s.ch1 and (FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"])) or "" }
         end
     end
@@ -514,10 +517,12 @@ local function TipLines(itemID, detail)
     -- Shift: the reason, how much sells, the week
     if detail then
         if reason and sig ~= "NODATA" then out[#out + 1] = { FT.C("muted", reason) } end
+        -- (Update 83) the same numbers as under every call
+        for _, line in ipairs(FT.Trust and FT.Trust.Proof(itemID, call) or {}) do out[#out + 1] = { FT.C("dim", line) } end
         local bits = {}
-        if s.sales and s.sales.perDay then bits[#bits + 1] = FT.Sales.PerDayText(s.sales) end
+        if s.sales and s.sales.perDay and not FT.Trust then bits[#bits + 1] = FT.Sales.PerDayText(s.sales) end
         if s.ch7 then bits[#bits + 1] = L["7d"] .. " " .. FT.Pct(s.ch7) end
-        if s.rsi then bits[#bits + 1] = L["Hype"] .. " " .. string.format("%.0f", s.rsi) end
+        -- (Update 83, plain words) no Hype number: the call and its reasons say what it means
         if #bits > 0 then out[#out + 1] = { FT.C("dim", table.concat(bits, "  ·  ")) } end
         out[#out + 1] = { FT.C("dim", L["Price from"] .. ": " .. FT.PriceFrom(itemID)) }
     elseif FT.S.tooltipHint ~= false then
@@ -581,9 +586,36 @@ local function UnderAuctionator(tt, first, last)
     tt:Show() -- the size again
 end
 
+-- (Update 83, Jay) a soulbound item never goes to the auction house: no price, no call. Read off the tooltip itself
+-- (the same item can be bound in one bag and not in another), and quest items and pick-up-binds by their bind type
+local BOUND = {}
+local function Bound(tt, itemID)
+    -- (only an item the game has loaded: hovering it means it has)
+    local info = C_Item and C_Item.GetItemInfo
+    if info and (not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(itemID)) then
+        local bindType = select(14, info(itemID))
+        if bindType == 1 or bindType == 4 then return true end
+    end
+    local name = tt.GetName and tt:GetName()
+    if not name then return false end
+    if not BOUND[1] then
+        for _, k in ipairs({ "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND", "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST" }) do
+            if type(_G[k]) == "string" then BOUND[#BOUND + 1] = _G[k] end
+        end
+        if not BOUND[1] then BOUND[1] = "Soulbound" end
+    end
+    for i = 2, math.min(tt:NumLines(), 8) do
+        local fs = _G[name .. "TextLeft" .. i]
+        local t = fs and fs:GetText()
+        if t then for _, b in ipairs(BOUND) do if t == b then return true end end end
+    end
+    return false
+end
+
 local function AddLines(tt, itemID)
     if not (FT.S and FT.S.tooltip and itemID) then return end
     if tt.IsForbidden and tt:IsForbidden() then return end
+    if Bound(tt, itemID) then return end
     local detail = IsShiftKeyDown and IsShiftKeyDown() or false
     local view = BuyerView(tt)
     local key = itemID .. (detail and "+" or "") .. (view and ("b" .. math.floor(view.unit or 0)) or "")

@@ -250,6 +250,49 @@ function Lv.Shopping(plan)
     return out
 end
 
+-- (Update 83) the checklist's side panel: what the route (or one step of it: idx) needs - every material with how
+-- many, how many you hold (bags and bank), what's left to get and what that costs (the auction house or a vendor),
+-- and each recipe to learn and where. { mats = { {id, need, have, buy, unit, via, cost} }, learn = { {name, how,
+-- src} }, total (what's left to get), all (the whole of it at today's prices) }
+function Lv.Need(plan, idx)
+    if not plan then return nil end
+    local made, need = {}, {}
+    for _, row in ipairs(plan.steps) do
+        if row.st.output and row.st.output > 0 then made[row.st.output] = true end
+    end
+    local learn = {}
+    for i, row in ipairs(plan.steps) do
+        if not idx or i == idx then
+            local span = math.max(row.st.to - row.st.from, 1)
+            local frac = row.st.to - row.st.from <= 1 and 1 or ((row.to or row.st.to) - row.from) / span
+            for _, m in ipairs(row.st.mats) do
+                if not made[m.id] then need[m.id] = (need[m.id] or 0) + m.n * frac end
+            end
+            local how = row.st.how
+            if how ~= "known" and row.access ~= "known" and how ~= "trainer" then
+                local src = FT.Craft and FT.Craft.RecipeSource and FT.Craft.RecipeSource({ name = row.st.name })
+                learn[#learn + 1] = { name = row.st.name, how = how, src = src, from = row.from }
+            end
+        end
+    end
+    local out, total, all = {}, 0, 0
+    for id, n in pairs(need) do
+        local want = math.ceil(n)
+        local have = (GetItemCount and GetItemCount(id, true)) or 0
+        local buy = math.max(0, want - have)
+        local u, via = Unit(id, math.max(buy, 1))
+        local x = { id = id, need = want, have = math.min(have, want), buy = buy, unit = u, via = via, cost = u and u * buy or nil }
+        out[#out + 1] = x
+        if x.cost then total = total + x.cost end
+        if u then all = all + u * want end
+    end
+    table.sort(out, function(a, b)
+        if (a.buy > 0) ~= (b.buy > 0) then return a.buy > 0 end
+        return (a.cost or 0) > (b.cost or 0)
+    end)
+    return { mats = out, learn = learn, total = total, all = all }
+end
+
 ---------------------------------------------------------------------------
 -- Leveling mats (Flip it): what the routes eat - everyone follows the same guide, so its materials rise when
 -- people level and dip when they don't

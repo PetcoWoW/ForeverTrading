@@ -60,13 +60,6 @@ function T.Build(p)
     T.byWho = UI.Segmented(p, { { "portfolio", L["By item"] }, { "chars", L["By character"] } }, function(v) T.SetView(v) end, 22)
     T.byWho:SetPoint("TOPRIGHT", -12, -8)
     sub:SetPoint("RIGHT", T.byWho, "LEFT", -12, 0)
-    -- (Update 82, the audit) the tags every list shares (By item)
-    if FT.Tags then
-        T.tagDD = FT.Tags.Dropdown(p, "holdings", function() T.RefreshList() end, 140)
-        T.tagDD:SetHeight(22)
-        T.tagDD:SetPoint("RIGHT", T.byWho, "LEFT", -8, 0)
-        sub:SetPoint("RIGHT", T.tagDD, "LEFT", -12, 0)
-    end
 
     cards = {}
     local titles = { L["Total worth"], L["Items"], L["Gold"], L["Positions"] }
@@ -673,13 +666,12 @@ function T.SetView(view)
     state.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
     if view == "sessions" then
-        FT.ShowSub("you", "sessions")
+        FT.ShowSub("make", "sessions")
         return
     end
     if FT.GroupShows and view ~= "sell" then FT.GroupShows("you", view == "chars" and "portfolio" or view) end
     if T.byWho then
         T.byWho:SetShown(view == "portfolio" or view == "chars")
-        if T.tagDD then T.tagDD:SetShown(view == "portfolio") end
         T.byWho:SetValue(view == "chars" and "chars" or "portfolio")
     end
     local j, ch, sl = view == "journal", view == "chars", view == "sell"
@@ -780,7 +772,6 @@ end
 
 function T.RefreshList()
     local rows = T.SliceRows and T.SliceRows(T.rows or {}) or (T.rows or {})
-    if FT.Tags and FT.Tags.Pick("holdings") ~= "all" then rows = FT.Tags.Keep(rows, FT.Tags.Pick("holdings")) end
     local get = SORT_GET[state.sort] or SORT_GET.value
     local missing = state.desc and -math.huge or math.huge
     table.sort(rows, function(a, b)
@@ -827,7 +818,7 @@ function T.BuildSell(p)
         if button == "RightButton" and x.plan and FT.SellDown then
             local n = FT.SellDown.ToProduction(x.plan)
             if n > 0 then
-                FT.Print(L["Today's crafts of the sell-down are in Production."])
+                FT.Print(L["Today's crafts of the sell-down are in Mass craft."])
                 FT.SelectTab("craft")
                 if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("queue") end
             end
@@ -906,7 +897,7 @@ local sessView
 
 function ST.Build(p)
     -- v0.50: the section bar top left, as on every Make gold and You page
-    ST.bar = UI.GroupBar(p, "you")
+    ST.bar = UI.GroupBar(p, "make") -- (Update 83) Your runs: with the farming
     ST.bar:SetPoint("TOPLEFT", 12, -8)
     local sub = UI.Text(p, 11, "dim")
     sub:SetPoint("LEFT", ST.bar, "RIGHT", 14, 0)

@@ -8,12 +8,11 @@ local T = {}
 FT.Tabs.craft = T
 
 local state = { prof = "all", char = "all", profitable = false, search = "", sort = "profit", desc = true, selected = nil,
-    view = "level" } -- (Update 72) the Craft tab opens on Level it up
+    view = "recipes" } -- (Update 83) the Craft tab opens on Profit crafts
 local queueView -- the craft queue (FT.Queue): what is queued, and what to buy for it
 local page, list, summary, detail, profChips, charDD
 local DETAIL_W = 350
 
-local SIGNAL_RANK = { CRAFT = 5, RISKY = 4, WATCH = 3, NODATA = 1, AVOID = 0 }
 
 -- (Update 80) a line that doesn't fit its box says the short version instead of running past it
 local function FitOr(fs, text, short)
@@ -64,7 +63,7 @@ local function Rows()
         if key == "revenue" then return e.revenue end
         if key == "margin" then return e.margin end
         if key == "ch7" then return e.stats.ch7 end
-        if key == "signal" then return (SIGNAL_RANK[e.signal] or 0) * 1e12 + (e.profit or -1e11) end
+        if key == "sells" then return e.stats.sales and e.stats.sales.perDay or nil end
         if key == "name" then return nil end
         return e.profit
     end
@@ -155,14 +154,21 @@ local function BuildToolbar(p)
 
     -- the recipes, or the craft queue
     -- (Update 72) leveling first: the route to 300; then what to craft for profit, what to learn, the queue
-    T.viewSeg = UI.Segmented(bar2, { { "level", L["Level it up"] }, { "recipes", L["Best crafts"] }, { "learn", L["Worth learning"] },
-        { "queue", L["Production"] } }, function(v) T.SetView(v) end, 22)
+    -- (Update 83) three: what pays (the ones you know, or every recipe), making a lot of one, leveling
+    T.viewSeg = UI.Segmented(bar2, { { "recipes", L["Profit crafts"] }, { "queue", L["Mass craft"] }, { "level", L["Level it up"] } },
+        function(v) T.SetView(v == "recipes" and state.knowView == "all" and "learn" or v) end, 22)
     T.viewSeg:SetPoint("LEFT", 0, 0)
-    T.viewSeg:SetValue(state.view)
+    T.viewSeg:SetValue(state.view == "learn" and "recipes" or state.view)
+    T.knowSeg = UI.Segmented(bar2, { { "known", L["Recipes I know"] }, { "all", L["All recipes"] } }, function(v)
+        state.knowView = v
+        T.SetView(v == "all" and "learn" or "recipes")
+    end, 22)
+    T.knowSeg:SetPoint("LEFT", T.viewSeg, "RIGHT", 12, 0)
+    T.knowSeg:SetValue("known")
     T.bar2Filters = { charDD, T.profitable }
 
     summary = UI.Text(bar2, 11, "muted")
-    summary:SetPoint("LEFT", T.viewSeg, "RIGHT", 14, 0)
+    summary:SetPoint("LEFT", T.knowSeg, "RIGHT", 14, 0)
     summary:SetPoint("RIGHT", charDD, "LEFT", -16, 0)
 end
 
@@ -275,11 +281,6 @@ local function NameCell(row)
     return f
 end
 
-local function BadgeCell(row)
-    local b = UI.Badge(row, 78, 18)
-    return b
-end
-
 local function BuildTable(p)
     local panel = UI.Panel(p, "bg1", "line")
     T.tablePanel = panel
@@ -295,7 +296,9 @@ local function BuildTable(p)
         { key = "margin", title = L["Margin"], width = 56, justify = "RIGHT", sort = "margin" },
         { key = "ch7", title = L["7d"], width = 56, justify = "RIGHT", sort = "ch7",
             tip = L["How the crafted item's price moved in 7 days."] },
-        { key = "signal", title = L["Signal"], width = 80, justify = "CENTER", sort = "signal", make = BadgeCell, cellHeight = 18 },
+        -- (Update 83) no trading words in Craft: how fast it sells instead of a signal
+        { key = "sells", title = L["Sells"], width = 70, justify = "RIGHT", sort = "sells",
+            tip = L["How many of what it makes sell a day."] },
     }
     T.header = UI.Header(panel, cols, function(key)
         if state.sort == key then
@@ -331,7 +334,8 @@ local function BuildTable(p)
                 row.cells.margin:SetText(FT.C("dim", "—"))
             end
             row.cells.ch7:SetText(FT.Pct(e.stats.ch7))
-            row.cells.signal:Set(e.signal, nil, e.strength)
+            local pd = e.stats.sales and e.stats.sales.perDay
+            row.cells.sells:SetText(pd and string.format(L["~%s/d"], pd >= 10 and FT.Num(math.floor(pd + 0.5)) or string.format("%.1f", pd)) or FT.C("dim", "—"))
         end,
         isSelected = function(x) return x.r.key == state.selected end,
         onClick = function(x, button)
@@ -396,7 +400,7 @@ local function BuildDetail(p)
     end)
     d.btnQueue:FitText(18)
     d.btnQueue:SetPoint("TOPRIGHT", -12, -12)
-    d.btnQueue:SetTip(L["Make it"], L["Click: one craft more in Production, Shift-click: five. Production (above) says how many you can make, what it costs and brings, and puts what's missing on the auction house tab's Buy list."])
+    d.btnQueue:SetTip(L["Make it"], L["Click: one craft more in Mass craft, Shift-click: five. Mass craft (above) says how many you can make, what it costs and brings, and puts what's missing on the auction house tab's Buy list."])
     d.name = UI.Text(d, 14, "text")
     d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -1)
     d.name:SetPoint("RIGHT", d.btnQueue, "LEFT", -8, 0)
@@ -665,13 +669,13 @@ function T.ShowDetail(keepView)
     -- how much really sells (seen from the listings) when known, else how often it is listed
     local sales = e.stats.sales and FT.Sales.PerDayText(e.stats.sales)
     -- (Update 73) "Sell now?" only when you have some; otherwise whether to craft it now
-    local held = FT.Held(r.output)
-    d.labels.sell:SetText(held and L["Sell now?"] or L["Craft now?"])
-    local word = held and e.sell or e.signal
-    local said = FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word))
+    -- (Update 83) Craft speaks crafting only: CRAFT, or nothing (selling what you hold is Holdings' and Today's)
+    d.labels.sell:SetText(L["Craft now?"])
+    local word = e.signal
+    local said = word == "CRAFT" and FT.C(FT.SIGNAL_COLORS[word] or "muted", FT.SignalText(word)) or FT.C("dim", L["not now"])
     FitOr(d.cells.sell, said .. FT.C("dim", "  ||  ")
         .. (sales and (FT.C(e.stats.slow and "down" or "text", L["sells"] .. " " .. sales))
-            or FT.C("dim", L["liquidity"] .. " " .. liqNames[e.liquidity])), said)
+            or FT.C("dim", L["sells"] .. " " .. liqNames[e.liquidity])), said)
 
     d.chart:SetData({
         candles = FT.Hist.Daily(r.output, 30),
@@ -924,12 +928,12 @@ local function BuildQueue(p)
         for _, m in ipairs(mats) do
             if m.buy > 0 and m.source == "ah" then list[#list + 1] = { id = m.id, qty = m.buy, max = m.unit and m.unit * 1.1 } end
         end
-        FT.ToAuctionator(L["Wolf: Production"], list)
+        FT.ToAuctionator(L["Wolf: Mass craft"], list)
     end)
     f.shop:FitText(24)
     f.shop:SetTip(L["Shopping list"], L["What's left to buy, as an Auctionator shopping list: how many of each, and at most a tenth over today's price."])
     f.clear = UI.Button(f, L["Clear"], 10, 24, "default", function()
-        UI.Confirm({ owner = "queueClear", title = L["Clear production"], text = L["Take every recipe out of Production?"],
+        UI.Confirm({ owner = "queueClear", title = L["Clear Mass craft"], text = L["Take every recipe out of Mass craft?"],
             ok = L["Clear"], cancel = L["Cancel"], onOK = function() FT.Queue.Clear() end })
     end)
     f.clear:FitText(24)
@@ -940,7 +944,7 @@ local function BuildQueue(p)
         if FT.PackPanel then FT.PackPanel.Toggle() end
     end)
     f.crewBtn:FitText(24)
-    f.crewBtn:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share what you hold of materials (counts only, by hidden whisper). Production then counts theirs and says how a batch splits."])
+    f.crewBtn:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share what you hold of materials (counts only, by hidden whisper). Mass craft then counts theirs and says how a batch splits."])
     f.crewBar = CreateFrame("Frame", nil, f)
     f.crewBar:SetHeight(24)
     f.crewBar:Hide()
@@ -1215,21 +1219,31 @@ local function PlanView(p, key, cols, update, onEnter, empty)
     f.head:SetPoint("TOPRIGHT", -1, -1)
     f.list = UI.List(f, {
         rowHeight = 28, cols = cols, update = update,
-        onClick = function(x)
+        onClick = function(x, button)
             if key == "route" then
                 local id = x.st.output and x.st.output > 0 and x.st.output or (x.st.mats[1] and x.st.mats[1].id)
-                if id and not UI.ItemClick(id) then FT.OpenItem(id) end
+                if id and UI.ItemClick(id) then return end
+                if button == "RightButton" then if id then FT.OpenItem(id) end return end
+                -- (Update 83) a step: the panel on the right shows what it needs (again: the whole route)
+                state.routeStep = state.routeStep ~= x and x or nil
+                f.list:Refresh()
+                T.FillSide()
                 return
             end
             if UI.ItemClick(x.r.output) then return end
             if key == "level" then
                 T.SetView("recipes")
                 T.Select(x.r.key)
+            elseif key == "learn" then
+                -- (Update 83) its materials and total on the right, like a recipe you know
+                T.Select(x.r.key)
             else
                 FT.OpenItem(x.r.output)
             end
         end,
         onEnter = onEnter,
+        isSelected = (key == "learn" and function(x) return x.r and x.r.key == state.selected end)
+            or (key == "route" and function(x) return x == state.routeStep end) or nil,
     })
     f.list:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
@@ -1363,21 +1377,103 @@ local function BuildPlans(p)
         { "back", L["Least gold out"] } }, function(v) state.routeWay = v; T.RefreshPlan() end, 22)
     ctrl.way:SetPoint("LEFT", ctrl.who, "RIGHT", 16, 0)
     ctrl.way:SetValue(state.routeWay or "guide")
-    -- (Update 76) this route's materials, each a buy now or the price to get in at (not every route's buys)
-    ctrl.mats = UI.Button(ctrl, L["This route's mats"], 10, 22, "default", function()
-        local prof = state.prof ~= "all" and state.prof or nil
-        if prof and FT.Tabs.signals.ShowRouteMats then FT.Tabs.signals.ShowRouteMats(prof) else FT.ShowSub("make", "levelmats") end
-    end)
-    ctrl.mats:FitText(20)
-    ctrl.mats:SetPoint("RIGHT", 0, 0)
-    ctrl.mats:SetTip(L["This route's mats"], L["What this route eats, each with its price now: a buy, or the price to get in at."])
-    rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, as an Auctionator shopping list: how many, and the most to pay (30% over today's price). Vendor materials aren't on it."])
+    rf.shop:SetTip(L["Search on AH"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, as an Auctionator shopping list: how many, and the most to pay (30% over today's price). Vendor materials aren't on it."])
     rf.shop:Hide()
+    -- (Update 83) the checklist on the left, what it needs on the right (like Raid & PvP): the total, every material
+    -- (how many, what you hold, what's left to get and its cost), the recipes to learn and where; a step clicked shows
+    -- that step's alone
+    local side = UI.Panel(p, "bg1", "line")
+    side:SetPoint("TOPRIGHT", -8, -100)
+    side:SetPoint("BOTTOMRIGHT", -8, 8)
+    side:SetWidth(DETAIL_W)
+    side:Hide()
+    rf.side = side
+    rf:ClearAllPoints()
+    rf:SetPoint("TOPLEFT", 8, -100)
+    rf:SetPoint("BOTTOMRIGHT", -(DETAIL_W + 16), 34)
+    side.total = UI.Text(side, 18, "text")
+    side.total:SetPoint("TOPLEFT", 12, -12)
+    side.total:SetPoint("RIGHT", -12, 0)
+    side.sub = UI.Text(side, 11, "dim")
+    side.sub:SetPoint("TOPLEFT", side.total, "BOTTOMLEFT", 0, -4)
+    side.sub:SetPoint("RIGHT", -12, 0)
+    local scols = {
+        { key = "name", title = L["What it needs"], width = "fill", make = NameCell, cellHeight = 24 },
+        { key = "qty", title = L["Get"], width = 70, justify = "RIGHT" },
+        { key = "cost", title = L["Costs"], width = 74, justify = "RIGHT" },
+    }
+    side.head = UI.Header(side, scols)
+    side.head:SetPoint("TOPLEFT", 1, -58)
+    side.head:SetPoint("TOPRIGHT", -1, -58)
+    side.list = UI.List(side, {
+        rowHeight = 26, cols = scols,
+        update = function(row, x)
+            local c = row.cells.name
+            if x.learn then
+                local ids = x.src and x.src.items
+                c.icon:SetItem(ids and ids[1] or nil)
+                local nm = L[x.name] or x.name
+                if #nm > 17 then nm = nm:sub(1, 16) .. "…" end
+                c.text:SetText(nm)
+                row.cells.qty:SetText(FT.C("accent", L["learn"]))
+                row.cells.cost:SetText(x.src and x.src.ah and FT.Money(x.src.ah.price, "short") or "")
+                return
+            end
+            c.icon:SetItem(x.id)
+            UI.FitBits(c.text, FT.ItemText(x.id, 26) .. ((x.via == "vendor" or x.via == "vendor~") and FT.C("dim", "  " .. L["vendor"]) or ""))
+            if x.buy == 0 then
+                row.cells.qty:SetText(FT.C("up", L["have it"]))
+                row.cells.cost:SetText("")
+            else
+                row.cells.qty:SetText(FT.Num(x.buy) .. (x.have > 0 and FT.C("dim", "/" .. FT.Num(x.need)) or ""))
+                row.cells.cost:SetText(x.cost and FT.Money(math.floor(x.cost + 0.5), "short") or FT.C("dim", "?"))
+            end
+        end,
+        onClick = function(x, button)
+            local id = x.learn and x.src and x.src.items and x.src.items[1] or x.id
+            if id and not UI.ItemClick(id) and button == "RightButton" then FT.OpenItem(id) end
+        end,
+        onEnter = function(row, x)
+            if x.learn then
+                GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(string.format(L["Learn %s"], L[x.name] or x.name), 1, 1, 1)
+                GameTooltip:AddLine(string.format(L["From skill %d. %s"], x.from or 0, x.how or ""), 0.85, 0.87, 0.9, true)
+                if x.src then GameTooltip:AddLine(FT.Craft.LearnText({ src = x.src }), 0.85, 0.87, 0.9, true) end
+                if x.src and x.src.ah then
+                    GameTooltip:AddLine(L["On the auction house now: buying it there can beat the trip to the vendor."], 0.4, 0.9, 0.4, true)
+                end
+                GameTooltip:Show()
+                return
+            end
+            UI.TipItem(row, x.id)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(string.format(L["Needs %s, you hold %s: %s to get"], FT.Num(x.need), FT.Num(x.have), FT.Num(x.buy)), 0.85, 0.87, 0.9, true)
+            if x.unit then GameTooltip:AddLine(string.format(L["About %s each (%s)"], FT.Money(math.floor(x.unit), "short"),
+                (x.via == "vendor" or x.via == "vendor~") and L["a vendor"] or x.via == "craft" and L["made on the way"] or L["the auction house"]), 0.6, 0.64, 0.7, true) end
+            GameTooltip:AddLine(L["Right-click: its page."], 0.6, 0.62, 0.66, true)
+            GameTooltip:Show()
+        end,
+    })
+    side.list:SetPoint("TOPLEFT", side.head, "BOTTOMLEFT", 0, -2)
+    side.list:SetPoint("BOTTOMRIGHT", -1, 40)
+    side.list:SetEmptyText(L["Nothing to get: you hold all of it."])
+    rf.shop:SetParent(side)
+    rf.shop:SetLabel(L["Search on AH"])
+    rf.shop:FitText(22)
+    rf.shop:ClearAllPoints()
+    rf.shop:SetPoint("BOTTOMLEFT", 12, 10)
+    side.all = UI.Button(side, L["Whole route"], 10, 22, "default", function()
+        state.routeStep = nil
+        rf.list:Refresh()
+        T.FillSide()
+    end)
+    side.all:FitText(22)
+    side.all:SetPoint("BOTTOMRIGHT", -12, 10)
     rf.foot:ClearAllPoints()
     rf.foot:SetPoint("BOTTOMLEFT", 12, 12)
-    rf.foot:SetPoint("RIGHT", rf.shop, "LEFT", -12, 0)
+    rf.foot:SetPoint("RIGHT", side, "LEFT", -12, 0)
 
-    PlanView(p, "learn", {
+    local lf = PlanView(p, "learn", {
         { key = "name", title = L["Recipe"], width = "fill", make = NameCell, cellHeight = 26 },
         { key = "profit", title = L["Profit"], width = 86, justify = "RIGHT" },
         { key = "sells", title = L["Sells"], width = 70, justify = "RIGHT" },
@@ -1398,9 +1494,42 @@ local function BuildPlans(p)
         GameTooltip:AddLine(string.format(L["Costs ~%s to make, sells for %s after the cut"], FT.Money(math.floor(x.e.cost), "short"),
             FT.Money(math.floor(x.e.revenue), "short")), 0.85, 0.87, 0.9, true)
         GameTooltip:AddLine(FT.Craft.LearnText(x), 0.85, 0.87, 0.9, true)
-        GameTooltip:AddLine(L["Click: its page."], 0.6, 0.62, 0.66, true)
+        GameTooltip:AddLine(L["Click: its materials and what it makes, on the right."], 0.6, 0.62, 0.66, true)
         GameTooltip:Show()
     end, L["Nothing worth learning for your professions right now (or Wolf hasn't seen them yet: open a profession window once)."])
+    -- (Update 83) beside the recipe panel, like the recipes you know
+    lf:ClearAllPoints()
+    lf:SetPoint("TOPLEFT", 8, -70)
+    lf:SetPoint("BOTTOMRIGHT", -(DETAIL_W + 16), 34)
+end
+
+-- (Update 83) the route's side panel: the whole route, or the step picked
+function T.FillSide()
+    local route = planViews.route
+    local side = route and route.side
+    if not (side and side:IsShown()) then return end
+    local plan = T.routePlan
+    local idx
+    if state.routeStep and plan then
+        for i, row in ipairs(plan.steps) do if row == state.routeStep then idx = i end end
+        if not idx then state.routeStep = nil end
+    end
+    local need = FT.Level and FT.Level.Need and FT.Level.Need(plan, idx)
+    local items = {}
+    for _, x in ipairs(need and need.learn or {}) do items[#items + 1] = { learn = true, name = x.name, how = x.how, src = x.src, from = x.from } end
+    for _, x in ipairs(need and need.mats or {}) do items[#items + 1] = x end
+    side.list:SetItems(items, true)
+    local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end
+    if idx then
+        local row = plan.steps[idx]
+        side.total:SetText(string.format(L["%s to get"], money(need.total)))
+        UI.FitBits(side.sub, string.format(L["Step %d-%d: %s"], row.from, row.to or row.st.to, L[row.st.name] or row.st.name))
+    else
+        side.total:SetText(string.format(L["%s to get"], money(need and need.total)))
+        UI.FitBits(side.sub, need and need.all > (need.total + 1) and string.format(L["The whole route %s: what you hold covers %s"], money(need.all), money(need.all - need.total))
+            or L["The whole route, at today's prices"])
+    end
+    side.all:SetShown(idx ~= nil)
 end
 
 function T.RefreshPlan()
@@ -1426,7 +1555,7 @@ function T.RefreshPlan()
             -- (Update 69) the route to 300 from your skill. (Update 72) for whichever of your characters you pick
             -- (the one you're on, or the next one to level), the way you pick
             f:Hide(); f.foot:Hide()
-            route:Show(); route.foot:Show(); route.shop:Show(); route.ctrl:Show()
+            route:Show(); route.foot:Show(); route.shop:Show(); route.ctrl:Show(); route.side:Show()
             local who = FT.Level.Who(prof)
             local opts, pickKey, pickSkill = {}, nil, nil
             for _, c in ipairs(who) do
@@ -1462,10 +1591,11 @@ function T.RefreshPlan()
                 or way == "back" and L["Each stretch on what costs least once what you make is sold"]
                 or L["The guide's path, with today's cheaper steps"]
             UI.FitBits(route.foot, ProfName(prof) .. FT.C("dim", "  ·  ") .. how .. FT.C("dim", "  ·  ")
-                .. L["Materials at today's prices"] .. FT.C("dim", "  ·  ") .. L["Routes: wow-professions.com, Wowhead"])
+                .. L["Routes: wow-professions.com, Wowhead"])
+            T.FillSide()
             return
         end
-        if route then route:Hide(); route.foot:Hide(); route.shop:Hide(); route.ctrl:Hide() end
+        if route then route:Hide(); route.foot:Hide(); route.shop:Hide(); route.ctrl:Hide(); route.side:Hide() end
         f = planViews.level
         f:Show()
         local rows = FT.Craft.LevelUp(state.prof)
@@ -1488,17 +1618,25 @@ function T.View() return state.view end
 
 function T.SetView(view)
     state.view = view
-    if T.viewSeg then T.viewSeg:SetValue(view) end
+    if T.viewSeg then T.viewSeg:SetValue(view == "learn" and "recipes" or view) end
+    local profit = view == "recipes" or view == "learn"
+    if T.knowSeg then
+        T.knowSeg:SetShown(profit)
+        T.knowSeg:SetValue(view == "learn" and "all" or "known")
+        if summary then summary:SetPoint("LEFT", profit and T.knowSeg or T.viewSeg, "RIGHT", 14, 0) end
+    end
     local q = view == "queue"
     local plan = view == "level" or view == "learn"
     if T.tablePanel then T.tablePanel:SetShown(view == "recipes") end
-    if detail then detail:SetShown(view == "recipes") end
+    -- (Update 83) the recipe's materials and total stay on the right for every recipe, known or not
+    if detail then detail:SetShown(profit) end
     if queueView then queueView:SetShown(q) end
     for k, f in pairs(planViews) do
         f:SetShown(k == view)
         f.foot:SetShown(k == view)
         if f.shop then f.shop:SetShown(false) end
         if f.ctrl then f.ctrl:SetShown(false) end
+        if f.side then f.side:SetShown(false) end
     end
     if T.bar then T.bar:SetShown(not q) end
     for _, x in ipairs(T.bar2Filters or {}) do x:SetShown(view == "recipes") end
