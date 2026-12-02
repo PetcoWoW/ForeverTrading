@@ -638,8 +638,11 @@ function FT.WorthNote(itemID)
     return nil
 end
 
--- (v0.62) What you paid for an item: what you typed on its page (Set what I paid), else your auction house buys
--- of it these 60 days (the auction house's mail). { unit, qty, manual }
+-- (v0.62) What you paid for an item: what you typed on its page, else your auction house buys (the auction house's
+-- mail, the 90 days the journal keeps). (Update 83, a CurseForge request) the average over everything you hold: what
+-- you bought counts at what you paid, what you farmed, looted or had before the records counts as free - so a stack
+-- topped up from farming brings the average down, and mail between your characters changes nothing (they're one
+-- pile). { unit, qty (bought), held, free (held past what was bought), manual }
 local paidIdx, paidN
 function FT.Paid(itemID)
     local m = FT.db and FT.db.paid and FT.db.paid[itemID]
@@ -647,9 +650,8 @@ function FT.Paid(itemID)
     local ev = FT.Journal and FT.Journal.Events() or {}
     if paidN ~= #ev then
         paidIdx, paidN = {}, #ev
-        local since = time() - 60 * 86400
         for _, e in ipairs(ev) do
-            if e.k == "B" and e.t >= since and (e.q or 0) > 0 then
+            if e.k == "B" and (e.q or 0) > 0 then
                 local x = paidIdx[e.id] or { v = 0, q = 0 }
                 x.v, x.q = x.v + e.v, x.q + e.q
                 paidIdx[e.id] = x
@@ -657,8 +659,12 @@ function FT.Paid(itemID)
         end
     end
     local x = paidIdx[itemID]
-    if x and x.q > 0 then return { unit = x.v / x.q, qty = x.q } end
-    return nil
+    if not (x and x.q > 0) then return nil end
+    local held = P.Count(itemID) or 0
+    if held > x.q then
+        return { unit = x.v / held, qty = x.q, held = held, free = held - x.q }
+    end
+    return { unit = x.v / x.q, qty = x.q, held = held, free = 0 }
 end
 function FT.SetPaid(itemID, unit)
     FT.db.paid = FT.db.paid or {}
@@ -670,8 +676,15 @@ function FT.PaidText(itemID)
     local p = FT.Paid(itemID)
     if not p then return nil end
     local now = FT.Price(itemID)
-    local txt = p.qty and string.format(FT.L["you paid ~%s for %s"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.qty))
-        or string.format(FT.L["you paid ~%s"], FT.Money(math.floor(p.unit), "short"))
+    local txt
+    if p.free and p.free > 0 then
+        txt = string.format(FT.L["average cost ~%s (%s farmed count free)"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.free))
+    elseif p.manual then
+        txt = string.format(FT.L["you paid ~%s (yours)"], FT.Money(math.floor(p.unit), "short"))
+    else
+        txt = p.qty and string.format(FT.L["you paid ~%s for %s"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.qty))
+            or string.format(FT.L["you paid ~%s"], FT.Money(math.floor(p.unit), "short"))
+    end
     if now and p.unit > 0 then
         local ch = (now - p.unit) / p.unit
         txt = txt .. " · " .. FT.C(ch >= 0 and "up" or "down", string.format(FT.L["now %s"], FT.Pct(ch)))

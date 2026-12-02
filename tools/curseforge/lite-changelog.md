@@ -1,3 +1,14 @@
+**Wolf Beta - Update 82.2**
+
+- **What you paid, averaged** (asked for in these comments - thank you): your auction house buys count at what you
+  paid, and what you farmed or looted counts as free, so topping up a stack brings the average down. Mail between
+  your characters doesn't change it.
+- **Type what you paid:** on an item's page, click the "you paid" line (when you hold some) and type it, like 1g 20s.
+  Leave it empty to go back to the average of your buys.
+- **Tell us what you want:** the Closed beta tab now points here. Post features you'd like and anything that's off
+  in the comments. Want the closed beta? Post your character's name (and Alliance or Horde): testers are picked at
+  random.
+
 **Wolf Beta - Update 82**
 
 - **Sign-ups reach Petco:** Forever's names are first and last, and the sign-up went to "Petco" alone, so it never

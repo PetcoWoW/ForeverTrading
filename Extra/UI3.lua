@@ -1,6 +1,6 @@
 -- Wolf: a spare file (Update 76.1). Holds (Update 77): Wolf Lite's Full version tab; (Update 81) Wolf Beta's Closed
--- beta tab - what the closed beta (the full Wolf) adds. It's invite-only: the page asks no one to whisper (free: no
--- money, ever - Blizzard's and CurseForge's rules, and the point). Only in Beta (the release robot's CurseForge build).
+-- beta tab - what the closed beta (the full Wolf) adds. (Update 82.2) Feedback and closed beta requests go to the
+-- CurseForge page's comments (free: no money, ever - Blizzard's and CurseForge's rules, and the point). Only in Beta.
 local _, FT = ...
 local UI = FT.UI
 local L = FT.L
@@ -38,7 +38,7 @@ function T.Build(p)
     local lines = {
         L["Wolf's brain, its Outlook and Intel: every call weighs raids, recipes, the market's week and what's coming"],
         L["The auction house's Buy list, and sell-down plans for what you hold a lot of"],
-        L["Production as big as you like, and the Wolf Pack to craft with friends"],
+        L["Mass crafting as big as you like, and the Wolf Pack to craft with friends"],
         L["Every list in full: crates, raid crafts, what levelers and raiders burn"],
         L["Level it up, farms, drops and dungeons"],
         L["Prices every hour, and updates on their own"],
@@ -51,43 +51,26 @@ function T.Build(p)
         fs:SetText(FT.C("accent", "•  ") .. t)
         prev = fs
     end
+    -- (Update 82.2, Jay) no sign-up through the game: CurseForge's comments, where everyone sees what's asked for
     local ask = UI.Text(col, 13, "text", "CENTER")
     ask:SetPoint("TOP", prev, "BOTTOM", 0, -22)
     ask:SetPoint("LEFT", col, "LEFT", 10, 0)
     ask:SetPoint("RIGHT", col, "RIGHT", -10, 0)
-    ask:SetText(L["The closed beta is invite-only. Sign up here: your Wolf hands it to Petco's next time you're both online - no whisper needed."])
-    -- (Update 81) the sign-up: a note, a button, where it stands
-    local note = UI.Input(col, 300, 24, L["A note (optional): your guild, a friend who knows you"], nil, nil)
-    note:SetPoint("TOP", ask, "BOTTOM", -60, -14)
-    if note.SetMaxLetters then note:SetMaxLetters(120) end
-    local btn = UI.Button(col, L["Sign up"], 110, 26, "primary", function()
-        FT.Signup.Request(note:GetText())
-        note:ClearFocus()
+    if ask.SetWordWrap then ask:SetWordWrap(true) end
+    ask:SetText(L["Wolf Beta changes all the time, and what comes next comes from you: post what you'd like to see, and anything that's off, in the comments on Wolf Beta's CurseForge page."])
+    local closed = UI.Text(col, 13, "text", "CENTER")
+    closed:SetPoint("TOP", ask, "BOTTOM", 0, -12)
+    closed:SetPoint("LEFT", col, "LEFT", 10, 0)
+    closed:SetPoint("RIGHT", col, "RIGHT", -10, 0)
+    if closed.SetWordWrap then closed:SetWordWrap(true) end
+    closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Post your character's name (and Alliance or Horde) in those comments. Testers are picked at random, and Petco reaches out in the game."])
+    local btn = UI.Button(col, L["CurseForge page"], 10, 26, "primary", function()
+        FT.ShowLink(L["Wolf Beta on CurseForge"], L["Copy the link, open it in your browser, and post in the Comments tab:"], FT.URL_CURSEFORGE)
     end)
-    btn:SetPoint("LEFT", note, "RIGHT", 10, 0)
-    local status = UI.Text(col, 11, "dim", "CENTER")
-    status:SetPoint("TOP", note, "BOTTOM", 60, -10)
-    status:SetPoint("LEFT", col, "LEFT", 10, 0)
-    status:SetPoint("RIGHT", col, "RIGHT", -10, 0)
-    if status.SetWordWrap then status:SetWordWrap(true) end
-    local function Show()
-        local s = FT.Signup.Mine()
-        local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
-        if s and s.sent then
-            status:SetText(FT.C("up", L["Petco has your sign-up."]))
-            btn:SetLabel(L["Update"])
-        elseif s then
-            status:SetText(horde and FT.C("accent", L["Saved. Sign-ups reach Petco on Alliance only: on Horde, ask a friend who knows him."])
-                or L["Saved: it reaches Petco next time you're both online."])
-            btn:SetLabel(L["Update"])
-        else
-            status:SetText(horde and L["Sign-ups reach Petco on Alliance only: on Horde, ask a friend who knows him."] or "")
-        end
-    end
-    T.ShowSignup = Show
-    FT.On("FT_SIGNUP_CHANGED", Show)
-    Show()
+    btn:FitText(28)
+    btn:SetPoint("TOP", closed, "BOTTOM", 0, -16)
+    btn:SetTip(L["CurseForge page"], L["The link to Wolf Beta's page, to copy into your browser. The Comments tab is where to post."])
     local foot = UI.Text(col, 11, "muted", "CENTER")
-    foot:SetPoint("TOP", status, "BOTTOM", 0, -22)
+    foot:SetPoint("TOP", btn, "BOTTOM", 0, -22)
     foot:SetText(string.format(L["Made by %s."], WHO))
 end

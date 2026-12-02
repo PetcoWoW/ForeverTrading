@@ -397,6 +397,24 @@ step("chart marks and listings", function()
   assert(FT.Paid(id).manual and FT.PaidText(id):find("you paid", 1, true), "what you paid: typed in")
   FT.OpenItem(id)
   FT.SetPaid(id, nil)
+  -- (82.2, a CurseForge request) the average over what's held: bought units at what was paid, the rest (farmed) free
+  local realCount = FT.Port.Count
+  FT.Port.Count = function(x) if x == id then return 200 end return realCount(x) end
+  local avg = FT.Paid(id)
+  assert(avg.free == 100 and math.abs(avg.unit - paid.unit / 2) <= 1, "100 bought, 100 farmed: half the price each")
+  assert(FT.PaidText(id):find("farmed count free", 1, true), "said")
+  FT.Port.Count = function(x) if x == id then return 50 end return realCount(x) end
+  assert(FT.Paid(id).free == 0 and math.abs(FT.Paid(id).unit - paid.unit) <= 1, "fewer held than bought: what was paid")
+  FT.Port.Count = realCount
+  assert(FT.ParseGold("1g 20s") == 12000 and FT.ParseGold("1.5") == 15000 and FT.ParseGold("45s 3c") == 4503 and FT.ParseGold("x") == nil, "typed gold")
+  FT.EditPaid(id)
+  local d = _G.WolfOfBootyBayConfirm
+  assert(d and d:IsShown() and d.input and d.input:IsShown(), "what you paid: a box to type it in")
+  d.input:SetText("2g 5s")
+  d.ok:GetScript("OnClick")(d.ok, "LeftButton")
+  assert(FT.Paid(id).manual and FT.Paid(id).unit == 20500, "typed: 2g 5s")
+  FT.SetPaid(id, nil)
+  d:Hide()
   -- (v0.62) shopping at the auction house: the buyer's verdict on a listing's own price
   local s = FT.An.Stats(id)
   if s.avg then

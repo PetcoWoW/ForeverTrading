@@ -1,5 +1,17 @@
 # Wolf
 
+## Update 82.2 - What you paid, averaged; Wolf Beta's feedback
+
+- **What you paid, averaged over what you hold** (a request from CurseForge's comments): what you bought at the
+  auction house counts at what you paid; what you farmed, looted or had from before counts as free, so topping up a
+  stack from farming brings the average down. Mail between your characters changes nothing: they're one pile. The
+  line on an item's page says it ("average cost ~1g 05s, 40 farmed count free").
+- **Type what you paid:** click that line on an item's page (when you hold some): "1g 20s", "1.5" or "45s". Leave it
+  empty to go back to your buys' average. Holdings' Paid column and the profit lines follow it.
+- **Wolf Beta's Closed beta tab:** feedback and closed beta requests go to the comments on Wolf Beta's CurseForge
+  page - what you'd like to see, what's off, and your character's name if you'd like the closed beta (testers are
+  picked at random).
+
 ## Update 82.1 - Forever's names, a skill under a collapsed header
 
 - **Forever's two names:** a hidden message to another player now goes to "First Surname" - Forever reads whatever
