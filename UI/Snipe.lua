@@ -30,6 +30,8 @@ local function Chip(parent)
         UI.SetTexColor(self.bg, color, 0.22)
         UI.SetTextColor(self.text, color)
         self.text:SetText(text)
+        -- (Update 85.1, Jay) no word, no box: a chip is for something to do
+        self:SetShown(text ~= nil and text ~= "")
         -- (Update 79) the box fits its word, the same room each side ("DEMAND AHEAD" ran out of its box)
         self:SetWidth(math.max(40, math.ceil(self.text:GetStringWidth()) + 14))
     end
@@ -1158,7 +1160,7 @@ local function Build(parent)
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.why or "")
         if x.ready then row.chip:Paint("accent", L["READY"])
-        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("accent", L["KEEP"]) end
+        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("dim", "") end -- (Update 85.1) keeping is no chip
     end, function(x)
         GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["KEEP"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
         for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end

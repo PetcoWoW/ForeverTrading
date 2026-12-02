@@ -16,13 +16,14 @@ local state = { section = "consumables", raid = "all", role = "melee", gear = "b
 local list, matList, head, sub, seg, box, matBox, matTitle, raidDD, roleSeg, kitShop
 
 -- each move's colour, and its word on the chip
--- (Update 85, Jay) the same words as everywhere: BUY, SELL, CRAFT, KEEP and the quiet WAIT (gatherers keep GATHER:
--- it's what to do with a profession that picks it). The line beside says which kind of buy or wait it is
+-- (Update 85, Jay) the same words as everywhere: BUY, SELL, CRAFT and GATHER (gatherers keep GATHER: it's what to
+-- do with a profession that picks it). The line beside says which kind of buy or wait it is.
+-- (Update 85.1, Jay) a tag is something to do: keeping and waiting say no word, the line beside says why
 local MOVES = {
-    CRAFT = { "CRAFT", "purple" }, HOLD = { "KEEP", "accent" }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
+    CRAFT = { "CRAFT", "purple" }, HOLD = { "", "dim", true }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
     DIP = { "BUY", "blue" }, STOCK = { "BUY", "blue" }, GATHER = { "GATHER", "orange" },
-    LATE = { "WAIT", "dim", true }, NORECIPE = { "WAIT", "dim", true }, NONE = { "WAIT", "dim", true },
-    STEADY = { "WAIT", "dim", true },
+    LATE = { "", "dim", true }, NORECIPE = { "", "dim", true }, NONE = { "", "dim", true },
+    STEADY = { "", "dim", true },
 }
 -- a move's place in the tag order
 local MOVE_VERB = { CRAFT = "CRAFT", HOLD = "HOLD", SELL = "SELL", BUY = "BUY", DIP = "BUY", STOCK = "BUY", GATHER = "FARM",

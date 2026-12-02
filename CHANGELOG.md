@@ -1,5 +1,23 @@
 # Wolf
 
+## Update 85.1 - Buys at a price, tags you act on, the item card fixed
+
+- **The calls, tuned on what prices did next:** every release since 68 was run on the same prices and scored on what
+  each BUY did 1, 3 and 7 days later. Update 77's brain made the best calls; Update 82's recipe bets were where they
+  slipped (0% three days on, 26% up). Now a reason alone - a recipe nobody has found, raid crafts need it, up and
+  people are buying - is a BUY only on a dip; the rulebook's dip buys (dumped under its usual and it sells, sliding for
+  weeks, its cheapest day) are BUYs again, bigger with the brain's reasons behind them; and a high the rulebook would
+  sell, with no buyer ahead, says SELL to holders (those fell 7% in three days while the market rose).
+- **Holders hear BUY:** a buy says "add more" to someone who already has some, instead of KEEP.
+- **Tags are actions only:** BUY, SELL, CRAFT, GATHER, MAIL. Something you hold with nothing to do shows how many
+  (x20) where the tag was; what's not time yet has no tag and says the price to wait for ("Wait for 1g 20s or less"),
+  never "buy". Vendor goods get no call (vendor water no longer said "pushed up").
+- **The item card (Jay's notes):** muted dark grey with a grey edge; soft round glows behind the icons instead of
+  squares; straight strands as thick as their share of the best gold; brighter labels that stay inside the web; the
+  name further left and a bigger tag; under the web a grid - now, usual, a day, listed, what you hold and paid, the
+  week - then the call's reason and who buys it. An enchanting material (Greater Nether Essence) shows the raid
+  enchants it goes into.
+
 ## Update 85 - Every row says something, the item card as drawn, Today on your alt
 
 - **Tags:** WAIT is back for what's not time yet (the old WAIT and NOT NOW), grey words with no chip; tooltips stay

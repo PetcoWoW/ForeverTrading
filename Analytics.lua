@@ -888,6 +888,11 @@ local function BrainCall(s, own, b, health)
         call.text = ((own and own > 0) and L["Keep"] or L["Not now"]) .. "  ·  " .. string.format(L["this kind of call has been wrong here more than right (%s)"], call.record or "")
         call.quiet = true
     end
+    -- (Update 85.1) a holder's BUY ("add more") is guarded the same: not into a price being pushed up
+    if own and own > 0 and call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
+        call.kind, call.strength = "HOLD", 1
+        call.text = L["Keep"] .. "  ·  " .. (health == "pumped" and L["don't add: the price is being pushed up"] or L["don't add: it hardly sells"])
+    end
     if call.kind == "BUY" then
         local qty, days, capped = An.BuySize(s)
         if qty then
@@ -905,6 +910,8 @@ function An.Call(s, own)
     local health = An.Health(s)
     local b = FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
     if b and b.verdict ~= "SKIP" then return BrainCall(s, own, b, health) end
+    -- (Update 85.1) a vendor's goods: no call either way (it was the rulebook's, with a pump warning on vendor water)
+    if b and b.verdict == "SKIP" then return { kind = "NONE", strength = 0, text = b.say, rule = b.rule, brain = b } end
     local sell, sStr, sWhy, sDetail = An.SellSignal(s)
     local sConf, sRule = s.conf, s.rule
     local buy, bStr, bWhy, bDetail = An.BuySignal(s)
@@ -1187,9 +1194,10 @@ function An.ConfText(c) return c and L[CONF_TEXT[c]] or "" end
 
 -- For something you have or make: sell now? Returns kind, strength (1-3), a short reason anyone gets, and the
 -- numbers behind it (for a hover). How sure it is goes in s.conf.
-function An.SellSignal(s)
+function An.SellSignal(s, rulebook)
     -- (Update 77) the selling side from the brain too: a sell needs a reason, not only a three-week chart
-    local b = FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
+    -- (Update 85.1: rulebook - the rulebook's own read, for the brain to weigh)
+    local b = not rulebook and FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
     if b then
         local _, held = FT.Brain.Kinds(b)
         s.rule = b.rule
@@ -1410,6 +1418,29 @@ function An.BuySignal(s)
     return kind, str, why, detail
 end
 
+-- (Update 85.1) the rulebook's dip buys (Update 76: dumped under its usual, sliding for weeks, its cheapest day of
+-- the week, nobody buying), for the brain to weigh: a dip is a BUY, and a reason alone buys only on one. rule,
+-- reason, strength (nil: no dip buy). s is left as it was
+function An.DipBuy(s)
+    if not (s and s.id) then return nil end
+    local conf, rule = s.conf, s.rule
+    local kind, str, why = BuySignalCore(s)
+    local r = s.rule
+    s.conf, s.rule = conf, rule
+    if kind == "BUY" then return r, why, str end
+    return nil
+end
+-- the rulebook's selling side: "SELL"/"TRIM" and its reason when it says sell (nil: it doesn't); s left as it was
+function An.RulebookSell(s)
+    if not (s and s.id) then return nil end
+    local conf, rule = s.conf, s.rule
+    local kind, _, why = An.SellSignal(s, true)
+    local r = s.rule
+    s.conf, s.rule = conf, rule
+    if kind == "SELL" or kind == "TRIM" then return kind, why, r end
+    return nil
+end
+
 -- (Update 76) the price to get in at: 15% (your buy-below setting) under last week's typical price. Every item has
 -- one, so a wait still says when to buy (nil: no typical price yet)
 function An.Entry(s)
@@ -1590,9 +1621,11 @@ end
 -- (Update 85, Jay) and WAIT for "not yet" (the old WAIT and NOT NOW): a row on a list always says something. WAIT
 -- is quiet - grey words, no chip - so the four that want doing still stand out. NONE: no word (the auction house is
 -- the wrong place for it)
+-- (Update 85.1, Jay) a tag is something to do: BUY, SELL, CRAFT, GATHER, MAIL. Keeping and waiting say no word -
+-- the line under it says why, and what you hold shows as how many (UI.Badge)
 function FT.VerbWord(v)
-    if v == "HOLD" then return L["KEEP"] end
-    if v == "WAIT" or v == "PASS" then return L["WAIT"] end
+    if v == "HOLD" then return "" end
+    if v == "WAIT" or v == "PASS" then return "" end
     if v == "NONE" then return "" end
     return L[v]
 end

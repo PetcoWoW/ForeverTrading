@@ -1219,20 +1219,48 @@ step("outlook, turn-ins, sell-down", function()
 end)
 
 -- (Update 81) closed beta sign-ups: Wolf Beta's side, and Petco's
--- (Update 83) four verbs: BUY, SELL, CRAFT, KEEP. (Update 85, Jay) and the quiet WAIT: every row says something
+-- (Update 83) four verbs: BUY, SELL, CRAFT, KEEP. (Update 85, Jay) and the quiet WAIT: every row says something.
+-- (Update 85.1, Jay) a tag is something to do: keeping and waiting say no word; what you hold shows as how many
 step("four verbs", function()
-  local W = FT.L["WAIT"]
-  assert(FT.SignalText("PASS") == W and FT.SignalText("WAIT") == W and FT.SignalText("EXPENSIVE") == W, "not yet: WAIT")
+  assert(FT.SignalText("PASS") == "" and FT.SignalText("WAIT") == "" and FT.SignalText("EXPENSIVE") == "", "not yet: no word")
   assert(FT.SignalText("NONE") == "", "not for the auction house: no word")
-  assert(FT.SignalText("BUY") == FT.L["BUY"] and FT.SignalText("HOLD") == FT.L["KEEP"] and FT.SignalText("CRAFT") == FT.L["CRAFT"], "the words")
-  assert(FT.VerdictLabel("PASS") == W and FT.VerdictLabel("HOLD FOR RAID") == FT.L["KEEP"] and FT.VerdictLabel("SELL DOWN") == FT.L["SELL"], "a card's label")
+  assert(FT.SignalText("BUY") == FT.L["BUY"] and FT.SignalText("HOLD") == "" and FT.SignalText("CRAFT") == FT.L["CRAFT"], "the words")
+  assert(FT.VerdictLabel("PASS") == "" and FT.VerdictLabel("HOLD FOR RAID") == "" and FT.VerdictLabel("SELL DOWN") == FT.L["SELL"], "a card's label")
   local b = FT.UI.Badge(UIParent)
   b:Set("WAIT")
-  assert(not b.bg:IsShown() and b.text:GetText() == W, "WAIT: grey words, no chip")
+  assert(not b.bg:IsShown() and b.text:GetText() == "", "WAIT: no word, no chip")
   b:Set("BUY")
   assert(b.bg:IsShown(), "a verb's chip shows")
+  -- something you hold with nothing to do: how many, no chip
+  local held
+  for id in pairs(FT.Port.Holdings()) do if FT.Port.Count(id) > 0 then held = id break end end
+  if held then
+    b:Set("HOLD", nil, 1, held)
+    assert(not b.bg:IsShown() and (b.text:GetText() or ""):find("^x"), "held, nothing to do: how many (" .. tostring(b.text:GetText()) .. ")")
+  end
   b:Set("NONE")
   assert(not b.bg:IsShown() and b.text:GetText() == "", "no word, no chip")
+end)
+
+-- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
+-- buying) is a BUY only on a dip; a price to wait for says wait; holders hear BUY; a vendor's goods get no call
+step("brain buys at a price", function()
+  if FT.LITE or not FT.Brain then return end
+  local n, waits = 0, 0
+  for _, id in ipairs(FT.Brain.Candidates()) do
+    local b = FT.Brain.Call(id, FT.An.Stats(id))
+    if b and b.verdict == "BUY" then
+      n = n + 1
+      if b.tag == "recipebet" or b.tag == "tier" or b.tag == "realbuyers" then assert(b.dip, "a weak reason buys only on a dip: " .. id) end
+    elseif b and b.entry and b.verdict ~= "SKIP" then
+      waits = waits + 1
+      assert(not (b.none or ""):find("^Buy"), "a price to wait for doesn't say buy: " .. id .. " " .. tostring(b.none))
+    end
+  end
+  local _, held = FT.Brain.Kinds({ verdict = "BUY" })
+  assert(held == "BUY", "a holder hears BUY")
+  assert(FT.Brain.Kinds({ verdict = "SKIP" }) == "NONE", "a vendor's goods: no call")
+  print("brain 85.1: " .. n .. " buys, " .. waits .. " waits with a price")
 end)
 
 -- (Update 85, Jay) the tag order: BUY, SELL, CRAFT, KEEP, then the best not-yets under a line, at most ten
@@ -3768,34 +3796,52 @@ step("item card", function()
   assert(IC.Shown() and FT.currentTab == "today", "a click outside Market: its card, on the same tab")
   local f = IC.Frame()
   -- the mock-up's sizes and places
-  assert(f:GetWidth() == IC.W and f:GetHeight() == IC.H and IC.W == 400 and IC.H == 628, "the card: 400 x 628")
+  assert(f:GetWidth() == IC.W and f:GetHeight() == IC.H and IC.W == 400 and IC.H == 600, "the card: 400 x 600")
   assert(f:GetParent() == UIParent, "its own window, not docked into the page")
   assert(IC.Dim() and IC.Dim():IsShown(), "Wolf dimmed behind it")
   local found = false
   for _, n in ipairs(UISpecialFrames) do if n == "WolfOfBootyBayItemCard" then found = true end end
   assert(found, "Esc closes it")
-  assert(f.web:GetWidth() == 380 and f.web:GetHeight() == 340, "the web: 380 x 340")
-  assert(f.center:GetWidth() == 64, "the middle: 64")
+  assert(f.web:GetWidth() == 380 and f.web:GetHeight() == 300, "the web: 380 x 300")
+  assert(f.center:GetWidth() == 56, "the middle: 56")
   local shown, first = 0, nil
   for _, b in ipairs(f.nodes) do
     if b:IsShown() then
       shown = shown + 1; first = first or b
-      assert(b:GetWidth() == 46 and b.icon.SetMask ~= nil, "a node: a round 46")
+      assert(b:GetWidth() == 40, "a node: 40")
+      -- (Update 85.1) a soft glow behind it, never a filled square
+      assert(b.ring.__tex and tostring(b.ring.__tex):find("ZoomButton%-Highlight"), "a node's glow: " .. tostring(b.ring.__tex))
     end
   end
   assert(shown >= 2 and shown <= 6, "the web: what it crafts into")
   local slots = IC.SLOTS[shown]
   assert(slots and #slots == shown, "a place for each node")
-  -- the strands: a curve each, thickest first
-  assert(IC.WEIGHT[1] == 4.5 and IC.WEIGHT[6] == 1.5, "the strands' weights")
-  -- three lines and two buttons, nothing else
-  assert(f.note and f.hold and f.who and f.open and f.watch, "the three lines and two buttons")
+  -- (Update 85.1) a strand as thick as its share of the best, whole pixels
+  assert(IC.Weight(1) == IC.W_MAX and IC.Weight(0) == IC.W_MIN and IC.Weight(0.5) == 3, "the strands' weights")
+  -- labels inside the web
+  for _, lab in ipairs(f.labels) do
+    if lab:IsShown() then
+      local x = lab.cx or -1
+      assert(x - IC.LABEL_W / 2 >= 0 and x + IC.LABEL_W / 2 <= IC.WEB_W, "a label inside the web: " .. tostring(x))
+    end
+  end
+  -- the grid, the reason, who buys it and two buttons
+  assert(#f.cells == 6 and f.cells[1].k:GetText() == "Now", "the grid")
+  assert(f.note and f.hold and f.who and f.open and f.watch, "the lines and two buttons")
   assert(not f.history and not f.listed, "no history or listing count")
   local target = first.itemID
   first:GetScript("OnClick")(first)
   assert(f.itemID == target and f.back:IsShown(), "a node walks to its item, with a way back: " .. tostring(f.itemID) .. " " .. tostring(target) .. " " .. tostring(f.back:IsShown()))
   IC.Back()
   assert(f.itemID == id, "back")
+  -- (Update 85.1, Jay) an enchanting material: the raid enchants it goes into
+  IC.Show(11175)
+  local ench = 0
+  for _, b in ipairs(f.nodes) do if b:IsShown() and b.enchant then ench = ench + 1 end end
+  -- (Wolf Beta: the raid enchant study is Wolf's)
+  if FT.LITE then assert(ench == 0, "Wolf Beta: no raid enchants on the card") else assert(ench == 3, "Greater Nether Essence: its raid enchants (" .. ench .. ")") end
+  print("card: Greater Nether Essence, " .. ench .. " enchants")
+  IC.Show(id)
   assert((f.note.__text or ""):len() > 0, "how to read it")
   -- dragged: remembered
   f.bar:GetScript("OnDragStart")(f.bar); f.bar:GetScript("OnDragStop")(f.bar)

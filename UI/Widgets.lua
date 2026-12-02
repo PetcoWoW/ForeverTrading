@@ -1226,18 +1226,25 @@ function UI.Badge(parent, w, h)
             if kind == "BUY" then label = L["APE IN"] elseif kind == "HOLD" then label = L["DIAMOND HANDS"] end
         end
         local word = label and FT.VerdictLabel(label) or FT.SignalText(kind)
-        self.text:SetText(word)
         -- (Update 83) no word, no chip. (Update 85, Jay) WAIT is the quiet one: grey words, no chip
         local v = FT.Verdict(label and FT.Verdict(label) and label or kind)
-        self.quiet = (v == "WAIT" or v == "PASS" or kind == "NODATA")
+        self.quiet = (v == "WAIT" or v == "PASS" or v == "HOLD" or kind == "NODATA")
+        -- (Update 85.1, Jay) nothing to do on something you hold: how many you hold, where the tag would be
+        local have = (word == nil or word == "") and id and FT.Port and FT.Port.Count and FT.Port.Count(id) or 0
+        if have > 0 then
+            word = "x" .. FT.Num(have)
+            UI.SetTextColor(self.text, "muted")
+        end
+        self.text:SetText(word)
         self.bg:SetShown(word ~= nil and word ~= "" and not self.quiet)
         -- a longer word (DIAMOND HANDS, Plain English) gets smaller type to fit, never a wider badge: a wider
         -- one spilled out of its column and past the window's edge
         self:SetWidth(self.baseW)
         local room = (self.baseW or 64) - 8
-        local size = UI.Size(10)
+        local base = UI.Size(self.fontSize or 10) -- (Update 85.1: the item card's tag is bigger)
+        local size = base
         self.text:SetFont(UI.FONT, size, "")
-        while size > UI.Size(10) - 3 and (self.text:GetStringWidth() or 0) > room do
+        while size > base - 3 and (self.text:GetStringWidth() or 0) > room do
             size = size - 1
             self.text:SetFont(UI.FONT, size, "")
         end

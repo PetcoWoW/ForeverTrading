@@ -13,7 +13,7 @@ FT.News = N
 local function News()
     return {
         ["v0.85"] = {
-            { L["Every row says something"], L["BUY, SELL, CRAFT, KEEP - and WAIT in grey for what's not time yet, with the price to get in at. Every list in that order: the doing first, the not-yets last."], nil },
+            { L["Tags you act on"], L["BUY, SELL, CRAFT, GATHER: a tag is something to do, doing first. What you hold shows how many; what's not time yet says the price to wait for. Buys come on a dip again (85.1)."], nil },
             { L["The item card, its own window"], L["Click an item anywhere but Market: its card opens in the middle of the screen. The web shows what it crafts into, thicker for more gold; drag the card where you like it."], nil },
             { L["Mass craft"], L["Make gold > Mass craft: making a lot of one thing has its own place now."], function() FT.ShowSub("make", "mass") end },
             { L["Shopping lists, for everyone"], L["Level it up and Mass craft put what's left to buy on the auction house tab's Buy list, counting down as you buy - and in Auctionator too when you have it. Level it up's Everything shows each material once."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },

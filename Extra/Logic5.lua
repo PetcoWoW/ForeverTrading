@@ -506,6 +506,8 @@ local PLAIN = {
     cheapbet = "cheap, could go higher", fading = "demand is fading",
     tier = "raid crafts need it", tierdip = "raid crafts need it, cheap now",
     recipebet = "waiting on a recipe nobody has found, cheap now", recipewait = "waiting on a recipe nobody has found",
+    dip = "under its usual, and dips like this come back",
+    highsell = "over its usual, and highs like this fall back",
     webup = "what it's made from or into is rising: it usually follows", webdown = "what it's made from is falling: it usually follows",
 }
 B.PLAIN = PLAIN
@@ -603,6 +605,9 @@ FT.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(12, Warm) end)
 FT.On("FT_SCAN_DONE", function() Invalidate(); FT.Debounce("brainWarm", 3, Warm) end)
 
 local SIZE_STR = { full = 3, half = 2, small = 1 }
+-- (Update 85.1) the brain's reasons that didn't pay on their own (the backtest: a recipe nobody has found +0% three
+-- days on, 26% up; raid crafts need it +1%, 47% - the market around them +6-8%): a BUY only when it's also a dip
+local WEAK_BUY = { recipebet = true, tier = true, realbuyers = true }
 
 -- { verdict BUY/SELL/HOLD/WAIT, size, tag (scorecard rule), act (price to act at), entry (a buy-in price when holding),
 --   have / none (the call said to who has it and who doesn't), say (the plain line), why { short reasons } }
@@ -680,6 +685,40 @@ function B.Call(id, s)
             end
             if web.why[1] and math.abs(web.score) >= 0.1 then table.insert(imp.why, 1, web.why[1]) end
         end
+        -- (Update 85.1) the brain buys at a price, not on a reason alone. Every release was scored on the days with
+        -- full sales data (Nov 25-30): 77's brain did best; 82's recipe bets were where it slipped (0% three days on,
+        -- 26% up), with raid crafts need it (+1%) and up, and people are buying - the market around them was +6-8%.
+        -- So those reasons buy only on a dip; a dip the rulebook would buy (Update 76) is a BUY too, bigger with the
+        -- brain's reasons behind it; a reason without a price waits for one.
+        local st = s or (FT.An and FT.An.Stats and FT.An.Stats(id))
+        local dipRule, dipWhy, dipStr
+        if FT.An and FT.An.DipBuy and FT.S.dipFirst ~= false then dipRule, dipWhy, dipStr = FT.An.DipBuy(st) end
+        local wantTag -- (the reason it was wanted, kept on the call)
+        if o.verdict == "BUY" and WEAK_BUY[o.tag] and not dipRule and FT.S.dipFirst ~= false then
+            wantTag = o.tag
+            local at = o.act or (mk.normal * ((mk.state == "spike") and 0.95 or 0.92))
+            o.verdict, o.size, o.act, o.growing = "HOLD", "", nil, nil
+            if not entry or at < entry then entry = at end
+        elseif dipRule and o.verdict ~= "BUY" and imp.dir ~= "down" then
+            o.verdict, o.size, o.tag, o.dip = "BUY", ((dipStr or 1) >= 3) and "half" or "small", "dip", dipWhy
+            o.act = mk.now
+            entry = nil
+        elseif dipRule and o.verdict == "BUY" then
+            -- a dip with a reason behind it: the best buy there is
+            o.dip = dipWhy
+            if o.size == "small" or o.size == "" then o.size = "half" end
+        end
+        if o.dip then table.insert(imp.why, 1, o.dip) end
+        -- (Update 85.1) and the rulebook's sells: a high the rulebook would sell, with no buyer ahead to hold it for,
+        -- is a sell (scored: -7% three days on while the market rose)
+        if (o.verdict == "HOLD" or o.verdict == "WAIT") and imp.dir ~= "up" and not imp.upside and not bet
+            and FT.S.dipFirst ~= false and FT.An and FT.An.RulebookSell then
+            local sk, swhy = FT.An.RulebookSell(st)
+            if sk then
+                o.verdict, o.size, o.tag = "SELL", "", "highsell"
+                table.insert(imp.why, 1, swhy)
+            end
+        end
         if o.verdict == "BUY" and not o.act then
             local target = mk.normal * ((imp.dir == "up") and ((imp.toEvent or 99) <= 14 and 1.05 or 0.97) or 0.90)
             o.act = mk.state == "dip" and mk.now or min(mk.now, target)
@@ -696,10 +735,12 @@ function B.Call(id, s)
         local price = (o.verdict == "BUY" and o.act) and (" " .. L["under"] .. " " .. M(o.act))
             or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
         local plain = L[PLAIN[o.tag] or o.tag]
-        local have = ({ BUY = o.growing and L["Add more"] or L["Keep, add more"], SELL = L["Sell"], WAIT = L["Keep"], HOLD = L["Keep"] })[o.verdict]
+        if o.tag == "dip" and imp.tags[1] and imp.dir == "up" then plain = plain .. ", " .. L["and it has buyers ahead"] end
+        local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = L["Keep"], HOLD = L["Keep"] })[o.verdict]
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Not now"],
             HOLD = L["Not now"] })[o.verdict]
-        if entry then none = string.format(L["Buy a few under %s"], M(entry)) end
+        -- (Update 85.1) a price to wait for reads as one: the tag over it is WAIT, so the line can't say buy
+        if entry and o.verdict ~= "BUY" then none = string.format(L["Wait for %s or less"], M(entry)) end
         -- (Update 81) the Outlook rides along (the item page shows it); a holder of something likely to come back
         -- down - no reason ahead to hold it for - is told to sell some
         local ol = FT.Outlook and FT.Outlook.For(id)
@@ -711,7 +752,7 @@ function B.Call(id, s)
         end
         c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
             say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,
-            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol, paths = web and web.paths or nil }
+            strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol, paths = web and web.paths or nil, want = wantTag, dip = o.dip }
     end
     callCache[id] = c
     -- (Update 83) a BUY is remembered: a buy that follows it is Wolf's, and Wolf tells you when to get out
@@ -741,16 +782,17 @@ function B.Profs(id)
 end
 
 -- the brain's call as the engine's signal kinds: for who doesn't have it (buying side) and who does (selling side)
-local NOT_HELD = { BUY = "BUY", SELL = "EXPENSIVE", WAIT = "WATCH", HOLD = "FAIR", SKIP = "AVOID" }
-local HELD = { BUY = "HOLD", SELL = "SELL", WAIT = "HOLD", HOLD = "HOLD", SKIP = "SELL" }
+local NOT_HELD = { BUY = "BUY", SELL = "EXPENSIVE", WAIT = "WATCH", HOLD = "FAIR", SKIP = "NONE" }
+-- (Update 85.1, Jay) a BUY is a BUY to a holder too: "keep" never stopped anyone adding more
+local HELD = { BUY = "BUY", SELL = "SELL", WAIT = "HOLD", HOLD = "HOLD", SKIP = "NONE" }
 function B.Kinds(c)
     return NOT_HELD[c.verdict] or "FAIR", HELD[c.verdict] or "HOLD"
 end
 
 -- the scorecard: a brain rule's call was right when... (p: the price called at, later: 5-9 days on)
 local BRAIN_BUY = { raidprep = true, raiddip = true, input = true, inputdip = true, tier = true, tierdip = true, undercost = true, stapledip = true, recipebet = true,
-    growing = true, realbuyers = true, cheapbet = true }
-local BRAIN_SELL = { split = true, pushed = true, overcost = true, fading = true }
+    growing = true, realbuyers = true, cheapbet = true, dip = true }
+local BRAIN_SELL = { split = true, pushed = true, overcost = true, fading = true, highsell = true }
 function B.Right(rule, p, later)
     local t = rule:match("^b_(.+)")
     if not t then return nil end

@@ -17,30 +17,50 @@ local L = FT.L
 --  * Under it, three short lines - how to read it, what you hold and paid with the week's range, who buys it - and
 --    Open in Market and Watch. Nothing else: the history, the long lists and the listing count are Market's.
 -- Sizes and places are the mock-up's (Wolf 85 mock-ups, ItemCard): 400 x 628; the web 380 x 340.
+-- (Update 85.1, Jay's notes on the card in game) a muted dark grey card with a grey edge; soft round glows behind the
+-- icons, never a square (the round mask isn't in Forever's files, so the 85 rings drew as squares); a strand as thick
+-- as its share of the best gold (straight: the curved pieces drew thick and thin at their joints); brighter labels
+-- that never run off the web; the name further left and a bigger tag; under the web a grid of what matters (now,
+-- usual, a day, listed, what you hold, the week), the call's reason and who buys it. An enchanting material shows the
+-- raid enchants it goes into (Wolf only: Wolf Beta's card keeps the crafts).
 ---------------------------------------------------------------------------
 local C = {}
 FT.ItemCard = C
 
-local W, H = 400, 628
-local WEB_W, WEB_H = 380, 340
-local CX, CY = 190, 170 -- the middle, from the web's top left (y down)
-local NODE, CENTER = 46, 64
+local W, H = 400, 600
+local WEB_W, WEB_H = 380, 300
+local CX, CY = 190, 150 -- the middle, from the web's top left (y down)
+local NODE, CENTER = 40, 56
 local MAX_NODES = 6
--- the six places, best first (x, y from the web's top left, y down), by how many there are
+local LABEL_W = 84
+-- the six places, best first (x, y from the web's top left, y down), by how many there are; a label under each stays
+-- inside the web and clear of the others
 local SLOTS = {
-    [1] = { { 190, 58 } },
-    [2] = { { 85, 58 }, { 295, 58 } },
-    [3] = { { 85, 58 }, { 295, 58 }, { 190, 268 } },
-    [4] = { { 85, 58 }, { 295, 58 }, { 85, 268 }, { 295, 268 } },
-    [5] = { { 85, 58 }, { 295, 58 }, { 38, 170 }, { 342, 170 }, { 190, 268 } },
-    [6] = { { 85, 58 }, { 295, 58 }, { 38, 170 }, { 342, 170 }, { 85, 268 }, { 295, 268 } },
+    [1] = { { 190, 50 } },
+    [2] = { { 88, 50 }, { 292, 50 } },
+    [3] = { { 88, 50 }, { 292, 50 }, { 190, 218 } },
+    [4] = { { 88, 50 }, { 292, 50 }, { 88, 218 }, { 292, 218 } },
+    [5] = { { 88, 50 }, { 292, 50 }, { 52, 140 }, { 328, 140 }, { 190, 218 } },
+    [6] = { { 88, 50 }, { 292, 50 }, { 52, 140 }, { 328, 140 }, { 136, 218 }, { 244, 218 } },
 }
--- a strand's weight by the node's rank (the mock-up's 4.5 / 4 / 3 / 3 / 2 / 1.5)
-local WEIGHT = { 4.5, 4, 3, 3, 2, 1.5 }
--- a round mask from the minimap's own files (TempPortraitAlphaMask isn't in Forever's: the minimap glow showed square)
-local MASK = "Interface\\Minimap\\UI-Minimap-Background"
-local SEGS = 8 -- a strand's curve, in straight pieces
+-- a strand's thickness: 1 (nothing over selling it raw) to 5 (the best gold of the web), whole pixels
+local W_MIN, W_MAX = 1, 5
+local WEIGHT = { 5, 4, 3, 3, 2, 1 } -- (85's by rank; kept for older callers)
+-- a soft round glow from the minimap's own files: tinted and added on, it's round in any client (masks aren't)
+local GLOW = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
+local SEGS = 1 -- a strand: one straight line (curves of short pieces drew thick and thin at their joints)
+-- the card's own muted greys (any look)
+local CARD_BG, BAR_BG, WEB_BG = { 0.105, 0.106, 0.114 }, { 0.135, 0.137, 0.147 }, { 0.072, 0.073, 0.080 }
+local EDGE = { 0.30, 0.30, 0.32 }
 C.W, C.H, C.WEB_W, C.WEB_H, C.NODE, C.CENTER, C.SLOTS, C.WEIGHT = W, H, WEB_W, WEB_H, NODE, CENTER, SLOTS, WEIGHT
+C.LABEL_W, C.W_MIN, C.W_MAX = LABEL_W, W_MIN, W_MAX
+
+-- a strand's thickness for a share of the best (0..1)
+local function Weight(share)
+    if not share or share <= 0 then return W_MIN end
+    return math.floor(W_MIN + (W_MAX - W_MIN) * math.min(1, share) + 0.5)
+end
+C.Weight = Weight
 
 local card, dim, history = nil, nil, {}
 
@@ -83,22 +103,39 @@ function C.Web(id)
             end
         end
         table.sort(list, function(a, b) return (a.each or 0) > (b.each or 0) end)
-        for i = 1, math.min(MAX_NODES, #list) do
+        -- (Update 85.1, Jay) an enchanting material keeps room for its raid enchants (up to three)
+        local room = MAX_NODES - math.min(3, C.EnchantCount(id))
+        local best = 0
+        for i = 1, math.min(room, #list) do best = math.max(best, list[i].gain or 0) end
+        for i = 1, math.min(room, #list) do
             local x = list[i]
-            nodes[#nodes + 1] = { id = x.id, gain = x.gain, w = WEIGHT[i],
+            local w = (x.gain == nil) and 2 or (best > 0 and Weight(x.gain / best)) or W_MIN
+            nodes[#nodes + 1] = { id = x.id, gain = x.gain, w = w,
                 sub = x.gain and FT.C(x.gain >= 0 and "up" or "down", (x.gain >= 0 and "+" or "-") .. FT.Money(math.floor(math.abs(x.gain) + 0.5), "short"))
                     or Money(x.each) }
         end
+        C.Enchants(id, nodes)
         return { nodes = nodes, raw = raw, makes = true, more = #list - #nodes }
     end
+    -- (Update 85.1, Jay) an enchanting material: the raid enchants it goes into
+    if C.Enchants(id, nodes) then return { nodes = nodes, makes = true, enchants = true } end
     -- crafted: what it's made from (every strand the same: it takes all of them)
     local r = UI.RecipeOf and UI.RecipeOf(id)
     local e = r and FT.Craft.Eval(r)
     if r and r.reagents then
+        -- (Update 85.1) each strand as thick as its share of what the craft costs
+        local cost, most = {}, 0
+        for i, rg in ipairs(r.reagents) do
+            if rg.itemID and i <= MAX_NODES then
+                cost[i] = (rg.qty or 1) * (FT.VendorBuy and FT.VendorBuy(rg.itemID) or FT.Price(rg.itemID) or 0)
+                most = math.max(most, cost[i])
+            end
+        end
         for i, rg in ipairs(r.reagents) do
             if i > MAX_NODES then break end
             if rg.itemID then
-                nodes[#nodes + 1] = { id = rg.itemID, sub = FT.C("muted", (rg.qty or 1) .. " x " .. Money(FT.Price(rg.itemID))), w = 2 }
+                nodes[#nodes + 1] = { id = rg.itemID, sub = FT.C("muted", (rg.qty or 1) .. " x " .. Money(FT.Price(rg.itemID))),
+                    w = most > 0 and Weight((cost[i] or 0) / most) or 2 }
             end
         end
         return { nodes = nodes, eval = e, makes = false }
@@ -106,27 +143,71 @@ function C.Web(id)
     return { nodes = nodes }
 end
 
--- a round icon in a ring: a masked circle of the ring's colour, the icon masked over it
+-- how many raid enchants an enchanting material goes into (0: none, or Wolf Beta)
+function C.EnchantCount(id)
+    if FT.LITE or not (FT.RAID_ENCHANTS and FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]) then return 0 end
+    local n = 0
+    for _, e in ipairs(FT.RAID_ENCHANTS) do
+        local rg = e[4]
+        for i = 1, #rg, 2 do if rg[i] == id then n = n + 1 end end
+    end
+    return n
+end
+
+-- the raid enchants an enchanting material goes into, as nodes after what's there (true: any added). Wolf only:
+-- the raid enchant study is Wolf's (Wolf Beta keeps the crafts)
+function C.Enchants(id, nodes)
+    if FT.LITE or not (FT.RAID_ENCHANTS and FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]) then return false end
+    local list = {}
+    for _, e in ipairs(FT.RAID_ENCHANTS) do
+        local rg = e[4]
+        for i = 1, #rg, 2 do
+            if rg[i] == id then list[#list + 1] = { name = e[1], qty = rg[i + 1], formula = e.formula } end
+        end
+    end
+    table.sort(list, function(a, b) return a.qty > b.qty end)
+    local most = list[1] and list[1].qty or 1
+    local added = false
+    for _, x in ipairs(list) do
+        if #nodes >= MAX_NODES then break end
+        nodes[#nodes + 1] = { enchant = x.name, id = x.formula, w = Weight(x.qty / most), color = "purple",
+            sub = FT.C("purple", "x" .. x.qty .. " " .. L["a raider"]) }
+        added = true
+    end
+    return added
+end
+
+-- a round icon: a soft glow of the item's quality behind it (no ring: a square ring drew around everything)
+local ENCHANT_ICON = 136244 -- Trade_Engraving
 local function Round(parent, size, ring)
     local f = CreateFrame("Button", nil, parent)
     f:SetSize(size, size)
     f.ring = f:CreateTexture(nil, "BORDER")
-    f.ring:SetAllPoints()
-    f.ring:SetColorTexture(1, 1, 1, 1)
-    if f.ring.SetMask then f.ring:SetMask(MASK) end
+    f.ring:SetPoint("CENTER")
+    f.ring:SetSize(size * 1.7, size * 1.7)
+    f.ring:SetTexture(GLOW)
+    f.ring:SetBlendMode("ADD")
+    f.ring.tinted = true
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetPoint("TOPLEFT", ring, -ring)
     f.icon:SetPoint("BOTTOMRIGHT", -ring, ring)
-    if f.icon.SetMask then f.icon:SetMask(MASK) end
-    function f:SetItem(itemID)
-        local _, _, icon = FT.Item(itemID)
-        self.icon:SetTexture(icon or 134400)
+    f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    function f:SetItem(itemID, enchant)
+        local _, _, icon = itemID and FT.Item(itemID)
+        self.icon:SetTexture(icon or (enchant and ENCHANT_ICON) or 134400)
         self.itemID = itemID
         if itemID and not icon then UI.WaitIcon(self) end
-        -- the ring: the item's quality (a white or grey item: Wolf's gold line)
+        -- the glow: the item's quality (a white or grey item: Wolf's gold, faint)
         local q = itemID and FT.GetItemInfo and select(3, FT.GetItemInfo(itemID))
         local qc = q and q >= 2 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
-        if qc then self.ring:SetVertexColor(qc.r, qc.g, qc.b, 1) else UI.SetTexColor(self.ring, "line", 1) end
+        if enchant then
+            local c = UI.C.purple or UI.C.accent
+            self.ring:SetVertexColor(c[1], c[2], c[3], 0.8)
+        elseif qc then self.ring:SetVertexColor(qc.r, qc.g, qc.b, 0.75)
+        else
+            local c = UI.C.accent
+            self.ring:SetVertexColor(c[1], c[2], c[3], 0.45)
+        end
     end
     -- UI.WaitIcon draws an icon again with SetItem when it arrives
     f.tex = f.icon
@@ -170,9 +251,11 @@ local function Build()
     f:EnableMouse(true)
     -- solid, whatever the look: the classic look's page fill lets the stone show through (it was the 84 card's
     -- "phased into the background")
-    f.fill = UI.Tex(f, "BACKGROUND", "bg0", 1)
+    f.fill = f:CreateTexture(nil, "BACKGROUND")
+    f.fill:SetColorTexture(CARD_BG[1], CARD_BG[2], CARD_BG[3], 1)
     f.fill:SetAllPoints()
-    UI.Border(f, "accent")
+    -- (Update 85.1, Jay) a muted grey edge, not gold
+    UI.Border(f, EDGE)
     f:SetScript("OnHide", function() if dim then dim:Hide() end end)
     f:Hide()
     tinsert(UISpecialFrames, "WolfOfBootyBayItemCard")
@@ -182,7 +265,9 @@ local function Build()
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
     bar:SetHeight(50)
-    UI.Fill(bar, "bg2")
+    bar.fill = bar:CreateTexture(nil, "BACKGROUND")
+    bar.fill:SetColorTexture(BAR_BG[1], BAR_BG[2], BAR_BG[3], 1)
+    bar.fill:SetAllPoints()
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function() f:StartMoving() end)
@@ -194,12 +279,13 @@ local function Build()
     f.bar = bar
     local edge = UI.Tex(bar, "BORDER", "line", 1)
     edge:SetHeight(1)
+    UI.SetTexColor(edge, EDGE, 1)
     edge:SetPoint("BOTTOMLEFT")
     edge:SetPoint("BOTTOMRIGHT")
     -- the grip: six dots, two by three
     f.grip = CreateFrame("Frame", nil, bar)
     f.grip:SetSize(10, 16)
-    f.grip:SetPoint("LEFT", 12, 0)
+    f.grip:SetPoint("LEFT", 8, 0)
     for i = 0, 5 do
         local t = f.grip:CreateTexture(nil, "ARTWORK")
         t:SetSize(3, 3)
@@ -208,17 +294,20 @@ local function Build()
     end
     f.back = UI.Button(bar, "<", 10, 24, "default", function() C.Back() end)
     f.back:SetWidth(24)
-    f.back:SetPoint("LEFT", f.grip, "RIGHT", 8, 0)
+    f.back:SetPoint("LEFT", f.grip, "RIGHT", 6, 0)
     f.back:SetTip(L["Back"], L["The item before."])
     f.icon = UI.Icon(bar, 30)
-    f.icon:SetPoint("LEFT", f.back, "RIGHT", 8, 0)
+    -- (Update 85.1, Jay: the name a bit left) right after the grip; the back arrow takes its room only when there's
+    -- an item to go back to (C.Fill)
     f.icon:EnableMouse(true)
     f.icon:SetScript("OnEnter", function(self) if f.itemID then UI.TipItem(self, f.itemID) end end)
     f.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.close = UI.Button(bar, "X", 10, 24, "default", function() C.Hide() end)
     f.close:SetWidth(24)
     f.close:SetPoint("RIGHT", -10, 0)
-    f.badge = UI.Badge(bar, 52, 18)
+    -- (Update 85.1, Jay) a bigger tag
+    f.badge = UI.Badge(bar, 76, 24)
+    f.badge.fontSize = 13
     f.badge:SetPoint("RIGHT", f.close, "LEFT", -8, 0)
     f.name = UI.Text(bar, 16, "text")
     f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 8, 1)
@@ -233,12 +322,13 @@ local function Build()
     local web = CreateFrame("Frame", nil, f)
     web:SetSize(WEB_W, WEB_H)
     web:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 9, -10)
-    web.bg = UI.Tex(web, "BACKGROUND", "black", 0.35)
+    web.bg = web:CreateTexture(nil, "BACKGROUND")
+    web.bg:SetColorTexture(WEB_BG[1], WEB_BG[2], WEB_BG[3], 1)
     web.bg:SetAllPoints()
-    UI.Border(web, "line")
+    UI.Border(web, EDGE, 0.8)
     f.web = web
     -- faint dotted rings, and spokes every 30 degrees (drawn once)
-    for _, r in ipairs({ { 70, 62, 0.35 }, { 125, 112, 0.28 }, { 175, 160, 0.18 } }) do
+    for _, r in ipairs({ { 66, 54, 0.35 }, { 118, 96, 0.28 }, { 170, 136, 0.18 } }) do
         local rx, ry, a = r[1], r[2], r[3]
         local n = math.floor(2 * math.pi * math.sqrt((rx * rx + ry * ry) / 2) / 7)
         for i = 1, n do
@@ -250,7 +340,7 @@ local function Build()
     for a = 0, 330, 30 do
         local l = UI.NewLine(web, "BACKGROUND")
         local t = math.rad(a)
-        local ex, ey = CX + 190 * math.cos(t), CY + 170 * math.sin(t)
+        local ex, ey = CX + 190 * math.cos(t), CY + 150 * math.sin(t)
         ex, ey = math.max(1, math.min(WEB_W - 1, ex)), math.max(1, math.min(WEB_H - 1, ey))
         UI.PlaceLine(l, CX, Up(CY), ex, Up(ey), 1, "line", 0.12)
         f.spokes[#f.spokes + 1] = l
@@ -269,19 +359,31 @@ local function Build()
             if (IsShiftKeyDown() or (IsControlKeyDown and IsControlKeyDown())) and UI.ItemClick(self.itemID) then return end
             C.Show(self.itemID, true)
         end)
-        b:SetScript("OnEnter", function(self) if self.itemID then UI.TipItem(self, self.itemID) end end)
+        b:SetScript("OnEnter", function(self)
+            if self.itemID then UI.TipItem(self, self.itemID)
+            elseif self.enchant then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(self.enchant, 1, 1, 1)
+                GameTooltip:AddLine(L["A raid enchant: every raider who wants it is a buyer of this."], 0.7, 0.72, 0.76, true)
+                GameTooltip:Show()
+            end
+        end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.nodes[i] = b
         local lab = UI.Text(web, 11, "text", "CENTER")
-        lab:SetWidth(96)
+        lab:SetWidth(LABEL_W)
         if lab.SetWordWrap then lab:SetWordWrap(true) end
-        if lab.SetMaxLines then lab:SetMaxLines(3) end
+        if lab.SetMaxLines then lab:SetMaxLines(2) end
         lab:SetJustifyV("TOP")
         f.labels[i] = lab
     end
     -- the middle: a faint glow, the gold ring, the item; under it its raw price (or a craft's profit)
-    f.glow = Dot(web, CX, CY, CENTER + 8, "accent", 0.12)
-    if f.glow.SetMask then f.glow:SetMask(MASK) end
+    f.glow = web:CreateTexture(nil, "BACKGROUND", nil, 2)
+    f.glow:SetSize(CENTER * 2.4, CENTER * 2.4)
+    f.glow:SetPoint("CENTER", web, "TOPLEFT", CX, -CY)
+    f.glow:SetTexture(GLOW)
+    f.glow:SetBlendMode("ADD")
+    f.glow:SetVertexColor(UI.C.accent[1], UI.C.accent[2], UI.C.accent[3], 0.35)
     f.center = Round(web, CENTER, 3)
     f.center:SetPoint("CENTER", web, "TOPLEFT", CX, -CY)
     f.center:SetFrameLevel(web:GetFrameLevel() + 4)
@@ -291,15 +393,33 @@ local function Build()
     f.centerSub:SetWidth(120)
     f.centerSub:SetPoint("TOP", web, "TOPLEFT", CX, -(CY + CENTER / 2 + 4))
 
-    -- the three lines
-    f.note = UI.Text(f, 12, "dim")
-    f.note:SetPoint("TOPLEFT", web, "BOTTOMLEFT", 5, -12)
+    -- how to read it: small, right under the web
+    f.note = UI.Text(f, 10, "muted")
+    f.note:SetPoint("TOPLEFT", web, "BOTTOMLEFT", 4, -6)
     f.note:SetPoint("RIGHT", -14, 0)
-    f.hold = UI.Text(f, 12, "muted")
-    f.hold:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -7)
+    -- (Update 85.1, Jay: the bottom cut off, more that matters) the grid: two columns of three
+    f.cells = {}
+    local GRID_TOP, ROW_H, COL_W = 26, 32, (WEB_W - 10) / 2
+    for i = 1, 6 do
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        local cell = CreateFrame("Frame", nil, f)
+        cell:SetSize(COL_W, ROW_H)
+        cell:SetPoint("TOPLEFT", web, "BOTTOMLEFT", col * (COL_W + 10), -(GRID_TOP + row * ROW_H))
+        cell.k = UI.Text(cell, 10, "dim")
+        cell.k:SetPoint("TOPLEFT", 4, 0)
+        cell.k:SetPoint("RIGHT", -4, 0)
+        cell.v = UI.Text(cell, 13, "text")
+        cell.v:SetPoint("TOPLEFT", cell.k, "BOTTOMLEFT", 0, -3)
+        cell.v:SetPoint("RIGHT", -4, 0)
+        if cell.v.SetWordWrap then cell.v:SetWordWrap(false) end
+        f.cells[i] = cell
+    end
+    -- the call's reason, then who buys it
+    f.hold = UI.Text(f, 12, "text")
+    f.hold:SetPoint("TOPLEFT", web, "BOTTOMLEFT", 4, -(GRID_TOP + 3 * ROW_H + 8))
     f.hold:SetPoint("RIGHT", -14, 0)
-    f.who = UI.Text(f, 12, "text")
-    f.who:SetPoint("TOPLEFT", f.hold, "BOTTOMLEFT", 0, -7)
+    f.who = UI.Text(f, 12, "muted")
+    f.who:SetPoint("TOPLEFT", f.hold, "BOTTOMLEFT", 0, -8)
     f.who:SetPoint("RIGHT", -14, 0)
     for _, t in ipairs({ f.note, f.hold, f.who }) do if t.SetWordWrap then t:SetWordWrap(false) end end
     -- (84's name for the lines under the web, kept for the tests)
@@ -329,13 +449,6 @@ local function Place(f)
     end
 end
 
--- a point on a strand's curve: a quadratic bend a little off the straight line (as in the mock-up)
-local function Bend(x, y)
-    local mx = (CX + x) / 2 + (y - CY) * 0.12
-    local my = (CY + y) / 2 - (x - CX) * 0.12
-    return mx, my
-end
-
 local function Layout(f, web)
     local n = math.min(#web.nodes, MAX_NODES)
     local slots = SLOTS[n] or {}
@@ -347,26 +460,35 @@ local function Layout(f, web)
             local nx, ny = slot[1], slot[2]
             b:ClearAllPoints()
             b:SetPoint("CENTER", f.web, "TOPLEFT", nx, -ny)
-            b:SetItem(x.id)
+            b:SetItem(x.id, x.enchant)
+            b.enchant = x.enchant
             b:Show()
             lab:ClearAllPoints()
-            lab:SetPoint("TOP", f.web, "TOPLEFT", nx, -(ny + NODE / 2 + 3))
-            lab:SetText(FT.Name(x.id) and FT.ItemText(x.id, 26) or "?")
+            -- (Update 85.1) inside the web, always
+            local lx = math.max(LABEL_W / 2 + 4, math.min(WEB_W - LABEL_W / 2 - 4, nx))
+            lab:SetPoint("TOP", f.web, "TOPLEFT", lx, -(ny + NODE / 2 + 6))
+            lab.cx = lx
+            if x.enchant then lab:SetText(FT.C("purple", x.enchant))
+            else lab:SetText(FT.Name(x.id) and FT.ItemText(x.id, 26) or "?") end
             lab.sub = lab.sub or UI.Text(f.web, 11, "up", "CENTER")
             lab.sub:ClearAllPoints()
             lab.sub:SetPoint("TOP", lab, "BOTTOM", 0, -1)
             lab.sub:SetText(x.sub or "")
             lab:Show(); lab.sub:Show()
-            -- the strand: thicker and brighter with the gold
+            -- the strand: as thick as its share of the best, from the middle's edge to the node's (whole pixels, one
+            -- straight line: no joints to draw thick and thin)
             local w = x.w or 1
-            local color = (x.gain and x.gain < 0) and "down" or "accent"
-            local mx, my = Bend(nx, ny)
-            local px, py = CX, CY
+            local color = x.color or ((x.gain and x.gain < 0) and "down" or "accent")
+            local dx0, dy0 = nx - CX, ny - CY
+            local d0 = math.sqrt(dx0 * dx0 + dy0 * dy0)
+            if d0 < 1 then d0 = 1 end
+            local sx, sy = CX + dx0 / d0 * (CENTER / 2 + 4), CY + dy0 / d0 * (CENTER / 2 + 4)
+            local tx, ty = nx - dx0 / d0 * (NODE / 2 + 4), ny - dy0 / d0 * (NODE / 2 + 4)
+            local px, py = sx, sy
             for k = 1, SEGS do
                 local t = k / SEGS
-                local qx = (1 - t) * (1 - t) * CX + 2 * (1 - t) * t * mx + t * t * nx
-                local qy = (1 - t) * (1 - t) * CY + 2 * (1 - t) * t * my + t * t * ny
-                UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, 0.45 + w / 10)
+                local qx, qy = sx + (tx - sx) * t, sy + (ty - sy) * t
+                UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, 0.85)
                 px, py = qx, qy
             end
             -- two faint threads past it, each to a dot
@@ -404,6 +526,11 @@ function C.Fill(id)
     local call = FT.Call(id)
     f.icon:SetItem(id)
     f.name:SetText(FT.ItemText(id, 30))
+    -- (Update 85.1, Jay: the name a bit left) the back arrow only when there's somewhere to go back to
+    local canBack = history[#history] ~= nil
+    f.back:SetShown(canBack)
+    f.icon:ClearAllPoints()
+    f.icon:SetPoint("LEFT", canBack and f.back or f.grip, "RIGHT", canBack and 8 or 6, 0)
     local bits = { s.price and FT.Money(s.price, "short") or FT.C("dim", L["no price yet"]) }
     if s.ch1 then bits[#bits + 1] = FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"]) end
     local perDay = s.sales and s.sales.perDay
@@ -413,44 +540,55 @@ function C.Fill(id)
 
     local web = C.Web(id)
     f.center:SetItem(id)
-    UI.SetTexColor(f.center.ring, "accent", 1)
+    f.center.ring:SetVertexColor(UI.C.accent[1], UI.C.accent[2], UI.C.accent[3], 0.7) -- (a glow: tinted, never filled)
     local name = FT.Name(id) or "?"
-    if web.makes then
+    if web.enchants then
+        f.centerSub:SetText(s.price and Money(s.price) or "")
+        UI.FitBits(f.note, L["The raid enchants it goes into: thicker, more of it each."])
+    elseif web.makes then
         f.centerSub:SetText(web.raw and (Money(web.raw) .. " " .. L["raw"]) or "")
-        UI.FitBits(f.note, #web.nodes > 0 and string.format(L["Thicker strand: more gold per %s than selling it raw. Click any node to walk to it."], name) or "")
+        UI.FitBits(f.note, #web.nodes > 0 and string.format(L["Thicker: more gold per %s than selling it raw. Click one to walk to it."], name) or "")
     elseif web.eval then
         local e = web.eval
         f.centerSub:SetText(e.profit and FT.C(e.profit >= 0 and "up" or "down", (e.profit >= 0 and "+" or "") .. Money(e.profit)) or "")
-        UI.FitBits(f.note, L["What it's made from. The middle: one craft's profit, after the cut."])
+        UI.FitBits(f.note, L["What it's made from: thicker, more of the cost. The middle: one craft's profit."])
     else
         f.centerSub:SetText("")
         UI.FitBits(f.note, L["Nothing crafts it or is crafted from it."])
     end
     Layout(f, web)
 
-    -- what you hold and paid, and the week's range
-    local hold = {}
+    -- (Update 85.1) the grid: now, usual, a day, listed, what you hold (and paid), the week
     local own = FT.Port.Count(id)
+    local holdText = FT.C("dim", L["none"])
     if own > 0 then
-        hold[#hold + 1] = string.format(L["You hold %s"], FT.Num(own))
+        holdText = FT.Num(own)
         local paid = FT.Paid and FT.Paid(id)
         local avg = type(paid) == "table" and paid.unit or nil
         if avg and avg > 0 then
             local up = s.price and (s.price - avg) / avg
-            hold[#hold + 1] = string.format(L["paid %s"], Money(avg)) .. (up and FT.C(up >= 0 and "up" or "down", " (" .. FT.Pct(up) .. ")") or "")
+            holdText = holdText .. FT.C("dim", "  " .. L["paid"] .. " ") .. Money(avg) .. (up and FT.C(up >= 0 and "up" or "down", " " .. FT.Pct(up)) or "")
         end
     end
     local ol = FT.Outlook and FT.Outlook.For(id)
-    if ol and ol.low and ol.high then hold[#hold + 1] = string.format(L["this week %s to %s"], FT.Outlook.P(ol.low), FT.Outlook.P(ol.high)) end
-    -- nothing held and no week yet: the call's own words in its place, so the three lines are always three
-    local said = call and call.text
-    UI.FitBits(f.hold, #hold > 0 and table.concat(hold, "  ·  ") or (said or ""))
-    if #hold == 0 then said = nil end
+    local usual = (call and call.brain and call.brain.market and call.brain.market.normal) or s.avg
+    local cells = {
+        { L["Now"], s.price and Money(s.price) or FT.C("dim", L["no price yet"]) },
+        { L["Usual"], usual and (Money(usual) .. ((s.price and usual > 0) and FT.C(s.price >= usual and "up" or "down", "  " .. FT.Pct(s.price / usual - 1)) or "")) or FT.C("dim", "—") },
+        { L["Sells a day"], (perDay and perDay > 0) and FT.Num(math.floor(perDay + 0.5)) or FT.C("dim", "—") },
+        { L["Listed"], s.listed and FT.Num(s.listed) or FT.C("dim", "—") },
+        { L["You hold"], holdText },
+        { L["This week"], (ol and ol.low and ol.high) and (FT.Outlook.P(ol.low) .. FT.C("dim", " " .. L["to"] .. " ") .. FT.Outlook.P(ol.high)) or FT.C("dim", "—") },
+    }
+    for i, c in ipairs(cells) do
+        f.cells[i].k:SetText(c[1])
+        UI.FitBits(f.cells[i].v, c[2])
+    end
+    -- the call's reason (what to do, or why not yet), then who buys it
+    UI.FitBits(f.hold, (call and call.text) or "")
     local who = C.Who(id)
-    UI.FitBits(f.who, who and (FT.C("muted", L["Who buys it"] .. ": ") .. who) or said or FT.C("dim", L["Who buys it: nothing Wolf knows of yet"]))
+    UI.FitBits(f.who, who and (FT.C("dim", L["Who buys it"] .. ": ") .. who) or FT.C("dim", L["Who buys it: nothing Wolf knows of yet"]))
     f.watch:SetLabel(FT.Market.IsWatched(id) and L["Watched"] or L["Watch"])
-
-    f.back:SetShown(history[#history] ~= nil)
 end
 
 -- show an item's card (walk: a node of the card itself - the item before goes on the back stack)

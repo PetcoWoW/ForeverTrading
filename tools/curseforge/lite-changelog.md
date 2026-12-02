@@ -1,3 +1,11 @@
+**Wolf Beta - Update 85.1** - thanks for the notes on the card
+
+- **The item card, cleaned up:** a muted dark grey card, soft glows behind the icons instead of squares, strands as
+  thick as the gold they earn, labels that stay inside the web, a bigger tag, and a grid under the web: price now,
+  usual, sold a day, listed, what you hold, and the week.
+- **Tags you act on:** BUY, SELL, CRAFT, GATHER. Something you hold with nothing to do shows how many you have;
+  what's not time yet has no tag, just the price to wait for.
+
 **Wolf Beta - Update 85** - new looks to try out: tell us what you think in the comments
 
 - **The closed beta, every week:** one Wolf Beta player a week is picked at random for the full Wolf. If it's you,
