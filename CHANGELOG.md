@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 85.3 - Smoother strands, a web that always leads somewhere
+
+- **Strands:** a faint wider line under each one softens its edges, so it reads smooth instead of stepped.
+- **Every enchantment in the web:** the recipe list now keeps the game's enchantments (they make no item, so they
+  were left out); an enchanting material's card shows the enchants it goes into - raid ones first, then the ones
+  raiders and PvPers buy, then the leveling route's - with how many each takes and who wants it. A material with no
+  priced craft shows the professions' other crafts with it, so the web always leads somewhere. Who buys it counts
+  enchanters too.
+- **The price to get in at:** rows that aren't a buy say "buy under X" again (85.1-85.2 said "wait for X or less").
+
 ## Update 85.2 - The item card's icons and strands
 
 - **Icons:** the card's nodes and middle showed the question mark for every item (one line kept only the first of

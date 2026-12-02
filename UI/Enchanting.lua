@@ -144,8 +144,8 @@ function V.Build(page)
             end
             if c.kind == "BUY" and c.size and c.afford then bits[#bits + 1] = L["buy what you can afford"]
             elseif c.kind == "BUY" and c.size then bits[#bits + 1] = string.format(L["buy about %s"], FT.Num(c.size))
-            -- (85.1) a price to wait for says wait: the row has no BUY tag, so its line can't say buy
-            elseif c.entry then bits[#bits + 1] = string.format(L["wait for %s or less"], FT.Money(c.entry, "short")) end
+            -- (85.3, Jay) the price to get in at, back as "buy under X"
+            elseif c.entry then bits[#bits + 1] = string.format(L["buy under %s"], FT.Money(c.entry, "short")) end
             if x.viaDE then
                 -- (Update 84) the disenchanting side, on the same row: the listed piece that gives it cheapest
                 bits[#bits + 1] = FT.C("accent", (x.viaDE < 1 and L["free by disenchanting"]

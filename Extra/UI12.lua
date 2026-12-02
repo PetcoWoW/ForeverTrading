@@ -80,7 +80,8 @@ function C.Who(id)
         if w and not seen[w] then seen[w] = true; who[#who + 1] = w end
     end
     local em = FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]
-    if em or (FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id]) then who[#who + 1] = L["raid enchants"] end
+    if em or (FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id]) then who[#who + 1] = L["raid enchants"]
+    elseif C.EnchantCount(id) > 0 then who[#who + 1] = string.format(L["enchanters (%d enchants)"], C.EnchantCount(id)) end
     local profs = B and B.Profs and B.Profs(id) or {}
     local names = {}
     for p in pairs(profs) do names[#names + 1] = L[p] or p end
@@ -92,34 +93,126 @@ function C.Who(id)
     return table.concat(who, "  ·  ")
 end
 
--- the web around it: { nodes = { {id, gain, sub (the gain or the amount), w (strand weight)} }, raw, makes, eval }
+-- (85.3, Jay: "the web will always lead to something") every enchantment a material goes into: the game's own list
+-- (FT.ENCHANT_DB, from the Blizzard API), the raid enchant study (Wolf only) and the leveling route's enchant steps.
+-- { { name ("Bracer - Minor Stamina"), slot, qty, formula, raid, popular ("raid"/"PvP"), level ("21-70") }, ... },
+-- raid and popular first, then the leveling route, then the most of it each
+local enchCache = {}
+FT.On("FT_SCAN_DONE", function() wipe(enchCache) end)
+function C.EnchantList(id)
+    local c = enchCache[id]
+    if c then return c end
+    local list, by = {}, {}
+    local function Add(name, qty)
+        name = tostring(name or ""):gsub("^Enchant ", "")
+        if name == "" then return nil end
+        local x = by[name]
+        if not x then
+            local slot = name:match("^(.-) %- ")
+            x = { name = name, slot = slot and slot:lower(), qty = qty or 0 }
+            by[name] = x
+            list[#list + 1] = x
+        elseif (qty or 0) > x.qty then x.qty = qty end
+        return x
+    end
+    for _, d in pairs(FT.ENCHANT_DB or {}) do
+        for k = 2, #d - 1, 2 do
+            if d[k] == id then Add(d[1], d[k + 1]) end
+        end
+    end
+    if not FT.LITE then
+        for _, e in ipairs(FT.RAID_ENCHANTS or {}) do
+            local rg = e[4]
+            for i = 1, #rg, 2 do
+                if rg[i] == id then
+                    -- (the study's "Crusader" is the game's "Weapon - Crusader")
+                    local name = e[1]
+                    if not by[name] then
+                        for _, y in ipairs(list) do if y.name:match(" %- (.+)$") == name then name = y.name break end end
+                    end
+                    local x = Add(name, rg[i + 1])
+                    x.raid, x.formula, x.slot = true, e.formula, e[2]
+                end
+            end
+        end
+    end
+    local pop = FT.Enchant and FT.Enchant.POPULAR or {}
+    for _, x in ipairs(list) do x.popular = pop["Enchant " .. x.name] end
+    local route = FT.LEVEL_ROUTES and FT.LEVEL_ROUTES.Enchanting
+    for _, step in ipairs(route and route.main or {}) do
+        local mats = step[9] or {}
+        for k = 1, #mats, 2 do
+            if mats[k] == id and step[4] == 0 then
+                local x = Add(step[3], math.floor(mats[k + 1] / math.max(1, step[6] or 1) + 0.5))
+                x.level = step[1] .. "-" .. step[2]
+            end
+        end
+    end
+    local function Rank(x) return (x.raid and 0) or (x.popular and 1) or (x.level and 2) or 3 end
+    table.sort(list, function(a, b)
+        if Rank(a) ~= Rank(b) then return Rank(a) < Rank(b) end
+        if a.qty ~= b.qty then return a.qty > b.qty end
+        return a.name < b.name
+    end)
+    enchCache[id] = list
+    return list
+end
+function C.EnchantCount(id) return #C.EnchantList(id) end
+
+-- an enchantment as a node: its own name on it, its slot and what it takes (or who wants it) under it
+local function EnchantNode(x, most)
+    -- the name as the game has it ("Bracer - Minor Stamina", two lines at most); under it how many and who
+    local short = x.name
+    if not short:find(" - ", 1, true) and x.slot then short = (x.slot:sub(1, 1):upper() .. x.slot:sub(2)) .. " - " .. short end
+    local who = (x.raid and L["raiders"]) or (x.popular == "PvP" and L["PvP"]) or (x.popular and L["raiders"])
+        or (x.level and string.format(L["lvl %s"], x.level)) or nil
+    return { enchant = "Enchant " .. x.name, short = short, id = x.formula, color = "purple", who = who,
+        w = most > 0 and Weight(x.qty / most) or W_MIN, sub = FT.C("purple", "x" .. x.qty .. (who and ("  ·  " .. who) or "")) }
+end
+
+-- the web around it: { nodes = { {id, gain, sub (the gain or the amount), w (strand weight)} }, raw, makes, eval }.
+-- (85.3) what it goes into, in this order: the crafts with a price (thicker for more gold over selling it raw), every
+-- enchantment it goes into (up to three beside crafts), then the professions' other crafts with it - so a material
+-- always leads somewhere; something nothing uses: what it's made from
 function C.Web(id)
     local nodes = {}
     local uses, raw = FT.Craft.BestUse(id)
-    if uses and #uses > 0 then
-        local list = {}
-        for _, x in ipairs(uses) do
-            if x.each and x.recipe and x.recipe.output then
-                list[#list + 1] = { id = x.recipe.output, gain = raw and (x.each - raw) or nil, each = x.each }
-            end
+    local priced, other, seen = {}, {}, {}
+    for _, x in ipairs(uses or {}) do
+        local out = x.recipe and x.recipe.output
+        if out and out > 0 and not seen[out] then
+            seen[out] = true
+            if x.each then priced[#priced + 1] = { id = out, gain = raw and (x.each - raw) or nil, each = x.each }
+            else other[#other + 1] = { id = out, prof = x.recipe.prof } end
         end
-        table.sort(list, function(a, b) return (a.each or 0) > (b.each or 0) end)
-        -- (Update 85.1, Jay) an enchanting material keeps room for its raid enchants (up to three)
-        local room = MAX_NODES - math.min(3, C.EnchantCount(id))
-        local best = 0
-        for i = 1, math.min(room, #list) do best = math.max(best, list[i].gain or 0) end
-        for i = 1, math.min(room, #list) do
-            local x = list[i]
-            local w = (x.gain == nil) and 2 or (best > 0 and Weight(x.gain / best)) or W_MIN
-            nodes[#nodes + 1] = { id = x.id, gain = x.gain, w = w,
-                sub = x.gain and FT.C(x.gain >= 0 and "up" or "down", (x.gain >= 0 and "+" or "-") .. FT.Money(math.floor(math.abs(x.gain) + 0.5), "short"))
-                    or Money(x.each) }
-        end
-        C.Enchants(id, nodes)
-        return { nodes = nodes, raw = raw, makes = true, more = #list - #nodes }
     end
-    -- (Update 85.1, Jay) an enchanting material: the raid enchants it goes into
-    if C.Enchants(id, nodes) then return { nodes = nodes, makes = true, enchants = true } end
+    table.sort(priced, function(a, b) return (a.each or 0) > (b.each or 0) end)
+    local ench = C.EnchantList(id)
+    local nE = #priced > 0 and math.min(3, #ench) or math.min(MAX_NODES, #ench)
+    local nP = math.min(#priced, MAX_NODES - nE)
+    local best = 0
+    for i = 1, nP do best = math.max(best, priced[i].gain or 0) end
+    for i = 1, nP do
+        local x = priced[i]
+        local w = (x.gain == nil) and W_MIN or (best > 0 and Weight(math.max(0, x.gain) / best)) or W_MIN
+        nodes[#nodes + 1] = { id = x.id, gain = x.gain, w = w,
+            sub = x.gain and FT.C(x.gain >= 0 and "up" or "down", (x.gain >= 0 and "+" or "-") .. FT.Money(math.floor(math.abs(x.gain) + 0.5), "short"))
+                or Money(x.each) }
+    end
+    local mostE = 0
+    for i = 1, #ench do mostE = math.max(mostE, ench[i].qty) end
+    for i = 1, #ench do
+        if #nodes >= MAX_NODES then break end
+        nodes[#nodes + 1] = EnchantNode(ench[i], mostE)
+    end
+    for _, x in ipairs(other) do
+        if #nodes >= MAX_NODES then break end
+        nodes[#nodes + 1] = { id = x.id, w = W_MIN, color = "line", sub = FT.C("dim", L[x.prof or ""] or x.prof or "") }
+    end
+    if #nodes > 0 then
+        return { nodes = nodes, raw = raw, makes = true, enchants = (nP == 0 and #ench > 0) or nil,
+            more = #priced + #ench + #other - #nodes }
+    end
     -- crafted: what it's made from (every strand the same: it takes all of them)
     local r = UI.RecipeOf and UI.RecipeOf(id)
     local e = r and FT.Craft.Eval(r)
@@ -142,44 +235,6 @@ function C.Web(id)
         return { nodes = nodes, eval = e, makes = false }
     end
     return { nodes = nodes }
-end
-
--- how many raid enchants an enchanting material goes into (0: none, or Wolf Beta)
-function C.EnchantCount(id)
-    if FT.LITE or not (FT.RAID_ENCHANTS and FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]) then return 0 end
-    local n = 0
-    for _, e in ipairs(FT.RAID_ENCHANTS) do
-        local rg = e[4]
-        for i = 1, #rg, 2 do if rg[i] == id then n = n + 1 end end
-    end
-    return n
-end
-
--- the raid enchants an enchanting material goes into, as nodes after what's there (true: any added). Wolf only:
--- the raid enchant study is Wolf's (Wolf Beta keeps the crafts)
-function C.Enchants(id, nodes)
-    if FT.LITE or not (FT.RAID_ENCHANTS and FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]) then return false end
-    local list = {}
-    for _, e in ipairs(FT.RAID_ENCHANTS) do
-        local rg = e[4]
-        for i = 1, #rg, 2 do
-            if rg[i] == id then list[#list + 1] = { name = e[1], qty = rg[i + 1], formula = e.formula, slot = e[2] } end
-        end
-    end
-    table.sort(list, function(a, b) return a.qty > b.qty end)
-    local most = list[1] and list[1].qty or 1
-    local added = false
-    for _, x in ipairs(list) do
-        if #nodes >= MAX_NODES then break end
-        -- (85.1, Jay) "Weapon - Mighty Intellect" cut off at two lines: the enchant's own name on the node, its slot
-        -- in the line under it
-        local short = x.name:match("^.- %- (.+)$") or x.name
-        local slot = x.slot and (x.slot:sub(1, 1):upper() .. x.slot:sub(2))
-        nodes[#nodes + 1] = { enchant = x.name, short = short, id = x.formula, w = Weight(x.qty / most), color = "purple",
-            sub = FT.C("purple", (slot and (L[slot] .. ", ") or "") .. "x" .. x.qty .. " " .. L["a raider"]) }
-        added = true
-    end
-    return added
 end
 
 -- a round icon: a soft glow of the item's quality behind it (no ring: a square ring drew around everything)
@@ -364,11 +419,13 @@ local function Build()
         f.spokes[#f.spokes + 1] = l
     end
     -- the strands (each a curve of SEGS pieces) and two outer threads with a dot for each node
-    f.strands, f.threads, f.nodes, f.labels = {}, {}, {}, {}
+    f.strands, f.threads, f.nodes, f.labels, f.halos = {}, {}, {}, {}, {}
     for i = 1, MAX_NODES do
         local s = {}
+        local h = {}
+        for k = 1, SEGS do h[k] = UI.NewLine(web, "BORDER") end
         for k = 1, SEGS do s[k] = UI.NewLine(web, "ARTWORK") end
-        f.strands[i] = s
+        f.strands[i], f.halos[i] = s, h
         -- (85.1, Jay) the threads end in a soft glow, not a square dot
         f.threads[i] = { UI.NewLine(web, "BORDER"), UI.NewLine(web, "BORDER"), C.Glow(web, 14), C.Glow(web, 14) }
         local b = Round(web, NODE, 2)
@@ -489,7 +546,11 @@ local function Layout(f, web)
             lab.cx = lx
             if x.enchant then lab:SetText(FT.C("purple", x.short or x.enchant))
             else lab:SetText(FT.Name(x.id) and FT.ItemText(x.id, 26) or "?") end
-            lab.sub = lab.sub or UI.Text(f.web, 11, "up", "CENTER")
+            if not lab.sub then
+                lab.sub = UI.Text(f.web, 11, "up", "CENTER")
+                lab.sub:SetWidth(LABEL_W + 24) -- (85.3) its own width: a long one is cut, never spills onto the next
+                if lab.sub.SetWordWrap then lab.sub:SetWordWrap(false) end
+            end
             lab.sub:ClearAllPoints()
             lab.sub:SetPoint("TOP", lab, "BOTTOM", 0, -1)
             lab.sub:SetText(x.sub or "")
@@ -499,8 +560,8 @@ local function Layout(f, web)
             local w = x.w or W_MIN
             local color = x.color or ((x.gain and x.gain < 0) and "down" or "accent")
             -- brighter with the gold; a craft that loses against selling raw: faint red, thinnest
-            local alpha = 0.5 + 0.2 * (w - W_MIN)
-            if x.gain and x.gain < 0 then w, alpha = W_MIN, 0.45 end
+            local alpha = 0.6 + 0.2 * (w - W_MIN)
+            if x.gain and x.gain < 0 then w, alpha = W_MIN, 0.5 end
             local dx0, dy0 = nx - CX, ny - CY
             local d0 = math.sqrt(dx0 * dx0 + dy0 * dy0)
             if d0 < 1 then d0 = 1 end
@@ -510,6 +571,9 @@ local function Layout(f, web)
             for k = 1, SEGS do
                 local t = k / SEGS
                 local qx, qy = sx + (tx - sx) * t, sy + (ty - sy) * t
+                -- (85.3, Jay: smoother) a wider, faint line under each strand softens its stepped edges (no new
+                -- image: a new file would need the game restarted, not a /reload)
+                UI.PlaceLine(f.halos[i][k], px, Up(py), qx, Up(qy), w + 3, color, alpha * 0.22)
                 UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, alpha)
                 px, py = qx, qy
             end
@@ -534,7 +598,7 @@ local function Layout(f, web)
             b.itemID = nil
             lab:Hide()
             if lab.sub then lab.sub:Hide() end
-            for k = 1, SEGS do UI.HideLine(strand[k]) end
+            for k = 1, SEGS do UI.HideLine(strand[k]); UI.HideLine(f.halos[i][k]) end
             UI.HideLine(th[1]); UI.HideLine(th[2]); th[3]:Hide(); th[4]:Hide()
         end
     end
@@ -566,7 +630,7 @@ function C.Fill(id)
     local name = FT.Name(id) or "?"
     if web.enchants then
         f.centerSub:SetText(s.price and Money(s.price) or "")
-        UI.FitBits(f.note, L["The raid enchants it goes into: thicker, more of it each."])
+        UI.FitBits(f.note, L["The enchantments it goes into: thicker, more of it each. Hover one for who wants it."])
     elseif web.makes then
         f.centerSub:SetText(web.raw and (Money(web.raw) .. " " .. L["raw"]) or "")
         UI.FitBits(f.note, #web.nodes > 0 and string.format(L["Thicker: more gold per %s than selling it raw. Click one to walk to it."], name) or "")

@@ -739,8 +739,9 @@ function B.Call(id, s)
         local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = L["Keep"], HOLD = L["Keep"] })[o.verdict]
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Not now"],
             HOLD = L["Not now"] })[o.verdict]
-        -- (Update 85.1) a price to wait for reads as one: the tag over it is WAIT, so the line can't say buy
-        if entry and o.verdict ~= "BUY" then none = string.format(L["Wait for %s or less"], M(entry)) end
+        -- (Update 85.3, Jay) the price to get in at, said as one: "Buy under X" (no tag over it now, so it can't read
+        -- as a contradiction; 85.1-85.2's "Wait for X or less" lost the entry price feel)
+        if entry and o.verdict ~= "BUY" then none = string.format(L["Buy under %s"], M(entry)) end
         -- (Update 81) the Outlook rides along (the item page shows it); a holder of something likely to come back
         -- down - no reason ahead to hold it for - is told to sell some
         local ol = FT.Outlook and FT.Outlook.For(id)

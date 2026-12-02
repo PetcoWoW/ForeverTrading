@@ -1,3 +1,8 @@
+**Wolf Beta - Update 85.3**
+
+- **The item card:** smoother strands, and an enchanting material's web shows every enchantment it goes into.
+- **The price to get in at:** rows that aren't a buy say "buy under X" again.
+
 **Wolf Beta - Update 85.2**
 
 - **The item card:** real item icons (they showed a question mark), even strands brighter with the gold, soft glows

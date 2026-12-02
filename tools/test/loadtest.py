@@ -1254,7 +1254,7 @@ step("brain buys at a price", function()
       if b.tag == "recipebet" or b.tag == "tier" or b.tag == "realbuyers" then assert(b.dip, "a weak reason buys only on a dip: " .. id) end
     elseif b and b.entry and b.verdict ~= "SKIP" then
       waits = waits + 1
-      assert(not (b.none or ""):find("^Buy"), "a price to wait for doesn't say buy: " .. id .. " " .. tostring(b.none))
+      assert((b.none or ""):find("under", 1, true), "a price to get in at: " .. id .. " " .. tostring(b.none))
     end
   end
   local _, held = FT.Brain.Kinds({ verdict = "BUY" })
@@ -3845,8 +3845,13 @@ step("item card", function()
   IC.Show(11175)
   local ench = 0
   for _, b in ipairs(f.nodes) do if b:IsShown() and b.enchant then ench = ench + 1 end end
-  -- (Wolf Beta: the raid enchant study is Wolf's)
-  if FT.LITE then assert(ench == 0, "Wolf Beta: no raid enchants on the card") else assert(ench == 3, "Greater Nether Essence: its raid enchants (" .. ench .. ")") end
+  -- (85.3) its enchantments: the game's list and (Wolf only) the raid study; up to six with nothing priced beside them
+  if not FT.LITE or FT.ENCHANT_DB then assert(ench >= 3, "Greater Nether Essence: its enchants (" .. ench .. ")") end
+  -- the web always leads somewhere: a leveling enchanting material too
+  IC.Show(10940)
+  local any = 0
+  for _, b in ipairs(f.nodes) do if b:IsShown() then any = any + 1 end end
+  assert(any >= 1, "Strange Dust leads somewhere (" .. any .. ")")
   print("card: Greater Nether Essence, " .. ench .. " enchants")
   IC.Show(id)
   assert((f.note.__text or ""):len() > 0, "how to read it")

@@ -893,6 +893,8 @@ local POPULAR = {
     ["Enchant Shield - Greater Stamina"] = "PvP",
 }
 
+E.POPULAR = POPULAR
+
 -- who wants it: { raid = "Crusader", pvp = "Lifestealing", level = "150-200" } (the first popular enchant of each,
 -- and the skill range the leveling route burns it in); nil when nothing's known
 local wantCache = {}
@@ -900,7 +902,14 @@ function E.Wants(id)
     local w = wantCache[id]
     if w ~= nil then return w or nil end
     w = {}
-    for _, r in ipairs(C.UsedIn(id) or {}) do
+    -- (85.3) the enchantments themselves (FT.ENCHANT_DB): enchants make no item, so they were never in UsedIn
+    local names = {}
+    for _, d in pairs(FT.ENCHANT_DB or {}) do
+        for k = 2, #d - 1, 2 do if d[k] == id then names[#names + 1] = { name = d[1] } end end
+    end
+    table.sort(names, function(a, b) return a.name < b.name end)
+    for _, r in ipairs(C.UsedIn(id) or {}) do names[#names + 1] = r end
+    for _, r in ipairs(names) do
         local tag = POPULAR[r.name or ""]
         local short = (r.name or ""):gsub("^Enchant [^-]+ %- ", "")
         if tag == "raid" and not w.raid then w.raid = short elseif tag == "PvP" and not w.pvp then w.pvp = short end
