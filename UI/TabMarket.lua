@@ -946,8 +946,15 @@ function T.ShowOverview()
     end
     local mood, counted = FT.Market.Mood()
     local moodText, moodColor = FT.Market.MoodText(mood)
+    -- (Update 86) the market index when the feed has its days: one number for the whole market, and what it means
+    local idx = not FT.LITE and FT.MarketIndex and FT.MarketIndex.Now()
+    if idx then
+        overview.cards[3]:Set(string.format("%.1f", idx.level) .. "  " .. FT.C(idx.ch1 >= 0 and "up" or "down", FT.Pct(idx.ch1)),
+            string.format(L["index  ·  %s 7d"], FT.Pct(idx.ch7)))
+    else
     overview.cards[3]:Set(mood and (FT.C(moodColor, mood) .. "  " .. FT.C(moodColor, moodText)) or "—",
         mood and string.format(L["%d%% of %s liquid items up (7d)"], mood, FT.Num(counted)) or L["needs a few days of prices"])
+    end
     if mood then
         overview.moodFill:Show()
         overview.moodFill:SetWidth(math.max(1, overview.moodBar:GetWidth() * mood / 100))

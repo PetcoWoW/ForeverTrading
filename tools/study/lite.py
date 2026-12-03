@@ -17,7 +17,20 @@ open(os.path.join(d, "Extra", "Logic3.lua"), "w").write(
 core = os.path.join(d, "Core.lua")
 s = open(core).read()
 assert "local LITE = false" in s
-open(core, "w").write(s.replace("local LITE = false", "local LITE = true", 1))
+s = s.replace("local LITE = false", "local LITE = true", 1)
+# (Update 86, Jay) big updates go to the companion only; Wolf Beta gets their fixes as a hotfix of the update it's
+# on, labelled as one ("Update 85.6"): tools/curseforge/lite-version.txt says which ("0.85 6"; no file: the same
+# update as the full Wolf)
+asf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "curseforge", "lite-version.txt")
+if os.path.exists(asf):
+    mm, hot = open(asf).read().split()[:2]
+    s = re.sub(r'local RELEASE = "v\d+\.\d+', 'local RELEASE = "v' + mm, s, count=1)
+    s = re.sub(r"local HOTFIX = \d+", "local HOTFIX = " + hot, s, count=1)
+    toc0 = os.path.join(d, "WolfOfBootyBay.toc")
+    t0 = open(toc0).read()
+    t0 = re.sub(r"(?m)^## Version: \d+\.\d+", "## Version: " + mm, t0, count=1)
+    open(toc0, "w").write(t0)
+open(core, "w").write(s)
 toc = os.path.join(d, "WolfOfBootyBay.toc")
 t = open(toc).read()
 t = re.sub(r"(?m)^## X-Website:.*\n", "", t)

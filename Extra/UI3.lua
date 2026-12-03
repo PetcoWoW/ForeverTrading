@@ -21,13 +21,14 @@ if FT.LITE and FT.TAB_ORDER then
 end
 
 ---------------------------------------------------------------------------
--- (Update 85, Jay) the weekly invite: once a week, each Wolf Beta account rolls 1 in 200 by itself (no server: about
--- one player a week across Wolf Beta's). Picked: the Closed beta tab says so and hands over the full Wolf's companion
+-- (Update 85, Jay) the weekly invite: once a week, each Wolf Beta account rolls by itself (no server; 1 in 200 in
+-- Update 85, 1 in 40 since 85.6: a few players a week across Wolf Beta's). Picked: the Closed beta tab says so and hands over the full Wolf's companion
 -- (it brings the full Wolf with it), the minimap button glows until the tab is opened, and a CurseForge comment is
 -- asked for, not required. No pop-up, nothing in chat, and nobody is told who it was. The link is kept scrambled in
 -- this file: it's never shown to anyone the roll didn't pick.
 ---------------------------------------------------------------------------
-local ODDS = 200
+-- (85.6, Jay: "I don't mind people getting in") 1 in 40: about five a week where 1 in 200 made one
+local ODDS = 40
 local WEEK = 7 * 86400
 local LINK = { 111,119,127,117,128,65,50,58,108,118,123,107,128,103,59,106,114,120,52,93,108,119,110,116,100,118,90,58,75,124,121,104,129,106,127,91,117,108,105,118,117,106,58,119,114,115,104,108,120,114,122,50,111,116,132,117,111,122,102,113,54,102,122,114,125,104,113,116,116,123,54,90,122,113,115,87,117,116,104,114,122,86,112,121,130,119,49,112,125,114 }
 local KEY = { 7, 3, 11, 5, 13 }
@@ -105,15 +106,16 @@ function T.Build(p)
     if picked then
         -- (Update 85) the weekly invite: this account was picked
         title:SetText(L["You've been picked for Wolf's closed beta"])
-        closed:SetText(L["Here's the full Wolf: its prices companion installs it and keeps it up to date. If Wolf's been useful, a quick comment on the CurseForge page helps a lot."])
+        -- (85.6, Jay) what the download is, plainly, so nobody's scared to install it; keep the link to yourself
+        closed:SetText(L["This is your invite to the full Wolf. The button gives you a link to Wolf prices: a small Windows app from Wolf's maker that installs the full Wolf and keeps its prices fresh every hour. It's free, its code is public on GitHub, and it only installs and updates Wolf: no accounts, nothing sent anywhere. Windows may warn you the first time because it's a new app: choose More info, then Run anyway. It's a closed beta, so please keep the link to yourself. And tell us what you'd like to see next in the comments on Wolf Beta's CurseForge page."])
         FT.db.invite.seen = true
         if FT.UpdateMinimapDot then FT.UpdateMinimapDot() end
     else
-        closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Every week, one Wolf Beta player is picked at random for the full Wolf: it shows up right here."])
+        closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Every week, Wolf Beta players are picked at random for the full Wolf: if it's you, it shows up right here (the minimap button glows)."])
     end
     local btn = UI.Button(col, picked and L["Get the full Wolf"] or L["CurseForge page"], 10, 26, "primary", function()
         if picked then
-            FT.ShowLink(L["The full Wolf"], L["Copy the link into your browser: it downloads the Wolf prices companion (Windows), which installs the full Wolf."], T.Link())
+            FT.ShowLink(L["The full Wolf"], L["Copy the link into your browser. It downloads WolfPricesSetup.exe: run it, and it installs the full Wolf in place of Wolf Beta. Please don't share the link: it's a closed beta."], T.Link())
             return
         end
         FT.ShowLink(L["Wolf Beta on CurseForge"], L["Copy the link, open it in your browser, and post in the Comments tab:"], FT.URL_CURSEFORGE)

@@ -1,6 +1,28 @@
 # Wolf
 
-## Update 85.6 - Bait prices, how long it takes to sell, dips that pay
+## Update 86 - The Desk (the Advisor update)
+
+- **The Desk:** a new tab right after Today, for anyone who just wants to be told how to make gold. Wolf is the
+  fund manager holding your gold: today's market in one line (the index, a buying or selling day, what's climbing),
+  then **today's money list** for the character you're on - its level, gold and professions. Varied, in plain words,
+  each line with its steps and a click that opens where it's done:
+  - **First:** a profession window Wolf hasn't read yet (until then, it can't tell you what you can make).
+  - **Quick wins:** sell what's in your bags, a cooldown that's ready, a vendor flip.
+  - **Wolf's pick:** the session that pays most - a farm, a gathering route or a craft - with gold an hour, and the
+    other kinds beside it ("Or"). A farm or route opens Make gold > Farm with that spot picked out.
+  - **Flip:** a buy to relist or a rare find. **Spare gold?** positions from the Buy list, only with 50g or more.
+  - **Make more:** a gathering profession that would pay more where you farm, the skill your gathering needs for a
+    better spot, or a crafting profession that makes nothing today - what leveling it costs, the recipe that pays up
+    there and how many crafts pay the climb back.
+  - **Wolf's record:** the calls you followed, how many worked, what they made.
+- **Rare finds** (an idea from Goonberg Terminal's code): seldom-listed items worth 5g+, up now 20% under their usual
+  and under the cheapest they normally go for. On the Buy list and The Desk.
+- **The market index:** one number for the whole market - the 25 busiest trade goods, weighted by gold traded - on
+  the Market overview and The Desk, with what it means ("a selling day").
+- **One restart:** this update adds files (and a fresh set of spare ones), so the game needs a restart, not just a
+  /reload.
+
+## Update 85.6 (rolled into 86) - Bait prices, how long it takes to sell, dips that pay
 
 - **Bait prices skipped:** a few cheap ones put up far under the rest (one cloth at 2s over forty at 3s 95c) are a
   trap: the game's own window matches them, the next seller posts a stack at half price, and a sniper takes it. The

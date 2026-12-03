@@ -156,8 +156,10 @@ function V.ReleaseNewer(release, mine)
     return a1 > a2 or (a1 == a2 and b1 > b2)
 end
 
+-- (Update 86) Wolf Beta is a hotfix behind on purpose (the big updates are the companion's): no "a newer one is out"
+-- in it - the CurseForge app brings its updates
 function V.Remind()
-    if not (FT.db and FT.FEED) then return end
+    if FT.LITE or not (FT.db and FT.FEED) then return end
     FT.db.told = FT.db.told or {}
     local today = date("%Y%m%d")
     local rel = FT.FEED.release
@@ -172,6 +174,7 @@ end
 
 -- (v0.57) still on the old one three days after the line: said once more at login, then only the minimap dot
 function V.RemindAgain()
+    if FT.LITE then return end
     local t = FT.db and FT.db.told
     if not (t and t.version and t.versionAt) then return end
     if not (V.Newest() or (FT.FEED and FT.FEED.release and V.ReleaseNewer(FT.FEED.release, FT.VERSION))) then return end
@@ -196,6 +199,7 @@ end
 
 -- the newest version known (heard, or the price file's), when newer than ours
 function V.Outdated()
+    if FT.LITE then return nil end
     local n = V.Newest()
     local rel = FT.FEED and FT.FEED.release
     if rel and V.ReleaseNewer(rel, FT.VERSION) and not (n and V.ReleaseNewer(n, rel)) then n = rel end

@@ -1,5 +1,5 @@
 # The addon's file list as players have it. A change here makes everyone restart the game to update:
-# put new code in a spare (Extra/Logic2, Extra/Logic9-16, Extra/UI7-12, Data/Extra4-9) instead. Change this file only on purpose.
+# put new code in a spare (Extra/Logic19-21, Extra/UI14-17, Data/Extra4-9; Update 86 added them) instead. Change this file only on purpose.
 Locale.lua
 Core.lua
 Version.lua
@@ -68,6 +68,11 @@ Extra/Logic13.lua
 Extra/Logic14.lua
 Extra/Logic15.lua
 Extra/Logic16.lua
+Extra/Logic17.lua
+Extra/Logic18.lua
+Extra/Logic19.lua
+Extra/Logic20.lua
+Extra/Logic21.lua
 UI/Theme.lua
 UI/Widgets.lua
 UI/Chart.lua
@@ -100,3 +105,8 @@ Extra/UI9.lua
 Extra/UI10.lua
 Extra/UI11.lua
 Extra/UI12.lua
+Extra/UI13.lua
+Extra/UI14.lua
+Extra/UI15.lua
+Extra/UI16.lua
+Extra/UI17.lua

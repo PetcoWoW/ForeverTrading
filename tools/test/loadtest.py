@@ -336,9 +336,14 @@ step("alerts", function()
   FT.Print = function(t) printed[#printed + 1] = t end
   FT.Ver.RemindAgain(); FT.Ver.RemindAgain()
   FT.Print = realPrint
+  -- (85.6) Wolf Beta is a hotfix behind on purpose: no "a newer one is out" in it
+  if FT.LITE then
+    assert(#printed == 0, "Wolf Beta: no reminder")
+  else
   assert(#printed == 1 and printed[1]:find("Update 9", 1, true), "three days on: once more")
   FT.UpdateMinimapDot()
   assert(mb.ring:IsShown(), "a newer Wolf: the ring")
+  end
   print("alerts: dot, mailbox line once, version again once")
   -- (v0.58) the prices companion keeps Wolf up to date: a newer one is a /reload away, or waits for a restart; once
   -- it's in, one line
@@ -1433,6 +1438,86 @@ step("crafted gear disenchants", function()
     local q, lv = math.floor(math.abs(g) / 1000), math.abs(g) % 1000
     assert(q >= 2 and q <= 4 and lv > 0, "gear entry " .. id)
   end
+end)
+
+-- (Update 86, the Advisor update) The Desk: the tab after Today (full Wolf only), a plan for the time picked, a big
+-- call that sends you somewhere, every step a kind it can draw and a voice line; rare finds, the market index, the
+-- scoreboard
+step("the desk", function()
+  local order = table.concat(FT.TAB_ORDER, ",")
+  if FT.LITE then
+    assert(not order:find("desk", 1, true), "the Beta has no Desk yet")
+    return
+  end
+  assert(FT.TAB_ORDER[2] == "desk", "The Desk right after Today: " .. order)
+  FT.Show("desk")
+  FT.SelectTab("desk")
+  assert(FT.currentTab == "desk", "the Desk opens")
+  local T = FT.Tabs.desk
+  local kinds = 0
+  for _, mins in ipairs(FT.Desk.TIMES) do
+    local plan = FT.Desk.Plan(mins)
+    assert(plan and plan.me and plan.steps, "a plan for " .. mins)
+    local used = 0
+    for _, st in ipairs(plan.steps) do
+      assert(T.KIND_WORD[st.kind], "a word for " .. tostring(st.kind))
+      assert(type(st.title) == "string" and st.title ~= "", "a title")
+      assert((st.gold or 0) >= 0, "no negative gold")
+      if not st.later then used = used + (st.mins or 0) end
+      assert(FT.Desk.Voice(st) ~= "", "a voice for " .. st.kind)
+      kinds = kinds + 1
+    end
+    assert(used <= mins + 1, "the plan fits the time: " .. used .. " of " .. mins)
+    if plan.big then assert(plan.steps[1] == plan.big, "the big call first") end
+  end
+  assert(FT.Desk.Voice(nil) ~= "", "a line for nothing to do")
+  -- (Jay: keep it varied) every flavor: its options, each a kind the page can draw, the best first
+  local flavors = {}
+  for _, key in ipairs(FT.Desk.FLAVORS) do
+    if key ~= "pick" then
+      local f = FT.Desk.Flavor(key, 60)
+      for i, st in ipairs(f.steps) do
+        assert(T.KIND_WORD[st.kind], "a word for " .. key .. "'s " .. tostring(st.kind))
+        assert(type(st.title) == "string" and st.title ~= "", "a title in " .. key)
+        if i > 1 and not st.rate then assert((st.gold or 0) <= (f.steps[i - 1].gold or 0) + 1 or st.later or f.steps[i - 1].later or key == "errands", "best first in " .. key) end
+      end
+      flavors[#flavors + 1] = key .. " " .. f.n
+    end
+    T.flavor = key
+    T.Refresh()
+  end
+  T.flavor = nil
+  print("desk flavors: " .. table.concat(flavors, ", "))
+  -- (Jay: a guide for a beginner) the money list: varied, every line in a group, the session's best marked Wolf's
+  -- pick, and the steps to do each
+  local list = FT.Desk.List()
+  local picks, kindsSeen = 0, {}
+  for _, st in ipairs(list) do
+    assert(T.GROUP[st.group], "a group for " .. tostring(st.group))
+    assert(T.KIND_WORD[st.kind], "a word for " .. tostring(st.kind))
+    if st.group == "pick" then picks = picks + 1 end
+    if st.kind ~= "ERRAND" or st.prof then assert(st.how and #st.how >= 2, "how to do " .. st.kind) end
+    kindsSeen[st.kind] = true
+  end
+  assert(picks <= 1, "one Wolf's pick")
+  local ks = {}
+  for k in pairs(kindsSeen) do ks[#ks + 1] = k end
+  table.sort(ks)
+  print("desk list: " .. #list .. " lines (" .. table.concat(ks, ", ") .. ")")
+  assert(FT.Desk.Greeting(FT.Desk.Me()):find("play", 1, true), "a greeting")
+  FT.db.ui.deskMins = 180
+  T.Refresh()
+  FT.db.ui.deskMins = nil
+  -- rare finds and the market index, from the feed
+  local rare = FT.Rare.List()
+  assert(type(rare) == "table", "rare finds")
+  for _, x in ipairs(rare) do
+    assert(x.price <= x.usual * FT.Rare.UNDER and x.price < x.typical and x.usual >= FT.Rare.MIN_WORTH, "a rare find's rule " .. x.id)
+  end
+  local now = FT.MarketIndex.Now()
+  if now then assert(now.level > 0 and now.items >= 5, "the index") end
+  assert(type(FT.DeskScore.Text(7)) == "string", "the scoreboard line")
+  print(string.format("desk: %d steps over the three times, %d rare finds, index %s", kinds, #rare, now and string.format("%.1f", now.level) or "none"))
 end)
 
 -- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
@@ -3149,7 +3234,11 @@ step("v0.50", function()
   FT.COMPANION = realNote
   FT.FEED.release = "0.99.202612020000"
   FT.Ver.Remind(); FT.Ver.Remind()
+  if FT.LITE then
+    assert(#mock.prints == said + 1, "Wolf Beta: no reminder (85.6)")
+  else
   assert(#mock.prints == said + 2 and mock.prints[#mock.prints]:find("Update 99", 1, true), "a newer one from the price file: one line")
+  end
   FT.FEED.release = feedRel
   -- ours goes with every message
   local sent = {}
@@ -3382,7 +3471,7 @@ step("v0.51", function()
   -- (Update 85) and Mass craft, after Invest
   assert(table.concat(keys, ",") == "levelmats,mass,de,crates,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
-  assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
+  assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,desk,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
   FT.ShowSub("make", "pvp"); assert(FT.currentTab == "pvp", "the old Make gold > PvP opens the PvP tab")
   assert(not FT.Tabs.radar.bar and not FT.Tabs.pvp.bar, "no Make gold section bar on Raids or PvP")
@@ -4126,7 +4215,7 @@ step("beta invite", function()
   local B = FT.Tabs.full
   local wasLite, wasInv, wasRand = FT.LITE, FT.db.invite, math.random
   assert(B.Link():find("^https://github.com/PetcoWoW/ForeverTrading/releases/download/companion/WolfPricesSetup.exe$"), "the link")
-  assert(B.ODDS == 200, "1 in 200")
+  assert(B.ODDS == 40, "1 in 40 (85.6)")
   FT.LITE = true
   FT.db.invite = nil
   local rolls = 0

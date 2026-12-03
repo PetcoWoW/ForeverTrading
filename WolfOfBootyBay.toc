@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: |cfff0b90bWolf|r
 ## Notes: The auction house as a stock market for WoW Forever: a ticker tape, 7-day trend lines, what to buy, sell and craft, your portfolio and farming sessions. Works with Auctionator.
-## Version: 0.85
+## Version: 0.86
 ## Author: PetcoWoW
 ## X-Website: https://github.com/PetcoWoW/ForeverTrading
 ## X-License: Apache-2.0
@@ -79,6 +79,11 @@ Extra\Logic13.lua
 Extra\Logic14.lua
 Extra\Logic15.lua
 Extra\Logic16.lua
+Extra\Logic17.lua
+Extra\Logic18.lua
+Extra\Logic19.lua
+Extra\Logic20.lua
+Extra\Logic21.lua
 UI\Theme.lua
 UI\Widgets.lua
 UI\Chart.lua
@@ -111,3 +116,8 @@ Extra\UI9.lua
 Extra\UI10.lua
 Extra\UI11.lua
 Extra\UI12.lua
+Extra\UI13.lua
+Extra\UI14.lua
+Extra\UI15.lua
+Extra\UI16.lua
+Extra\UI17.lua

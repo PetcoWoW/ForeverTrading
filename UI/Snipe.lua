@@ -77,8 +77,8 @@ local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your au
 -- (Update 83) one verb on every row (BUY); why it's on the list starts its reason, in plain words
 local KIND_TEXT = { RAID = "for raids", PVP = "for PvP", DIP = "on a dip", MORE = "running low", WATCH = "you watch it", LEVEL = "levelers use it",
     AHEAD = "demand ahead", ROUTE = "your leveling route", KIT = "raid night", MAKE = "for Mass craft", CRATE = "crate fillers", TIER = "raid crafts",
-    BET = "waiting on a recipe", VENDOR = "vendor flip", SHOP = "your shopping list", STOCK = "stock up" }
-local KIND_COLOR = { STOCK = "teal", SHOP = "accent", VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
+    BET = "waiting on a recipe", VENDOR = "vendor flip", SHOP = "your shopping list", STOCK = "stock up", RARE = "rare find" }
+local KIND_COLOR = { RARE = "purple", STOCK = "teal", SHOP = "accent", VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
 
 ---------------------------------------------------------------------------
 -- (Update 71) Buy: what to buy now, each with how many and the most to pay
@@ -339,6 +339,20 @@ function P.BuyNext(max)
                 why = L["on your watchlist"] .. FT.C("dim", "  ·  ") .. string.format(L["%d%% under usual"], math.floor((1 - price / usual) * 100 + 0.5))
                     .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(rate.perDay + 0.5))),
                 tip = L["On your watchlist and under its usual price while it's selling: a good time to buy."] })
+        end
+    end
+    -- 4b. (Update 86, from Goonberg's rare finds) seldom listed, and up now under even its usual low: one to buy
+    -- and list again at its usual (Extra/Logic18.lua)
+    if FT.Rare and not FT.LITE then
+        local n = 0
+        for _, x in ipairs(FT.Rare.List()) do
+            if n >= 3 then break end
+            n = n + 1
+            Add({ id = x.id, kind = "RARE", qty = 1, max = math.floor(math.min(x.usual * FT.Rare.UNDER, x.typical - 1)), price = x.price,
+                gain = x.profit,
+                why = string.format(L["usually %s, seldom under %s"], FT.Money(math.floor(x.usual), "short"), FT.Money(math.floor(x.typical), "short"))
+                    .. FT.C("dim", "  ·  ") .. string.format(L["%d%% under usual"], math.floor(x.under * 100 + 0.5)),
+                tip = L["A rare find: an item seldom listed, up now well under its usual price and under the cheapest it normally goes for. Buy it and list it again at its usual; it waits for its buyer."] })
         end
     end
     -- 5. (Update 77, six in 78) the brain's best buys among what levelers and raiders burn

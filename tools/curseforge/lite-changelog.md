@@ -6,6 +6,9 @@
 - **Dips that pay:** the cheaper the item, the deeper the dip has to be to make the Buy list.
 - **Craft and disenchant:** crafted blues you've never seen (the leatherworking shoes, shoulders and helms) now show
   with the shard they break into, and how many a day the shard's market takes.
+- **More closed beta invites:** more Wolf Beta players are picked each week for the full Wolf. If it's you, the
+  Closed beta tab says so (the minimap button glows), explains what the download is, and gives you the link.
+- **One restart:** this update adds files, so the game needs a restart, not just a /reload.
 
 **Wolf Beta - Update 85.5**
 

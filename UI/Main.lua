@@ -12,9 +12,11 @@ FT.Tabs = {}
 -- item page's Sell math
 -- (Update 73) Raids and PvP are tabs of their own; Holdings always last
 -- (Update 75) Raids and PvP are one tab, Raid & PvP, with the two as its sections
-local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
+-- (Update 86, the Advisor update) The Desk, right after Today: Wolf tells you where to go (full Wolf only for now)
+local TAB_ORDER = { "today", "desk", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
-local TAB_LABELS = { today = "Today", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
+if FT.LITE then table.remove(TAB_ORDER, 2) end
+local TAB_LABELS = { today = "Today", desk = "The Desk", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
     calc = "Calculator", mass = "Make gold", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
     full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
 
@@ -488,6 +490,13 @@ local function BuildScanBox(header, anchor, closeButton)
     return f
 end
 
+-- (Update 86) a page opened from The Desk with the header's search already on the thing it points at (a farm spot)
+function FT.FilterPage(text)
+    if not quickSearch then return end
+    quickSearch:SetText(text or "")
+    if FT.QuickSearchTyped then FT.QuickSearchTyped(quickSearch, text or "") end
+end
+
 function FT.UpdateQuickSearch()
     if not quickSearch then return end
     -- (Update 77) on every page, Market included: one search box, always in the same place
@@ -589,6 +598,7 @@ local function Build()
     -- (Update 75) each tab says what it's for, on its hover: one line, so nobody has to open a tab to learn it
     local PURPOSE = {
         today = L["Your gold, what changed and your next three moves."],
+        desk = L["Wolf runs your fund: where to go and what to do with the time you have."],
         market = L["Any item: its price, whether to buy, how it's made and where it comes from."],
         make = L["Ways to make gold: cheap buys to resell, enchanting, farms and dungeons."],
         craft = L["Level a profession for less, and the crafts that pay."],

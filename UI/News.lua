@@ -12,6 +12,14 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.86"] = {
+            { L["The Desk"], L["A new tab after Today: Wolf runs your fund. Today's market in a line, then today's money list for your character - quick wins, where to farm or gather, what to craft and flip, what to learn - each with its steps."], function() FT.SelectTab("desk") end },
+            { L["Bait prices skipped"], L["The Sell list won't match a few cheap ones put up far under the rest - it posts where the real price starts. A bait price under your auction doesn't count as beating it."], nil },
+            { L["How long it takes to sell"], L["Every Sell row at the auction house says how long it takes at its price."], nil },
+            { L["Rare finds"], L["Seldom-listed items up now under even their usual low: on the Buy list and on The Desk."], nil },
+            { L["Craft and disenchant"], L["Crafted blues you've never seen show in Make gold > Craft with the shard they break into, and how many a day its market takes."], function() FT.SelectTab("craft") end },
+            { L["The market index"], L["One number for the whole market (the 25 busiest goods): on the Market overview and The Desk."], nil },
+        },
         ["v0.85"] = {
             { L["Tags you act on"], L["BUY, SELL, CRAFT, GATHER: a tag is something to do, doing first. What you hold shows how many; what's not time yet says the price to wait for. Buys come on a dip again (85.1)."], nil },
             { L["The item card, its own window"], L["Click an item anywhere but Market: its card opens in the middle of the screen. The web shows what it crafts into, thicker for more gold; drag the card where you like it."], nil },
