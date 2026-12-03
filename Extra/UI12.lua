@@ -312,6 +312,11 @@ function C.Sentence(call)
         out = (b and b.sellAt) and string.format(L["Hold: sell at %s or more"], M(b.sellAt)) or L["Hold"]
     elseif v == "PASS" then
         out = string.format(L["Overpriced: buy under %s"], M((b and b.under) or call.entry) or "?")
+    elseif v == "STOCK" then
+        out = string.format(FT.Held(call.id) and L["Stock: pick up more under %s"] or L["Stock up under %s"], M((b and b.act) or call.entry) or "?")
+    elseif call.via then
+        -- (85.5) gather it, farm it or craft it yourself: the way, then what buying would be
+        return call.via.text
     else
         return call.text or ""
     end
@@ -742,7 +747,8 @@ function C.Fill(id)
     if call then call.id = id end
     UI.FitBits(f.hold, C.Sentence(call))
     -- (85.4) a buy you can act on: onto the auction house tab's Buy list
-    local canShop = call and FT.Verdict(call.kind) == "BUY" and FT.Shop and FT.Shop.Add and true or false
+    local cv = call and FT.Verdict(call.kind)
+    local canShop = (cv == "BUY" or cv == "STOCK") and FT.Shop and FT.Shop.Add and true or false
     f.shop:SetShown(canShop)
     f.open:ClearAllPoints()
     f.open:SetPoint("BOTTOMLEFT", 14, 12)

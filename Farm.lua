@@ -370,3 +370,69 @@ FT.On("FT_MARKET_READY", function()
     C_Timer.After(30, function() pcall(F.MaybeTip) end)
 end)
 FT.On("FT_SCAN_DONE", function() FT.Debounce("farmTip", 25, function() pcall(F.MaybeTip) end) end)
+
+---------------------------------------------------------------------------
+-- (Update 85.5, Jay: "it's overpriced, but you can farm it yourself") the cheapest way for YOU to get an item, when
+-- it beats buying: GATHER (a herb, ore or hide your professions pick, a spot for your level), FARM (a normal mob near
+-- your level that drops it often enough to be worth the time: 5 gold an hour or more at today's price), or CRAFT (a
+-- recipe one of yours knows, its materials 15% or more under buying it). { kind, text, perHour, goldHour, who } or nil.
+-- FT.Call puts it in place of BUY / STOCK / OVERPRICED.
+---------------------------------------------------------------------------
+local wayCache = {}
+FT.On("FT_SCAN_DONE", function() wipe(wayCache) end)
+FT.On("FT_MARKET_READY", function() wipe(wayCache) end)
+local FARM_GOLD_HOUR = 50000
+function F.Way(id)
+    if not id then return nil end
+    local c = wayCache[id]
+    if c ~= nil then return c or nil end
+    c = false
+    local price = FT.Price(id)
+    if price and price > 0 and not (FT.Me and FT.Me.CanFarm and not FT.Me.CanFarm(id)) then
+        local level = (FT.Me and FT.Me.FarmLevel and FT.Me.FarmLevel()) or Level()
+        local s = FT.FarmSpots and FT.FarmSpots[id]
+        if s and (s.kind == "herb" or s.kind == "ore" or s.kind == "leather") then
+            local zones = F.CanGet(id) and F.ForYou(id, level, 2) or {}
+            if #zones > 0 then c = { kind = "GATHER", text = string.format(L["Gather it: %s"], table.concat(zones, ", ")) } end
+        elseif FT.Where and FT.Where.Get then
+            -- a normal mob (not an elite, rare or boss) of your level or under that drops it 1% or more
+            local best, bestWho
+            for _, d in ipairs(FT.Where.Get(id).drops or {}) do
+                local who = d.who
+                -- (a mob that's really out there: several spawns that come back - a rare like Baron Charr has none)
+                if who and not who.rank and (d.chance or 0) >= 100 and who.zones and (who.spawns or 0) >= 3 then
+                    local lo, hi = tostring(who.lv or ""):match("^(%d+)%-?(%d*)$")
+                    lo = tonumber(lo)
+                    hi = tonumber(hi) or lo
+                    if lo and lo <= level + 2 and hi >= level - 20 then
+                        local kph = FT.Drops and FT.Drops.KillsAnHour and FT.Drops.KillsAnHour(who) or 60
+                        local per = d.chance / 10000 * kph
+                        if per >= 1 and (not best or per > best) then best, bestWho = per, who end
+                    end
+                end
+            end
+            if best then
+                local gh = best * price * (1 - FT.Cut())
+                if gh >= FARM_GOLD_HOUR then
+                    c = { kind = "FARM", perHour = best, goldHour = gh, who = bestWho,
+                        text = string.format(L["Farm it: %s in %s, about %d an hour (%s an hour now)"], bestWho.name or "?",
+                            bestWho.zones:match("^([^,]+)") or "?", math.floor(best + 0.5), FT.Money(math.floor(gh), "short")) }
+                end
+            end
+        end
+    end
+    -- crafted for less than it costs to buy (a recipe one of yours knows)
+    if not c and price and FT.Craft and FT.Craft.Best then
+        local r = FT.Craft.Best(id)
+        local e = r and next(r.knownBy or {}) and FT.Craft.Eval(r)
+        if e and e.cost and e.cost > 0 then
+            local each = e.cost / math.max(r.outputQty or 1, 1)
+            if each < price * 0.85 then
+                c = { kind = "CRAFT", text = string.format(L["Craft it: %s makes it for %s (%s under buying)"], FT.Craft.KnownByText(r),
+                    FT.Money(math.floor(each), "short"), FT.Money(math.floor(price - each), "short")) }
+            end
+        end
+    end
+    wayCache[id] = c
+    return c or nil
+end

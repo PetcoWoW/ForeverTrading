@@ -1,5 +1,24 @@
 # Wolf
 
+## Update 85.5 - STOCK, the cheapest way for you, farms that pay now
+
+- **STOCK:** a new call for what's worth building a position in - a steady buyer behind it (raid potions, levelers,
+  raid crafts) but no dip today. It says the price to pick it up under (where its dips come back); at that price it's
+  a BUY. To someone who holds it, it's the "buy more" in place of HOLD. Recipe bets stay out (they didn't pay).
+- **What you hold, said plainly:** "You have 40 · paid 12s · now +25% · 6 days" on the item, Holdings and lists.
+  Holding with nothing to do is no call any more - just the position. HOLD stays only for a reason with a date
+  (raid week).
+- **The cheapest way for you:** when something's overpriced or worth stocking and you can get it for less yourself,
+  the call says so: GATHER (your professions pick it, with your spots), FARM (an everyday mob of your level that
+  drops it often enough to make 5 gold an hour or more - "Farm it: Scorching Elemental in Un'Goro Crater, about 6 an
+  hour"), or CRAFT (a recipe of yours makes it 15% or more under buying). On the card, Invest and Stock ahead.
+- **Farms that pay now:** Make gold > Farm puts the drops that sell high right now first, marked "selling high now".
+- **Every mob that drops it:** Wolf's item sources kept only the four likeliest droppers - often a rare and raid
+  bosses (Heart of Fire's were Baron Charr and Molten Core). They now keep the everyday mobs too.
+- **At the auction house:** the Buy list has STOCK picks (bought only from what's listed under the pickup price, so
+  they show the moment there's one to get); the Sell list marks what you're stocking STOCK instead of offering to
+  sell it.
+
 ## Update 85.4 - Every row a call, no error floods, the card's lines
 
 - **No more error floods:** a friend's game was flooded by one Wolf error firing over and over. Now a repeating error

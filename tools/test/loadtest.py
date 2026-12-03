@@ -1313,6 +1313,44 @@ step("every row a call", function()
   print("every row a call: " .. seen .. " rows checked")
 end)
 
+-- (Update 85.5, Jay) STOCK - worth building a position in, picked up under a price - in place of a bare HOLD; holding
+-- with nothing to do is no call (the position line says it); the cheapest way for you: gather, farm or craft it
+step("stock and the cheapest way", function()
+  assert(FT.SignalText("STOCK") == FT.L["STOCK"] and FT.SignalText("OWN") == "", "STOCK a word, OWN none")
+  assert(FT.TagRank("STOCK") == 3 and FT.TagRank("GATHER") == 3, "STOCK and GATHER in the doing")
+  if not FT.LITE and FT.Brain then
+    local nh, held = FT.Brain.Kinds({ verdict = "STOCK" })
+    assert(nh == "STOCK" and held == "STOCK", "STOCK to everyone")
+    local _, h2 = FT.Brain.Kinds({ verdict = "HOLD" })
+    assert(h2 == "OWN", "holding, nothing to do: no call")
+    local n, ways = 0, 0
+    for _, id in ipairs(FT.Brain.Candidates()) do
+      local b = FT.Brain.Call(id, FT.An.Stats(id))
+      if b and b.verdict == "STOCK" then
+        n = n + 1
+        assert(b.act and b.act <= math.floor(b.market.normal * 0.9) + 1, "STOCK's pickup: where dips come back " .. id)
+        assert(b.tag ~= "recipebet", "no recipe bet is a STOCK")
+      end
+      local w = FT.Farm.Way(id)
+      if w then
+        ways = ways + 1
+        assert(w.kind == "FARM" or w.kind == "GATHER" or w.kind == "CRAFT", "a way: " .. tostring(w.kind))
+        if w.kind == "FARM" then assert(w.who and not w.who.rank and (w.who.spawns or 0) >= 3, "an everyday mob, not a rare or boss") end
+      end
+    end
+    print("stock: " .. n .. " STOCK, " .. ways .. " cheaper ways")
+  end
+  -- the position line
+  local held
+  for id in pairs(FT.Port.Holdings()) do if FT.Port.Count(id) > 0 then held = id break end end
+  if held then assert((FT.PositionText(held) or ""):find("You have", 1, true), "a position line") end
+  -- the AH: a STOCK row says STOCK
+  local P = FT.SnipePanel
+  if P and P.BuyNext then
+    for _, x in ipairs(P.BuyNext()) do if x.kind == "STOCK" then assert(x.max and x.price <= x.max, "bought under its pickup") end end
+  end
+end)
+
 -- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
 -- buying) is a BUY only on a dip; a price to wait for says wait; holders hear BUY; a vendor's goods get no call
 step("brain buys at a price", function()
@@ -2384,7 +2422,7 @@ step("layout", function()
     { "today: a day picked", "today", function()
       local TT = FT.Tabs.today
       TT.FillComing()
-      for _, dd in ipairs(TT.coming.days) do if #dd.events > 0 then TT.coming.picked = dd.t break end end
+      for _, dd in ipairs(TT.coming.days) do if #(dd.events or {}) > 0 then TT.coming.picked = dd.t break end end -- (days past the week shown have none)
       TT.FillComing()
     end },
     { "calculator", "calc", function() FT.ShowCalc(12363, "sell"); FT.Tabs.calc.qty:SetValue("500"); FT.Tabs.calc.Log(); FT.Tabs.calc.Update() end },
@@ -2599,7 +2637,7 @@ step("ah tab: yours", function()
   local P = FT.SnipePanel
   local p = P.Get(UIParent)
   p:SetSize(800, 440); p:Show(); P.cache = nil; P.SetView("sell")
-  for _, x in ipairs(P.SellRows()) do assert(x.call == "SELL" or x.call == "HOLD", "a call") end
+  for _, x in ipairs(P.SellRows()) do assert(x.call == "SELL" or x.call == "HOLD" or x.call == "STOCK", "a call") end
   -- a holding that goes into a raid consumable someone of yours makes, with its demand climbing: the other mats
   local made
   for _, c in ipairs(FT.FUTURES.consumables) do

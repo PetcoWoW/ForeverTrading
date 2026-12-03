@@ -24,13 +24,20 @@ local MOVES = {
     CRAFT = { "CRAFT", "purple" }, HOLD = { "HOLD", "accent" }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
     DIP = { "BUY", "blue" }, STOCK = { "BUY", "blue" }, GATHER = { "GATHER", "orange" },
     LATE = { "OVERPRICED", "down" }, NORECIPE = { "", "dim", true }, NONE = { "", "dim", true },
-    STEADY = { "", "dim", true },
+    STEADY = { "", "dim", true }, FARM = { "FARM", "orange" }, STOCKUP = { "STOCK", "teal" },
 }
 -- a move's place in the tag order
 local MOVE_VERB = { CRAFT = "CRAFT", HOLD = "HOLD", SELL = "SELL", BUY = "BUY", DIP = "BUY", STOCK = "BUY", GATHER = "FARM",
-    LATE = "PASS", NORECIPE = "WAIT", NONE = "WAIT", STEADY = "WAIT" }
+    LATE = "PASS", NORECIPE = "WAIT", NONE = "WAIT", STEADY = "WAIT", FARM = "FARM", STOCKUP = "STOCK" }
 T.MOVE_VERB = MOVE_VERB
 local function MoveOrder(rows)
+    -- (85.5) overpriced or at its usual price, and you can gather, farm or craft it for less: that's the move
+    for _, x in ipairs(rows or {}) do
+        if x.id and (x.move == "LATE" or x.move == "STEADY") and FT.Farm and FT.Farm.Way then
+            local w = FT.Farm.Way(x.id)
+            if w then x.move, x.moveText = (w.kind == "CRAFT" and "CRAFT") or (w.kind == "GATHER" and "GATHER") or "FARM", w.text end
+        end
+    end
     return FT.TagOrder(rows, function(x) return MOVE_VERB[x.move or "STEADY"] or "WAIT" end)
 end
 T.MoveOrder = MoveOrder

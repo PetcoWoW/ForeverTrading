@@ -659,6 +659,8 @@ function FT.Paid(itemID)
             if e.k == "B" and (e.q or 0) > 0 then
                 local x = paidIdx[e.id] or { v = 0, q = 0 }
                 x.v, x.q = x.v + e.v, x.q + e.q
+                -- (85.5) the first buy: how long you've held it
+                if e.t and (not x.first or e.t < x.first) then x.first = e.t end
                 paidIdx[e.id] = x
             end
         end
@@ -667,10 +669,31 @@ function FT.Paid(itemID)
     if not (x and x.q > 0) then return nil end
     local held = P.Count(itemID) or 0
     if held > x.q then
-        return { unit = x.v / held, qty = x.q, held = held, free = held - x.q }
+        return { unit = x.v / held, qty = x.q, held = held, free = held - x.q, first = x.first }
     end
-    return { unit = x.v / x.q, qty = x.q, held = held, free = 0 }
+    return { unit = x.v / x.q, qty = x.q, held = held, free = 0, first = x.first }
 end
+-- (Update 85.5, Jay) a position in a line: "You have 40 · paid 12s · now +25% · 6 days" (nil: you hold none)
+function FT.PositionText(itemID)
+    local held = P.Count(itemID) or 0
+    if held <= 0 then return nil end
+    local bits = { string.format(FT.L["You have %s"], FT.Num(held)) }
+    local p = FT.Paid(itemID)
+    local now = FT.Price(itemID)
+    if p and p.unit and p.unit > 0 then
+        bits[#bits + 1] = string.format(FT.L["paid %s"], FT.Money(math.floor(p.unit), "short"))
+        if now then
+            local ch = (now - p.unit) / p.unit
+            bits[#bits + 1] = FT.C(ch >= 0 and "up" or "down", string.format(FT.L["now %s"], FT.Pct(ch)))
+        end
+        if p.first then
+            local days = math.floor((time() - p.first) / 86400)
+            if days >= 1 then bits[#bits + 1] = string.format(days == 1 and FT.L["%d day"] or FT.L["%d days"], days) end
+        end
+    end
+    return table.concat(bits, FT.C("dim", "  ·  "))
+end
+
 function FT.SetPaid(itemID, unit)
     FT.db.paid = FT.db.paid or {}
     FT.db.paid[itemID] = unit and unit > 0 and { unit = unit, t = time() } or nil

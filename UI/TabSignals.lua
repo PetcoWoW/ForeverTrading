@@ -545,7 +545,8 @@ local function LevelMatRows()
                 -- (Update 84) a row that isn't a buy says the price to buy under, so every row says something to do
                 local under = b.entry or (mk.normal and mk.normal * 0.9)
                 -- (Update 85) the brain's buy the buy rules held back says why (it was always "too small")
-                local line = (verdict == "BUY" and b.say) or (verdict ~= b.verdict and (kindWhy or L["Not now"]))
+                local line = (verdict == "BUY" and b.say) or (verdict == "STOCK" and (b.none .. "  ·  " .. (b.plain or "")))
+                    or (verdict ~= b.verdict and (kindWhy or L["Not now"]))
                     or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  " .. (b.plain or "")))
                     or b.say
                 local perDay = mk.perDay or 0
@@ -555,10 +556,17 @@ local function LevelMatRows()
                         string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
                     value = FT.C(verdict == "BUY" and "up" or "text", FT.Money(mk.now, "short")) .. FT.C("dim", "  " ..
                         string.format(L["normal %s"], FT.Money(math.floor(mk.normal), "short"))),
-                    signal = (verdict == "BUY" and "BUY") or (verdict == "SELL" and "EXPENSIVE") or (verdict == "WAIT" and "WATCH") or "FAIR",
+                    signal = (verdict == "BUY" and "BUY") or (verdict == "STOCK" and "STOCK") or (verdict == "SELL" and "EXPENSIVE")
+                        or (verdict == "WAIT" and "WATCH") or "FAIR",
                     strength = b.strength or 1, why = b.why,
                     rank = rank, score = -rank * 1e6 + (b.imp and b.imp.conf or 0) * 1e5 + math.min(perDay * (mk.now or 0) / 10000, 99999),
                 }
+                -- (85.5) cheaper for you to gather, farm or craft than to buy at this price: that's the call
+                local row = out[#out]
+                if (row.signal == "EXPENSIVE" or row.signal == "STOCK") and FT.Farm and FT.Farm.Way then
+                    local w = FT.Farm.Way(id)
+                    if w then row.signal, row.reason = w.kind, w.text .. FT.C("dim", "  ·  ") .. row.reason end
+                end
             end
         end
     end
@@ -1241,6 +1249,10 @@ local function DropRows()
         if e.rare then bits[#bits + 1] = FT.C("accent", L["a rare spawn: up now and then"]) end
         if (e.ch7 or 0) <= -0.15 then bits[#bits + 1] = FT.C("down", FT.Pct(e.ch7) .. " " .. L["this week"]) end
         if e.note then bits[#bits + 1] = FT.C("orange", e.note) end
+        -- (Update 85.5, Jay) the drop is overpriced on the auction house right now: farming it pays most now
+        local dc = FT.Brain and FT.Brain.Call and FT.Brain.Call(e.id, FT.An.Stats(e.id))
+        e.high = dc and dc.verdict == "SELL" or false
+        if e.high then bits[#bits + 1] = FT.C("up", L["selling high now"]) end
         -- (Update 69) why this number, on every row
         if e.why then bits[#bits + 1] = FT.C("dim", e.why) end
         local value
@@ -1254,9 +1266,14 @@ local function DropRows()
         out[#out + 1] = {
             id = e.id, drop = e, fit = true, reason = table.concat(bits, FT.C("dim", "  ·  ")), value = value,
             signal = "FARM", label = e.rare and L["RARE SPAWN"] or (e.jackpot and L["JACKPOT"]) or (e.group and L["GROUP"] or L["SOLO"]),
-            strength = (e.chance > 0 and not e.guess) and 2 or 1,
+            strength = (e.chance > 0 and not e.guess) and 2 or 1, high = e.high,
         }
     end
+    -- (85.5) what sells high now first (each kept in the list's own order)
+    local keyed = {}
+    for i, x in ipairs(out) do keyed[i] = { x = x, i = i } end
+    table.sort(keyed, function(a, b) if (a.x.high and true or false) ~= (b.x.high and true or false) then return a.x.high and true or false end return a.i < b.i end)
+    for i, k in ipairs(keyed) do out[i] = k.x end
     return out
 end
 

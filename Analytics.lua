@@ -867,7 +867,11 @@ local function BrainCall(s, own, b, health)
     if own and own > 0 then
         call.kind, call.strength = held, b.strength or 1
         if b.verdict == "SELL" then call.text = b.say
+        elseif held == "OWN" then call.text = b.plain or ""
         else call.text = b.have .. "  ·  " .. (b.plain or "") end
+        -- (85.5, Jay) what you hold, said first: how many, what you paid, how it's done, how long
+        local pos = FT.PositionText and s and s.id and FT.PositionText(s.id)
+        if pos then call.position = pos; call.text = pos .. "  ·  " .. call.text end
         call.other = L["Don't have it?"] .. " " .. (b.verdict == "BUY" and b.act and (b.none .. " " .. L["under"] .. " " .. FT.Money(b.act, "short")) or b.none)
     else
         call.kind, call.strength = notHeld, b.strength or 1
@@ -887,16 +891,17 @@ local function BrainCall(s, own, b, health)
     -- (Update 83) a rule whose calls here have mostly been wrong stays quiet: no BUY or SELL on its word
     local right, n = An.RuleRecord(b.rule)
     if n and n >= 10 and right / n < 0.45 and (call.kind == "BUY" or call.kind == "SELL") then
-        call.kind, call.strength = (own and own > 0) and "HOLD" or "WAIT", 1
+        call.kind, call.strength = (own and own > 0) and "OWN" or "WAIT", 1
         call.text = ((own and own > 0) and L["Keep"] or L["Not now"]) .. "  ·  " .. string.format(L["this kind of call has been wrong here more than right (%s)"], call.record or "")
         call.quiet = true
     end
     -- (Update 85.1) a holder's BUY ("add more") is guarded the same: not into a price being pushed up
     if own and own > 0 and call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
-        call.kind, call.strength = "HOLD", 1
-        call.text = L["Keep"] .. "  ·  " .. (health == "pumped" and L["don't add: the price is being pushed up"] or L["don't add: it hardly sells"])
+        call.kind, call.strength = "OWN", 1 -- (85.5: nothing to do is no call - the position line says it)
+        call.text = (call.position and (call.position .. "  ·  ") or "")
+            .. (health == "pumped" and L["don't add: the price is being pushed up"] or L["don't add: it hardly sells"])
     end
-    if call.kind == "BUY" then
+    if call.kind == "BUY" or call.kind == "STOCK" then
         local qty, days, capped = An.BuySize(s)
         if qty then
             local k = BRAIN_SIZE[b.size] or 1
@@ -1552,6 +1557,9 @@ local VERDICT = {
     WATCH = "WAIT", EXPENSIVE = "PASS", RISKY = "WAIT", AVOID = "PASS", LOSS = "PASS", UNDERCUT = "WAIT", WAIT = "WAIT",
     CRAFT = "CRAFT", DE = "CRAFT", RAIDCRAFT = "CRAFT",
     FARM = "FARM",
+    STOCK = "STOCK", -- (Update 85.5) worth building a position in: pick it up under a price
+    GATHER = "GATHER", -- (Update 85.5) yours to gather (FT.Farm.Way)
+    OWN = "WAIT", -- (Update 85.5) yours, nothing to do: no word (the position shows instead)
     NONE = "NONE", -- (Update 85) no word: not something for the auction house
     MAIL = "MAIL", -- (Update 85) on a leveling alt: your main crafts with it
     -- the Eye's moves and the cards' labels
@@ -1564,7 +1572,8 @@ local VERDICT = {
     ["SELL DOWN"] = "SELL", ["KEEP"] = "HOLD",
 }
 FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM", "PASS" }
-FT.VERDICT_COLOR = { MAIL = "orange", BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "dim", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim" }
+FT.VERDICT_COLOR = { MAIL = "orange", BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "dim", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim",
+    STOCK = "teal", GATHER = "orange" }
 
 -- (Update 73) a signal, said to you: about investing when you don't hold it (BUY, WAIT, PASS), about selling when
 -- you do (SELL, HOLD). HOLD on something you don't have means "not yet": WAIT; SELL on it means it's high: PASS;
@@ -1592,6 +1601,17 @@ function FT.Call(id)
     c.kind = FT.ForYou(c.kind, id)
     -- (Update 84) the auction house is the wrong place for it: no word
     if FT.Tradeable and not FT.Tradeable(id) then c.kind, c.strength, c.size = "NONE", 0, nil end
+    -- (Update 85.5, Jay) the cheapest way for you to get it: overpriced, or worth stocking, and you can gather it,
+    -- farm it or craft it for less - that's the call. (A buy at a good price stays a buy, unless you craft it cheaper)
+    local v = FT.Verdict(c.kind)
+    if (v == "PASS" or v == "STOCK" or v == "BUY") and FT.Farm and FT.Farm.Way then
+        local w = FT.Farm.Way(id)
+        if w and (v ~= "BUY" or w.kind == "CRAFT") then
+            c.was, c.via = c.kind, w
+            c.kind, c.strength = w.kind, 2
+            c.text = w.text .. ((c.text and c.text ~= "") and ("  ·  " .. c.text) or "")
+        end
+    end
     return c, s
 end
 
@@ -1639,7 +1659,7 @@ end
 
 -- (Update 85, Jay) every list in the same order, so the eye finds the doing first: BUY, SELL, CRAFT, HOLD, then
 -- OVERPRICED; (85.4) what has no call (WAIT) comes off the list
-local TAG_RANK = { BUY = 1, SELL = 2, CRAFT = 3, FARM = 3, MAIL = 3, HOLD = 4, PASS = 5, WAIT = 9 }
+local TAG_RANK = { BUY = 1, SELL = 2, STOCK = 3, CRAFT = 3, FARM = 3, GATHER = 3, MAIL = 3, HOLD = 4, PASS = 5, WAIT = 9 }
 -- the verdict a badge shows for a row (as UI.Badge works it out: said to you, a card's label by what it means)
 function FT.TagOf(kind, label, id)
     if id then

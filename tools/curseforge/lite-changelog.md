@@ -1,3 +1,10 @@
+**Wolf Beta - Update 85.5**
+
+- **The cheapest way for you:** something overpriced that you can gather, farm or craft for less says so - with the
+  spot, the mob and about how many an hour.
+- **What you hold, said plainly:** how many, what you paid, how it's done since.
+- **Every mob that drops it:** item sources now include the everyday mobs, not just rares and bosses.
+
 **Wolf Beta - Update 85.4**
 
 - **No more error floods:** an error that repeats no longer fires over and over (BugSack and its sound); whatever

@@ -77,8 +77,8 @@ local VIEWS = { { "buy", L["Buy"] }, { "sell", L["Sell"] }, { "mine", L["Your au
 -- (Update 83) one verb on every row (BUY); why it's on the list starts its reason, in plain words
 local KIND_TEXT = { RAID = "for raids", PVP = "for PvP", DIP = "on a dip", MORE = "running low", WATCH = "you watch it", LEVEL = "levelers use it",
     AHEAD = "demand ahead", ROUTE = "your leveling route", KIT = "raid night", MAKE = "for Mass craft", CRATE = "crate fillers", TIER = "raid crafts",
-    BET = "waiting on a recipe", VENDOR = "vendor flip", SHOP = "your shopping list" }
-local KIND_COLOR = { SHOP = "accent", VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
+    BET = "waiting on a recipe", VENDOR = "vendor flip", SHOP = "your shopping list", STOCK = "stock up" }
+local KIND_COLOR = { STOCK = "teal", SHOP = "accent", VENDOR = "orange", DIP = "up", WATCH = "accent", LEVEL = "purple", AHEAD = "orange", ROUTE = "purple", KIT = "orange", MAKE = "accent", CRATE = "up", TIER = "orange", BET = "accent" }
 
 ---------------------------------------------------------------------------
 -- (Update 71) Buy: what to buy now, each with how many and the most to pay
@@ -330,6 +330,21 @@ function P.BuyNext(max)
             end
         end
         table.sort(picks, function(x, y) return x.score > y.score end)
+        -- (Update 85.5, Jay) STOCK: what's worth building a position in, bought only from the listings under its
+        -- pickup price (Add leaves it off while the cheapest is over it) - so it shows the moment there's one to get
+        for _, id in ipairs(FT.Brain.Candidates()) do
+            local st = FT.An.Stats(id)
+            local b = st and st.price and FT.Brain.Call(id, st)
+            if b and b.verdict == "STOCK" and b.act and b.market then
+                local perDay = b.market.perDay or 0
+                local qty = (FT.An.BuySize(st, true)) or 1
+                Add({ id = id, kind = "STOCK", qty = qty, max = b.act, price = st.price,
+                    gain = (b.market.normal - st.price) * qty,
+                    why = string.format(L["under %s, its pickup price"], FT.Money(b.act, "short")) .. FT.C("dim", "  ·  ") .. (b.plain or "")
+                        .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5))),
+                    tip = L["Worth building a position in: Wolf picks it up only from the listings under its pickup price, where its dips come back."] })
+            end
+        end
         for i = 1, math.min(6, #picks) do
             local x = picks[i]
             local perDay = x.mk.perDay or 0
@@ -593,6 +608,8 @@ local function SellCall(id, unit, floor, floorWhy)
     local b = FT.Brain and FT.S.brain ~= false and st and st.price and FT.Brain.Call(id, st)
     if b then
         if b.verdict == "SELL" or b.verdict == "SKIP" then return "SELL", b.plain or b.say end
+        -- (85.5, Jay) worth building a position in: don't sell it - stock more (the line says under what)
+        if b.verdict == "STOCK" then return "STOCK", (b.have or "") .. "  ·  " .. (b.plain or ""), b.why end
         if raid and raid.days and raid.days > 7 then
             return "HOLD", string.format(L["the raids open in %d days: sell into the run-up"], raid.days)
         end
@@ -1145,7 +1162,8 @@ local function Build(parent)
         UI.FitBits(row.note, (x.hot and FT.C("accent", string.format(L["listed at %s right now"], FT.Money(x.low, "short")) .. "  ·  ") or "")
             .. kind .. (x.why or "") .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
         row.hot:SetShown(x.hot and true or false)
-        row.chip:Paint("blue", L["BUY"])
+        -- (85.5, Jay) a STOCK pick says so: building a position, bought under its pickup price
+        if x.kind == "STOCK" then row.chip:Paint("teal", L["STOCK"]) else row.chip:Paint("blue", L["BUY"]) end
     end, function(x)
         GameTooltip:AddLine(x.tip or x.why, 0.85, 0.87, 0.9, true)
         if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end
@@ -1160,9 +1178,11 @@ local function Build(parent)
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.why or "")
         if x.ready then row.chip:Paint("accent", L["READY"])
-        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"]) else row.chip:Paint("accent", L["HOLD"]) end -- (85.4) HOLD again
+        elseif x.call == "SELL" then row.chip:Paint("up", L["SELL"])
+        elseif x.call == "STOCK" then row.chip:Paint("teal", L["STOCK"]) -- (85.5)
+        else row.chip:Paint("accent", L["HOLD"]) end -- (85.4) HOLD again
     end, function(x)
-        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or L["HOLD"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
+        GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or x.call == "STOCK" and L["STOCK"] or L["HOLD"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
         for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end
         if x.floor and x.floor > 0 then
             GameTooltip:AddLine(string.format(L["Never posted under %s: %s."], FT.Money(x.floor), x.floorWhy or ""), 0.6, 0.64, 0.7, true)

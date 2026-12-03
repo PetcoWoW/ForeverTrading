@@ -699,6 +699,8 @@ function B.Call(id, s)
             local at = o.act or (mk.normal * ((mk.state == "spike") and 0.95 or 0.92))
             o.verdict, o.size, o.act, o.growing = "HOLD", "", nil, nil
             if not entry or at < entry then entry = at end
+            -- (85.5) a buyer ahead but no dip: STOCK - pick it up when it dips (recipe bets don't: they didn't pay)
+            if wantTag ~= "recipebet" then o.stock = true end
         elseif dipRule and o.verdict ~= "BUY" and imp.dir ~= "down" then
             o.verdict, o.size, o.tag, o.dip = "BUY", ((dipStr or 1) >= 3) and "half" or "small", "dip", dipWhy
             o.act = mk.now
@@ -719,6 +721,15 @@ function B.Call(id, s)
                 table.insert(imp.why, 1, swhy)
             end
         end
+        -- (Update 85.5, Jay) STOCK: worth building a position in over time - a steady buyer (a fair price with
+        -- demand, raid crafts, raid potions ahead) but no dip today. The call is a pickup price where its dips come
+        -- back (10% under its normal); at that price it's a BUY. For who holds it, it's the "buy more" a holder
+        -- wants instead of HOLD. (Scored: these items at today's price went nowhere - the edge is the pickup price)
+        if o.verdict == "HOLD" and (o.tag == "fair" or o.stock) then
+            o.verdict, o.size, o.stock = "STOCK", "", true
+            o.act = math.floor(mk.normal * 0.90)
+            entry = o.act
+        end
         if o.verdict == "BUY" and not o.act then
             local target = mk.normal * ((imp.dir == "up") and ((imp.toEvent or 99) <= 14 and 1.05 or 0.97) or 0.90)
             o.act = mk.state == "dip" and mk.now or min(mk.now, target)
@@ -731,20 +742,22 @@ function B.Call(id, s)
             why[#why + 1] = L["why it's up: "] .. B.SpikeReason(id, imp, mk)
         end
         if stepped then why[#why + 1] = string.format(L["stepped up from %s and held: %s is normal now"], M(stepped), M(mk.normal)) end
-        local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Not now"], HOLD = L["Keep"] })[o.verdict]
-        local price = (o.verdict == "BUY" and o.act) and (" " .. L["under"] .. " " .. M(o.act))
+        local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Not now"], HOLD = L["Keep"],
+            STOCK = L["Stock up"] })[o.verdict]
+        local price = ((o.verdict == "BUY" or o.verdict == "STOCK") and o.act) and (" " .. L["under"] .. " " .. M(o.act))
             or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
         local plain = L[PLAIN[o.tag] or o.tag]
         if o.tag == "dip" and imp.tags[1] and imp.dir == "up" then plain = plain .. ", " .. L["and it has buyers ahead"] end
         -- (85.4, Jay) HOLD says when to sell: at the price its spikes reach (15% over its normal)
         local sellAt = math.floor(mk.normal * 1.15)
         local holdWord = string.format(L["Hold, sell at %s or more"], M(sellAt))
-        local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = holdWord, HOLD = holdWord })[o.verdict]
+        local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = holdWord, HOLD = holdWord,
+            STOCK = string.format(L["Stock: pick up more under %s"], M(o.act or mk.normal)) })[o.verdict]
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Not now"],
-            HOLD = L["Not now"] })[o.verdict]
+            HOLD = L["Not now"], STOCK = string.format(L["Stock up under %s"], M(o.act or mk.normal)) })[o.verdict]
         -- (Update 85.3, Jay) the price to get in at, said as one: "Buy under X" (no tag over it now, so it can't read
         -- as a contradiction; 85.1-85.2's "Wait for X or less" lost the entry price feel)
-        if entry and o.verdict ~= "BUY" then none = string.format(L["Buy under %s"], M(entry)) end
+        if entry and o.verdict ~= "BUY" and o.verdict ~= "STOCK" then none = string.format(L["Buy under %s"], M(entry)) end
         -- (Update 81) the Outlook rides along (the item page shows it); a holder of something likely to come back
         -- down - no reason ahead to hold it for - is told to sell some
         local ol = FT.Outlook and FT.Outlook.For(id)
@@ -788,9 +801,10 @@ function B.Profs(id)
 end
 
 -- the brain's call as the engine's signal kinds: for who doesn't have it (buying side) and who does (selling side)
-local NOT_HELD = { BUY = "BUY", SELL = "EXPENSIVE", WAIT = "WATCH", HOLD = "FAIR", SKIP = "NONE" }
+local NOT_HELD = { BUY = "BUY", SELL = "EXPENSIVE", WAIT = "WATCH", HOLD = "FAIR", SKIP = "NONE", STOCK = "STOCK" }
 -- (Update 85.1, Jay) a BUY is a BUY to a holder too: "keep" never stopped anyone adding more
-local HELD = { BUY = "BUY", SELL = "SELL", WAIT = "HOLD", HOLD = "HOLD", SKIP = "NONE" }
+-- (85.5, Jay) holding with nothing to do isn't a call: OWN (no word - the position shows instead); STOCK: buy more
+local HELD = { BUY = "BUY", SELL = "SELL", WAIT = "OWN", HOLD = "OWN", SKIP = "NONE", STOCK = "STOCK" }
 function B.Kinds(c)
     return NOT_HELD[c.verdict] or "FAIR", HELD[c.verdict] or "HOLD"
 end
