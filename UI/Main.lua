@@ -680,6 +680,23 @@ local function Build()
     -- what the tour points at
     FT.MainRefs = { nav = nav, pill = pill, house = houseChip, gear = gearBtn, scan = scanBox, search = quickSearch }
     if FT.BuildNav then FT.BuildNav(header, quickSearch, win) end
+    -- (Update 86.1, Jay: Holdings ran into the arrows) the tabs fit what's left of the bar, at every window size
+    local function FitNav()
+        local back = FT.NavBackButton
+        if not (nav and nav.Fit and back and nav:GetLeft() and back:GetLeft()) then return end
+        -- (Jay: "market missing search bar") the search box at full width first; if the tabs still don't fit at
+        -- their smallest, it gives up some of its width (never under 120) rather than sitting under them
+        quickSearch:SetWidth(210)
+        local room = back:GetLeft() - nav:GetLeft() - 14
+        local w = nav:Fit(room)
+        if w and w > room then
+            quickSearch:SetWidth(math.max(120, 210 - math.ceil(w - room)))
+            nav:Fit(back:GetLeft() - nav:GetLeft() - 14)
+        end
+    end
+    FT.FitNav = FitNav
+    header:HookScript("OnSizeChanged", function() C_Timer.After(0, FitNav) end)
+    win:HookScript("OnShow", function() C_Timer.After(0, FitNav) end)
 
     -- ticker tape
     ticker = BuildTicker(win)

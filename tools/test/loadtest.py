@@ -1504,6 +1504,26 @@ step("the desk", function()
   for k in pairs(kindsSeen) do ks[#ks + 1] = k end
   table.sort(ks)
   print("desk list: " .. #list .. " lines (" .. table.concat(ks, ", ") .. ")")
+  -- (86.1) a line, clicked, opens the Desk card: every line draws, its steps one to a line, the button takes you
+  for _, st in ipairs(list) do
+    FT.DeskCard.Show(st)
+    assert(FT.DeskCard.Shown(), "the Desk card opens for " .. st.kind)
+    assert(type(T.GoButton(st)) == "string", "a button word")
+    if st.prof and (st.kind == "LEVEL" or st.kind == "LEARN") then
+      assert(T.IconFor(st):find("Trade_", 1, true) or T.IconFor(st):find("Nature", 1, true) or T.IconFor(st):find("Pelt", 1, true), "a profession's icon for " .. st.prof)
+    end
+  end
+  FT.DeskCard.Hide()
+  -- (86.1, Jay: Holdings ran into the arrows) the top tabs squeeze into what's left of the bar
+  local nav = FT.MainRefs and FT.MainRefs.nav
+  if nav and nav.Fit then
+    local w0 = nav:GetWidth()
+    nav:Fit(w0 - 60)
+    assert(nav:GetWidth() <= w0 - 60 or nav:GetWidth() < w0, "the tabs take less room: " .. w0 .. " to " .. nav:GetWidth())
+    nav:Fit(10000)
+  end
+  assert(not FT.DeskCard.Shown(), "the Desk card closes")
+  assert(not FT.C("teal", "x"):find("|cffteal", 1, true) and FT.HEX.teal, "teal is a colour, not code")
   assert(FT.Desk.Greeting(FT.Desk.Me()):find("play", 1, true), "a greeting")
   FT.db.ui.deskMins = 180
   T.Refresh()
@@ -1515,7 +1535,12 @@ step("the desk", function()
     assert(x.price <= x.usual * FT.Rare.UNDER and x.price < x.typical and x.usual >= FT.Rare.MIN_WORTH, "a rare find's rule " .. x.id)
   end
   local now = FT.MarketIndex.Now()
-  if now then assert(now.level > 0 and now.items >= 5, "the index") end
+  if now then
+    assert(now.level > 0 and now.items >= 5, "the index")
+    -- (86.1) the line on Today says the moves, not the bare level
+    local mt = FT.MarketIndex.Text()
+    assert(mt:find("today", 1, true) and not mt:find(string.format("%.1f", now.level), 1, true), "the market line: " .. mt)
+  end
   assert(type(FT.DeskScore.Text(7)) == "string", "the scoreboard line")
   print(string.format("desk: %d steps over the three times, %d rare finds, index %s", kinds, #rare, now and string.format("%.1f", now.level) or "none"))
 end)

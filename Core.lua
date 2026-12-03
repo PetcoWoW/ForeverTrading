@@ -7,7 +7,7 @@ local L = FT.L
 local RELEASE = "v0.86"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. Set it with every hotfix, back to 0 with a new update
-local HOTFIX = 0
+local HOTFIX = 1
 FT.HOTFIX = HOTFIX
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
@@ -484,7 +484,7 @@ end
 ---------------------------------------------------------------------------
 FT.HEX = {
     text = "eaecef", muted = "848e9c", dim = "5e6673", up = "0ecb81", down = "f6465d",
-    accent = "f0b90b", blue = "3b82f6", purple = "a78bfa", orange = "ff9a2e", gold = "e8b923", silver = "c0c6cc", copper = "d9894a",
+    accent = "f0b90b", blue = "3b82f6", purple = "a78bfa", orange = "ff9a2e", teal = "2ec7c2", gold = "e8b923", silver = "c0c6cc", copper = "d9894a",
 }
 
 function FT.C(hex, s)

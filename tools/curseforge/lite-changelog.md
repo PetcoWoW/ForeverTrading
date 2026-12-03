@@ -1,3 +1,7 @@
+**Wolf Beta - Update 85.7**
+
+- **The top tabs fit:** the row of tabs makes room for itself instead of running into the arrows and the search box.
+
 **Wolf Beta - Update 85.6**
 
 - **Bait prices skipped:** Sell no longer matches a few cheap ones put up far under the rest - it posts where the real

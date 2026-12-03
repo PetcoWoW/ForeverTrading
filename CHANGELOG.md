@@ -1,5 +1,18 @@
 # Wolf
 
+## Update 86.1 - The Desk card, the market on Today, tabs that fit
+
+- **The Desk card:** a line of today's money list, clicked, opens a small card: what it pays, why, the steps one to a
+  line with room to read them, and a button that takes you there. The list itself is two lines a row now (the steps
+  were cut off).
+- **The right icons and colours on The Desk:** a profession's own icon for learning or leveling it, and the teal
+  words show as teal (they showed as code).
+- **The market, on Today:** one line under your gold - how the 25 busiest goods moved today and this week, and
+  whether it's a selling or a buying day. Hover it for what it means. (The bare index number went: the moves say it.)
+- **The top tabs fit:** with The Desk in the row, Holdings ran into the back and forward arrows. The tabs now take
+  less room around each name, and a size smaller if they still don't fit; on a narrow window the search box gives up
+  a little width so it's never hidden under the tabs (Market's search is that box).
+
 ## Update 86 - The Desk (the Advisor update)
 
 - **The Desk:** a new tab right after Today, for anyone who just wants to be told how to make gold. Wolf is the

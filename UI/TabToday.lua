@@ -872,7 +872,7 @@ function T.Build(p)
     local own = UI.Panel(p, "bg1", "line")
     own:SetPoint("TOPLEFT", PAD, -PAD)
     own:SetPoint("TOPRIGHT", -PAD, -PAD)
-    own:SetHeight(UI.RowH(78))
+    own:SetHeight(UI.RowH(94)) -- (86.1: 78, and the market line under your gold)
     own:EnableMouse(true)
     -- (Update 85, the art pass) the zone you're in, from the game's own map, faint behind the strip
     T.artFrame = CreateFrame("Frame", nil, own)
@@ -993,6 +993,18 @@ function T.Build(p)
     T.comingBtn:SetScript("OnClick", function() T.ToggleCalendar() end)
     T.comingBtn:SetScript("OnEnter", function(self) self.text:SetAlpha(0.7) end)
     T.comingBtn:SetScript("OnLeave", function(self) self.text:SetAlpha(1) end)
+    -- (Update 86.1, Jay) the market in one line, under your gold: how the busiest goods moved, and what it means
+    T.marketBtn = CreateFrame("Button", nil, own)
+    T.marketBtn:SetHeight(16)
+    T.marketBtn:SetPoint("BOTTOMLEFT", 16, 8)
+    T.marketBtn:SetPoint("RIGHT", T.comingBtn, "LEFT", -16, 0)
+    T.marketLine = UI.Text(T.marketBtn, 11, "muted")
+    T.marketLine:SetPoint("LEFT", 0, 0)
+    T.marketLine:SetPoint("RIGHT", 0, 0)
+    if T.marketLine.SetWordWrap then T.marketLine:SetWordWrap(false) end
+    T.marketBtn:SetScript("OnEnter", function(self) if FT.MarketIndex then FT.MarketIndex.Tip(self) end end)
+    T.marketBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    T.marketBtn:SetScript("OnClick", function() FT.SelectTab("market") end)
     own:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(L["Your gold and items"], 1, 1, 1)
@@ -1402,6 +1414,12 @@ end
 function T.Refresh()
     if not built then return end
     T.FillWorth()
+    -- (Update 86.1) the market's line: Wolf Beta and a feed under a few days old have none
+    if T.marketLine then
+        local mt = not FT.LITE and FT.MarketIndex and FT.MarketIndex.Text()
+        T.marketBtn:SetShown(mt ~= nil)
+        if mt then UI.FitBits(T.marketLine, FT.C("accent", L["The market"]) .. ":  " .. mt) end
+    end
     T.Middle()
     if T.calOpen then T.FillComing() end
     T.FillMoves()

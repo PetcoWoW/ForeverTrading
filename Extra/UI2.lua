@@ -253,6 +253,7 @@ function FT.BuildNav(header, search, win)
     end
     fwd:SetPoint("RIGHT", search, "LEFT", -12, 0)
     back:SetPoint("RIGHT", fwd, "LEFT", -4, 0)
+    FT.NavBackButton = back -- (86.1) the top tabs fit up to it
     back:HookScript("OnEnter", function(self) Tip(self, L["Back"], steps[at - 1]) end)
     fwd:HookScript("OnEnter", function(self) Tip(self, L["Forward"], steps[at + 1]) end)
     back:HookScript("OnLeave", function() GameTooltip:Hide() end)

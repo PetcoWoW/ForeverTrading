@@ -21,6 +21,15 @@ local KIND_ICON = { FARM = "Interface\\Icons\\Ability_Hunter_Pathfinding", GATHE
     SELL = "Interface\\Icons\\INV_Misc_Coin_02", BUY = "Interface\\Icons\\INV_Misc_Bag_08",
     LEARN = "Interface\\Icons\\INV_Misc_Book_09", LEVEL = "Interface\\Icons\\INV_Misc_Note_01",
     ERRAND = "Interface\\Icons\\INV_Letter_15" }
+-- (86.1, Jay: "the icon is wrong") a profession's own icon for learning or leveling one
+local PROF_ICON = { Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing", Leatherworking = "Interface\\Icons\\Trade_LeatherWorking",
+    Tailoring = "Interface\\Icons\\Trade_Tailoring", Alchemy = "Interface\\Icons\\Trade_Alchemy",
+    Engineering = "Interface\\Icons\\Trade_Engineering", Enchanting = "Interface\\Icons\\Trade_Engraving",
+    Mining = "Interface\\Icons\\Trade_Mining", Herbalism = "Interface\\Icons\\Spell_Nature_NatureTouchGrow",
+    Skinning = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01" }
+function T.IconFor(x)
+    return (x.prof and PROF_ICON[x.prof]) or KIND_ICON[x.kind] or FT.LOGO
+end
 -- the list's groups: the word in front of each line, and its colour
 local GROUP = { setup = { "First", "muted" }, quick = { "Quick win", "up" }, pick = { "Wolf's pick", "accent" },
     ["or"] = { "Or", "orange" }, flip = { "Flip", "purple" }, invest = { "Spare gold?", "blue" }, more = { "Make more", "teal" } }
@@ -46,6 +55,17 @@ function T.Go(step)
     end
 end
 
+-- the Desk card's button: where it takes you
+function T.GoButton(step)
+    local go = step and step.go
+    if not go then return L["Got it"] end
+    if go.page == "ah" then return FT.ahOpen and L["Open it at the auction house"] or L["Got it: to the auction house"] end
+    if go.page == "spots" then return L["Show me the spot"] end
+    if go.page == "level" then return L["Open Level it up"] end
+    if go.page == "craft" then return L["Open the recipe"] end
+    return L["Open the item"]
+end
+
 local function GoText(step)
     local go = step and step.go
     if not go then return nil end
@@ -66,21 +86,14 @@ local function GoldText(x)
 end
 T.GoldText = GoldText
 
-local function StepsText(how)
-    if not how then return "" end
-    local bits = {}
-    for i, h in ipairs(how) do bits[#bits + 1] = FT.C("accent", i .. ".") .. " " .. h end
-    return table.concat(bits, "  ")
-end
-
 function T.Build(p)
     -- the top: Wolf's portrait, the greeting, who you are, and today's market in a line
     local head = UI.Panel(p, "bg1", "accent")
     head:SetPoint("TOPLEFT", PAD, -PAD)
     head:SetPoint("TOPRIGHT", -PAD, -PAD)
-    head:SetHeight(UI.RowH(96))
+    head:SetHeight(UI.RowH(80))
     T.head = head
-    T.portrait = UI.Portrait(head, 56, FT.LOGO)
+    T.portrait = UI.Portrait(head, 48, FT.LOGO)
     T.portrait:SetPoint("LEFT", 20, 0)
     T.name = UI.Text(head, 11, "accent")
     T.name:SetPoint("TOPLEFT", T.portrait, "TOPRIGHT", 30, 6)
@@ -92,10 +105,6 @@ function T.Build(p)
     T.who:SetPoint("TOPLEFT", T.greet, "BOTTOMLEFT", 0, -6)
     T.who:SetPoint("RIGHT", head, "RIGHT", -20, 0)
     if T.who.SetWordWrap then T.who:SetWordWrap(false) end
-    T.market = UI.Text(head, 12, "text")
-    T.market:SetPoint("TOPLEFT", T.who, "BOTTOMLEFT", 0, -6)
-    T.market:SetPoint("RIGHT", head, "RIGHT", -20, 0)
-    if T.market.SetWordWrap then T.market:SetWordWrap(false) end
 
     -- the list
     local box = UI.Panel(p, "bg1", "line")
@@ -107,7 +116,7 @@ function T.Build(p)
     box.title:SetText(L["Today's money list"])
     box.sub = UI.Text(box, 11, "dim", "RIGHT")
     box.sub:SetPoint("TOPRIGHT", -16, -14)
-    box.sub:SetText(L["Click a line: Wolf opens where it's done."])
+    box.sub:SetText(L["Click a line: how to do it, and where."])
     box.rule = UI.HLine(box, "line", 0.5)
     box.rule:SetPoint("TOPLEFT", 8, -36)
     box.rule:SetPoint("TOPRIGHT", -8, -36)
@@ -115,14 +124,14 @@ function T.Build(p)
     box.score:SetPoint("BOTTOMLEFT", 16, 10)
     box.score:SetPoint("RIGHT", box, "RIGHT", -16, 0)
     box.list = UI.List(box, {
-        rowHeight = UI.RowH(70),
+        rowHeight = UI.RowH(54),
         setup = function(row)
-            row.icon = UI.Icon(row, 34)
-            row.icon:SetPoint("TOPLEFT", 12, -10)
+            row.icon = UI.Icon(row, 32)
+            row.icon:SetPoint("LEFT", 12, 0)
             row.group = UI.Text(row, 11, "accent")
-            row.group:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 12, 1)
+            row.group:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 12, 0)
             row.gold = UI.Text(row, 14, "up", "RIGHT")
-            row.gold:SetPoint("TOPRIGHT", -16, -10)
+            row.gold:SetPoint("TOPRIGHT", -16, -9)
             row.goldSub = UI.Text(row, 10, "dim", "RIGHT")
             row.goldSub:SetPoint("TOPRIGHT", row.gold, "BOTTOMRIGHT", 0, -3)
             row.title = UI.Text(row, 13, "text")
@@ -133,29 +142,28 @@ function T.Build(p)
             row.why:SetPoint("TOPLEFT", row.group, "BOTTOMLEFT", 0, -5)
             row.why:SetPoint("RIGHT", row, "RIGHT", -130, 0)
             if row.why.SetWordWrap then row.why:SetWordWrap(false) end
-            row.how = UI.Text(row, 11, "muted")
-            row.how:SetPoint("TOPLEFT", row.why, "BOTTOMLEFT", 0, -5)
-            row.how:SetPoint("RIGHT", row, "RIGHT", -16, 0)
-            if row.how.SetWordWrap then row.how:SetWordWrap(false) end
             row.line = UI.HLine(row, "line", 0.35)
             row.line:SetPoint("BOTTOMLEFT", 8, 0)
             row.line:SetPoint("BOTTOMRIGHT", -8, 0)
         end,
         update = function(row, x)
-            if x.id then row.icon:SetItem(x.id) else row.icon:SetIcon(KIND_ICON[x.kind] or FT.LOGO) end
+            if x.id then row.icon:SetItem(x.id) else row.icon:SetIcon(T.IconFor(x)) end
             local g = GROUP[x.group] or { "", "accent" }
             row.group:SetText(FT.C(g[2], L[g[1]]) .. FT.C("dim", "  ·  ") .. FT.C(KIND_COLOR[x.kind] or "muted", L[KIND_WORD[x.kind] or x.kind]))
             row.title:SetText(x.title or "")
             local why = x.why or ""
             -- Wolf's pick says it in Wolf's voice first
             if x.group == "pick" then why = FT.C("accent", "\"" .. FT.Desk.Voice(x) .. "\"") .. FT.C("dim", "  ·  ") .. why end
+            -- (86.1, Jay: the steps were cut off) the steps live on the Desk card: the line says to click
+            if x.how then why = FT.C("accent", L["Click for the steps"]) .. FT.C("dim", "  ·  ") .. why end
             UI.FitBits(row.why, why)
-            UI.FitBits(row.how, StepsText(x.how))
             local gold, sub = GoldText(x)
             row.gold:SetText(gold)
             row.goldSub:SetText(sub)
         end,
-        onClick = function(x) T.Go(x) end,
+        onClick = function(x)
+            if FT.DeskCard then FT.DeskCard.Show(x) else T.Go(x) end
+        end,
         onEnter = function(row, x)
             GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
             GameTooltip:AddLine(x.title or "", 1, 1, 1, true)
@@ -185,16 +193,7 @@ function T.Refresh()
     if not ok then FT.Error(list) list, me = {}, FT.Desk.Me() end
     T.greet:SetText(FT.Desk.Greeting(me, true))
     UI.FitBits(T.who, FT.Desk.MeText(me))
-    -- the market: the index and what it means, and what's climbing today
-    local bits = {}
-    local mt = FT.MarketIndex and FT.MarketIndex.Text()
-    if mt then bits[#bits + 1] = mt end
-    local hot = {}
-    for _, r in ipairs(FT.Market and FT.Market.Movers and FT.Market.Movers(3, "ch1", true) or {}) do
-        if r.id and r.ch1 and r.ch1 > 0 then hot[#hot + 1] = (FT.Name(r.id) or "?") .. " " .. FT.C("up", FT.Pct(r.ch1)) end
-    end
-    if #hot > 0 then bits[#bits + 1] = L["climbing"] .. ": " .. table.concat(hot, ", ") end
-    UI.FitBits(T.market, #bits > 0 and table.concat(bits, FT.C("dim", "  ·  ")) or FT.C("dim", L["The market line starts once the price feed has a few days."]))
+    -- (86.1, Jay) the market's line moved to Today
     T.box.list:SetItems(list)
     UI.FitBits(T.box.score, FT.DeskScore and FT.DeskScore.Text(7) or "")
     if FT.DeskScore then pcall(FT.DeskScore.Note, { steps = list }) end

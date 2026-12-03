@@ -405,7 +405,7 @@ function F.gather(me, mins)
     for _, b in ipairs(blocked) do
         if b.need and GATHER[b.need] and not me.profs[b.need] and not offered[b.need] then
             offered[b.need] = true
-            out[#out + 1] = { kind = "LEARN", mins = 0, gold = 0, rate = nil, place = b.x.spot.zone, offer = b.h,
+            out[#out + 1] = { kind = "LEARN", prof = b.need, mins = 0, gold = 0, rate = nil, place = b.x.spot.zone, offer = b.h,
                 title = string.format(L["Learn %s: %s in %s"], L[b.need], b.x.spot.n or "?", b.x.spot.zone or "?"),
                 why = string.format(L["About %s an hour once you have it. A trainer teaches it for a few silver."], FT.Money(math.floor(b.h), "short")),
                 go = { page = "spots", spot = b.x.spot } }

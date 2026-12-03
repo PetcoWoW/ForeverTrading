@@ -124,13 +124,27 @@ function I.Now()
     return { level = now, ch1 = ch1, ch7 = ch7, items = s.items, mood = mood }
 end
 
--- "Market 103.2  +1.4% today  ·  -5.0% this week: a selling day"
+-- "+1.4% today  ·  -5.0% this week  ·  a selling day" (86.1, Jay: "not sure what 55.7 means" - the level stays
+-- in the hover; the moves say it)
 function I.Text()
     local x = I.Now()
     if not x then return nil end
     local mood = x.mood == "sell" and FT.C("up", L["a selling day"]) or (x.mood == "buy" and FT.C("down", L["a buying day"]) or FT.C("muted", L["a steady day"]))
-    return string.format(L["Market %s  %s today  ·  %s this week: %s"], string.format("%.1f", x.level),
-        FT.C(x.ch1 >= 0 and "up" or "down", FT.Pct(x.ch1)), FT.C(x.ch7 >= 0 and "up" or "down", FT.Pct(x.ch7)), mood), x
+    return string.format(L["%s today  ·  %s this week  ·  %s"], FT.C(x.ch1 >= 0 and "up" or "down", FT.Pct(x.ch1)),
+        FT.C(x.ch7 >= 0 and "up" or "down", FT.Pct(x.ch7)), mood), x
+end
+
+-- what the line is, for its hover
+function I.Tip(owner)
+    local x = I.Now()
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(L["The market"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["How the 25 busiest trade goods moved (herbs, ore, cloth...), weighted by the gold that trades in them: the market as a whole, in one number."], 0.85, 0.87, 0.9, true)
+    GameTooltip:AddLine(L["A selling day: prices are up, good for selling what you hold. A buying day: they're down, good for stocking up."], 0.85, 0.87, 0.9, true)
+    if x then
+        GameTooltip:AddLine(string.format(L["Index %s (100 = their prices on the first day of the price feed)."], string.format("%.1f", x.level)), 0.6, 0.64, 0.7, true)
+    end
+    GameTooltip:Show()
 end
 
 ---------------------------------------------------------------------------

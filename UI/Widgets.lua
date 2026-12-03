@@ -226,6 +226,7 @@ local function GameTabs(parent, items, onSelect)
             local fs = b:GetFontString()
             local w = math.max(b:GetWidth() or 0, math.ceil(fs and fs:GetStringWidth() or 0) + 24)
             b:SetWidth(w)
+            b.textW = w - 24 -- (86.1) the name's width, for Fit
             b:SetPoint("BOTTOMLEFT", x, -2)
             x = x + w - 2
             b.key = it[1]
@@ -233,6 +234,28 @@ local function GameTabs(parent, items, onSelect)
             f.tabs[#f.tabs + 1] = b
         end
         f:SetSize(x + 2, 44)
+        -- (Update 86.1) into `maxW`: less room around each name (24 down to 6), the game's tab drawn to the width
+        function f:Fit(maxW)
+            if not maxW or maxW <= 0 then return end
+            local xx
+            for pad = 24, 6, -3 do
+                xx = 0
+                for _, b in ipairs(self.tabs) do
+                    local fs = b:GetFontString()
+                    local tw = fs and fs:GetStringWidth() or 0
+                    if tw <= 0 then tw = b.textW or 40 end
+                    local w = math.ceil(tw) + pad
+                    pcall(PanelTemplates_TabResize, b, 0, w)
+                    b:SetWidth(w)
+                    b:ClearAllPoints()
+                    b:SetPoint("BOTTOMLEFT", xx, -2)
+                    xx = xx + w - 2
+                end
+                if xx + 2 <= maxW then break end
+            end
+            self:SetWidth(xx + 2)
+            return xx + 2
+        end
         function f:SetValue(key)
             self.value = key
             for _, b in ipairs(self.tabs) do
@@ -281,6 +304,27 @@ function UI.NavTabs(parent, items, onSelect)
             b.line:SetShown(b.key == key)
             UI.SetTextColor(b.text, b.key == key and "text" or "muted")
         end
+    end
+    -- (Update 86.1, Jay: Holdings ran into the arrows) into `maxW`: less room around each name first (18 down to
+    -- 8), then a size smaller
+    function f:Fit(maxW)
+        if not maxW or maxW <= 0 then return end
+        local function Lay(pad)
+            local xx = 0
+            for _, b in ipairs(self.tabs) do
+                local w = math.ceil(b.text:GetStringWidth()) + pad
+                b:SetWidth(w)
+                b:ClearAllPoints()
+                b:SetPoint("LEFT", xx, 0)
+                xx = xx + w
+            end
+            self:SetWidth(xx)
+            return xx
+        end
+        for _, b in ipairs(self.tabs) do b.text:SetFont(UI.FONT, UI.Size(13), "") end
+        for pad = 18, 8, -2 do local w = Lay(pad); if w <= maxW then return w end end
+        for _, b in ipairs(self.tabs) do b.text:SetFont(UI.FONT, UI.Size(12), "") end
+        return Lay(8)
     end
     return f
 end
