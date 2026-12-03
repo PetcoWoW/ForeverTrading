@@ -1,4 +1,4 @@
-# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 11
+# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 12
 127	Trapper's Shirt	class 4.0
 813	Broken Cog	class 15.0
 5361	Fishbone Toothpick	class 15.0
@@ -10,3 +10,4 @@
 20030	Pet Rock	class 15.0
 280400	Worn Bludgeon	class 2.4
 286290	Lady Katrana Prestor's Gold Coin	class 15.0
+286300	Sonya Darkhallow's Gold Coin	class 15.0
