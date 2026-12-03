@@ -1,8 +1,26 @@
 {
   "v": 1,
   "switches": {},
-  "block": ["timesaver", "iggm", "expcarry", "wowvendor", "dotgg", "g2g.", "eldorado.", "playerauctions", "mmogah",
-    "overgear", "skycoach", "lfcarry", "epiccarry", "boosthive", "gamingcy", "u4gm", "mmoexp", "z2u."],
+  "block": [
+    "timesaver",
+    "iggm",
+    "expcarry",
+    "wowvendor",
+    "dotgg",
+    "g2g.",
+    "eldorado.",
+    "playerauctions",
+    "mmogah",
+    "overgear",
+    "skycoach",
+    "lfcarry",
+    "epiccarry",
+    "boosthive",
+    "gamingcy",
+    "u4gm",
+    "mmoexp",
+    "z2u."
+  ],
   "entries": [
     {
       "id": "raids-dec-9",
@@ -20,7 +38,12 @@
       "id": "heal-consumables-25",
       "kind": "rule",
       "text": "Since Dec 1, health from bandages, food and healing potions is up 25% and mana from drinks is up 25%. At the same time outdoor enemies hit 20% harder and level 50+ dungeons 10% harder. Each bandage, potion, meal and drink does more, and players burn through them faster.",
-      "items": [14530, 232433, 13446, 3928],
+      "items": [
+        14530,
+        232433,
+        13446,
+        3928
+      ],
       "lean": "up",
       "strength": 2,
       "src": "blizzard",
@@ -32,7 +55,9 @@
       "id": "rogue-poisons-bop",
       "kind": "rule",
       "text": "Since Nov 25, all Rogue poisons and Blinding Powder are bind-on-pickup. Blizzard says this is temporary. Until it's lifted they can't be listed or bought on the AH, so expect no listings.",
-      "items": [5530],
+      "items": [
+        5530
+      ],
       "lean": "down",
       "strength": 2,
       "src": "blizzard",
@@ -55,11 +80,31 @@
       "id": "twilight-texts-recipes",
       "kind": "rule",
       "text": "Since Nov 25, Encrypted Twilight Texts drop in Silithus again for the Cenarion Circle quests. The repeatable turn-in stays off on purpose, but finishing Still Believing can bring a recipe in a later mail reward. That's a new source for some recipes.",
-      "items": [20404],
+      "items": [
+        20404
+      ],
       "strength": 1,
       "src": "blizzard",
       "url": "https://worldofwarcraft.blizzard.com/news/24315281",
       "seen": "2026-11-25",
+      "scope": "all"
+    },
+    {
+      "id": "dungeon-rares-respawn",
+      "kind": "rule",
+      "text": "Since Dec 1, Rattlegore (Scholomance), Immol'thar and Tsu'zee (Dire Maul), and Timmy the Cruel and Ramstein the Gorger (Stratholme) come back every time the dungeon is reset. Before, they could stay dead for hours, so repeat runs skipped them. Their drops now come in with every farmed run.",
+      "items": [
+        18782,
+        18401,
+        18364,
+        18362,
+        18360
+      ],
+      "lean": "down",
+      "strength": 1,
+      "src": "blizzard",
+      "url": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
+      "seen": "2026-12-01",
       "scope": "all"
     }
   ]
