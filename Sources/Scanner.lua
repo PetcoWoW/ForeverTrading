@@ -119,6 +119,42 @@ local function RobustLow(ladder, qty)
 end
 S.RobustLow = RobustLow
 
+-- (Update 85.6, Jay: TSM study) bait: a few cheap ones under a cliff. One cloth at 2s over forty at 3s 95c - the
+-- game's own window matches the 2s, the next seller posts a hundred at half price, and a sniper takes them. The
+-- real price is where what's listed (others', `mine` = your own lots: price -> how many, left out) reaches a
+-- twentieth of all of it (at least 2) - the same share FT.Price already looks past. What's under it is bait when
+-- the real price is at least a quarter over the cheapest: a cliff. A staircase (each price a little over the last)
+-- is the market, and is matched as before.
+-- Too few listed (under 4) can't tell a cliff from the market; and with `usual` (the item's usual price) the cheap
+-- ones must be a fifth under it too - else the cliff is the dear ones over it, not bait under it.
+-- Returns real (the price to measure by), bait ({ qty, low } or nil)
+local BAIT_NEED, BAIT_GAP, BAIT_MIN, BAIT_UNDER = 0.05, 1.25, 4, 0.8
+function S.RealLevel(levels, mine, usual)
+    if type(levels) ~= "table" or not levels[1] then return nil end
+    local ladder, total = {}, 0
+    for _, lv in ipairs(levels) do
+        local q = (lv[2] or 0) - (mine and mine[lv[1]] or 0)
+        if q > 0 then
+            ladder[#ladder + 1] = { lv[1], q }
+            total = total + q
+        end
+    end
+    if total == 0 then return nil end
+    if total < BAIT_MIN or (usual and usual > 0 and ladder[1][1] >= usual * BAIT_UNDER) then return ladder[1][1], nil end
+    local need = math.max(2, math.ceil(total * BAIT_NEED))
+    local have = 0
+    for k, lv in ipairs(ladder) do
+        if have + lv[2] >= need then
+            if k > 1 and lv[1] >= ladder[1][1] * BAIT_GAP then
+                return lv[1], { qty = have, low = ladder[1][1] }
+            end
+            return ladder[1][1], nil
+        end
+        have = have + lv[2]
+    end
+    return ladder[1][1], nil
+end
+
 -- order books and price observations for every item of `acc`, a little each frame; done(items)
 function S.Ingest(acc, t, source, done)
     local ids = {}

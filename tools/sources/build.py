@@ -457,6 +457,19 @@ out.append("-- (Update 69) creatures new in Forever with few kills recorded: the
 out.append("FT.SRC_FEW = {" + ",".join("[%d]=%d" % (n, k) for n, k in sorted(few.items())) + "}")
 out.append("-- (Update 69) the gray (poor) items: vendor trash, whatever someone lists them at - known without the game's cache")
 out.append(gray_line())
+# (Update 85.6, a Reddit post: leatherworking blues disenchanted into shards) what a crafted green, blue or purple
+# piece is: quality x 1000 + item level, negative for a weapon. Disenchanting value needs both, and the game only
+# answers for an item it has loaded - a blue you've never seen (Mender's Leather Shoes) had no value, so its
+# craft-and-disenchant row never showed.
+gear = {}
+for i in sorted(crafted):
+    v = item.get(i)
+    if not v or v.get(5) not in (2, 4) or v.get(2) not in (2, 3, 4) or not v.get(4):
+        continue
+    n = v.get(2) * 1000 + min(int(v.get(4)), 999)
+    gear[i] = -n if v.get(5) == 2 else n
+out.append("-- (Update 85.6) crafted gear: item -> quality x 1000 + item level (negative: a weapon), known without the game's cache")
+out.append("FT.SRC_GEAR = {" + ",".join("[%d]=%d" % (i, n) for i, n in gear.items()) + "}")
 open(OUT, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
 os.makedirs(os.path.dirname(GAPS), exist_ok=True)

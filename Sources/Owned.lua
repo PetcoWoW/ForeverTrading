@@ -145,6 +145,7 @@ local function MineOf(itemID)
     end
     return mine
 end
+O.MineOf = MineOf
 
 -- How your auction stands against the others' (your own lots left out): { low = the others' lowest, ahead = how
 -- many of theirs are cheaper than yours (nil: unknown), sure = from an order book as new as the price } - nil
@@ -163,7 +164,15 @@ function O.Competition(a)
                 if lv[1] < ours then ahead = ahead + q end
             end
         end
-        return { low = low, ahead = ahead, sure = true, t = book.t }
+        -- (Update 85.6) a few bait ones under a cliff don't beat yours: the lowest is where the real price starts
+        -- (they still sell before yours: `ahead` keeps them)
+        local bait
+        if low and not (FT.Buy and FT.Buy.IsCommodity(a.itemID) == false) then
+            local st = FT.An.Stats(a.itemID)
+            local real, b = FT.Scanner.RealLevel(book.levels, mine, st and (st.fair or st.avg))
+            if b then low, bait = real, b end
+        end
+        return { low = low, ahead = ahead, sure = true, t = book.t, bait = bait }
     end
     if p and not gone then
         -- the lowest price may be one of yours: then nobody else is known to be under you

@@ -1351,6 +1351,90 @@ step("stock and the cheapest way", function()
   end
 end)
 
+-- (Update 85.6, the TSM study) bait: a few cheap ones under a cliff are skipped by Sell and don't beat your auction;
+-- a staircase or a real drop is the market; the dip curve; how long a posting takes to sell
+step("bait and the dip curve", function()
+  local S = FT.Scanner
+  local r, b = S.RealLevel({ { 200, 1, 1 }, { 395, 40, 5 } })
+  assert(r == 395 and b and b.qty == 1 and b.low == 200, "one at 2s over forty at 3s95: bait")
+  r, b = S.RealLevel({ { 200, 1, 1 }, { 390, 2, 1 }, { 395, 40, 5 } })
+  assert(r == 390 and b and b.qty == 1, "the real price starts where a twentieth is listed")
+  r, b = S.RealLevel({ { 300, 5, 1 }, { 310, 10, 1 }, { 320, 30, 1 } })
+  assert(r == 300 and not b, "a staircase is the market")
+  r, b = S.RealLevel({ { 200, 30, 3 }, { 395, 40, 5 } })
+  assert(r == 200 and not b, "thirty at 2s is a real drop, not bait")
+  r, b = S.RealLevel({ { 200, 1, 1 }, { 395, 2, 1 } })
+  assert(r == 200 and not b, "too few listed to tell")
+  r, b = S.RealLevel({ { 200, 1, 1 }, { 395, 40, 5 } }, nil, 210)
+  assert(r == 200 and not b, "at its usual price: the dear ones are the cliff, not bait")
+  r, b = S.RealLevel({ { 200, 1, 1 }, { 395, 40, 5 } }, { [200] = 1 })
+  assert(r == 395 and not b, "your own lot isn't bait")
+  -- the dip curve: deep for cheap, small for dear, never past a tenth after the cut
+  local P = FT.SnipePanel
+  local function near(a, x) return math.abs(a - x) < 0.001 end
+  assert(near(P.DipShare(500), 0.50) and near(P.DipShare(10000), 0.70) and near(P.DipShare(100000), 0.80), "the curve's points")
+  assert(near(P.DipShare(55000), 0.75), "a straight line between")
+  assert(P.DipShare(5000000) <= (1 - FT.Cut()) * 0.9 + 1e-9, "a tenth left after the cut")
+  -- Sell and Your auctions, on a live book of an item with a price
+  local id
+  for _, c in ipairs({ 4338, 14047, 4306, 2589 }) do
+    local st = FT.An.Stats(c)
+    if st and (st.fair or st.avg) and FT.Price(c) then id = c break end
+  end
+  if id then
+    local st = FT.An.Stats(id)
+    local u = math.floor(math.min(st.avg or st.fair, st.fair or st.avg))
+    local old = FT.Hist.Book(id)
+    -- (the test's clock is behind the feed's: the book as new as the price)
+    FT.Hist.SetBook(id, { t = math.max(time(), select(2, FT.Price(id)) or 0), levels = { { math.floor(u * 0.5), 1, 1 }, { math.floor(u * 0.98), 40, 5 } },
+      auctions = 6, qty = 41, sellers = 3, source = "live" })
+    local saved = FT.S.undercut
+    FT.S.undercut = false
+    local price, bait = P.PostPrice(id)
+    assert(price == math.floor(u * 0.98) and bait and bait.qty == 1, "Sell posts at the real price, not the bait")
+    local c = FT.Owned.Competition({ itemID = id, unit = math.floor(u * 0.97), qty = 5 })
+    assert(c and c.bait and c.low == math.floor(u * 0.98), "the lowest is where the real price starts")
+    assert(not FT.Owned.Undercut({ itemID = id, unit = math.floor(u * 0.97), qty = 5 }), "bait doesn't beat yours")
+    assert(FT.Owned.Undercut({ itemID = id, unit = u, qty = 5 }), "the real price under yours still does")
+    local days, words = P.SellsIn(id, price, 10)
+    assert(type(words) == "string", "a sells-in line")
+    print(string.format("bait: item %d usual %d -> posts %d over bait %d; sells in: %s", id, u, price, bait.low, words))
+    FT.S.undercut = saved
+    FT.Hist.SetBook(id, old)
+  end
+  -- the curve on today's prices: what's under 85% of usual now (the old line) and under the curve
+  local old85, curve, all = 0, 0, 0
+  FT.Hist.EachItem(function(i)
+    local s2 = FT.An.Stats(i)
+    local usual = s2 and ((s2.avg and s2.fair and math.min(s2.avg, s2.fair)) or s2.fair or s2.avg)
+    local p = FT.Price(i)
+    if usual and usual > 0 and p then
+      all = all + 1
+      if p <= usual * 0.85 then old85 = old85 + 1 end
+      if p <= usual * P.DipShare(usual) then curve = curve + 1 end
+    end
+  end)
+  print(string.format("dip line: %d priced items; under 85%% of usual %d, under the curve %d", all, old85, curve))
+end)
+
+-- (Update 85.6, a Reddit post) crafted blues are known without the game's cache: Mender's Leather Shoes (a level 45
+-- blue) disenchants into a Small Radiant Shard, and a craft-and-disenchant is worth as many a day as the shard sells
+step("crafted gear disenchants", function()
+  assert(FT.SRC_GEAR and FT.SRC_GEAR[252533] == 3045, "Mender's Leather Shoes: a blue, item level 45")
+  local out = FT.Enchant.Outcome(252533)
+  assert(out and out[1][1] == 11177, "a level 45 blue: a Small Radiant Shard")
+  out = FT.Enchant.Outcome(252538)
+  assert(out and out[1][1] == 11178, "Mender's Leather Shoulders (47): a Large Radiant Shard")
+  out = FT.Enchant.Outcome(252513)
+  assert(out and out[1][1] == 11084, "Trapper's Leather Helm (30): a Large Glimmering Shard")
+  local n = FT.Craft.DECrafts(252533, 1)
+  assert(n >= 5 and n <= 100, "5 to 100 a day")
+  for id, g in pairs(FT.SRC_GEAR) do
+    local q, lv = math.floor(math.abs(g) / 1000), math.abs(g) % 1000
+    assert(q >= 2 and q <= 4 and lv > 0, "gear entry " .. id)
+  end
+end)
+
 -- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
 -- buying) is a BUY only on a dip; a price to wait for says wait; holders hear BUY; a vendor's goods get no call
 step("brain buys at a price", function()

@@ -1,3 +1,12 @@
+**Wolf Beta - Update 85.6**
+
+- **Bait prices skipped:** Sell no longer matches a few cheap ones put up far under the rest - it posts where the real
+  price starts and says what it skipped. A bait price under your auction doesn't count as beating it.
+- **How long it takes to sell:** every Sell row says how long it takes at its price.
+- **Dips that pay:** the cheaper the item, the deeper the dip has to be to make the Buy list.
+- **Craft and disenchant:** crafted blues you've never seen (the leatherworking shoes, shoulders and helms) now show
+  with the shard they break into, and how many a day the shard's market takes.
+
 **Wolf Beta - Update 85.5**
 
 - **The cheapest way for you:** something overpriced that you can gather, farm or craft for less says so - with the

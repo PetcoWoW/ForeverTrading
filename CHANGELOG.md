@@ -1,5 +1,30 @@
 # Wolf
 
+## Update 85.6 - Bait prices, how long it takes to sell, dips that pay
+
+- **Bait prices skipped:** a few cheap ones put up far under the rest (one cloth at 2s over forty at 3s 95c) are a
+  trap: the game's own window matches them, the next seller posts a stack at half price, and a sniper takes it. The
+  Sell list now posts at the real price where the rest start and says "skipped 1 at 2s". A staircase (each price a
+  little under the next) or a real drop (plenty listed) is still matched. Too few listed to tell, or the cheap ones at
+  the usual price: matched as before.
+- **Your auctions:** a bait price under yours no longer counts as beating yours (Next would have taken yours off to
+  post it at the bait price). The row says "1 bait at 2s ignored".
+- **How long it takes to sell:** every Sell row says "sells in hours / about a day / about 3 days / about a week" at
+  its price - what's listed under it sells first, then yours, at the pace it sells now. Two weeks or more: in red.
+- **Dips that pay:** a dip on what you hold has to be deeper the cheaper the item - half its usual up to 10s, 70% at
+  1g, 80% at 10g, 85% from 50g (and always a tenth left after the house's cut: 76% on Blackwater). Cheap mats a few
+  coppers under stop crowding the Buy list. The watchlist, leveling, kits and crates keep 85%.
+- **Only one at that price:** a Buy row whose cheap ones are a few under a cliff says "only 1 at this price, the
+  rest from 3s 95c".
+- **Crafted blues you've never seen:** craft-and-disenchant needs a piece's quality and item level, and the game only
+  gives those for items it has loaded - so a blue nobody's shown you (Mender's Leather Shoes) had no value and never
+  made Make gold > Craft. Wolf now knows every crafted armor and weapon piece itself (1,278 of them, from ForeverDB):
+  the leatherworking blues show, each with the shard it breaks into (level 30 helms: Large Glimmering; 45 shoes:
+  Small Radiant; 47 shoulders: Large Radiant).
+- **As many as the shard sells:** a craft-and-disenchant counted 5 a day for every recipe. It's now a tenth of what
+  its shard (or dust) sells a day, 5 to 100, and the row says so: "Small Radiant Shard, sells 4,787 a day · room for
+  about 100 a day". Those loops rank by what they really make a day.
+
 ## Update 85.5 - STOCK, the cheapest way for you, farms that pay now
 
 - **STOCK:** a new call for what's worth building a position in - a steady buyer behind it (raid potions, levelers,

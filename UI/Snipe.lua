@@ -86,6 +86,29 @@ local KIND_COLOR = { STOCK = "teal", SHOP = "accent", VENDOR = "orange", DIP = "
 -- (Update 71) Buy next: at most five, each tied to what you hold
 ---------------------------------------------------------------------------
 local BUY_NEXT, DIP_UNDER, CLIMB = 12, 0.85, 0.08 -- (Update 73: its own tab, twelve)
+
+-- (Update 85.6, the TSM study) how far under its usual a dip on what you hold has to be: a cheap item needs a deep
+-- cut to pay for the click, the bag slot and posting it again; a dear one pays at a small one (the sniper string
+-- everyone copies, BilisOnyxia's, works this way). On Forever's prices, not Retail's: up to 10s half its usual,
+-- 1g 70%, 10g 80%, 50g and over 85%, a straight line between - and never more than leaves a tenth after the
+-- house's cut (Blackwater's 15%: 76%). The watchlist and what you need (leveling, kits, crates) keep 85%.
+local DIP_CURVE = { { 1000, 0.50 }, { 10000, 0.70 }, { 100000, 0.80 }, { 500000, 0.85 } }
+local function DipShare(usual)
+    local share = DIP_CURVE[#DIP_CURVE][2]
+    if usual <= DIP_CURVE[1][1] then
+        share = DIP_CURVE[1][2]
+    else
+        for i = 2, #DIP_CURVE do
+            local a, b = DIP_CURVE[i - 1], DIP_CURVE[i]
+            if usual <= b[1] then
+                share = a[2] + (b[2] - a[2]) * (usual - a[1]) / (b[1] - a[1])
+                break
+            end
+        end
+    end
+    return math.min(share, (1 - FT.Cut()) * 0.9)
+end
+P.DipShare = DipShare
 local SHARE, DAYS_MAX = 0.2, 7 -- one seller: a fifth of a day's sales, for at most a week
 local BUDGET = 0.15 -- one buy: at most a sixth of your gold or so
 
@@ -288,8 +311,8 @@ function P.BuyNext(max)
                 end
             end
             local usual = Usual(d.id)
-            if tie and usual and d.unit <= usual * DIP_UNDER then
-                Add({ id = d.id, kind = "DIP", qty = d.qty or 1, max = math.floor(usual * DIP_UNDER), price = d.unit,
+            if tie and usual and d.unit <= usual * DipShare(usual) then
+                Add({ id = d.id, kind = "DIP", qty = d.qty or 1, max = math.floor(usual * DipShare(usual)), price = d.unit,
                     gain = d.profit or 0, tip = tip, why = tie .. FT.C("dim", "  ·  ") .. string.format(L["%d%% under usual"], math.floor((1 - d.unit / usual) * 100 + 0.5)) })
             end
         end
@@ -497,6 +520,10 @@ function P.BuyRows()
         if Fresh(x.id) then
             local n = FT.AHVisit.Under(x.id, math.floor(x.max) + 1)
             if n == 0 then y.none = true else y.buyQty = math.min(x.qty, n) end
+            -- (Update 85.6) a few cheap ones under a cliff: worth taking, but there's no more at that price
+            local book = Fresh(x.id)
+            local real, bait = FT.Scanner.RealLevel(book.levels, FT.Owned and FT.Owned.MineOf and FT.Owned.MineOf(x.id), (Usual(x.id)))
+            if bait and n > 0 and real and real > x.max then y.thin = { qty = n, real = real } end
         end
         -- (Update 79) the size you picked: a share of what Wolf would buy, or your own number for this one
         y.fullQty = y.buyQty
@@ -587,15 +614,48 @@ local function Floor(id)
     return math.ceil(floor), why
 end
 
--- the price to post at: the lowest listing (matched: the newest at a price sells first), or a copper under it
+-- the price to post at: the lowest listing (matched: the newest at a price sells first), or a copper under it.
+-- (Update 85.6) Not a bait price: a few cheap ones under a cliff are skipped, and the row says so (bait).
 local function PostPrice(id)
     local low = FT.Price(id)
     local book = Fresh(id)
-    if book and book.levels and book.levels[1] then low = book.levels[1][1] end
+    local bait
+    if book and book.levels and book.levels[1] then
+        low = book.levels[1][1]
+        if not (FT.Buy and FT.Buy.IsCommodity(id) == false) then
+            local real, b = FT.Scanner.RealLevel(book.levels, FT.Owned and FT.Owned.MineOf and FT.Owned.MineOf(id), (Usual(id)))
+            if b then low, bait = real, b end
+        end
+    end
     if not low then return nil end
     if FT.S.undercut then low = math.max(1, low - 1) end
-    return low
+    return low, bait
 end
+P.PostPrice = PostPrice
+
+-- (Update 85.6, Goldwright's time-to-sell) how long `qty` at `unit` takes to sell: what's listed under it sells
+-- first (on Forever the newest at a price sells first: yours goes ahead of the rest at your price), then yours, at
+-- the pace it sells. days (nil: no pace known), and the words
+local function SellsIn(id, unit, qty)
+    if not unit then return nil end
+    local r = FT.Sales.Rate(id)
+    local perDay = r and r.perDay or 0
+    if perDay <= 0 then return nil, L["no sales seen lately"] end
+    local ahead = 0
+    local book = FT.Hist.Book(id)
+    for _, lv in ipairs(book and book.levels or {}) do
+        if lv[1] < unit then ahead = ahead + (lv[2] or 0) end
+    end
+    local days = (ahead + (qty or 1)) / perDay
+    local words
+    if days < 0.5 then words = L["sells in hours"]
+    elseif days < 1.5 then words = L["sells in about a day"]
+    elseif days < 6.5 then words = string.format(L["sells in about %d days"], math.floor(days + 0.5))
+    elseif days < 13 then words = L["sells in about a week"]
+    else words = L["slow: 2 weeks or more to sell"] end
+    return days, words
+end
+P.SellsIn = SellsIn
 
 -- "SELL" or "HOLD", and why (the brain's call for someone who has it; a raid run-up; under its floor)
 local function SellCall(id, unit, floor, floorWhy)
@@ -626,7 +686,7 @@ function P.SellRows()
     local repost = FT.Owned and FT.Owned.repost or {}
     for id, b in pairs(Bags()) do
         if not (FT.Tradeable and not FT.Tradeable(id)) then -- (Update 84) not for the auction house: left out
-        local unit = PostPrice(id)
+        local unit, bait = PostPrice(id)
         local floor, floorWhy = Floor(id)
         local call, why, whyLines = SellCall(id, unit, floor, floorWhy)
         local back = repost[id]
@@ -650,9 +710,11 @@ function P.SellRows()
                 why = string.format(L["today's slice of your sell-down: %s of %s"], FT.Num(qty), FT.Num(held))
             end
         end
+        -- (Update 85.6) how long it takes to sell at that price, and the bait price skipped
+        local days, sellsIn = SellsIn(id, unit, qty)
         out[#out + 1] = { id = id, qty = qty, bag = b.bag, slot = b.slot, unit = unit, floor = floor, floorWhy = floorWhy,
             call = call, why = why, whyLines = whyLines, back = back and true or false, ready = ready,
-            value = (unit or 0) * b.qty }
+            value = (unit or 0) * b.qty, bait = bait, days = days, sellsIn = sellsIn }
         end
     end
     table.sort(out, function(a, b)
@@ -721,6 +783,9 @@ function P.MineRows()
             local low, c = O.Undercut(a)
             local adv = O.Advice(a)
             x.adv, x.low = adv, low
+            -- (Update 85.6) a bait price under yours: not counted as beating it, and the row says so
+            local comp = c or O.Competition(a)
+            if comp and comp.bait and a.unit and comp.bait.low < math.ceil(a.unit) then x.bait = comp.bait end
             x.act = adv and (adv.kind == "repost" or (adv.kind == "check" and c and c.sure)) or false
             x.cost = CancelCost(a)
             -- (Update 79) only when it pays: taking it off and posting again costs the fee and a new deposit; when
@@ -1159,7 +1224,8 @@ local function Build(parent)
             .. (x.bought and FT.C("up", "  ·  " .. L["bought"]) or x.moved and FT.C("down", "  ·  " .. L["its price moved over the most to pay"])
                 or x.none and FT.C("down", "  ·  " .. L["none listed under it now"]) or ""))
         local kind = KIND_TEXT[x.kind] and FT.C(KIND_COLOR[x.kind] or "blue", L[KIND_TEXT[x.kind]]) .. FT.C("dim", ":  ") or ""
-        UI.FitBits(row.note, (x.hot and FT.C("accent", string.format(L["listed at %s right now"], FT.Money(x.low, "short")) .. "  ·  ") or "")
+        UI.FitBits(row.note, (x.thin and FT.C("accent", string.format(L["only %s at this price, the rest from %s"], FT.Num(x.thin.qty), FT.Money(x.thin.real, "short")) .. "  ·  ")
+                or x.hot and FT.C("accent", string.format(L["listed at %s right now"], FT.Money(x.low, "short")) .. "  ·  ") or "")
             .. kind .. (x.why or "") .. (x.mats and FT.C("accent", "  ·  " .. x.mats) or ""))
         row.hot:SetShown(x.hot and true or false)
         -- (85.5, Jay) a STOCK pick says so: building a position, bought under its pickup price
@@ -1174,6 +1240,11 @@ local function Build(parent)
     List("sell", function(row, x)
         row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  x" .. FT.Num(x.qty)))
         local bits = { x.unit and (L["at"] .. " " .. FT.Money(x.unit, "short")) or FT.C("dim", L["no price yet"]) }
+        -- (Update 85.6) how long at that price (slow in red), then the bait price it didn't match
+        if x.sellsIn and x.call ~= "HOLD" then bits[#bits + 1] = FT.C((x.days or 99) >= 13 and "down" or "dim", x.sellsIn) end
+        if x.bait then
+            bits[#bits + 1] = FT.C("accent", string.format(L["skipped %s at %s"], FT.Num(x.bait.qty), FT.Money(x.bait.low, "short")))
+        end
         if x.floor and x.floor > 0 then bits[#bits + 1] = FT.C("dim", L["floor"] .. " " .. FT.Money(x.floor, "short")) end
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.why or "")
@@ -1184,6 +1255,11 @@ local function Build(parent)
     end, function(x)
         GameTooltip:AddLine((x.call == "SELL" and L["SELL"] or x.call == "STOCK" and L["STOCK"] or L["HOLD"]) .. ": " .. (x.why or ""), 0.85, 0.87, 0.9, true)
         for _, l in ipairs(x.whyLines or {}) do GameTooltip:AddLine(l, 0.7, 0.72, 0.76, true) end
+        if x.bait and x.unit then
+            GameTooltip:AddLine(string.format(L["%s listed at %s, then the rest from %s: a bait price. Matching it would sell yours at a loss to whoever is watching for it, so yours goes up at %s."],
+                FT.Num(x.bait.qty), FT.Money(x.bait.low), FT.Money(x.unit), FT.Money(x.unit)), 0.95, 0.8, 0.4, true)
+        end
+        if x.sellsIn then GameTooltip:AddLine(x.sellsIn .. ": " .. L["what's listed under it sells first, then yours, at the pace it sells now."], 0.6, 0.64, 0.7, true) end
         if x.floor and x.floor > 0 then
             GameTooltip:AddLine(string.format(L["Never posted under %s: %s."], FT.Money(x.floor), x.floorWhy or ""), 0.6, 0.64, 0.7, true)
         end
@@ -1194,6 +1270,7 @@ local function Build(parent)
         row.name:SetText((a.link or FT.ItemText(a.itemID, 34)) .. FT.C("dim", "  x" .. FT.Num(a.qty or 1)))
         local bits = { a.unit and (L["yours"] .. " " .. FT.Money(math.floor(a.unit), "short")) or "" }
         if x.low then bits[#bits + 1] = FT.C("down", L["lowest"] .. " " .. FT.Money(x.low, "short")) end
+        if x.bait then bits[#bits + 1] = FT.C("accent", string.format(L["%s bait at %s ignored"], FT.Num(x.bait.qty), FT.Money(x.bait.low, "short"))) end
         if x.cost then bits[#bits + 1] = FT.C("dim", string.format(L["taking it off costs %s"], FT.Money(x.cost, "short"))) end
         UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
         UI.FitBits(row.note, x.state == "SOLD" and L["sold: the gold comes by mail"]
@@ -1203,6 +1280,10 @@ local function Build(parent)
         row.chip:Paint(STATE_COLOR[x.state] or "muted", L[x.state] or x.state)
     end, function(x)
         if x.adv then GameTooltip:AddLine(x.adv.text, 0.85, 0.87, 0.9, true) end
+        if x.bait then
+            GameTooltip:AddLine(string.format(L["%s listed under yours at %s, far under the rest: a bait price. It doesn't count as beating yours; taking yours off to match it would sell at a loss."],
+                FT.Num(x.bait.qty), FT.Money(x.bait.low)), 0.95, 0.8, 0.4, true)
+        end
         if x.cost then GameTooltip:AddLine(string.format(L["Taking it off costs %s; the item comes back by mail."], FT.Money(x.cost)), 0.6, 0.64, 0.7, true) end
     end, L["No auctions of yours up."])
 

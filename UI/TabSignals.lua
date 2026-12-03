@@ -1028,6 +1028,14 @@ function T.RefreshCraft()
             local how
             if c.mode == "de" then
                 how = string.format(L["Costs %s to make, disenchants for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
+                -- (Update 85.6) into what, and how many a day it's worth making: a tenth of what that sells a day
+                if c.deMat then
+                    how = how .. FT.C("dim", "  ·  " .. (c.deMatPerDay and string.format(L["%s, sells %s a day"], FT.Name(c.deMat) or "?", FT.Num(math.floor(c.deMatPerDay + 0.5)))
+                        or (FT.Name(c.deMat) or "?")))
+                end
+                if c.perDayCrafts and c.perDayCrafts > 5 then
+                    how = how .. FT.C("accent", "  ·  " .. string.format(L["room for about %d a day"], math.floor(c.perDayCrafts)))
+                end
                 if not ench or (c.deSkill and ench < c.deSkill) then how = how .. FT.C("accent", "  ·  " .. string.format(L["needs an enchanter (%d)"], c.deSkill or 1)) end
             else
                 how = string.format(L["Costs %s to make, sells for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"))

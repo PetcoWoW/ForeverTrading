@@ -524,6 +524,22 @@ end
 FT.On("FT_SCAN_DONE", function() profitList = nil end)
 FT.On("FT_PRICES_CHANGED", function(source) if source ~= "live" then profitList = nil end end)
 
+-- (Update 85.6, a Reddit post: 140 leatherworking blues a session, disenchanted to shards) how many a day a
+-- craft-and-disenchant is worth: a tenth of what its main material (the one most of the value is in) sells a day,
+-- 5 to 100 (it was 5 for every one - shards sell in the thousands a day)
+local DE_SHARE, DE_MIN, DE_MAX = 0.10, 5, 100
+function C.DECrafts(itemID, qty)
+    local out = FT.Enchant and FT.Enchant.Outcome(itemID)
+    local best, per, top = nil, 0, 0
+    for _, o in ipairs(out or {}) do
+        local w = (FT.Price(o[1]) or 0) * o[2] * o[3]
+        if w > top then best, per, top = o[1], o[2] * o[3], w end
+    end
+    local rate = best and FT.Feed and FT.Feed.Rate and FT.Feed.Rate(best)
+    if not (rate and rate.perDay and per > 0) then return DE_MIN, best end
+    return math.max(DE_MIN, math.min(DE_MAX, rate.perDay * DE_SHARE / (per * (qty or 1)))), best, rate.perDay
+end
+
 -- the list (nil while it's being worked out) - done(list) once ready
 function C.ProfitCrafts(done)
     if profitList then return profitList end
@@ -550,7 +566,10 @@ function C.ProfitCrafts(done)
         -- 2) disenchant it: its dust and essences sell whatever the product does
         local de
         local v, skill = FT.Enchant and FT.Enchant.Value(r.output)
-        if v and v * qty > e.cost then de = { profit = v * qty - e.cost, crafts = 5, skill = skill } end
+        if v and v * qty > e.cost then
+            local crafts, mat, matPerDay = C.DECrafts(r.output, qty)
+            de = { profit = v * qty - e.cost, crafts = crafts, skill = skill, mat = mat, matPerDay = matPerDay }
+        end
         local best = sell
         if sell then sell.mode = "sell" end
         if de and (not sell or de.profit > sell.profit) then
@@ -564,6 +583,7 @@ function C.ProfitCrafts(done)
         out[#out + 1] = {
             id = r.output, recipe = r, eval = e, perDay = perDay, cooldown = cd, mode = best.mode,
             profit = best.profit, unseen = best.unseen, deSkill = best.skill, deValue = v and v * qty,
+            deMat = best.mat, deMatPerDay = best.matPerDay, perDayCrafts = crafts,
             known = next(r.knownBy or {}) ~= nil, prof = r.prof,
             daily = best.profit * crafts * (best.unseen and 0.5 or 1),
         }
@@ -668,12 +688,22 @@ local BLUE = {
 -- what it breaks into: { { itemID, chance, average count }, ... } and the skill it needs; nil if it doesn't
 function E.Outcome(itemID)
     -- weapons and armor only - told without asking the server (GetItemInfoInstant)
-    local _, _, _, _, _, classID = FT.GetItemInfoInstant(itemID)
-    if classID ~= 2 and classID ~= 4 then return nil end
-    -- quality and item level need the full info: only for items the game already has (asking the server for
-    -- thousands of items at once floods it and stutters the game)
-    if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(itemID) then return nil end
-    local _, _, quality, ilvl = FT.GetItemInfo(itemID)
+    -- (Update 85.6) crafted gear is known from Wolf's own data (FT.SRC_GEAR: quality x 1000 + item level, negative
+    -- for a weapon) - a blue you've never seen, like Mender's Leather Shoes, has a value without the game's cache
+    local quality, ilvl, classID
+    local g = FT.SRC_GEAR and FT.SRC_GEAR[itemID]
+    if g then
+        classID = g < 0 and 2 or 4
+        g = math.abs(g)
+        quality, ilvl = math.floor(g / 1000), g % 1000
+    else
+        classID = select(6, FT.GetItemInfoInstant(itemID))
+        if classID ~= 2 and classID ~= 4 then return nil end
+        -- quality and item level need the full info: only for items the game already has (asking the server for
+        -- thousands of items at once floods it and stutters the game)
+        if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(itemID) then return nil end
+        quality, ilvl = select(3, FT.GetItemInfo(itemID))
+    end
     if not (quality and ilvl) then return nil end
     if quality == 2 then
         for _, b in ipairs(GREEN) do
