@@ -202,7 +202,15 @@ def spawned(n):
     """a creature somewhere in the world (a zone, an instance): summoned dummies and test NPCs aren't"""
     return bool(zones("c%d" % n))
 
-def best(rows, ref, fake_ok=False):
+def npc_rank(n):
+    v = T(D.npc[n]) or {}
+    return v.get(5) or 0
+
+# (Update 85.5) besides the four likeliest, the everyday mobs anyone can farm: normal (not elite, rare or boss)
+# creatures that drop it 1% of the time or more, up to FARM_EXTRA of them. The likeliest are often a rare elite and
+# raid bosses (Heart of Fire: Baron Charr and Molten Core), which left the Farm page with nothing to suggest
+FARM_EXTRA = 4
+def best(rows, ref, fake_ok=False, extra=None):
     """the best sources: known chances first, highest first; unknown rates (0) after. Creatures that spawn
     nowhere (an engineer's target dummy) only when nothing else gives it"""
     rows = [(s, c) for s, c in rows if s]
@@ -210,12 +218,21 @@ def best(rows, ref, fake_ok=False):
         real_rows = [(s, c) for s, c in rows if spawned(s)]
         rows = real_rows or (rows if fake_ok else [])
     rows.sort(key=lambda r: (r[1] == 0, -r[1]))
-    return ["%d:%d" % (ref(s), c) for s, c in rows[:TOP]]
+    keep = rows[:TOP]
+    if ref is npc_ref:
+        # the everyday mobs from the full loot list (ForeverDB_Full) where there is one
+        pool = [(s, c) for s, c in (extra or rows) if s and spawned(s)]
+        pool.sort(key=lambda r: -r[1])
+        taken = set(s for s, _ in keep)
+        normals = [(s, c) for s, c in pool if s not in taken and c >= 100 and npc_rank(s) == 0][:FARM_EXTRA]
+        keep = keep + normals
+    return ["%d:%d" % (ref(s), c) for s, c in keep]
 
 lines, kinds = {}, collections.Counter()
 for i in sorted(want):
     parts = []
-    d = best(pairs_list(D.drop[i]), npc_ref)
+    full = pairs_list(F.drop[i]) if (F.drop and F.drop[i] is not None) else None
+    d = best(pairs_list(D.drop[i]), npc_ref, extra=full)
     if F.drop and F.drop[i] is not None:  # the uncapped list, when the capped one is empty
         d = d or best(pairs_list(F.drop[i]), npc_ref)
     if d: parts.append("d=" + ",".join(d))
