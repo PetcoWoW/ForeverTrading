@@ -316,22 +316,29 @@ jobs:
           # taste (tools/study/lite.py). Its own zip, never on GitHub; its notes are Lite's, not the full changelog
           rm -rf dist/lite && mkdir -p dist/lite && cp -r dist/WolfOfBootyBay dist/lite/WolfOfBootyBay
           python3 tools/study/lite.py dist/lite/WolfOfBootyBay
-          ( cd dist/lite && zip -qr "../WolfOfBootyBay-Lite-$VERSION.zip" WolfOfBootyBay )
+          # (Update 86) Wolf Beta's own version, as its code says it (it can be a hotfix of the update before the full
+          # Wolf's: tools/curseforge/lite-version.txt): its file and its name on CurseForge go by that ("Update 85.6")
+          LV=$(sed -n 's/^local RELEASE = "v\(.*\)"$/\1/p' dist/lite/WolfOfBootyBay/Core.lua)
+          HF=$(sed -n 's/^local HOTFIX = \([0-9]*\)$/\1/p' dist/lite/WolfOfBootyBay/Core.lua)
+          LV=${LV:-$VERSION}
+          MINOR=$(echo "$LV" | cut -d. -f2 | sed 's/^0*//')
+          LNAME="Update ${MINOR:-0}$([ "${HF:-0}" != "0" ] && echo ".$HF")"
+          ( cd dist/lite && zip -qr "../WolfOfBootyBay-Lite-$LV.zip" WolfOfBootyBay )
           cp tools/curseforge/lite-changelog.md /tmp/cf-changelog.md
           node -e '
             const fs = require("fs");
             const meta = {
               changelog: fs.readFileSync("/tmp/cf-changelog.md", "utf8"),
               changelogType: "markdown",
-              displayName: "Wolf Beta v" + process.argv[1],
+              displayName: "Wolf Beta " + process.argv[3] + " (v" + process.argv[1] + ")",
               releaseType: "release",
               gameVersions: process.argv[2].split(",").map(Number).filter(Boolean),
             };
             fs.writeFileSync("/tmp/cf-meta.json", JSON.stringify(meta));
-          ' "$VERSION" "$CF_GAME_VERSIONS"
+          ' "$LV" "$CF_GAME_VERSIONS" "$LNAME"
           code=$(curl -sS -o /tmp/cf-response.txt -w "%{http_code}" -H "X-Api-Token: $CF_API_TOKEN" \
-            -F "metadata=</tmp/cf-meta.json" -F "file=@dist/WolfOfBootyBay-Lite-$VERSION.zip" \
+            -F "metadata=</tmp/cf-meta.json" -F "file=@dist/WolfOfBootyBay-Lite-$LV.zip" \
             "$API/projects/$CF_PROJECT_ID/upload-file")
           cat /tmp/cf-response.txt; echo
           if [ "$code" != "200" ]; then echo "::warning::CurseForge upload failed (HTTP $code)"; exit 1; fi
-          echo "::notice::Uploaded Wolf Beta v$VERSION to CurseForge (it shows once their review passes it)"
+          echo "::notice::Uploaded Wolf Beta $LNAME (v$LV) to CurseForge (it shows once their review passes it)"
