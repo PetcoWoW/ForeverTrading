@@ -1416,7 +1416,7 @@ local function PlanView(p, key, cols, update, onEnter, empty, rowHeight)
         onClick = function(x, button)
             if key == "route" then
                 -- (Update 84) a step or a recipe to learn: its item (Shift: a chat link)
-                local id = (x.kind == "mat" and x.id) or x.kind == "learn" and x.icon or (x.row and x.row.st.output and x.row.st.output > 0 and x.row.st.output)
+                local id = ((x.kind == "mat" or x.kind == "need") and x.id) or x.kind == "learn" and x.icon or (x.row and x.row.st.output and x.row.st.output > 0 and x.row.st.output)
                     or (x.row and x.row.st.mats[1] and x.row.st.mats[1].id)
                 if id and not UI.ItemClick(id) then FT.PeekItem(id) end
                 return
@@ -1500,30 +1500,18 @@ local function BuildPlans(p)
         f.sub:SetPoint("RIGHT", 0, 0)
         return f
     end
-    local function MatsLine(x)
-        local bits = {}
-        -- (89.11, Jay: "it needs to show what mats you have and how much you're missing") every material: what you
-        -- have and what's missing, missing in red
-        local function One(m)
-            local name = string.format(L["%s %s"], FT.Num(m.need), FT.ItemText(m.id, 18))
-            local vend = (m.via == "vendor" or m.via == "vendor~") and FT.C("dim", " " .. L["vendor"]) or ""
-            if m.make and m.make > 0 then
-                -- (89.10, Jay: "it says you'll get these mats along the way but you never have them") the route
-                -- doesn't make enough of it by this step: how many more to make, then what they take
-                local had = (m.have or 0) + (m.got or 0)
-                bits[#bits + 1] = name .. (had > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(had))) or "")
-                    .. FT.C("accent", " " .. string.format(L["make %s"], FT.Num(m.make)))
-                for _, pt in ipairs(m.parts or {}) do One(pt) end
-            elseif m.made then
-                bits[#bits + 1] = name .. FT.C("dim", " " .. L["made earlier in the route"])
-            elseif (m.buy or 0) == 0 then
-                bits[#bits + 1] = name .. FT.C("up", " " .. L["have them"])
-            else
-                bits[#bits + 1] = name .. (m.have > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(m.have))) or "")
-                    .. FT.C("down", " " .. string.format(L["missing %s"], FT.Num(m.buy))) .. vend
-            end
+    -- (89.12) a step's line: how its materials stand (each has its own row below)
+    local function StepSum(x)
+        local missing, make = 0, 0
+        for _, m in ipairs(x.mats) do
+            if m.make and m.make > 0 then make = make + 1 end
+            for _, pt in ipairs(m.parts or {}) do if (pt.buy or 0) > 0 then missing = missing + 1 end end
+            if m.make == nil and (m.buy or 0) > 0 then missing = missing + 1 end
         end
-        for _, m in ipairs(x.mats) do One(m) end
+        if missing == 0 and make == 0 then return FT.C("up", L["you have everything for it"]) end
+        local bits = {}
+        if missing > 0 then bits[#bits + 1] = FT.C("down", string.format(missing == 1 and L["%d material missing"] or L["%d materials missing"], missing)) end
+        if make > 0 then bits[#bits + 1] = FT.C("accent", string.format(L["%d to make more of"], make)) end
         return table.concat(bits, FT.C("dim", "  ·  "))
     end
     local rf = PlanView(p, "route", {
@@ -1534,6 +1522,35 @@ local function BuildPlans(p)
             tip = L["What you still have to buy for this step at today's prices (the auction house, or a vendor), after what you hold."] },
     }, function(row, x)
         local c = row.cells.name
+        if x.kind == "need" then
+            -- (89.12, Jay: "for some of the crafts it's not showing the other vendor reagent - Crimson Silk Vest shows
+            -- only dye and silk cloth, not the thread") a step's materials crowded onto one line lost the last ones:
+            -- each its own row under its step - what it takes, what you have, what's missing
+            local m = x.m
+            row.cells.skill:SetText("")
+            c.icon:SetItem(m.id)
+            local indent = x.depth > 0 and "      " or "   "
+            UI.FitBits(c.text, indent .. FT.ItemText(m.id, 30) .. FT.C("dim", "  x" .. FT.Num(m.need))
+                .. ((m.via == "vendor" or m.via == "vendor~") and FT.C("dim", "  ·  " .. L["vendor"]) or "")
+                .. (x.depth > 0 and FT.C("dim", "  ·  " .. string.format(L["for the %s to make"], FT.ItemText(x.forId, 22))) or ""))
+            local had = (m.have or 0) + (m.got or 0)
+            local line
+            if m.make and m.make > 0 then
+                line = string.format(L["have %s"], FT.Num(had)) .. FT.C("dim", "  ·  ")
+                    .. FT.C("accent", string.format(L["make %s more (below: what they take)"], FT.Num(m.make)))
+            elseif m.made then
+                line = FT.C("dim", L["made earlier in the route"])
+            elseif (m.buy or 0) == 0 then
+                line = FT.C("up", string.format(L["have %s: all of it"], FT.Num(m.have or 0)))
+            else
+                line = string.format(L["have %s"], FT.Num(m.have or 0)) .. FT.C("dim", "  ·  ")
+                    .. FT.C("down", string.format(L["missing %s"], FT.Num(m.buy)))
+            end
+            UI.FitBits(c.sub, indent .. line)
+            row.cells.crafts:SetText("")
+            row.cells.cost:SetText((m.cost and m.cost > 0) and FT.C("dim", FT.Money(math.floor(m.cost + 0.5), "short")) or "")
+            return
+        end
         if x.kind == "mat" then
             -- (Update 85, Jay) Everything: one material, the whole route's worth
             row.cells.skill:SetText(FT.Num(x.need))
@@ -1576,10 +1593,27 @@ local function BuildPlans(p)
         end
         UI.FitBits(c.text, (st.output and st.output > 0 and FT.ItemText(st.output, 32) or L[st.name] or st.name)
             .. (tag and (FT.C("dim", "  ·  ") .. tag) or ""))
-        UI.FitBits(c.sub, MatsLine(x))
+        UI.FitBits(c.sub, StepSum(x))
         row.cells.crafts:SetText(FT.Num(r.crafts))
         row.cells.cost:SetText(x.cost > 0 and FT.Money(math.floor(x.cost + 0.5), "short") or FT.C("up", L["have it all"]))
     end, function(row, x)
+        if x.kind == "need" then
+            local m = x.m
+            UI.TipItem(row, m.id)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddDoubleLine(L["This step takes"], FT.Num(m.need), 0.6, 0.64, 0.7, 1, 1, 1)
+            GameTooltip:AddDoubleLine(L["You hold"], FT.Num(m.have or 0), 0.6, 0.64, 0.7, 1, 1, 1)
+            if (m.got or 0) > 0 then GameTooltip:AddDoubleLine(L["Made by the steps before"], FT.Num(m.got), 0.6, 0.64, 0.7, 1, 1, 1) end
+            if m.make and m.make > 0 then
+                GameTooltip:AddDoubleLine(L["To make"], FT.Num(m.make), 0.6, 0.64, 0.7, 1, 0.82, 0.3)
+                GameTooltip:AddLine(L["The steps before don't make enough of it for this one: make the rest with the recipe the route uses (it gives no points now) - what they take is listed under it."], 0.95, 0.8, 0.4, true)
+            elseif (m.buy or 0) > 0 then
+                GameTooltip:AddDoubleLine(L["Missing"], FT.Num(m.buy) .. (m.cost and ("  " .. FT.Money(math.floor(m.cost + 0.5), "short")) or ""), 0.6, 0.64, 0.7, 1, 0.4, 0.4)
+            end
+            GameTooltip:AddLine(L["What you hold counts from the top step down: an earlier step uses it first."], 0.6, 0.62, 0.66, true)
+            GameTooltip:Show()
+            return
+        end
         if x.kind == "mat" then
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
@@ -1768,7 +1802,22 @@ function T.RefreshPlan()
                 hc.name.text:SetText(all and L["Material"] or L["Step"])
                 hc.crafts.text:SetText(all and L["You hold"] or L["Crafts"])
             end
-            route.list:SetItems(all and FT.Level.Everything(check) or (check and check.rows) or {}, T.routeShowWas == all)
+            -- (89.12) Steps: each step, then a row for each of its materials (and what crafts still to make take)
+            local rows = {}
+            if not all then
+                for _, x in ipairs(check and check.rows or {}) do
+                    rows[#rows + 1] = x
+                    if x.kind == "step" then
+                        for _, m in ipairs(x.mats) do
+                            rows[#rows + 1] = { kind = "need", m = m, id = m.id, depth = 0, step = x }
+                            for _, pt in ipairs(m.parts or {}) do
+                                rows[#rows + 1] = { kind = "need", m = pt, id = pt.id, depth = 1, forId = m.id, step = x }
+                            end
+                        end
+                    end
+                end
+            end
+            route.list:SetItems(all and FT.Level.Everything(check) or rows, T.routeShowWas == all)
             T.routeShowWas = all
             local skill = plan and plan.skill or 1
             local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end

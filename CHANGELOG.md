@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 89.12 - Level it up: a row for every material
+
+- **Every material of a step gets its own row under it:** what the step takes, what you have, what's missing (in red)
+  or how many more to make, and what it costs. A step's materials used to share one line, and the last ones fell off
+  it: Crimson Silk Vest showed the bolts and the dye but not the Fine Thread. What crafts still to make take is listed
+  right under what they make. The step's own line now says how it stands: "you have everything for it", or how many
+  materials are missing.
+- **What you hold counts from the top step down:** bolts you bought show as held on the first step that uses them
+  (its tooltip says so).
+
 ## Update 89.11 - Level it up counts what you'll really have, and what's missing
 
 - **No more "made on the way" for what never shows up.** Anything a step of the route made counted as made on the way

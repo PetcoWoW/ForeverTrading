@@ -4660,6 +4660,19 @@ step("level up route", function()
       end
     end
     assert(bolts and bolts.make == bolts.need and not bolts.made, "past the bolt step: every bolt to make")
+    -- bolts you bought: held, counted (Jay: "if you buy the bolts it doesn't show as having it")
+    mock.itemCount = mock.itemCount or {}
+    mock.itemCount[4305] = 500
+    local bought = FT.Level.Checklist(FT.Level.Plan("Tailoring", 150))
+    for _, x in ipairs(bought.rows) do
+      if x.kind == "step" and x.row.st.name == "Crimson Silk Vest" then
+        for _, m in ipairs(x.mats) do
+          if m.id == 4305 then assert(m.have == m.need and m.make == 0, "bought bolts: have them, nothing to make") end
+          if m.id == 2321 then assert(m.buy > 0, "Fine Thread: on the step") end
+        end
+      end
+    end
+    mock.itemCount[4305] = nil
     -- the shopping list is the checklist's: Runecloth on it, as much as Everything says to get
     local want = 0
     for _, e in ipairs(FT.Level.Everything(full)) do if e.id == 14047 then want = e.buy end end
@@ -4712,6 +4725,20 @@ step("level up route", function()
       if type(tx) == "string" and tx:find("missing ", 1, true) then seen.missing = true end
     end
     assert(seen.missing, "a step's materials: what's missing")
+    -- (89.12, Jay: "Crimson Silk Vest shows only dye and silk cloth, not the thread") every material its own row
+    local items = T.routeView.list.items or {}
+    for i, x in ipairs(items) do
+      if x.kind == "step" then
+        local want, got = {}, {}
+        for _, m in ipairs(x.mats) do want[m.id] = true end
+        local j = i + 1
+        while items[j] and items[j].kind == "need" do
+          if items[j].depth == 0 then got[items[j].id] = true end
+          j = j + 1
+        end
+        for id in pairs(want) do assert(got[id], x.row.st.name .. ": a row for each material - missing " .. id) end
+      end
+    end
   end
   local mats = FT.Level.Mats()
   print("leveling mats: " .. #mats .. ", first " .. tostring(mats[1] and mats[1].call))
