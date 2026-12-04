@@ -12,8 +12,9 @@
 --   * posting and reposting are the Sell and Your auctions engines Wolf has: match the lowest, never under what you
 --     paid after the cut, repost only when the fee pays for itself (UI/Snipe.lua)
 -- The sniper: while Flip is open at the auction house, Wolf reads the browse list (the cheapest of every item) about
--- every 30 seconds, backs off when the server throttles, waits a minute after any search or click of yours, and
--- saves what it read to the price history at most every 15 minutes (Sources/Scanner.lua: S.StartSnipe).
+-- once a minute (89.7: it was every 30 seconds), backs off when the server throttles, waits a minute after any
+-- search or click of yours, and saves what it read to the price history at most once an hour (Sources/Scanner.lua:
+-- S.StartSnipe).
 local _, FT = ...
 if FT.LITE then return end
 local L = FT.L
@@ -28,7 +29,8 @@ F.MIN_EDGE = 0.15        -- at least 15% over the price after the cut
 F.DAYS = 3               -- what one seller moves in about three days
 F.SELLER_SHARE = 0.3     -- (one seller's share of a day's sales)
 F.MAX_DEALS = 12
-F.EVERY, F.EVERY_MAX = 30, 120
+-- (89.7, Jay: "back at 250 MB, lagging the game") once a minute: each read is the whole house again
+F.EVERY, F.EVERY_MAX = 60, 240
 F.QUIET = 60             -- a minute after a search or click of yours
 F.FRESH = 15 * 60        -- a browse read this old still makes deals
 
@@ -85,6 +87,35 @@ local function Ok(id, p)
     return true
 end
 
+-- (89.7, Jay: "back at 250 MB") each read asked the price of every item in the house again - thousands of lookups,
+-- each making tables, every read. Kept until a price moves (an item's own live answer: that one).
+local realMemo, rateMemo, realDay = {}, {}, nil
+local function Real(id)
+    local day = FT.Day()
+    if realDay ~= day then realMemo, rateMemo, realDay = {}, {}, day end
+    local v = realMemo[id]
+    if v == nil then
+        v = FT.Price(id) or false
+        realMemo[id] = v
+    end
+    return v or nil
+end
+for _, ev in ipairs({ "FT_PRICES_CHANGED", "FT_SCAN_DONE", "FT_SETTINGS_CHANGED", "FT_HOUSE_CHANGED" }) do
+    FT.On(ev, function() realMemo, rateMemo = {}, {} end)
+end
+FT.On("FT_LIVE_UPDATED", function(id) if id then realMemo[id], rateMemo[id] = nil, nil end end)
+F.Real = Real
+-- how many sell a day, kept the same way (its sales are worked out from the history: tables each time)
+local function Rate(id)
+    if realDay ~= FT.Day() then Real(id) end
+    local v = rateMemo[id]
+    if v == nil then
+        v = PerDay(id)
+        rateMemo[id] = v
+    end
+    return v
+end
+
 -- candidates from the sniper's last read: { id, p (the cheapest), real (its price past the cheap ones), q }
 function F.Candidates()
     local S = FT.Scanner
@@ -92,9 +123,9 @@ function F.Candidates()
     local out = {}
     if not (read and time() - (read.t or 0) <= F.FRESH) then return out end
     for id, e in pairs(read.items or {}) do
-        local real = FT.Price(id)
+        local real = Real(id)
         if real and e.p and e.p <= real * F.GAP and Ok(id, e.p) then
-            local per = PerDay(id)
+            local per = Rate(id)
             if per >= F.MIN_SELLS then
                 out[#out + 1] = { id = id, p = e.p, real = real, q = e.q, perDay = per,
                     worth = (real * (1 - FT.Cut()) - e.p) * math.min(e.q or 1, per) }
@@ -139,8 +170,13 @@ end
 function F.Deals() return F.deals or {}, F.dealsAt end
 function F.Build()
     local budget = F.Budget()
-    local cands = F.Candidates()
-    F.cands = cands
+    -- (89.7) the candidates once per read: every live answer rebuilt them from the whole house (thousands of prices
+    -- looked up, every second) - the answers only change the confirming below
+    local read = FT.Scanner and FT.Scanner.lastBrowse
+    if not (read and F.candsFor == read and time() - (read.t or 0) <= F.FRESH) then
+        F.cands, F.candsFor = F.Candidates(), read
+    end
+    local cands = F.cands
     local out = {}
     for _, c in ipairs(cands) do
         local d = F.Confirm(c.id, budget)
@@ -243,24 +279,15 @@ end)
 -- today at the auction house, from the journal: spent, sold (after the cut), and what the sales made over what was
 -- paid for them (where Wolf knows it)
 function F.Today()
+    -- (89.7) the journal's own sums: what sold made over what those units cost you, first in first out
     local from = FT.DayStart and FT.DayStart(FT.Day()) or (time() - 86400)
-    local spent, sold, made = 0, 0, 0
-    for _, e in ipairs(FT.Journal and FT.Journal.Events() or {}) do
-        if e.t >= from then
-            if e.k == "B" then spent = spent + (e.v or 0)
-            elseif e.k == "S" then
-                local net = (e.v or 0) - (e.f or 0)
-                sold = sold + net
-                local paid = FT.Paid and FT.Paid(e.id)
-                if paid and paid.unit then made = made + net - paid.unit * (e.q or 1) end
-            end
-        end
-    end
-    return spent, sold, made
+    local tot = FT.Journal and FT.Journal.Summary and FT.Journal.Summary(from)
+    if not tot then return 0, 0, 0 end
+    return tot.spent or 0, tot.income or 0, (tot.income or 0) - (tot.cost or 0)
 end
 
 ---------------------------------------------------------------------------
--- The sniper: a read of the browse list every 30 seconds while Flip is open at the auction house
+-- The sniper: a read of the browse list once a minute while Flip is open at the auction house
 ---------------------------------------------------------------------------
 F.every = F.EVERY
 local lastStart = 0
@@ -294,7 +321,7 @@ FT.On("AUCTION_HOUSE_CLOSED", function()
     if F.ticker then F.ticker:Cancel() F.ticker = nil end
     F.every = F.EVERY
 end)
--- the server asked us to slow down: half the pace (back to 30 seconds after a read that worked)
+-- the server asked us to slow down: half the pace (back to a minute after a read that worked)
 FT.On("FT_SNIPE_READ", function() F.every = F.EVERY end)
 FT.On("FT_SCAN_FAILED", function(mode) if mode == "full" and FT.Scanner and FT.Scanner.wasSnipe then F.every = math.min(F.EVERY_MAX, F.every * 2) end end)
 function F.SinceRead()

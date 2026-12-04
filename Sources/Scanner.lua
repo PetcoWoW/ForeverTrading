@@ -241,8 +241,22 @@ function S.LoadListed()
 end
 
 -- the browse list: per item the lowest price and how many are listed (gear versions merged)
-function S.NewSummary()
-    return { items = {}, count = 0 }
+-- (89.7, Jay: "back at 250 MB, lagging the game") reuse: the last summary, read again - its items' tables are
+-- written over instead of made anew (the sniper reads the whole house every minute: thousands of tables each
+-- time); S.Sweep drops what the new read didn't have
+function S.NewSummary(reuse)
+    if reuse and reuse.items then
+        reuse.read, reuse.count = (reuse.read or 1) + 1, 0
+        return reuse
+    end
+    return { items = {}, count = 0, read = 1 }
+end
+function S.Sweep(sum)
+    if not (sum and (sum.read or 1) > 1) then return end
+    local r = sum.read
+    for id, e in pairs(sum.items) do
+        if e.r ~= r then sum.items[id] = nil end
+    end
 end
 
 function S.AddBrowse(sum, results)
@@ -252,7 +266,10 @@ function S.AddBrowse(sum, results)
         if id and p and p > 0 and q and q > 0 then
             local e = sum.items[id]
             if not e then
-                sum.items[id] = { p = p, q = q, key = r.itemKey }
+                sum.items[id] = { p = p, q = q, key = r.itemKey, r = sum.read }
+                sum.count = sum.count + 1
+            elseif e.r ~= sum.read then
+                e.p, e.q, e.key, e.r = p, q, r.itemKey, sum.read
                 sum.count = sum.count + 1
             else
                 if p < e.p then
@@ -488,15 +505,18 @@ local function BrowseFinished()
         S.ticker = nil
     end
     local sum = S.sum
+    S.Sweep(sum)
     -- (Update 89) every read of the browse list is the sniper's latest (Extra/Logic21.lua: Wolf Flip's deals); a
-    -- sniper's read goes into the price history at most every 15 minutes - not every 30 seconds
+    -- sniper's read goes into the price history at most once an hour (89.7: it was every 15 minutes, and each save
+    -- rebuilds every list in Wolf) - not every read
     S.lastBrowse = { items = sum.items, t = time(), count = sum.count }
-    if S.snipe and time() - (S.snipeSaved or 0) < S.SNIPE_SAVE then
+    if S.snipe and not S.snipeSave then
+        S.snipePool = sum
         Clean()
         FT.Fire("FT_SNIPE_READ")
         return
     end
-    if S.snipe then S.snipeSaved = time() end
+    if S.snipe then S.snipeSaved, S.snipePool = time(), nil end
     S.SaveSummary(sum, time(), "full", function(items)
         Finish("full", string.format(L["Full scan done: %s items."], FT.Num(items)))
     end)
@@ -553,13 +573,19 @@ function S.StartFull(quiet)
 end
 
 -- (Update 89) Wolf Flip's sniper: one quiet read of the browse list (a full scan that gives way to anything you do)
-S.SNIPE_SAVE = 15 * 60
+S.SNIPE_SAVE = 60 * 60
+-- a sniper's read is saved when the history has no whole-house read from the last hour (ours or the sniper's)
+function S.SnipeSaves()
+    local last = math.max(S.snipeSaved or 0, (FT.Hist.LastScan and FT.Hist.LastScan("full")) or 0)
+    return time() - last >= S.SNIPE_SAVE
+end
 function S.StartSnipe()
     if S.mode or not FT.ahOpen or not Modern() then return false end
     S.mode, S.phase, S.done, S.total = "full", "wait", 0, 0
     FT.scanning = true
     S.snipe, S.auto = true, true
-    S.deep, S.asked, S.sum, S.waitFrom = false, false, S.NewSummary(), GetTime()
+    S.snipeSave = S.SnipeSaves()
+    S.deep, S.asked, S.sum, S.waitFrom = false, false, S.NewSummary(not S.snipeSave and S.snipePool or nil), GetTime()
     S.ticker = FT.Ticker(0.2, BrowseStep)
     return true
 end
@@ -573,7 +599,7 @@ local function OnBrowseFull(added)
         S.AddBrowse(S.sum, added)
     else
         -- the whole list (again): start over with it
-        S.sum = S.NewSummary()
+        S.sum = S.NewSummary(S.snipe and not S.snipeSave and S.sum or nil)
         S.AddBrowse(S.sum, AH.GetBrowseResults())
     end
     S.phase = "browse"

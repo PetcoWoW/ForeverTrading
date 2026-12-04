@@ -1644,6 +1644,24 @@ local function BuildPlans(p)
     ctrl.show = UI.Segmented(ctrl, { { "steps", L["Steps"] }, { "all", L["Everything"] } }, function(v) state.routeShow = v; T.RefreshPlan() end, 22)
     ctrl.show:SetPoint("RIGHT", 0, 0)
     ctrl.show:SetValue(state.routeShow or "steps")
+    -- (89.7, Jay: "pick what level you want to go") the skill to stop at: 300 unless you type another
+    ctrl.to = UI.Input(ctrl, 48, 22, "300", nil, function(t)
+        local n = tonumber(t)
+        state.routeTo = (n and n >= 2 and n < 300) and math.floor(n) or nil
+        T.RefreshPlan()
+    end)
+    ctrl.to:SetNumeric(true)
+    ctrl.to:SetMaxLetters(3)
+    ctrl.to:SetPoint("RIGHT", ctrl.show, "LEFT", -14, 0)
+    ctrl.to:SetScript("OnEnterPressed", function(self)
+        local n = tonumber(self:GetText())
+        state.routeTo = (n and n >= 2 and n < 300) and math.floor(n) or nil
+        self:ClearFocus()
+        T.RefreshPlan()
+    end)
+    ctrl.toLabel = UI.Text(ctrl, 12, "muted", "RIGHT")
+    ctrl.toLabel:SetPoint("RIGHT", ctrl.to, "LEFT", -6, 0)
+    ctrl.toLabel:SetText(L["Up to"])
     rf.foot:ClearAllPoints()
     rf.foot:SetPoint("BOTTOMLEFT", 12, 12)
     rf.foot:SetPoint("RIGHT", rf.shop, "LEFT", -12, 0)
@@ -1715,8 +1733,9 @@ function T.RefreshPlan()
             route.ctrl.who:SetValue(pickKey or "new")
             local way = state.routeWay or "guide"
             route.ctrl.way:SetValue(way)
-            local plan = FT.Level.PlanWay(prof, way, pickSkill or 1, pickKey)
-            T.routePlan, T.routeProf = plan, prof
+            local plan = FT.Level.PlanWay(prof, way, pickSkill or 1, pickKey, state.routeTo)
+            if not route.ctrl.to:HasFocus() then route.ctrl.to:SetText(state.routeTo and tostring(state.routeTo) or "") end
+            T.routePlan, T.routeProf, T.routeCtrl = plan, prof, route.ctrl
             -- (Update 84) one checklist and one total: what's left to buy, after what you hold
             local check = FT.Level.Checklist(plan)
             -- (Update 85) Steps, or Everything: each material once
@@ -1732,7 +1751,7 @@ function T.RefreshPlan()
             T.routeShowWas = all
             local skill = plan and plan.skill or 1
             local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end
-            local line = string.format(L["%d to 300: %s to buy"], skill, money(check and check.total))
+            local line = string.format(L["%d to %d: %s to buy"], skill, plan and plan.to or 300, money(check and check.total))
             if check and check.all > check.total + 1 then
                 line = line .. FT.C("dim", "  ·  " .. string.format(L["you hold %s of it"], money(check.all - check.total)))
             end

@@ -648,30 +648,70 @@ end
 -- you bought counts at what you paid, what you farmed, looted or had before the records counts as free - so a stack
 -- topped up from farming brings the average down, and mail between your characters changes nothing (they're one
 -- pile). { unit, qty (bought), held, free (held past what was bought), manual }
-local paidIdx, paidN
-function FT.Paid(itemID)
-    local m = FT.db and FT.db.paid and FT.db.paid[itemID]
-    if m and m.unit then return { unit = m.unit, qty = m.qty, manual = true } end
+-- (89.7, Jay: "the paid in Holdings doesn't seem accurate") first in, first out: your buys are lots in the order you
+-- made them, and each sale takes from the oldest lot first - so what you still hold is priced at the buys it came
+-- from, not at the average of everything you ever bought (100 bought at 1g and sold, then 50 at 3g: you paid 3g for
+-- the 50, not 1g 67s). What you hold past the lots left (farmed, looted, from before the records) counts free; when
+-- you hold fewer than the lots left (crafted with, sold to a vendor, used), the newest lots are the ones you hold.
+local paidIdx, paidN, paidEv
+local function Lots()
     local ev = FT.Journal and FT.Journal.Events() or {}
-    if paidN ~= #ev then
-        paidIdx, paidN = {}, #ev
-        for _, e in ipairs(ev) do
-            if e.k == "B" and (e.q or 0) > 0 then
-                local x = paidIdx[e.id] or { v = 0, q = 0 }
-                x.v, x.q = x.v + e.v, x.q + e.q
-                -- (85.5) the first buy: how long you've held it
-                if e.t and (not x.first or e.t < x.first) then x.first = e.t end
-                paidIdx[e.id] = x
+    if paidN == #ev and paidEv == ev and paidIdx then return paidIdx end
+    paidIdx, paidN, paidEv = {}, #ev, ev
+    for _, e in ipairs(ev) do
+        local id, q = e.id, e.q or 0
+        if id and q > 0 and (e.k == "B" or e.k == "S") then
+            local x = paidIdx[id]
+            if not x then x = { lots = {} } paidIdx[id] = x end
+            if e.k == "B" then
+                x.lots[#x.lots + 1] = { q = q, unit = (e.v or 0) / q, t = e.t }
+            else
+                -- a sale: from the oldest lot first
+                local left = q
+                while left > 0 and x.lots[1] do
+                    local lot = x.lots[1]
+                    if lot.q <= left then
+                        left = left - lot.q
+                        table.remove(x.lots, 1)
+                    else
+                        lot.q = lot.q - left
+                        left = 0
+                    end
+                end
             end
         end
     end
-    local x = paidIdx[itemID]
-    if not (x and x.q > 0) then return nil end
+    return paidIdx
+end
+
+function FT.Paid(itemID)
+    local m = FT.db and FT.db.paid and FT.db.paid[itemID]
+    if m and m.unit then return { unit = m.unit, qty = m.qty, manual = true } end
+    local x = Lots()[itemID]
+    if not (x and x.lots[1]) then return nil end
+    -- what you hold: bags, bank, mail - and what's up on the auction house (posted isn't sold)
     local held = P.Count(itemID) or 0
-    if held > x.q then
-        return { unit = x.v / held, qty = x.q, held = held, free = held - x.q, first = x.first }
+    local up = FT.Owned and FT.Owned.Mine and FT.Owned.Mine(itemID)
+    if up and up.qty then held = held + up.qty end
+    local q, v = 0, 0
+    for _, lot in ipairs(x.lots) do q, v = q + lot.q, v + lot.q * lot.unit end
+    if held > q then
+        -- more than the buys left: the rest counts free (unit: the average over all you hold; bought: what you paid
+        -- each for the ones you bought)
+        return { unit = v / held, bought = v / q, qty = q, held = held, free = held - q, first = x.lots[1].t }
     end
-    return { unit = x.v / x.q, qty = x.q, held = held, free = 0, first = x.first }
+    if held > 0 and held < q then
+        -- fewer than the buys left: the newest ones are what you hold
+        local need, cost, first = held, 0, nil
+        for i = #x.lots, 1, -1 do
+            local lot = x.lots[i]
+            local take = math.min(lot.q, need)
+            cost, need, first = cost + take * lot.unit, need - take, lot.t
+            if need <= 0 then break end
+        end
+        return { unit = cost / held, bought = cost / held, qty = held, held = held, free = 0, first = first }
+    end
+    return { unit = v / q, bought = v / q, qty = q, held = held, free = 0, first = x.lots[1].t }
 end
 -- (Update 85.5, Jay) a position in a line: "You have 40 · paid 12s · now +25% · 6 days" (nil: you hold none)
 function FT.PositionText(itemID)
@@ -706,7 +746,9 @@ function FT.PaidText(itemID)
     local now = FT.Price(itemID)
     local txt
     if p.free and p.free > 0 then
-        txt = string.format(FT.L["average cost %s (%s farmed count free)"], FT.Money(math.floor(p.unit), "short"), FT.Num(p.free))
+        -- (89.7) what you paid each for the ones you bought, and the farmed ones apart
+        txt = string.format(FT.L["you paid %s each for %s; %s farmed or from before (free)"], FT.Money(math.floor(p.bought or p.unit), "short"),
+            FT.Num(p.qty or 0), FT.Num(p.free)) .. " · " .. string.format(FT.L["average over all %s"], FT.Money(math.floor(p.unit), "short"))
     elseif p.manual then
         txt = string.format(FT.L["you paid %s (yours)"], FT.Money(math.floor(p.unit), "short"))
     else

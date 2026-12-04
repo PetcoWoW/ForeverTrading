@@ -143,8 +143,11 @@ function T.Build(p)
             row.cells.qty:SetText(FT.Num(x.qty))
             local paid = FT.Paid(x.id)
             if paid and paid.unit and paid.unit > 0 and x.price then
-                local ch = x.price / paid.unit - 1
-                row.cells.paid:SetText(FT.Money(math.floor(paid.unit), "short"))
+                -- (89.7, Jay: "make sure Holdings are accurate") what you paid each for the ones you bought (a stack
+                -- topped up by farming doesn't lower it; the hover has the average over all of it)
+                local each = paid.bought or paid.unit
+                local ch = x.price / each - 1
+                row.cells.paid:SetText(FT.Money(math.floor(each), "short") .. ((paid.free or 0) > 0 and FT.C("dim", "*") or ""))
                 row.cells.price:SetText(FT.Money(x.price, "short") .. " " .. FT.C(ch >= 0 and "up" or "down", string.format("%+d%%", math.floor(ch * 100 + 0.5))))
             else
                 row.cells.paid:SetText(FT.C("dim", "—"))

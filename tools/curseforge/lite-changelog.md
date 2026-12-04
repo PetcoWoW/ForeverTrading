@@ -1,3 +1,8 @@
+**Wolf Beta - Update 85.14**
+
+- **Holdings' Paid is first in, first out**, and shows what you paid each for what you bought (farmed ones apart).
+- **Trades: a sale against what those units cost you**, not the period's gold in and out.
+
 **Wolf Beta - Update 85.13**
 
 - **Mass craft's materials are the recipe you picked:** picking another recipe shows its materials.

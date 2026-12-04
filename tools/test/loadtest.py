@@ -408,7 +408,8 @@ step("chart marks and listings", function()
   print("chart marks: 2; your listing undercut by " .. (math.ceil(p * 1.3) - m.low) .. "c; on its Holdings row")
   -- (v0.62) what you paid: the buy above (80 from the mail), then typed in; on the item's page
   local paid = FT.Paid(id)
-  assert(paid and paid.qty == 100 and not paid.manual, "what you paid: from the mail (both letters)")
+  local heldNow = FT.Port.Count(id) or 0
+  assert(paid and not paid.manual and paid.qty > 0 and paid.qty <= 100, "what you paid: from the mail (both letters): " .. tostring(paid and paid.qty) .. " held " .. heldNow)
   FT.SetPaid(id, 12345)
   assert(FT.Paid(id).manual and FT.PaidText(id):find("you paid", 1, true), "what you paid: typed in")
   FT.OpenItem(id)
@@ -417,10 +418,42 @@ step("chart marks and listings", function()
   local realCount = FT.Port.Count
   FT.Port.Count = function(x) if x == id then return 200 end return realCount(x) end
   local avg = FT.Paid(id)
-  assert(avg.free == 100 and math.abs(avg.unit - paid.unit / 2) <= 1, "100 bought, 100 farmed: half the price each")
-  assert(FT.PaidText(id):find("farmed count free", 1, true), "said")
+  assert(avg.held >= 200 and avg.free == avg.held - avg.qty and math.abs(avg.unit * avg.held - avg.bought * avg.qty) <= avg.held, "bought and farmed (and what's up on the auction house): the farmed ones free: held " .. tostring(avg.held) .. " free " .. tostring(avg.free) .. " qty " .. tostring(avg.qty) .. " paid.qty " .. tostring(paid.qty))
+  assert(FT.PaidText(id):find("farmed or from before", 1, true) and math.abs(avg.bought - paid.unit) <= 1, "said: what you paid each, the farmed apart")
   FT.Port.Count = function(x) if x == id then return 50 end return realCount(x) end
-  assert(FT.Paid(id).free == 0 and math.abs(FT.Paid(id).unit - paid.unit) <= 1, "fewer held than bought: what was paid")
+  assert(FT.Paid(id).free == 0 and FT.Paid(id).unit > 0, "fewer held than bought: what was paid")
+  -- (89.7, Jay: "the paid in Holdings doesn't seem accurate") first in, first out: a sale takes the oldest buys
+  local realEv = FT.Journal.Events
+  local evs = { { t = 1000, k = "B", id = id, q = 100, v = 100 * 10000 }, { t = 2000, k = "S", id = id, q = 100, v = 0 },
+    { t = 3000, k = "B", id = id, q = 50, v = 50 * 30000 } }
+  FT.Journal.Events = function() return evs end
+  local realOwned = FT.db.owned
+  FT.db.owned = nil -- (none up on the auction house for these)
+  assert(math.abs(FT.Paid(id).unit - 30000) <= 1, "the old ones sold: the new buy's price, not the average: " .. FT.Paid(id).unit)
+  evs = { { t = 1000, k = "B", id = id, q = 10, v = 10 * 10000 }, { t = 2000, k = "B", id = id, q = 10, v = 10 * 30000 } }
+  FT.Port.Count = function(x) if x == id then return 10 end return realCount(x) end
+  assert(math.abs(FT.Paid(id).unit - 30000) <= 1, "holding fewer than bought: the newest buys")
+  FT.Port.Count = function(x) if x == id then return 40 end return realCount(x) end
+  local fp = FT.Paid(id)
+  assert(fp.free == 20 and math.abs(fp.unit - 400000 / 40) <= 1, "more than bought: the rest free")
+  evs = { { t = 1000, k = "B", id = id, q = 10, v = 100000 }, { t = 2000, k = "S", id = id, q = 10, v = 0 } }
+  assert(FT.Paid(id) == nil, "all sold: nothing paid for what you hold")
+  FT.Journal.Events = realEv
+  FT.db.owned = realOwned
+  -- (89.7, Jay: "the trades in Holdings need to be accurate") a trade's result is the sale against what those units
+  -- cost, not the period's gold in and out: 10 bought at 1s, 4 sold for 6s - +2s made, 6 still held
+  local tid, t0 = mock.reloaded and 99902 or 99901, time() - 3000 -- (its own item each run: the journal outlives the reload)
+  FT.Journal.Add("B", tid, 10, 1000, 0, t0)
+  FT.Journal.Add("S", tid, 4, 600, 0, t0 + 1000)
+  local tot, rows = FT.Journal.Summary(t0 - 10)
+  local tr
+  for _, x in ipairs(rows) do if x.id == tid then tr = x end end
+  assert(tr and tr.cost == 400 and tr.result == 200 and tr.spent == 1000, "the sale against its cost: result " .. tostring(tr and tr.result) .. " cost " .. tostring(tr and tr.cost) .. " income " .. tostring(tr and tr.income) .. " spent " .. tostring(tr and tr.spent) .. " dep " .. tostring(tr and tr.deposits))
+  -- a sale this week of something bought before the week: its cost still counts
+  local _, rows2 = FT.Journal.Summary(t0 + 500)
+  local tr2
+  for _, x in ipairs(rows2) do if x.id == tid then tr2 = x end end
+  assert(tr2 and tr2.cost == 400 and tr2.result == 200 and tr2.spent == 0, "bought before the period: its cost still counts")
   FT.Port.Count = realCount
   assert(FT.ParseGold("1g 20s") == 12000 and FT.ParseGold("1.5") == 15000 and FT.ParseGold("45s 3c") == 4503 and FT.ParseGold("x") == nil, "typed gold")
   FT.EditPaid(id)
@@ -1030,7 +1063,7 @@ step("wolf flip", function()
   F.SetShare(25)
   assert(F.Budget() == math.floor(GetMoney() * 0.25), "the share is the budget")
   F.SetShare(50)
-  -- the sniper waits for you, saves to the history at most every 15 minutes, stops when Flip closes
+  -- the sniper waits for you, saves to the history at most once an hour, stops when Flip closes
   S.otherAt = GetTime()
   assert(F.Waiting() == FT.L["paused while you search"], "it waits for you")
   S.otherAt = 0
@@ -1039,12 +1072,43 @@ step("wolf flip", function()
   local realReady = C_AuctionHouse.IsThrottledMessageSystemReady
   C_AuctionHouse.IsThrottledMessageSystemReady = function() return true end
   local logged = #(FT.R().scans or {})
+  -- (89.7, Jay: "back at 250 MB") the reads reuse their tables: the same item's entry is written over, what's gone
+  -- from the house is dropped
+  local realBrowse = C_AuctionHouse.GetBrowseResults
+  local list = { { itemKey = { itemID = 2589, itemLevel = 0, itemSuffix = 0 }, minPrice = 100, totalQuantity = 5 },
+    { itemKey = { itemID = 2592, itemLevel = 0, itemSuffix = 0 }, minPrice = 300, totalQuantity = 2 } }
+  C_AuctionHouse.GetBrowseResults = function() return list end
   assert(S.StartSnipe() and S.mode == "full" and S.snipe, "a sniper's read")
   mock.run(0.5, 0.1)
   mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
   mock.run(0.5, 0.1)
   assert(S.mode == nil, "the read is done")
-  assert(#(FT.R().scans or {}) == logged, "not saved to the history again within 15 minutes")
+  assert(#(FT.R().scans or {}) == logged, "not saved to the history again within the hour")
+  local first = S.lastBrowse.items[2589]
+  assert(first and first.p == 100 and S.lastBrowse.items[2592], "the read: " .. tostring(first and first.p))
+  list = { { itemKey = { itemID = 2589, itemLevel = 0, itemSuffix = 0 }, minPrice = 90, totalQuantity = 7 } }
+  assert(S.StartSnipe(), "the next read")
+  mock.run(0.5, 0.1)
+  mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  mock.run(0.5, 0.1)
+  local again = S.lastBrowse.items[2589]
+  assert(again == first and again.p == 90 and again.q == 7, "the same entry, written over")
+  assert(S.lastBrowse.items[2592] == nil and S.lastBrowse.count == 1, "gone from the house: dropped")
+  -- Flip's candidates: once per read, not again on every live answer
+  local made = 0
+  local realCands = F.Candidates
+  F.Candidates = function() made = made + 1 return realCands() end
+  F.Build(); F.Build(); F.Build()
+  assert(made <= 1, "the candidates once per read: " .. made)
+  F.Candidates = realCands
+  C_AuctionHouse.GetBrowseResults = realBrowse
+  -- an hour on (no whole-house read since): saved, with tables of its own
+  S.snipeSaved = time() - 3601
+  local saved = FT.Hist.LastScan("full")
+  FT.R().meta.lastFull = time() - 3601
+  assert(S.SnipeSaves(), "an hour on: saved")
+  FT.R().meta.lastFull = saved
+  S.snipeSaved = time()
   assert(S.StartSnipe(), "another read")
   f:Hide()
   assert(S.mode == nil, "Flip closed: the read stops")
@@ -4379,11 +4443,33 @@ step("level up route", function()
   for _, x in ipairs(shop) do assert(x.qty > 0 and x.id, "a shopping row") end
   print("level up: Tailoring 150 to 300 ~" .. math.floor(plan.total / 10000) .. "g, " .. #plan.steps .. " steps, " .. #shop .. " to buy")
   for prof in pairs(FT.LEVEL_ROUTES) do assert(FT.Level.Plan(prof, 1), "a route for " .. prof) end
+  -- (89.7, Jay: "pick what level you want to go") up to a skill you pick: nothing past it, cheaper, every way
+  for _, way in ipairs({ "guide", "cheap", "trainer", "back" }) do
+    local to = FT.Level.PlanWay("Tailoring", way, 150, FT.charKey, 225)
+    local whole = FT.Level.PlanWay("Tailoring", way, 150, FT.charKey)
+    assert(to and to.to == 225 and #to.steps > 0, "up to 225: " .. way)
+    for _, r in ipairs(to.steps) do
+      assert(r.from < 225 and (r.to or r.st.to) <= 225 or (r.st.to <= 225), "nothing past 225 (" .. way .. "): " .. tostring(r.st.name))
+    end
+    assert(to.total <= whole.total + 1, "up to 225 costs no more than to 300 (" .. way .. ")")
+  end
+  assert(FT.Level.Plan("Tailoring", 150, 9999).to == 300 and FT.Level.Plan("Tailoring", 150, 100).to == 151, "300 at most, past your skill at least")
   -- the page: Craft it > Level it up on Tailoring
   FT.SelectTab("craft")
   local T = FT.Tabs.craft
   T.SetView("level")
   mock.run(2)
+  -- the page's Up to: typed, the route stops there; emptied, 300 again
+  T.SetProf("Tailoring"); T.RefreshPlan()
+  assert(T.routeCtrl, "Level it up's route, with its controls")
+  do
+    T.routeCtrl.to:SetText("225")
+    T.routeCtrl.to:GetScript("OnEnterPressed")(T.routeCtrl.to)
+    assert(T.routePlan and T.routePlan.to == 225, "Up to 225 on the page: " .. tostring(T.routePlan and T.routePlan.to))
+    T.routeCtrl.to:SetText("")
+    T.routeCtrl.to:GetScript("OnEnterPressed")(T.routeCtrl.to)
+    assert(T.routePlan and T.routePlan.to == 300, "emptied: 300")
+  end
   local mats = FT.Level.Mats()
   print("leveling mats: " .. #mats .. ", first " .. tostring(mats[1] and mats[1].call))
   FT.ShowSub("make", "make")

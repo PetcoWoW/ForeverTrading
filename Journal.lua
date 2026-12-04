@@ -281,13 +281,39 @@ function J.Summary(from)
         end
         return r
     end
+    -- (89.7, Jay: "the trades in Holdings need to be accurate") what a sale made is against what those units cost
+    -- you - first in, first out, over every buy the journal keeps, not only the period's - not the period's gold in
+    -- and out: buying 100 and selling 10 this week isn't a loss of 90, it's 90 still held. Units with no buy on
+    -- record (farmed, looted, from before) cost nothing.
+    local lots = {}
+    local function Cost(id, q)
+        local l = lots[id]
+        local cost, left = 0, q
+        while l and l[1] and left > 0 do
+            local lot = l[1]
+            local take = math.min(lot.q, left)
+            cost, left = cost + take * lot.unit, left - take
+            lot.q = lot.q - take
+            if lot.q <= 0 then table.remove(l, 1) end
+        end
+        return cost
+    end
     for _, e in ipairs(Load()) do
+        if e.id and (e.q or 0) > 0 then
+            if e.k == "B" then
+                lots[e.id] = lots[e.id] or {}
+                table.insert(lots[e.id], { q = e.q, unit = e.v / e.q })
+            end
+        end
+        local cost = (e.k == "S" and e.id and (e.q or 0) > 0) and Cost(e.id, e.q) or 0
         if e.t >= from then
             local r = Row(e.id)
             if e.k == "S" then
                 local net = e.v - e.f
                 r.sold, r.income = r.sold + e.q, r.income + net
+                r.cost = (r.cost or 0) + cost
                 tot.sold, tot.income, tot.cut = tot.sold + e.q, tot.income + net, tot.cut + e.f
+                tot.cost = (tot.cost or 0) + cost
             elseif e.k == "B" then
                 r.bought, r.spent = r.bought + e.q, r.spent + e.v
                 tot.bought, tot.spent = tot.bought + e.q, tot.spent + e.v
@@ -305,14 +331,16 @@ function J.Summary(from)
         end
     end
     for _, r in ipairs(rows) do
-        r.result = r.income - r.spent - math.max(0, r.deposits)
+        r.cost = r.cost or 0
+        r.result = r.income - r.cost - math.max(0, r.deposits)
         r.avgBuy = r.bought > 0 and r.spent / r.bought or nil
         r.avgSell = r.sold > 0 and r.income / r.sold or nil
     end
     -- deposits: what was paid and not given back (one posted in the game's window was never seen paid: its
     -- deposit back is no income)
     tot.lost = math.max(0, tot.deposits - tot.back)
-    tot.result = tot.income - tot.spent - tot.lost
+    tot.cost = tot.cost or 0
+    tot.result = tot.income - tot.cost - tot.lost
     return tot, rows
 end
 

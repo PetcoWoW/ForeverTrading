@@ -1,5 +1,25 @@
 # Wolf
 
+## Update 89.7 - Light again at the auction house; Holdings you can trust; Level it up to the skill you want
+
+- **Light again at the auction house:** with Flip open, Wolf was throwing away hundreds of MB every few minutes (the
+  game's memory climbing to 250 MB, and the clean-ups lagging the game). Flip's read of the house now reuses its tables,
+  works out the candidates once per read (not again on every price that came back), remembers prices between reads,
+  runs once a minute (it was every 30 seconds), and goes into the price history once an hour instead of every 15
+  minutes (each save rebuilds every list in Wolf). About 20 times less thrown away at the auction house on the same
+  test; away from it nothing changed.
+- **Paid is first in, first out:** your buys are lots in the order you made them, and a sale takes the oldest first -
+  so what you still hold is priced at the buys it came from (100 bought at 1g and sold, then 50 at 3g: you paid 3g for
+  the 50, not the 1g 67s average of everything). What's up on the auction house still counts as held.
+- **Paid shows what you paid each for what you bought:** a stack topped up by farming no longer drags it down (a * marks
+  one with farmed ones in it; its hover has both: what you paid each, and the average over all of it).
+- **Trades: a sale against what those units cost you**, not the period's gold in and out - buying 100 and selling 10
+  this week is the 10's profit, with 90 still held; a sale of something bought before the period still counts its cost.
+  Flip's "today" line counts the same way.
+- **Level it up: Up to.** Type the skill you want to stop at (a recipe you want to make, the next trainer rank) and the
+  route, the checklist and what to buy all stop there, from wherever you are now. Empty is 300, as before. Every way
+  (the guide, cheapest today, trainer recipes only, least gold out) follows it.
+
 ## Update 89.6 - Mass craft's materials follow the recipe
 
 - **Mass craft's materials are the recipe you picked:** picking another recipe shows its materials (they were every

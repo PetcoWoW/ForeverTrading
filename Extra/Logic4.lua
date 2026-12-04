@@ -55,27 +55,32 @@ end
 
 -- The route from `skill` (default: yours) to 300: { steps = { {st, crafts, cost, complete, better = {st, cost,
 -- saves}} }, total, best (with the cheaper steps), skill }; nil: no route for it
-function Lv.Plan(prof, skill)
+-- (89.7, Jay: "pick what level you want to go, in case they want a specific level to make an item") `to`: the skill
+-- to stop at (300 by default); steps past it aren't on the route, and the one it falls in is cut there
+function Lv.Plan(prof, skill, to)
     local r = Lv.Route(prof)
     if not r then return nil end
     skill = skill or Lv.Skill(prof) or 1
+    to = math.min(300, math.max(skill + 1, tonumber(to) or 300))
     local alts = {}
     for _, s in ipairs(r.alt) do alts[#alts + 1] = Step(s) end
     local out, total, best = {}, 0, 0
     for _, s in ipairs(r.main) do
         local st = Step(s)
-        if st.to > skill then
+        if st.to > skill and st.from < to then
             local lo = math.max(st.from, skill)
+            local hi = math.min(st.to, to)
             local span = math.max(st.to - st.from, 1)
-            local frac = (st.to - lo) / span
+            local frac = (hi - lo) / span
             if st.to - st.from <= 1 then frac = 1 end -- a one-point step (a rod, the stone): made whole
             local cost, complete = Cost(st, frac)
-            local row = { st = st, crafts = math.max(1, math.ceil(st.crafts * frac)), cost = cost, complete = complete, from = lo }
+            local row = { st = st, crafts = math.max(1, math.ceil(st.crafts * frac)), cost = cost, complete = complete, from = lo,
+                to = hi < st.to and hi or nil }
             -- a deviation over this stretch, cheaper today
             for _, a in ipairs(alts) do
-                local olo, ohi = math.max(lo, a.from), math.min(st.to, a.to)
-                if ohi - olo >= math.min(5, st.to - lo) and a.to - a.from > 0 then
-                    local share = (ohi - olo) / (st.to - lo)
+                local olo, ohi = math.max(lo, a.from), math.min(hi, a.to)
+                if ohi - olo >= math.min(5, hi - lo) and a.to - a.from > 0 and hi > lo then
+                    local share = (ohi - olo) / (hi - lo)
                     local ac, acomplete = Cost(a, (ohi - olo) / (a.to - a.from))
                     local mine = cost * share
                     local saves = mine - ac
@@ -91,7 +96,7 @@ function Lv.Plan(prof, skill)
             best = best + cost - (row.better and row.better.saves or 0)
         end
     end
-    return { steps = out, total = total, best = best, skill = skill, notes = r.notes }
+    return { steps = out, total = total, best = best, skill = skill, to = to, notes = r.notes }
 end
 
 ---------------------------------------------------------------------------
@@ -161,12 +166,13 @@ local function Back(st)
 end
 
 -- The route a way asks for, from `skill` to 300. key: whose recipes count as known (nil: the character you're on)
-function Lv.PlanWay(prof, way, skill, key)
-    if way == nil or way == "guide" then return Lv.Plan(prof, skill) end
+function Lv.PlanWay(prof, way, skill, key, to)
+    if way == nil or way == "guide" then return Lv.Plan(prof, skill, to) end
     local r = Lv.Route(prof)
     if not r then return nil end
     key = key or FT.charKey
     skill = skill or Lv.Skill(prof) or 1
+    to = math.min(300, math.max(skill + 1, tonumber(to) or 300))
     local known = Lv.Known(key, prof)
     local pool, mains = {}, {}
     for _, s in ipairs(r.main) do local st = Step(s); st.main = true; pool[#pool + 1] = st; mains[#mains + 1] = st end
@@ -187,7 +193,7 @@ function Lv.PlanWay(prof, way, skill, key)
     end
     -- point by point: the best allowed step there (none: the guide's own, flagged)
     local pick = {}
-    for p = math.max(1, skill), 299 do
+    for p = math.max(1, skill), to - 1 do
         local best
         for _, st in ipairs(pool) do
             if st.from <= p and p < st.to and st.perPoint and Allowed(st) and (not best or st.perPoint < best.perPoint) then best = st end
@@ -200,10 +206,10 @@ function Lv.PlanWay(prof, way, skill, key)
     -- runs of the same step: the rows
     local out, total, back = {}, 0, 0
     local p = math.max(1, skill)
-    while p <= 299 do
+    while p <= to - 1 do
         local st = pick[p]
         local q = p
-        while q + 1 <= 299 and pick[q + 1] == st do q = q + 1 end
+        while q + 1 <= to - 1 and pick[q + 1] == st do q = q + 1 end
         if st then
             local span = math.max(st.to - st.from, 1)
             local frac = st.to - st.from <= 1 and 1 or (q + 1 - p) / span
@@ -217,7 +223,7 @@ function Lv.PlanWay(prof, way, skill, key)
         end
         p = q + 1
     end
-    return { steps = out, total = total, best = total, back = back, skill = skill, notes = r.notes, way = way }
+    return { steps = out, total = total, best = total, back = back, skill = skill, to = to, notes = r.notes, way = way }
 end
 
 -- the shopping list of a plan: { {id, qty, max} } - what the route needs that you don't hold (bags and bank) and
