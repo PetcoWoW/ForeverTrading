@@ -16,6 +16,9 @@ FT.WEB_BASE = {
         intel = { w = 0.5, hit = 0.5, ex = 0.03 },          -- an Intel fact's lean, times its source's trust
         phase = { w = 0.4, hit = 0.5, ex = 0.05 },          -- a Classic phase-playbook prior (Data\Extra9.lua)
         recipe = { w = 0, hit = 0.5, ex = 0 },              -- (Update 84) a recipe item follows what it teaches: not proven yet
+        farmrush = { w = 0, hit = 0.5, ex = 0 },            -- (Update 88) a spot's drop jumps, its other drops fall: until proven
+        coloot = { w = 0, hit = 0.5, ex = 0 },              -- (Update 88) the same in a dungeon's loot: until proven
+        levelroute = { w = 0, hit = 0.5, ex = 0 },          -- (Update 88) a leveling route's material moves, the next follow: until proven
     },
 }
 

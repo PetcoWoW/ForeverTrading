@@ -1,5 +1,20 @@
 # Wolf
 
+## Update 88 - The brain reads the connections
+
+- **New links in the brain's web**, from the connectivity update's map: a farm spot's or a dungeon's drop jumping
+  sends farmers there, so its other drops dip; a leveling route's material moving pulls the next steps' materials
+  after it. The learner tests each against every day of prices kept on every auction house, and a link counts only
+  once its record clearly beats a coin flip - until then it stays silent. Its reasons read plainly on the call ("Elemental
+  Air jumped at Whirlwinds: farmers head there, more of this comes up").
+- **The brain on the cards:** the webs of a spot, a dungeon and a profession show each item's week where it leans
+  apart from the market, and a line on the biggest moves.
+- **The Desk reads the week:** farms rank by this week's prices too - a spot whose drops lean down ranks lower - and
+  its line says which way.
+- **The Wolf Pack shares recipes:** once you've added each other, Mass craft lists what your packmates can make (with
+  who), the cards say who in your pack makes an item, and Mass craft shows when each packmate last shared.
+- Percentages round the right way when they're down (-12% showed as -13%).
+
 ## Update 87 - Everything leads somewhere (the connectivity update)
 
 - **One click rule, everywhere.** Every thing in Wolf has one home - an item, a recipe, a profession, a farm spot, a

@@ -798,7 +798,10 @@ local function ItemChips(id)
     local dng = FT.Link.DungeonsWith(id)
     if dng[1] and #chips < 2 then chips[#chips + 1] = { FT.C("dim", L["Drops in"] .. ": ") .. dng[1].name, { "dungeon", dng[1].name } } end
     local r = FT.Link.RecipeOf(id)
-    if r then chips[#chips + 1] = { FT.C("dim", L["Made by"] .. ": ") .. (L[r.prof or ""] or r.prof or "?"), { "recipe", r } } end
+    -- (Update 88) and who in your Wolf Pack can make it
+    local pack = FT.Crew and FT.Crew.Knows and FT.Crew.Knows(id)
+    if r then chips[#chips + 1] = { FT.C("dim", L["Made by"] .. ": ") .. (L[r.prof or ""] or r.prof or "?") .. (pack and FT.C("dim", " · " .. pack[1]) or ""),
+        { "recipe", r }, pack and { L["Made by"], string.format(L["%s knows it (Wolf Pack)"], table.concat(pack, ", ")) } or nil } end
     if r and r.prof and #chips < 4 then chips[#chips + 1] = { L[r.prof] or r.prof, { "prof", r.prof } } end
     local h = FT.Port.Holdings()[id]
     if h and #chips < 4 then

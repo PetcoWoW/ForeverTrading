@@ -815,7 +815,8 @@ local function BuildQueue(p, top)
             row.cells.crafts:SetShown(not x.add)
             if x.add then
                 c.icon:SetItem(x.r.output)
-                c.text:SetText(FT.C("accent", "+ ") .. FT.ItemText(x.r.output, 30))
+                c.text:SetText(FT.C("accent", "+ ") .. FT.ItemText(x.r.output, x.pack and 22 or 30)
+                    .. (x.pack and FT.C("dim", "  " .. x.pack[1]) or ""))
                 row.cells.can:SetText(x.canMake and x.canMake > 0 and FT.Num(x.canMake) or FT.C("dim", "—"))
                 if row.mark then row.mark:Hide() end
                 row.cells.profit:SetText(FT.C("up", "+" .. FT.Money(math.floor(x.each), "short")))
@@ -850,8 +851,13 @@ local function BuildQueue(p, top)
             UI.TipItem(row, x.r.output)
             if x.add then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(string.format(L["Yours (%s): +%s a craft after the cut, at what sells today."], FT.Craft.KnownByText(x.r),
-                    FT.Money(math.floor(x.each), "short")), 0.4, 0.9, 0.4, true)
+                if x.pack then
+                    GameTooltip:AddLine(string.format(L["%s can make it (Wolf Pack): +%s a craft after the cut. Gather the materials, then mail them or trade."],
+                        table.concat(x.pack, ", "), FT.Money(math.floor(x.each), "short")), 0.4, 0.9, 0.4, true)
+                else
+                    GameTooltip:AddLine(string.format(L["Yours (%s): +%s a craft after the cut, at what sells today."], FT.Craft.KnownByText(x.r),
+                        FT.Money(math.floor(x.each), "short")), 0.4, 0.9, 0.4, true)
+                end
                 GameTooltip:AddLine(L["Click: put it in Mass craft"], 0.6, 0.62, 0.66)
                 GameTooltip:Show()
                 return
@@ -1157,13 +1163,18 @@ function T.RefreshQueue()
     for _, x in ipairs(rows) do queued[x.r.output] = true end
     local yours = {}
     for _, c in ipairs(FT.Craft.ProfitCrafts and FT.Craft.ProfitCrafts() or {}) do
-        if c.known and c.recipe and not queued[c.id] and (c.profit or 0) > 0 then yours[#yours + 1] = c end
+        -- (Update 88) and what your Wolf Pack can make (they shared it): marked with who
+        local pack = not c.known and FT.Crew and FT.Crew.Knows and FT.Crew.Knows(c.id)
+        if (c.known or pack) and c.recipe and not queued[c.id] and (c.profit or 0) > 0 then
+            c.pack = pack or nil
+            yours[#yours + 1] = c
+        end
     end
     table.sort(yours, function(a, b) return (a.daily or 0) > (b.daily or 0) end)
     for i = 1, math.min(#yours, 12) do
         local c = yours[i]
         local e = c.eval or {}
-        local x = { add = true, r = c.recipe, e = e, each = c.profit, perDay = c.perDay, crafts = 1 }
+        local x = { add = true, r = c.recipe, e = e, each = c.profit, perDay = c.perDay, crafts = 1, pack = c.pack }
         pcall(FT.Queue.Card, x) -- (what you hold makes: canMake)
         shown[#shown + 1] = x
     end
@@ -1184,9 +1195,17 @@ function T.RefreshQueue()
     f.total.allBits = true
     UI.FitBits(f.total, table.concat(parts, FT.C("dim", "   ||   ")))
     if M_SUB() then
-        M_SUB():SetText(#rows > 0 and string.format(L["%d recipes in Mass craft"], #rows)
+        local text = #rows > 0 and string.format(L["%d recipes in Mass craft"], #rows)
             or (#yours > 0 and string.format(L["%d of your recipes pay today: click one to add it"], math.min(#yours, 12)))
-            or L["Make a lot of one thing: add any recipe"])
+            or L["Make a lot of one thing: add any recipe"]
+        -- (Update 88) the Pack, in sight: who shared and when (nothing shows until both of you added each other)
+        local pk = {}
+        for _, n in ipairs(FT.Crew and FT.Crew.Members() or {}) do
+            local st = FT.Crew.Stock(n)
+            pk[#pk + 1] = FT.Crew.Display(n) .. (st and FT.C("dim", " " .. FT.Ago(st.t)) or FT.C("dim", " " .. L["(waiting for them)"]))
+        end
+        if #pk > 0 then text = text .. FT.C("dim", "   ·   " .. L["Wolf Pack"] .. ": ") .. table.concat(pk, FT.C("dim", ", ")) end
+        M_SUB():SetText(text)
     end
 end
 
@@ -1224,7 +1243,10 @@ function T.FillCard(card, x)
     local r, e = x.r, x.e
     card.icon:SetItem(r.output)
     card.name:SetText(FT.ItemText(r.output, 34))
-    local who = next(r.knownBy) and FT.Craft.KnownByText(r) or L["none of yours knows it"]
+    -- (Update 88) none of yours: your Wolf Pack's, when one of them shared it
+    local pack = not next(r.knownBy) and FT.Crew and FT.Crew.Knows and FT.Crew.Knows(r.output)
+    local who = next(r.knownBy) and FT.Craft.KnownByText(r)
+        or (pack and string.format(L["%s knows it (Wolf Pack)"], table.concat(pack, ", "))) or L["none of yours knows it"]
     UI.FitBits(card.sub, string.format(L["%s · batch of %s crafts"], who, FT.Num(x.crafts)))
     local can = x.canMake or 0
     x.suggest = x.batch and math.max(1, math.min(x.batch, can > 0 and can or x.batch)) or (can > 0 and can or nil)

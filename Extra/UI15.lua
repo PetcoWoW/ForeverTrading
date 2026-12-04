@@ -82,8 +82,10 @@ C.KINDS.spot = { fill = function(f, key)
         for _, p in ipairs(x.skinParts or {}) do parts[#parts + 1] = p end
     end
     table.sort(parts, function(a, b) return a.v > b.v end)
+    -- (Update 88) each drop with the brain's week for it, when it leans
     C.Layout(f, Nodes(parts, "v", function(p)
-        return { id = p.id, sub = FT.C("up", Money(p.v) .. L["/h"]) }
+        local wk = K.WeekText(p.id)
+        return { id = p.id, sub = FT.C("up", Money(p.v) .. L["/h"]) .. (wk and (" " .. wk) or "") }
     end))
     C.SetCenter(f, FT.C(missing and "dim" or "up", Gold(hour) .. L["/h"]))
     UI.FitBits(f.note, L["What an hour here is made of: thicker pays more. Click one to open it."])
@@ -107,7 +109,8 @@ C.KINDS.spot = { fill = function(f, key)
     else
         UI.FitBits(f.hold, string.format(L["No profession needed: anyone of level %s farms it."], sp.lv))
     end
-    UI.FitBits(f.who, FT.C("dim", sp.src == "data" and L["Wolf's find: from its loot and spawn data."] or L["A guides' spot, and the numbers back it."]))
+    -- (Update 88) the brain's week for its drops, else where the spot came from
+    UI.FitBits(f.who, K.WeekLine(parts) or FT.C("dim", sp.src == "data" and L["Wolf's find: from its loot and spawn data."] or L["A guides' spot, and the numbers back it."]))
     C.SetDesk(f, "spot", sp.n)
     local chips = {}
     if need then chips[#chips + 1] = { (L[need] or need) .. " " .. skill, { "prof", need } } end
@@ -138,7 +141,8 @@ C.KINDS.dungeon = { fill = function(f, key)
     local top = {}
     for _, t in ipairs(d.top or {}) do top[#top + 1] = t end
     C.Layout(f, Nodes(top, "worth", function(t)
-        return { id = t.id, sub = FT.C(t.jackpot and "purple" or "up", Money(t.worth / 5)) , color = t.jackpot and "purple" or nil }
+        local wk = K.WeekText(t.id)
+        return { id = t.id, sub = FT.C(t.jackpot and "purple" or "up", Money(t.worth / 5)) .. (wk and (" " .. wk) or ""), color = t.jackpot and "purple" or nil }
     end))
     C.SetCenter(f, FT.C("up", Gold(d.each)))
     UI.FitBits(f.note, L["Its best loot, your share a run: thicker is more."])
@@ -152,7 +156,7 @@ C.KINDS.dungeon = { fill = function(f, key)
     })
     local how = FT.DUNGEON_FARMS and FT.DUNGEON_FARMS[d.name]
     UI.FitBits(f.hold, how and (FT.C("dim", L["How it's farmed"] .. ": ") .. how.how) or FT.C("dim", L["A full clear in a group of 5: your share."]))
-    UI.FitBits(f.who, how and (FT.C("dim", L["Who solos it"] .. ": ") .. how.solo) or "")
+    UI.FitBits(f.who, K.WeekLine(top) or (how and (FT.C("dim", L["Who solos it"] .. ": ") .. how.solo)) or "")
     C.SetDesk(f, "dungeon", d.name)
     C.SetChips(f, {
         { L["What a run is made of"], { "dungeonrun", d.name } },
@@ -225,7 +229,8 @@ C.KINDS.prof = { fill = function(f, prof)
         if (c.daily or 0) >= 50000 then worth = worth + 1 end
     end
     C.Layout(f, Nodes(list, "daily", function(c)
-        return { id = c.id, sub = FT.C(c.known and "up" or "muted", "+" .. Gold(c.daily) .. L["/day"]) }
+        local wk = K.WeekText(c.id)
+        return { id = c.id, sub = FT.C(c.known and "up" or "muted", "+" .. Gold(c.daily) .. L["/day"]) .. (wk and (" " .. wk) or "") }
     end))
     C.SetCenter(f, list[1] and FT.C("up", "+" .. Money(list[1].daily) .. L["/day"]) or "")
     UI.FitBits(f.note, L["What pays at it today: thicker is more a day. Grey: one to learn."])

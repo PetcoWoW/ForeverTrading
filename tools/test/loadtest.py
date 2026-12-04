@@ -1005,8 +1005,20 @@ step("crew", function()
     for i = 2, #sent do assert(sent[i] - sent[i - 1] >= 1.1, "a message every 1.2 seconds at most") end
   end
   print("crew: " .. #sent .. " messages to share")
+  -- (Update 88) what each of you can make goes too: an "R" share among what went out, and theirs read back
+  local any = false
+  for _, t in ipairs(texts) do if t:find("^R\t") then any = true end end
+  assert(any or #CR.MyRecipes() == 0, "what you can make: shared")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "R\t1\t1\t2\t13444,13445", "WHISPER", "Sarge-Doomhowl")
+  assert(not CR.Knows(13444), "half a share: nothing yet")
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "R\t1\t2\t2\t13446", "WHISPER", "Sarge-Doomhowl")
+  local k = CR.Knows(13446)
+  assert(k and k[1] and k[1]:find("Sarge", 1, true) and CR.Knows(13444), "Sarge can make them: " .. tostring(k and k[1]))
+  mock.fire("CHAT_MSG_ADDON", "WOLFCREW", "R\t1\t1\t1\t20007", "WHISPER", "Stranger-Doomhowl")
+  assert(not CR.Knows(20007), "a stranger's recipes: not taken")
   FT.Crew.Remove("Sarge")
   assert(CR.Count(13463) == 0, "removed: forgotten")
+  assert(not CR.Knows(13446), "removed: their recipes too")
 end)
 -- (Update 82) Intel: the base file, the feed's file merged over it, switches, the blocklist, scopes; recipes nobody
 -- has found (Wolf's own data and Intel's), found by a sighting; the bets on their materials; the calendar
@@ -1549,6 +1561,43 @@ step("the desk", function()
   print(string.format("desk: %d steps over the three times, %d rare finds, index %s", kinds, #rare, now and string.format("%.1f", now.level) or "none"))
 end)
 
+-- (Update 88, Jay: "the brain should read the connectivity update") the web's new routes: a spot's or a dungeon's
+-- other drop jumping pulls an item down (farmers head there), a leveling route's earlier material pulls the next up;
+-- silent until the learner proves them
+step("the brain's new links", function()
+  local W = FT.Web
+  if not W.On() then return end
+  local sp = FT.SPOTS[2]
+  local gs = W.Groups(7069) -- Elemental Air: a spot's drop
+  local kinds = {}
+  for _, g in ipairs(gs) do kinds[g.kind] = true end
+  assert(kinds.farmrush, "an item in a farm spot's group")
+  -- a co-drop that jumped 30%, everything busy, the route switched on: the item is pulled down, with its reason
+  local g
+  for _, x in ipairs(gs) do if x.kind == "farmrush" then g = x break end end
+  local other = g.items[1] == 7069 and g.items[2] or g.items[1]
+  local realMove, realRate, realFeed = W.Move3, FT.Feed.Rate, FT.FEED.web
+  W.Move3 = function(i) if i == other then return 0.3 end return 0 end
+  FT.Feed.Rate = function() return { perDay = 100 } end
+  FT.FEED.web = { types = { farmrush = { w = 0.5, ex = 0.03 } } }
+  W.Forget()
+  local sig = W.Signal(7069)
+  W.Forget()
+  W.Move3, FT.Feed.Rate, FT.FEED.web = realMove, realRate, realFeed
+  assert(sig and sig.score < 0 and sig.paths.farmrush and sig.paths.farmrush < 0, "farmers head there: this comes down")
+  local why = table.concat(sig.why, " | ")
+  assert(why:find("farmers head there", 1, true), "the reason says so: " .. why)
+  -- the leveling routes: a material has the steps before it
+  local any = 0
+  for prof, route in pairs(FT.LEVEL_ROUTES or {}) do
+    local st = route.main and route.main[3]
+    local mats = st and st[9]
+    if mats and mats[1] then for _, x in ipairs(W.Groups(mats[1])) do if x.kind == "levelroute" then any = any + 1 end end end
+  end
+  assert(any > 0, "leveling routes: a step's material has the steps before it")
+  print("brain links: " .. why .. "; route groups " .. any)
+end)
+
 -- (Update 87, the connectivity update) one card for every thing: a spot, a dungeon, a profession, walked like items,
 -- the back arrow retracing the trail; the item menu; the links on an item's card
 step("connectivity", function()
@@ -1616,6 +1665,22 @@ step("connectivity", function()
     C.Show(id)
     assert(f.kind == "item", "an item's card")
     Look("item")
+    C.Hide()
+  end
+  -- (Update 88) the brain's week on the cards: every drop leaning 12% down, laid out (nothing cut, nothing over)
+  do
+    local realFor, realTide = FT.Outlook.For, FT.Outlook.Tide
+    FT.Outlook.For = function(i) return { move = -0.12, lean = "down" } end
+    FT.Outlook.Tide = function() return 0 end
+    K.Open("spot", sp.n)
+    Look("spot, the brain's week")
+    assert((f.who.fitText or ""):find("-12%", 1, true), "the brain's week on the spot card: " .. tostring(f.who.fitText))
+    local d = FT.Drops.DungeonsNow("full")[1]
+    if d then K.Open("dungeon", d.name); Look("dungeon, the brain's week") end
+    K.Open("prof", "Alchemy"); Look("Alchemy, the brain's week")
+    local x = { x = spots[1], h = 1 }
+    assert(K.WeekOf(spots[1].parts) < 0, "a spot whose drops fall: its week is down")
+    FT.Outlook.For, FT.Outlook.Tide = realFor, realTide
     C.Hide()
   end
   -- names in sentences: links where the game lets text be clicked, tags where it doesn't

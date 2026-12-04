@@ -127,7 +127,7 @@ local function Pull(id)
 end
 
 -- a whole percent with its sign: "+12%", "-5%"
-local function P(v) return string.format("%+d%%", math.floor(v * 100 + (v >= 0 and 0.5 or -0.5))) end
+local function P(v) return string.format("%+d%%", math.floor(v * 100 + 0.5)) end
 O.P = P
 
 local cache, cacheDay = {}, nil

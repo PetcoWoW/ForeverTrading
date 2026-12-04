@@ -367,3 +367,43 @@ function K.Hyper(frame)
     frame.wolfHyper = true
     return true
 end
+
+---------------------------------------------------------------------------
+-- (Update 88, Jay: the brain across everything) the brain's week for an item - the Outlook, which reads the web's
+-- routes (the new ones too: farmers heading to a spot, levelers on a route) - as a move worth showing
+---------------------------------------------------------------------------
+K.WEEK_MIN = 0.04
+function K.Week(id)
+    local o = id and FT.Outlook and FT.Outlook.For and FT.Outlook.For(id)
+    -- (shown only when it leans apart from the whole market: on a young server most things slide together)
+    local tide = FT.Outlook.Tide and FT.Outlook.Tide() or 0
+    if not (o and o.move) or math.abs(o.move - (tide or 0)) < K.WEEK_MIN then return nil, o end
+    return o.move, o
+end
+function K.WeekText(id)
+    local m = K.Week(id)
+    if not m then return nil end
+    return FT.C(m > 0 and "up" or "down", string.format("%+d%%", math.floor(m * 100 + 0.5)))
+end
+-- a spot's (or any list of drops') week: their moves weighted by the gold each brings, and the two that move most
+function K.WeekOf(parts)
+    local sum, w, movers = 0, 0, {}
+    for _, p in ipairs(parts or {}) do
+        local v = p.v or p.worth or 0
+        local m = K.Week(p.id)
+        if v > 0 then
+            sum, w = sum + v * (m or 0), w + v
+            if m then movers[#movers + 1] = { id = p.id, m = m, v = v } end
+        end
+    end
+    table.sort(movers, function(a, b) return math.abs(a.m) * a.v > math.abs(b.m) * b.v end)
+    return w > 0 and math.max(-0.2, math.min(0.2, sum / w)) or 0, movers
+end
+-- "This week: Essence of Air -8%, Elemental Air +5%" (nil: nothing moving)
+function K.WeekLine(parts)
+    local _, movers = K.WeekOf(parts)
+    if #movers == 0 then return nil end
+    local bits = {}
+    for i = 1, math.min(2, #movers) do bits[#bits + 1] = (FT.Name(movers[i].id) or "?") .. " " .. K.WeekText(movers[i].id) end
+    return FT.C("dim", L["The brain, this week"] .. ": ") .. table.concat(bits, FT.C("dim", ", "))
+end

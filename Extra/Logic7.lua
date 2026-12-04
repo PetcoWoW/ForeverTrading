@@ -13,7 +13,8 @@ local _, FT = ...
 -- Kept apart (with many players on Wolf): a crew member is a character with its realm (Sarge of your realm, never a
 -- Sarge of another); your Wolf sends to and reads from only the names you added, so both of you must add each
 -- other before anything moves; what they share counts only in Production (never your holdings, prices or the
--- network), and a share older than a week is dropped.
+-- network), and a share older than a week is dropped. (Update 88) What each of you can make goes too - the items your
+-- recipes make, nothing else - so Mass craft and the cards show what your pack can craft.
 local L = FT.L
 local CR = {}
 FT.Crew = CR
@@ -25,6 +26,7 @@ local ASK_EVERY = 600
 local MSG_MAX = 240
 local MATERIAL_CLASS = { [5] = true, [7] = true } -- reagents, trade goods
 local KEEP = 7 * 86400 -- a share this old is dropped
+local KEEP_RECIPES = 30 * 86400 -- (Update 88) recipes change slowly: a month
 local MAX_ITEMS, MAX_QTY = 3000, 1000000
 
 local function Short(name) return name and (name:gsub("%-.*$", "")) or nil end
@@ -106,6 +108,7 @@ function CR.Remove(name)
         if n:lower() == full:lower() or (not name:find("-", 1, true) and Short(n):lower() == Short(full):lower()) then
             DB().members[n] = nil
             DB().stock[n] = nil
+            if DB().recipes then DB().recipes[n] = nil end
         end
     end
     FT.Fire("FT_CREW_CHANGED")
@@ -184,6 +187,35 @@ local function MyStock()
     return parts
 end
 
+-- (Update 88, Jay: "even when we add each other on Wolf Pack it doesn't seem to be doing anything") the recipes too:
+-- what any of your characters can make, as the items they make ("id,id,..."): nothing else about them
+local function MyRecipes()
+    local outs, seen = {}, {}
+    for _, r in ipairs(FT.Craft and FT.Craft.List and FT.Craft.List() or {}) do
+        if type(r.output) == "number" and not seen[r.output] then
+            seen[r.output] = true
+            outs[#outs + 1] = tostring(r.output)
+        end
+    end
+    return outs
+end
+
+-- a list in messages that fit: kind, proto, the part, how many parts, the list
+local function Chunked(to, kind, parts)
+    local chunks, cur = {}, {}
+    local len = 0
+    for _, p in ipairs(parts) do
+        if len + #p + 1 > MSG_MAX - 20 then
+            chunks[#chunks + 1] = table.concat(cur, ",")
+            cur, len = {}, 0
+        end
+        cur[#cur + 1] = p
+        len = len + #p + 1
+    end
+    if #cur > 0 or #chunks == 0 then chunks[#chunks + 1] = table.concat(cur, ",") end
+    for i, c in ipairs(chunks) do Send(to, kind, PROTO, i, #chunks, c) end
+end
+
 local function Share(to)
     local parts = MyStock()
     -- in messages that fit: "S", proto, the part, how many parts, the items
@@ -199,6 +231,31 @@ local function Share(to)
     end
     if #cur > 0 or #chunks == 0 then chunks[#chunks + 1] = table.concat(cur, ",") end
     for i, c in ipairs(chunks) do Send(to, "S", PROTO, i, #chunks, c) end
+    -- (Update 88) and what you can make
+    Chunked(to, "R", MyRecipes())
+end
+CR.MyRecipes = MyRecipes
+
+-- (Update 88) what a member can make (from their last share, under a month old): a set of items
+local function Recipes(name)
+    local r = DB().members[name] and DB().recipes and DB().recipes[name]
+    if r and r.t and time() - r.t > KEEP_RECIPES then
+        DB().recipes[name] = nil
+        return nil
+    end
+    return r
+end
+CR.Recipes = Recipes
+-- who in your pack can make an item: { "Sarge", ... } (nil: nobody)
+function CR.Knows(id)
+    if not (id and FT.db and FT.db.crew and FT.db.crew.recipes) then return nil end
+    local out
+    for name in pairs(DB().members) do
+        local r = Recipes(name)
+        if r and r.outs and r.outs[id] then out = out or {}; out[#out + 1] = CR.Display(name) end
+    end
+    if out then table.sort(out) end
+    return out
 end
 
 local asked, shared = {}, {}
@@ -217,6 +274,7 @@ function CR.AskAll(force)
 end
 
 local incoming = {} -- name -> { parts, n }
+local incomingR = {} -- (Update 88) name -> { parts, n }: their recipes
 FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" or channel ~= "WHISPER" then return end
     local who = IsMember(sender)
@@ -261,6 +319,25 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
             FT.Fire("FT_CREW_CHANGED")
             FT.Fire("FT_QUEUE_CHANGED")
         end
+    elseif kind == "R" then
+        -- (Update 88) what they can make: item ids only, in sane amounts
+        local i, n = tonumber(a), tonumber(b)
+        if not (i and n) or n > 50 then return end
+        local inc = incomingR[who]
+        if not inc or i == 1 then inc = { parts = {}, n = n }; incomingR[who] = inc end
+        inc.parts[i] = c or ""
+        for k = 1, inc.n do if not inc.parts[k] then return end end
+        local outs, count = {}, 0
+        for k = 1, inc.n do
+            for id in (inc.parts[k]):gmatch("(%d+)") do
+                id = tonumber(id)
+                if id and id > 0 and count < MAX_ITEMS then outs[id] = true; count = count + 1 end
+            end
+        end
+        DB().recipes = DB().recipes or {}
+        DB().recipes[who] = { t = time(), outs = outs, n = count }
+        incomingR[who] = nil
+        FT.Fire("FT_CREW_CHANGED")
     end
 end)
 

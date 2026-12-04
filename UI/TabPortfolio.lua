@@ -145,7 +145,7 @@ function T.Build(p)
             if paid and paid.unit and paid.unit > 0 and x.price then
                 local ch = x.price / paid.unit - 1
                 row.cells.paid:SetText(FT.Money(math.floor(paid.unit), "short"))
-                row.cells.price:SetText(FT.Money(x.price, "short") .. " " .. FT.C(ch >= 0 and "up" or "down", string.format("%+d%%", math.floor(ch * 100 + (ch >= 0 and 0.5 or -0.5)))))
+                row.cells.price:SetText(FT.Money(x.price, "short") .. " " .. FT.C(ch >= 0 and "up" or "down", string.format("%+d%%", math.floor(ch * 100 + 0.5))))
             else
                 row.cells.paid:SetText(FT.C("dim", "—"))
                 row.cells.price:SetText(FT.Money(x.price, "short"))

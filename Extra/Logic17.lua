@@ -95,7 +95,9 @@ local function Spots(me)
     for _, set in ipairs({ open, blocked }) do
         for _, row in ipairs(set) do
             row.where = K and K.Distance(row.x.spot.zone)
-            row.rank = row.h * ((row.where == "here" and D.HERE) or (row.where == "far" and D.FAR) or 1)
+            -- (Update 88) and this week's prices: a spot whose drops the brain sees falling ranks lower, rising higher
+            row.week = K and K.WeekOf and K.WeekOf(row.x.parts) or 0
+            row.rank = row.h * ((row.where == "here" and D.HERE) or (row.where == "far" and D.FAR) or 1) * (1 + row.week)
         end
     end
     table.sort(open, function(a, b) return a.rank > b.rank end)
@@ -113,7 +115,10 @@ local function FarmStep(row)
             .. (row.where == "here" and ("  " .. FT.C("up", L["(you're here)"])) or ""),
         why = (sp.note and sp.note ~= "" and (sp.note:gsub("^%l", string.upper) .. ". ") or "")
             .. string.format(L["About %s an hour at today's prices."], FT.Money(math.floor(row.h), "short"))
-            .. (row.where == "far" and (" " .. L["Across the sea from you: count the trip."]) or ""),
+            .. (row.where == "far" and (" " .. L["Across the sea from you: count the trip."]) or "")
+            .. ((row.week or 0) >= 0.04 and (" " .. string.format(L["Its drops lean up this week (%+d%%)."], math.floor(row.week * 100 + 0.5)))
+                or (row.week or 0) <= -0.04 and (" " .. string.format(L["Its drops lean down this week (%+d%%): sell as you go."], math.floor(row.week * 100 + 0.5)))
+                or ""),
         go = { page = "spots", spot = sp } }
 end
 

@@ -12,6 +12,12 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.88"] = {
+            { L["The brain reads the connections"], L["Farm spots, dungeons and leveling routes join the brain's web: one drop jumping sends farmers to its spot and its other drops dip; levelers buying one step's material come for the next. Each link counts only once the prices prove it."], nil },
+            { L["The brain on the cards"], L["A spot's, a dungeon's and a profession's web show which way the brain sees each item going this week, with a line on the biggest moves."], function() FT.ShowSub("make", "spots") end },
+            { L["The Desk reads the week"], L["Farms rank by this week's prices too: a spot whose drops lean down ranks lower, and its line says so."], function() FT.SelectTab("desk") end },
+            { L["The Pack shares recipes"], L["Add each other in the Wolf Pack: Mass craft lists what your packmates can make too, the cards say who can, and Mass craft shows when the Pack last shared."], function() FT.ShowSub("make", "mass") end },
+        },
         ["v0.87"] = {
             { L["Everything leads somewhere"], L["Every thing in Wolf has a home: click a name anywhere and it opens there - an item's card, a recipe, a profession, a farm spot, a dungeon. Each hover ends with where a click goes; Back retraces the way."], nil },
             { L["A web for every card"], L["Farm spots, dungeons and professions have cards like items: a spot's drops, a dungeon's best loot, what pays at a profession - click one and the card walks there."], function() FT.ShowSub("make", "spots") end },

@@ -13,6 +13,9 @@
 //   margin     a craft's profit jumps past 25%, then its materials rise
 //   sibling    crafts sharing a material move together
 //   substitute same kind of craft (potions, bandages, bars) move together
+//   farmrush   (Update 88) a farm spot's drop jumps, then its other drops fall (farmers head there)
+//   coloot     (Update 88) the same in a dungeon's loot
+//   levelroute (Update 88) a leveling route's material moves, then the next steps' materials follow
 //
 // Writes the weights as a Lua line the feed adds to Data/Feed.lua (FT.FEED.web) - numbers only.
 //   node tools/web/learn.mjs [cacheDir] [outFile]
@@ -70,6 +73,47 @@ const TEACHES = new Map();
 const VENDOR = new Set();
 const vText = fs.readFileSync(path.join(ROOT, "Data", "Vendor.lua"), "utf8");
 for (const block of vText.matchAll(/local VENDOR_(?:REAGENTS|GOODS) = \{([\s\S]*?)\n\}/g)) for (const m of block[1].matchAll(/\[(\d+)\]/g)) VENDOR.add(m[1]);
+
+// ---- (Update 88, Jay: "the brain should read the connectivity update") where items come from and who they're for:
+// the farm spots (Data/Extra1.lua) and dungeons (Data/Dungeons.lua) - items that share farmers - and the leveling
+// routes (Extra/Logic3.lua) - items that share buyers, a step after another
+const topIds = (str, n) => {
+  const out = [];
+  for (const m of (str || "").matchAll(/(\d+):(\d+)/g)) out.push([m[1], Number(m[2])]);
+  out.sort((a, b) => b[1] - a[1]);
+  return out.slice(0, n).map((x) => x[0]);
+};
+const SPOT_GROUPS = [], DNG_GROUPS = [], ROUTE_PAIRS = [];
+try {
+  const t = fs.readFileSync(path.join(ROOT, "Data", "Extra1.lua"), "utf8");
+  for (const line of t.split("\n")) {
+    if (!/^\s*\{ n = "/.test(line)) continue;
+    const items = (line.match(/\bitems = "([^"]*)"/) || [])[1], skin = (line.match(/\bskin = "([^"]*)"/) || [])[1];
+    const g = [...new Set([...topIds(items, 8), ...topIds(skin, 4)])];
+    if (g.length > 1) SPOT_GROUPS.push(g);
+  }
+} catch { /* no spots */ }
+try {
+  const t = fs.readFileSync(path.join(ROOT, "Data", "Dungeons.lua"), "utf8");
+  for (const m of t.matchAll(/\bitems="([^"]*)"/g)) DNG_GROUPS.push(topIds(m[1], 8));
+} catch { /* no dungeons */ }
+try {
+  const t = fs.readFileSync(path.join(ROOT, "Extra", "Logic3.lua"), "utf8");
+  for (const route of t.matchAll(/main = \{([\s\S]*?)\n  \}/g)) {
+    const steps = [];
+    for (const line of route[1].split("\n")) {
+      const mats = line.match(/\{([\d,]+)\}\},?\s*$/);
+      if (!mats) continue;
+      const nums = mats[1].split(",").map(Number);
+      const ids = [];
+      for (let i = 0; i + 1 < nums.length; i += 2) ids.push(String(nums[i]));
+      steps.push(ids);
+    }
+    // an earlier step's material moves, then the next steps' materials (levelers buy the route in order)
+    for (let i = 1; i < steps.length; i++) for (const b of steps[i]) for (const k of [i - 1, i - 2]) if (k >= 0) for (const a of steps[k]) if (a !== b) ROUTE_PAIRS.push([a, b]);
+  }
+} catch { /* no routes */ }
+console.log(`[web] ${SPOT_GROUPS.length} spots, ${DNG_GROUPS.length} dungeons, ${ROUTE_PAIRS.length} route pairs`);
 
 // ---- the test, per house
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
@@ -157,6 +201,16 @@ for (const house of Object.keys(lows)) {
   test("revert", [...liquid].map((i) => [i, i]), -1);
   test("sibling", sib, 1);
   test("substitute", subs, 1);
+  // (Update 88) a spot's or a dungeon's drop jumps: farmers head there, and its other drops come up more (they fall)
+  const groupPairs = (groups) => {
+    const out = [];
+    for (const g of groups) { const a = g.filter((x) => liquid.has(x)); for (const x of a) for (const y of a) if (x !== y) out.push([x, y]); }
+    return out;
+  };
+  test("farmrush", groupPairs(SPOT_GROUPS), -1);
+  test("coloot", groupPairs(DNG_GROUPS), -1);
+  // a leveling route's earlier material moves: its next steps' materials follow
+  test("levelroute", ROUTE_PAIRS.filter(([a, b]) => liquid.has(a) && liquid.has(b)), 1);
   // margin opens: a craft's profit (after the AH's 5%) jumps from under 10% to 25% or more; its materials after
   for (const r of RECIPES) {
     if (!SS[r.out] || !r.mats.length || r.mats.some(([m]) => VENDOR.has(m) || !SS[m])) continue;

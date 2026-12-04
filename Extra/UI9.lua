@@ -98,7 +98,7 @@ end
 ---------------------------------------------------------------------------
 -- The exit: on something you hold that Wolf told you to buy -> signal, strength, reason, label (nil: not one)
 ---------------------------------------------------------------------------
-local function P(v) return string.format("%+d%%", math.floor(v * 100 + (v >= 0 and 0.5 or -0.5))) end
+local function P(v) return string.format("%+d%%", math.floor(v * 100 + 0.5)) end
 
 function T.Exit(id)
     if FT.LITE then return nil end

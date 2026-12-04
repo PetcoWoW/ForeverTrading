@@ -998,7 +998,7 @@ end
 -- what the average is of, in the reasons: "the 14-day average" (as many days as the setting while there are 3 or
 -- more of them, otherwise as many as there are), or the price of the last hours
 -- "+20%" (whole percents: a reason is read at a glance)
-local function Pc(v) return string.format("%+d%%", math.floor(v * 100 + (v >= 0 and 0.5 or -0.5))) end
+local function Pc(v) return string.format("%+d%%", math.floor(v * 100 + 0.5)) end
 An.Pc = Pc
 local function AboveText(s, dev) return string.format(L["Higher than usual (%s)"], Pc(dev)) end
 local function BelowText(s, dev) return string.format(L["Cheaper than usual (%s)"], Pc(dev)) end

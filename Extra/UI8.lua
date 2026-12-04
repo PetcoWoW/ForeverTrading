@@ -170,6 +170,59 @@ local function BusyRecipe(id)
     return r and (r.perDay or 0) >= 5
 end
 
+-- (Update 88) forget what was worked out (new weights, or a test)
+function W.Forget() wipe(sigCache); wipe(lowCache) end
+
+-- (Update 88) the groups an item is in: { kind = "farmrush" | "coloot" | "levelroute", name, items } - a farm
+-- spot's top drops (and skins), a dungeon's top loot, the two steps before it on a leveling route. Once.
+local groups
+local function TopIds(str, n)
+    local out = {}
+    for a, e in (str or ""):gmatch("(%d+):(%d+)") do out[#out + 1] = { tonumber(a), tonumber(e) } end
+    table.sort(out, function(x, y) return x[2] > y[2] end)
+    local ids = {}
+    for i = 1, math.min(n, #out) do ids[#ids + 1] = out[i][1] end
+    return ids
+end
+function W.Groups(id)
+    if not groups then
+        groups = {}
+        local function Put(kind, name, items)
+            if #items < 2 then return end
+            local g = { kind = kind, name = name, items = items }
+            for _, x in ipairs(items) do groups[x] = groups[x] or {}; table.insert(groups[x], g) end
+        end
+        for _, sp in ipairs(FT.SPOTS or {}) do
+            local items, seen = {}, {}
+            for _, x in ipairs(TopIds(sp.items, 8)) do if not seen[x] then seen[x] = true; items[#items + 1] = x end end
+            for _, x in ipairs(TopIds(sp.skin, 4)) do if not seen[x] then seen[x] = true; items[#items + 1] = x end end
+            Put("farmrush", sp.n, items)
+        end
+        for _, d in ipairs(FT.DNG or {}) do Put("coloot", d.n, TopIds(d.items, 8)) end
+        for prof, route in pairs(FT.LEVEL_ROUTES or {}) do
+            local steps = {}
+            for _, st in ipairs(route.main or {}) do
+                local ids = {}
+                local mats = st[9] or {}
+                for k = 1, #mats - 1, 2 do ids[#ids + 1] = mats[k] end
+                steps[#steps + 1] = ids
+            end
+            for i = 2, #steps do
+                for _, b in ipairs(steps[i]) do
+                    local before = {}
+                    for k = math.max(1, i - 2), i - 1 do for _, a in ipairs(steps[k]) do if a ~= b then before[#before + 1] = a end end end
+                    if #before > 0 then
+                        local g = { kind = "levelroute", name = prof, items = before }
+                        groups[b] = groups[b] or {}
+                        table.insert(groups[b], g)
+                    end
+                end
+            end
+        end
+    end
+    return groups[id] or {}
+end
+
 function W.Signal(id)
     if not (id and W.On()) or Vendor(id) then return nil end
     local product = Teaches(id)
@@ -251,6 +304,30 @@ function W.Signal(id)
                         Add("margin", 1, string.format(L["crafting %s just turned profitable: its materials usually rise"], FT.Name(r.output) or "?"))
                     end
                 end
+            end
+        end
+    end
+
+    -- (Update 88, Jay: "the brain should read the connectivity update") where it comes from and who it's for: the
+    -- items it shares farmers with (a spot's or a dungeon's other drops) and buyers with (the steps before it on a
+    -- profession's leveling route). The strongest mover of each group pulls; each kind weighs nothing until the
+    -- learner proves it (tools/web/learn.mjs)
+    for _, g in ipairs(W.Groups(id)) do
+        local best, bestMv
+        for _, o in ipairs(g.items) do
+            if o ~= id and Busy(o) then
+                local mv = W.Move3(o)
+                if mv and math.abs(mv) >= MOVE and (not bestMv or math.abs(mv) > math.abs(bestMv)) then best, bestMv = o, mv end
+            end
+        end
+        if best then
+            local pct = FT.Outlook and FT.Outlook.P and FT.Outlook.P(bestMv) or string.format("%+d%%", bestMv * 100)
+            if g.kind == "levelroute" then
+                Add("levelroute", Clip(bestMv), string.format(bestMv > 0 and L["levelers buying %s (%s) come for it next"]
+                    or L["%s fell (%s): fewer levelers on that route"], FT.Name(best) or "?", pct))
+            else
+                Add(g.kind, -Clip(bestMv), string.format(bestMv > 0 and L["%s jumped at %s (%s): farmers head there, more of this comes up"]
+                    or L["%s fell at %s (%s): fewer farm it"], FT.Name(best) or "?", L[g.name] or g.name, pct))
             end
         end
     end
