@@ -4856,6 +4856,36 @@ step("mass craft", function()
       end
     end
     T.SetMassView("queue")
+    -- (89.6, Jay: "the materials aren't resetting when changing recipes") two recipes in: the materials are the one
+    -- picked's, and change with the pick
+    local two = {}
+    for _, r in ipairs(FT.Craft.List()) do
+      local e = FT.Craft.Eval(r)
+      if e and e.parts and #e.parts > 0 then
+        local ids = {}
+        for _, pt in ipairs(e.parts) do ids[pt.itemID] = true end
+        local overlap = false
+        for _, t in ipairs(two) do for id in pairs(t.ids) do if ids[id] then overlap = true end end end
+        if not overlap then two[#two + 1] = { r = r, ids = ids } end
+      end
+      if #two >= 2 then break end
+    end
+    if f and #two == 2 then
+      local saved = {}
+      for _, x in ipairs(FT.Queue.Plan()) do saved[x.r.key] = x.crafts FT.Queue.Set(x.r.key, 0) end
+      FT.Queue.Set(two[1].r.key, 3); FT.Queue.Set(two[2].r.key, 2)
+      for k = 1, 2 do
+        T.prodSel = two[k].r.key
+        T.RefreshQueue()
+        for _, m in ipairs(f.mats.items or {}) do
+          assert(two[k].ids[m.id], "the picked recipe's materials only: " .. tostring(m.id))
+        end
+        assert(#(f.mats.items or {}) > 0, "its materials")
+      end
+      FT.Queue.Set(two[1].r.key, 0); FT.Queue.Set(two[2].r.key, 0)
+      for key, n in pairs(saved) do FT.Queue.Set(key, n) end
+      T.RefreshQueue()
+    end
     print("mass craft: " .. adds .. " of your recipes listed to add")
   end
 end)

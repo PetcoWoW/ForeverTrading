@@ -1,5 +1,10 @@
 # Wolf
 
+## Update 89.6 - Mass craft's materials follow the recipe
+
+- **Mass craft's materials are the recipe you picked:** picking another recipe shows its materials (they were every
+  recipe's in Mass craft added up). What all of it costs stays in the line under the list.
+
 ## Update 89.5 - Flip that works start to finish; one Today
 
 - **Wolf Flip, stripped to one loop that works:** buy, collect from the mail, post, repost, sold.

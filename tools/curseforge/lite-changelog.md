@@ -1,3 +1,7 @@
+**Wolf Beta - Update 85.13**
+
+- **Mass craft's materials are the recipe you picked:** picking another recipe shows its materials.
+
 **Wolf Beta - Update 85.12**
 
 - **The top tabs:** no gold underline under the one you're on - its white name says it.

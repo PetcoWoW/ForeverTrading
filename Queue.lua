@@ -110,6 +110,37 @@ function Q.Plan()
     return rows, mats, totals
 end
 
+-- (89.6, Jay: "the materials aren't resetting when changing recipes") one recipe's materials, for its batch, as
+-- Plan's mats: what the recipe picked in Mass craft needs ({ r, e, crafts } - a Plan row, or a recipe to add)
+function Q.MatsFor(row)
+    local mats = {}
+    if not (row and row.e) then return mats end
+    local byMat = {}
+    for _, part in ipairs(row.e.parts or {}) do
+        local m = byMat[part.itemID]
+        if not m then
+            m = { id = part.itemID, need = 0, source = part.source, via = part.via, unit = part.unit }
+            byMat[part.itemID] = m
+            mats[#mats + 1] = m
+        end
+        m.need = m.need + (part.qty or 1) * (row.crafts or 1)
+    end
+    for _, m in ipairs(mats) do
+        m.have = Have(m.id)
+        m.buy = math.max(0, m.need - m.have)
+        if m.buy > 0 and m.unit then
+            m.cost = ((m.source == "ah") and FT.Hist.CostToBuy(m.id, m.buy)) or m.unit * m.buy
+        elseif m.buy == 0 then
+            m.cost = 0
+        end
+    end
+    table.sort(mats, function(a, b)
+        if (a.buy > 0) ~= (b.buy > 0) then return a.buy > 0 end
+        return (a.cost or 0) > (b.cost or 0)
+    end)
+    return mats
+end
+
 -- (Update 80.2) the gold to buy `n` of a material: up the listings at the auction house, else at its unit price
 local function CostOf(part, n)
     if n <= 0 then return 0 end

@@ -966,7 +966,7 @@ local function BuildQueue(p, top)
     if card.empty.SetWordWrap then card.empty:SetWordWrap(true) end -- (two lines at the biggest text)
     card.empty:SetText(L["Pick a recipe on the left: how many you can make, what it costs and what it brings."])
 
-    -- what to buy for all of it
+    -- what to buy for the recipe picked
     f.right = UI.Panel(f, "bg1", "line")
     local mcols = {
         { key = "name", title = L["Material"], width = "fill", make = NameCell, cellHeight = 26 },
@@ -1246,7 +1246,9 @@ function T.RefreshQueue()
             or L["No Wolf Pack yet: add a friend on the Pack, and what they can make shows here."]))
         or L["Nothing in Mass craft yet: pick one from My recipes, or type a recipe in the box."])
     f.list:SetItems(shown, true)
-    f.mats:SetItems(mats, true)
+    -- (89.6, Jay: "the materials aren't resetting when changing recipes") the materials of the recipe picked; the
+    -- whole of Mass craft's shopping stays in the line under the list (to buy ...)
+    f.mats:SetItems(sel and FT.Queue.MatsFor(sel) or mats, true)
     T.FillCard(f.card, sel)
     local parts = {}
     if #rows > 0 then
