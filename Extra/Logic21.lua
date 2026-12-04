@@ -1,3 +1,5 @@
+-- (89.5: stripped to the loop that has to work - buy, collect from the mail, post, repost, sold - with deals from
+-- the gap to the next seller; the older notes below describe 89's first take, kept where they still hold)
 -- Wolf: Flip (Update 89, Jay: "a Wolf meets TSM collaboration where we simplify the hell out of just that singular
 -- setting... someone wants to sit there, they can pull the Wolf tab out: a TSM terminal, but the Wolf version").
 -- The auction house tab is one thing now: a flipping terminal. Its one setting is how much of your gold flipping may
@@ -62,92 +64,110 @@ function F.Under(usual)
     return math.min(share, (1 - FT.Cut()) * 0.9)
 end
 
-local CONF = { safe = 3, good = 2, gamble = 1 }
+---------------------------------------------------------------------------
+-- (89.5, Jay: "strip it down to the very basics and make sure the functions actually work") A deal is the classic
+-- snipe: a few listed far under the next seller, on something that sells. The relist price is right there in the
+-- listing - the next seller's - so it needs no price history. The sniper's read of the browse list (the cheapest of
+-- every item) finds candidates: the cheapest far under the item's real price (FT.Price looks past a few cheap
+-- ones). Each is then searched exactly (the live searches, a few seconds apart): only what that search confirms -
+-- the cheap ones still there, a cliff up to the next seller - is a deal. Sure or Likely only: no bets.
+---------------------------------------------------------------------------
+F.GAP = 0.8              -- the cheapest at 80% of the real price or less: a candidate
+F.MIN_SELLS = 5          -- it sells at least five a day (no bets)
+F.SURE_SELLS = 20        -- twenty a day: Sure
+F.MAX_CANDIDATES = 6
+F.CONFIRM_FOR = 180      -- an exact search this recent confirms a deal
 
--- a quick look before the item's whole stats: under the middle of its last days by at least the shallowest cut the
--- curve takes (most of the house isn't a deal; the stats are worked out only for what might be)
-local function LooksCheap(id, p)
-    local r = FT.Market and FT.Market.Row and FT.Market.Row(id)
-    local spark = r and r.spark
-    if not (spark and #spark >= 3) then return false end
-    local days = {}
-    for i = 1, #spark do days[#days + 1] = spark[i] end
-    table.sort(days)
-    local mid = days[math.ceil(#days / 2)]
-    return mid and mid > 0 and p <= mid * 0.9
-end
-F.LooksCheap = LooksCheap
-
--- one item as a deal, or nil: { id, kind = "FLIP", qty, max, price, gain, usual, perDay, conf, why }
-function F.Deal(id, p, listed, budget, quick)
-    if not (id and p and p > 0) then return nil end
-    if quick and not LooksCheap(id, p) then return nil end
-    if FT.Tradeable and not FT.Tradeable(id) then return nil end
-    if FT.VendorSkip and FT.VendorSkip(id, p) then return nil end
-    local s = FT.An.Stats(id)
-    if not s or s.pumped or s.dumping or s.sinking then return nil end
-    local usual = s.avg or s.fair
-    if not (usual and usual > 0) then return nil end
-    local max = math.floor(usual * F.Under(usual))
-    if p > max then return nil end
-    local rate = FT.Sales.Rate(id)
-    local perDay = rate and rate.perDay or 0
-    if perDay < 1 then return nil end
-    local keep = 1 - FT.Cut()
-    if usual * keep < p * (1 + F.MIN_EDGE) then return nil end
-    local qty = math.max(1, math.floor(perDay * F.SELLER_SHARE * F.DAYS))
-    if listed and listed > 0 then qty = math.min(qty, listed) end
-    qty = math.min(qty, math.floor((budget or F.Budget()) * F.ITEM_SHARE / p))
-    if qty < 1 then return nil end
-    local gain = (usual * keep - p) * qty
-    if gain < F.MIN_GAIN then return nil end
-    local conf = "good"
-    if FT.Snipe and FT.Snipe.Confidence then conf = FT.Snipe.Confidence(id, s, p) or "good" end
-    return { id = id, kind = "FLIP", qty = qty, max = max, price = p, gain = gain, usual = usual, perDay = perDay,
-        conf = CONF[conf] or 2,
-        why = string.format(L["%d%% under its usual %s"], math.floor((1 - p / usual) * 100 + 0.5), FT.Money(math.floor(usual), "short"))
-            .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5))) }
+local function PerDay(id) local r = FT.Sales.Rate(id) return r and r.perDay or 0 end
+local function Ok(id, p)
+    if FT.Tradeable and not FT.Tradeable(id) then return false end
+    if FT.VendorSkip and FT.VendorSkip(id, p) then return false end
+    return true
 end
 
--- the deals: from the sniper's last read of the browse list (else the latest prices Wolf has), worked out a little
--- each frame; the best (gold, weighed by how sure) first
-local building
-function F.Deals()
-    return F.deals or {}, F.dealsAt
-end
-
-function F.Build()
-    if building then F.again = true return end
+-- candidates from the sniper's last read: { id, p (the cheapest), real (its price past the cheap ones), q }
+function F.Candidates()
     local S = FT.Scanner
     local read = S and S.lastBrowse
-    local items = {}
-    if read and time() - (read.t or 0) <= F.FRESH then
-        for id, e in pairs(read.items or {}) do items[#items + 1] = { id, e.p, e.q } end
-    else
-        for _, r in ipairs(FT.Market and FT.Market.Rows() or {}) do
-            if r.price and not r.gone then items[#items + 1] = { r.id, r.price, r.qty } end
+    local out = {}
+    if not (read and time() - (read.t or 0) <= F.FRESH) then return out end
+    for id, e in pairs(read.items or {}) do
+        local real = FT.Price(id)
+        if real and e.p and e.p <= real * F.GAP and Ok(id, e.p) then
+            local per = PerDay(id)
+            if per >= F.MIN_SELLS then
+                out[#out + 1] = { id = id, p = e.p, real = real, q = e.q, perDay = per,
+                    worth = (real * (1 - FT.Cut()) - e.p) * math.min(e.q or 1, per) }
+            end
         end
     end
-    building = true
-    local out, budget = {}, F.Budget()
-    local W = { [3] = 1, [2] = 0.8, [1] = 0.5 }
-    FT.Job("flip", #items, function(k)
-        local x = items[k]
-        local d = F.Deal(x[1], x[2], x[3], budget, true)
-        if d then out[#out + 1] = d end
-    end, function()
-        table.sort(out, function(a, b) return a.gain * W[a.conf] > b.gain * W[b.conf] end)
-        for i = #out, F.MAX_DEALS + 1, -1 do out[i] = nil end
-        F.deals, F.dealsAt, building = out, time(), false
-        if F.again then F.again = false C_Timer.After(0, F.Build) end
-        F.seenToday = F.seenToday or {}
-        local day = FT.Day()
-        if F.seenDay ~= day then F.seenDay, F.seenToday = day, {} end
-        for _, d in ipairs(out) do F.seenToday[d.id] = true end
-        FT.Fire("FT_FLIP_CHANGED")
-    end)
+    table.sort(out, function(a, b) return a.worth > b.worth end)
+    for i = #out, F.MAX_CANDIDATES + 1, -1 do out[i] = nil end
+    return out
 end
--- the deals seen today, for the status line
+
+-- one item, from its exact search (its order book): a deal, or nil. { id, kind = "FLIP", qty, max (the most to pay
+-- each), price (the cheapest), post (the next seller's price), gain, perDay, conf, why }
+function F.Confirm(id, budget)
+    local book = FT.Hist.Book(id)
+    if not (book and book.levels and book.levels[1] and (book.t or 0) >= time() - F.CONFIRM_FOR) then return nil end
+    local mine = FT.Owned and FT.Owned.MineOf and FT.Owned.MineOf(id)
+    local s = FT.An.Stats(id)
+    local real, bait = FT.Scanner.RealLevel(book.levels, mine, s and (s.avg or s.fair))
+    if not (real and bait and bait.qty and bait.qty > 0 and bait.low) then return nil end
+    local low = bait.low
+    if not Ok(id, low) then return nil end
+    -- the most to pay: the top of the cheap ones (anything under the cliff), never past what leaves 15% at the
+    -- next seller's price after the cut
+    local keep = 1 - FT.Cut()
+    local max = math.floor(math.min(real / 1.25, real * keep / (1 + F.MIN_EDGE)))
+    if max < low then return nil end
+    local per = PerDay(id)
+    if per < F.MIN_SELLS then return nil end
+    local qty = math.min(bait.qty, math.max(1, math.floor(per * F.SELLER_SHARE * F.DAYS)))
+    qty = math.min(qty, math.floor((budget or F.Budget()) * F.ITEM_SHARE / math.max(low, 1)))
+    if qty < 1 then return nil end
+    local gain = (real * keep - max) * qty
+    if gain < F.MIN_GAIN then return nil end
+    return { id = id, kind = "FLIP", qty = qty, max = max, price = low, post = math.floor(real), gain = gain, perDay = per,
+        conf = per >= F.SURE_SELLS and 3 or 2,
+        why = string.format(L["post at %s (the next seller)"], FT.Money(math.floor(real), "short"))
+            .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(per + 0.5))) }
+end
+
+-- the deals: the candidates an exact search has confirmed, the most gold first
+function F.Deals() return F.deals or {}, F.dealsAt end
+function F.Build()
+    local budget = F.Budget()
+    local cands = F.Candidates()
+    F.cands = cands
+    local out = {}
+    for _, c in ipairs(cands) do
+        local d = F.Confirm(c.id, budget)
+        if d then out[#out + 1] = d end
+    end
+    -- (a deal confirmed a little while ago stays while its search is fresh, though the next read missed it)
+    for _, d in ipairs(F.deals or {}) do
+        local seen = false
+        for _, x in ipairs(out) do if x.id == d.id then seen = true end end
+        if not seen then
+            local again = F.Confirm(d.id, budget)
+            if again then out[#out + 1] = again end
+        end
+    end
+    table.sort(out, function(a, b) return a.gain > b.gain end)
+    F.deals, F.dealsAt = out, time()
+    local day = FT.Day()
+    if F.seenDay ~= day then F.seenDay, F.seenToday = day, {} end
+    for _, d in ipairs(out) do F.seenToday[d.id] = true end
+    FT.Fire("FT_FLIP_CHANGED")
+end
+-- the items to search exactly, the candidates first (Flip's live searches)
+function F.ToConfirm()
+    local ids = {}
+    for _, c in ipairs(F.cands or {}) do ids[#ids + 1] = c.id end
+    return ids
+end
 function F.SeenToday()
     if F.seenDay ~= FT.Day() then return 0 end
     local n = 0
@@ -156,9 +176,69 @@ function F.SeenToday()
 end
 -- (worked out only at the auction house: nothing of it at login)
 FT.On("FT_SNIPE_READ", function() F.Build() end)
-FT.On("FT_SCAN_DONE", function() if FT.ahOpen then FT.Debounce("flipBuild", 2, F.Build) end end)
-FT.On("FT_MARKET_READY", function() if FT.ahOpen then FT.Debounce("flipBuild", 5, F.Build) end end)
-FT.On("AUCTION_HOUSE_SHOW", function() C_Timer.After(1, function() if FT.ahOpen then F.Build() end end) end)
+FT.On("FT_LIVE_UPDATED", function() if FT.ahOpen then FT.Debounce("flipBuild", 0.5, F.Build) end end)
+FT.On("FT_SCAN_DONE", function() if FT.ahOpen then FT.Debounce("flipBuild", 1, F.Build) end end)
+
+---------------------------------------------------------------------------
+-- (89.5) What Wolf bought to flip: the price to post it at, kept until it sells. Purchases come by mail on Forever:
+-- until it's in your bags, the row says to collect it and what it posts at.
+---------------------------------------------------------------------------
+function F.Flips()
+    FT.db.flips = FT.db.flips or {}
+    local key = FT.charKey or "?"
+    FT.db.flips[key] = FT.db.flips[key] or {}
+    return FT.db.flips[key]
+end
+function F.Bought(id, qty)
+    local d
+    for _, x in ipairs(F.deals or {}) do if x.id == id then d = x end end
+    if not d then return end
+    local list = F.Flips()
+    local r = list[id] or { qty = 0 }
+    r.qty, r.post, r.paid, r.t, r.posted = (r.qty or 0) + (qty or d.qty), d.post, d.price, time(), nil
+    list[id] = r
+    -- (bought: off the deals)
+    for i = #F.deals, 1, -1 do if F.deals[i].id == id then table.remove(F.deals, i) end end
+    FT.Fire("FT_FLIP_CHANGED")
+end
+FT.On("FT_AH_BOUGHT", function(id, qty) if id then F.Bought(id, qty) end end)
+FT.On("FT_AH_POSTED", function(id)
+    local r = id and F.Flips()[id]
+    if r then r.posted = true end
+end)
+-- a flip's price to post at, or nil
+function F.PostFor(id)
+    local r = F.Flips()[id]
+    return r and r.post or nil
+end
+-- in the mail: bought, not in your bags yet, not posted
+function F.InMail()
+    local out = {}
+    local inv = FT.charKey and FT.db.inv and FT.db.inv[FT.charKey]
+    local bags = inv and inv.bags or {}
+    for id, r in pairs(F.Flips()) do
+        if not r.posted and (bags[id] or 0) == 0 and time() - (r.t or 0) < 7 * 86400 then
+            out[#out + 1] = { id = id, qty = r.qty, post = r.post, paid = r.paid, job = "mail" }
+        end
+    end
+    table.sort(out, function(a, b) return (a.post or 0) * (a.qty or 1) > (b.post or 0) * (b.qty or 1) end)
+    return out
+end
+-- sold, or a week old: forgotten
+FT.On("FT_JOURNAL_CHANGED", function()
+    local list = F.Flips()
+    for id, r in pairs(list) do
+        if time() - (r.t or 0) > 7 * 86400 then list[id] = nil end
+    end
+    for _, e in ipairs(FT.Journal and FT.Journal.Events() or {}) do
+        local r = e.k == "S" and list[e.id]
+        -- (each sale counted once: the last one counted is kept)
+        if r and e.t >= (r.t or 0) and e.t > (r.seen or 0) then
+            r.qty, r.seen = (r.qty or 0) - (e.q or 0), e.t
+            if r.qty <= 0 then list[e.id] = nil end
+        end
+    end
+end)
 
 -- today at the auction house, from the journal: spent, sold (after the cut), and what the sales made over what was
 -- paid for them (where Wolf knows it)

@@ -1,5 +1,23 @@
 # Wolf
 
+## Update 89.5 - Flip that works start to finish; one Today
+
+- **Wolf Flip, stripped to one loop that works:** buy, collect from the mail, post, repost, sold.
+  - **A deal is the whole trade:** a few listed far under the next seller, on something that sells at least five a
+    day, confirmed by an exact search before it shows - "buy 3 at 2g -> post at 3g 80s, +5g". The post price is the next
+    seller's, right there in the listing: no guessing from history. Sure or Likely only: no bets.
+  - **Wolf keeps that price** once you buy. On Forever purchases come by mail: the row says IN MAIL, and what it posts
+    at.
+  - **At the mailbox, one button** - "Take your auction house mail" - collects what you bought, what came back and the
+    gold of what sold, a letter at a time (never cash-on-delivery or GM mail, a bag slot kept free; click again to
+    stop).
+  - **One list, top to bottom:** REPOST (beaten, when it pays), POST (your bags; a flip at the price Wolf kept, never
+    under what you paid), IN MAIL, BUY. Next walks it from the top.
+  - Gone: Pull out, the two half-empty boxes, the bets, the status chatter. The line on top is today's spent, sold and
+    profit.
+- **One Today for every character:** the main's, on every character (the bank alt, leveling and main chips are gone).
+- **The top tabs:** no gold underline; the tab you're on is the white one.
+
 ## Update 89 - Wolf Flip, one Today, and a lighter start
 
 - **Wolf Flip: the auction house tab is a flipping terminal now.** One setting - how much of your gold flipping may

@@ -110,7 +110,11 @@ function B.Book()
 end
 
 -- this character's mode, and whether Wolf worked it out (false: you picked it)
+-- (89.5, Jay: "whatever you have on the main should just show for everybody... remove the other tabs") Today is the
+-- main's book on every character; the account book still knows the bank alt, so a line can say "mail it there"
+B.ONE = true
 function B.Mode(guid)
+    if B.ONE then return "main", true, "main" end
     guid = guid or FT.charKey
     local x = guid and B.Book().byKey[guid]
     if not x then return "main", true end

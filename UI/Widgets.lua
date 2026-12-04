@@ -286,6 +286,7 @@ function UI.NavTabs(parent, items, onSelect)
         b:SetSize(w, 44)
         b:SetPoint("LEFT", x, 0)
         x = x + w
+        -- (89.5, Jay: "the underline can go, the tab already glows white") no line under the tab you're on
         b.line = UI.Tex(b, "OVERLAY", "accent", 1)
         b.line:SetHeight(2)
         b.line:SetPoint("BOTTOMLEFT", 7, 0)
@@ -301,7 +302,7 @@ function UI.NavTabs(parent, items, onSelect)
     function f:SetValue(key)
         self.value = key
         for _, b in ipairs(self.tabs) do
-            b.line:SetShown(b.key == key)
+            b.line:Hide()
             UI.SetTextColor(b.text, b.key == key and "text" or "muted")
         end
     end

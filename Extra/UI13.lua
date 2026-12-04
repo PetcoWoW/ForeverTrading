@@ -135,19 +135,8 @@ function T.BuildBook(parent)
     box.title:SetPoint("TOPLEFT", 12, -10)
     box.title:SetText(L["Your next moves"])
     if FT.Tabs.today and FT.Tabs.today.TitleIcon then FT.Tabs.today.TitleIcon(box, FT.Tabs.today.ICONS.moves) end
-    -- which kind of character this is: Wolf's read, or yours
-    box.modes = UI.Segmented(box, { { "auto", L["Auto"] }, { "bank", L["Bank alt"] }, { "level", L["Leveling"] }, { "main", L["Main"] } },
-        function(v)
-            if FT.Book then FT.Book.SetMode(v) end
-            T.Refresh()
-        end, 20)
-    box.modes:SetPoint("TOPRIGHT", -10, -6)
-    for _, b in ipairs(box.modes.buttons) do
-        if b.value == "auto" and b.SetTip then
-            b:SetTip(L["Auto"], L["Wolf reads the character: under level 20 holding the account's goods (or the one usually at the auction house) is the bank alt, under the level cap a leveling alt, else your main."])
-        end
-    end
-    box.title:SetPoint("RIGHT", box.modes, "LEFT", -10, 0)
+    -- (89.5, Jay) one Today for every character: no chips for bank alt, leveling, main
+    box.title:SetPoint("RIGHT", box, "RIGHT", -12, 0)
     if box.title.SetWordWrap then box.title:SetWordWrap(false) end
     box.rule = UI.HLine(box, "line", 0.5)
     box.rule:SetPoint("TOPLEFT", 8, -32)
@@ -230,11 +219,7 @@ function T.FillBook(box)
     if not box then return end
     local ok, list, me = pcall(FT.Desk.List)
     if not ok then FT.Error(list) list, me = {}, FT.Desk.Me() end
-    if FT.Book then
-        local mode, auto = FT.Book.Mode()
-        box.modes:SetValue(auto and "auto" or mode)
-        box.title:SetText(L["Your next moves"] .. FT.C("dim", "  ·  " .. string.format(L["as your %s"], L[FT.Book.MODE_WORD[mode] or mode])))
-    end
+    box.title:SetText(L["Your next moves"])
     box.list:SetItems(list)
     T.list, T.me = list, me
     if FT.DeskScore then pcall(FT.DeskScore.Note, { steps = list }) end

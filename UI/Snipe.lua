@@ -862,7 +862,7 @@ end
 local Actionable
 Actionable = function(view, x)
     -- (Update 89) Flip: each row does what its own job does (buy a deal, post from your bags, repost a beaten one)
-    if view == "flip" then return x.job ~= nil and Actionable(x.job, x) and true or false end
+    if view == "flip" then return x.job ~= nil and x.job ~= "mail" and Actionable(x.job, x) and true or false end
     if view == "buy" then return not x.none end
     if view == "sell" then return x.call == "SELL" and x.unit ~= nil end
     return x.act and true or false
@@ -1037,6 +1037,11 @@ local function RowWords(view, x)
         -- (Update 79) what it comes to at today's price, and the gold you'd have after
         local n = x.buyQty or x.qty
         local cost = math.floor(n * math.min(x.price or x.max, x.max))
+        if x.kind == "FLIP" and x.post then
+            return string.format(L["Buy %s x %s, about %s"], FT.Num(n), FT.ItemText(x.id, 30), FT.Money(cost, "short")),
+                string.format(L["then post at %s (the next seller)"], FT.Money(x.post, "short")) .. FT.C("dim", "  ·  ")
+                    .. string.format(L["up to %s each"], FT.Money(math.floor(x.max), "short"))
+        end
         return string.format(L["Buy %s x %s, about %s"], FT.Num(n), FT.ItemText(x.id, 30), FT.Money(cost, "short")),
             string.format(L["up to %s each"], FT.Money(math.floor(x.max), "short")) .. FT.C("dim", "  ·  ")
                 .. string.format(L["you'd have %s left"], FT.Money(math.max(0, GetMoney() - cost), "short"))
@@ -1168,9 +1173,7 @@ local function Build(parent)
         for _, b in ipairs(f.share.buttons) do
             if b.SetTip then b:SetTip(L["Flip with"], L["The share of the gold on you that flipping may tie up. No single item gets over a fifth of it, and nothing is bought over its most to pay."]) end
         end
-        f.pull = UI.Button(f, L["Pull out"], 10, 22, "default", function() P.SetWide(not P.Wide()) end)
-        f.pull:FitText(20)
-        f.pull:SetTip(L["Pull out"], L["Wolf Flip wide: the deals and yours side by side, today's score on top. Again: back to its usual size."])
+        -- (89.5, Jay: "those two options don't really do much") no Pull out: one size
     end
     -- (Update 79) how many of your buys are ready to sell, on the Sell choice
     local sellBtn = f.seg.buttons[2]
@@ -1199,8 +1202,7 @@ local function Build(parent)
     if FT.Flip then
         -- (Update 89) undercut or match: a Settings choice now (match is right on Forever)
         f.under:Hide()
-        f.pull:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
-        f.sub:SetPoint("RIGHT", f.pull, "LEFT", -12, 0)
+        f.sub:SetPoint("RIGHT", f.open, "LEFT", -12, 0)
     end
 
     -- the Next bar: always in the same place, under the lists
@@ -1295,6 +1297,17 @@ local function Build(parent)
 
     List("buy", function(row, x)
         row.name:SetText(FT.ItemText(x.id, 40))
+        if x.kind == "FLIP" and x.post then
+            -- (89.5) the whole trade: buy at, post at (the next seller), what it makes
+            UI.FitBits(row.line, string.format(L["buy %s at %s"], FT.Num(x.buyQty or x.qty), FT.Money(x.price or x.max, "short"))
+                .. FT.C("dim", "  ->  ") .. string.format(L["post at %s"], FT.Money(x.post, "short"))
+                .. (x.none and FT.C("down", "  ·  " .. L["gone"]) or ""))
+            UI.FitBits(row.note, FT.C("up", "+" .. FT.Money(math.floor(x.gain or 0), "short")) .. FT.C("dim", "  ·  ")
+                .. string.format(L["sells %s a day"], FT.Num(math.floor((x.perDay or 0) + 0.5))))
+            local c = FT.Book and FT.Book.CONF[x.conf or 2]
+            if c then row.chip:Paint(c[2], L[c[1]]) else row.chip:Paint("blue", L["BUY"]) end
+            return
+        end
         UI.FitBits(row.line, string.format(L["buy %s, up to %s each"], FT.Num(x.buyQty or x.qty), FT.Money(math.floor(x.max), "short"))
             .. (x.price and FT.C("dim", "  ·  " .. L["now"] .. " " .. FT.Money(x.price, "short")) or "")
             .. (x.bought and FT.C("up", "  ·  " .. L["bought"]) or x.moved and FT.C("down", "  ·  " .. L["its price moved over the most to pay"])
@@ -1369,22 +1382,20 @@ local function Build(parent)
 
     -- (Update 89) Flip's two lists: the deals (and your shopping list), and yours (your bags to post, your auctions)
     if FT.Flip then
-        local function Titled(key, title)
-            local box = f.views[key]
-            box.title = UI.Text(box, 11, "muted")
-            box.title:SetPoint("TOPLEFT", 10, -7)
-            box.title:SetPoint("RIGHT", box, "RIGHT", -10, 0)
-            box.title:SetText(title)
-            f.lists[key]:ClearAllPoints()
-            f.lists[key]:SetPoint("TOPLEFT", 1, -24)
-            f.lists[key]:SetPoint("BOTTOMRIGHT", -1, 4)
+        -- (89.5, Jay: "it felt very confusing... too far down") one list: what to repost, what to post, what's in
+        -- the mail, then the deals - each row one thing to do, Next from the top
+        f.upd.mail = function(row, x)
+            row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  x" .. FT.Num(x.qty or 1)))
+            UI.FitBits(row.line, L["In your mail: collect it at a mailbox"])
+            UI.FitBits(row.note, x.post and (string.format(L["then post at %s"], FT.Money(x.post, "short"))
+                .. (x.paid and FT.C("dim", "  ·  " .. string.format(L["you paid %s"], FT.Money(x.paid, "short"))) or "")) or "")
+            row.chip:Paint("blue", L["IN MAIL"])
         end
-        List("deals", function(row, x) f.upd.buy(row, x) end, function(x) f.tips.buy(x) end,
-            L["No deals right now: Wolf keeps reading the house while Flip is open."], "flip")
-        List("yours", function(row, x) f.upd[x.job](row, x) end, function(x) f.tips[x.job](x) end,
-            L["Nothing of yours to post or watch: a deal you buy shows here until it sells."], "flip")
-        Titled("deals", L["Deals now"])
-        Titled("yours", L["Yours: post, repost, sold"])
+        f.tips.mail = function(x)
+            GameTooltip:AddLine(L["Purchases come by mail. At a mailbox, Wolf's \"Take your auction house mail\" button collects them; back here, Next posts them."], 0.85, 0.87, 0.9, true)
+        end
+        List("flipall", function(row, x) f.upd[x.job](row, x) end, function(x) f.tips[x.job](x) end,
+            L["Nothing to do right now. Wolf reads the auction house while Flip is open: a deal shows here the moment it finds one."], "flip")
     end
 
     f:SetScript("OnHide", function()
@@ -1417,7 +1428,7 @@ function P.SetView(view)
     if view ~= "buy" and view ~= "flip" and FT.Scanner and FT.Scanner.auto then FT.Scanner.Stop("yield", true) end
     if not panel then return end
     panel.seg:SetValue(view)
-    for k, v in pairs(panel.views) do v:SetShown(k == view or (view == "flip" and (k == "deals" or k == "yours"))) end
+    for k, v in pairs(panel.views) do v:SetShown(k == view or (view == "flip" and k == "flipall")) end
     panel.under:SetShown(view == "sell" and not FT.Flip)
     P.Layout()
     P.Refresh()
@@ -1438,43 +1449,17 @@ end
 
 -- (Update 89) Flip wide or at its usual size beside the auction house: the deals and yours side by side, or one over
 -- the other
-P.SIZE, P.WIDE = { 660, 520 }, { 980, 600 }
-function P.Wide() return FT.db and FT.db.ui and FT.db.ui.flipWide and true or false end
+P.SIZE = { 660, 520 }
 function P.ApplySize()
     if not panel then return end
-    local sz = (P.view == "flip" and P.Wide()) and P.WIDE or P.SIZE
-    if panel:GetParent() == UIParent then panel:SetSize(sz[1], sz[2]) end
-end
-function P.SetWide(on)
-    FT.db.ui = FT.db.ui or {}
-    FT.db.ui.flipWide = on and true or nil
-    P.ApplySize()
-    P.Layout()
-    P.Refresh()
+    if panel:GetParent() == UIParent and P.view == "flip" then panel:SetSize(P.SIZE[1], P.SIZE[2]) end
 end
 function P.Layout()
-    if not (panel and panel.views.deals) then return end
-    local d, y, bar = panel.views.deals, panel.views.yours, panel.bar
-    d:ClearAllPoints()
-    y:ClearAllPoints()
-    if P.Wide() then
-        d:SetPoint("TOPLEFT", 10, -62)
-        d:SetPoint("BOTTOMRIGHT", bar, "TOP", -4, 8)
-        y:SetPoint("TOPLEFT", d, "TOPRIGHT", 8, 0)
-        y:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 8)
-    else
-        local h = panel:GetHeight() or P.SIZE[2]
-        local room = math.max(160, h - 62 - (bar:GetHeight() or 74) - 26)
-        d:SetPoint("TOPLEFT", 10, -62)
-        d:SetPoint("RIGHT", -10, 0)
-        d:SetHeight(math.floor(room * 0.55))
-        y:SetPoint("TOPLEFT", d, "BOTTOMLEFT", 0, -6)
-        y:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 8)
-    end
-    if panel.pull then
-        panel.pull:SetLabel(P.Wide() and L["Dock"] or L["Pull out"])
-        panel.pull:FitText(20)
-    end
+    if not (panel and panel.views.flipall) then return end
+    local box = panel.views.flipall
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", 10, -62)
+    box:SetPoint("BOTTOMRIGHT", panel.bar, "TOPRIGHT", 0, 8)
 end
 
 -- This visit's totals: one line over the lists while you're here
@@ -1498,53 +1483,54 @@ local SUB = {
     sell = "Your bags: posted at the lowest listing, never under its floor.",
     mine = "Your auctions: what's beaten, and what taking one off costs.",
 }
--- (Update 89) Flip's status line: the sniper, the deals seen today, today's gold
+-- (Update 89) Flip's line: today's gold at the auction house (89.5: that and nothing else)
 local function FlipLine()
-    local F = FT.Flip
-    local bits = {}
-    local wait = F.Waiting()
-    local ago = F.SinceRead()
-    if wait then bits[#bits + 1] = FT.C("dim", L["Sniper"] .. ": " .. wait)
-    else bits[#bits + 1] = FT.C("up", L["Reading the house"]) .. (ago and FT.C("dim", " (" .. string.format(L["read %s"], FT.Ago(time() - ago)) .. ")") or "") end
-    local n = F.SeenToday()
-    if n > 0 then bits[#bits + 1] = string.format(n == 1 and L["%d deal today"] or L["%d deals today"], n) end
-    local spent, sold, made = F.Today()
-    if spent > 0 or sold > 0 then
-        bits[#bits + 1] = string.format(L["spent %s"], FT.Money(spent, "short")) .. FT.C("dim", " · ") .. string.format(L["sold %s"], FT.Money(sold, "short"))
-        if made ~= 0 then bits[#bits + 1] = FT.C(made >= 0 and "up" or "down", (made >= 0 and "+" or "-") .. FT.Money(math.abs(made), "short")) end
-    end
+    local spent, sold, made = FT.Flip.Today()
+    if spent == 0 and sold == 0 then return FT.C("dim", L["Today: nothing bought or sold yet"]) end
+    local bits = { L["Today"] .. ": " .. string.format(L["spent %s"], FT.Money(spent, "short")), string.format(L["sold %s"], FT.Money(sold, "short")) }
+    if made ~= 0 then bits[#bits + 1] = FT.C(made >= 0 and "up" or "down", (made >= 0 and "+" or "-") .. FT.Money(math.abs(made), "short")) end
     return table.concat(bits, FT.C("dim", "  ·  "))
 end
 P.FlipLine = function() return FT.Flip and FlipLine() or "" end
 
--- (Update 89) Flip's rows: the deals (your shopping list first), yours (what to post, your auctions), and the queue
--- Next walks: buy what's still there, then post, then repost
+-- (89.5) Flip's one list, top to bottom: REPOST (what's beaten, when it pays), POST (your bags; a flip at the price
+-- Wolf kept for it, never under what you paid), IN MAIL (bought, waiting at a mailbox), BUY (your shopping list,
+-- then the deals). Next walks it in that order, passing over what's in the mail.
 function P.FlipRows()
-    local deals, yours, queue = {}, {}, {}
+    local F = FT.Flip
+    local list = {}
+    for _, x in ipairs(P.MineRows()) do
+        if x.act then x.job = "mine" list[#list + 1] = x end
+    end
+    for _, x in ipairs(P.SellRows()) do
+        local post = F.PostFor(x.id)
+        if post then
+            -- a flip: posted, whatever the brain thinks of holding it; at the lowest listing, or the price Wolf kept
+            -- when none is listed - never under what you paid after the cut
+            x.unit = math.max(x.unit or post, x.floor or 0)
+            x.call, x.flip = "SELL", true
+            x.why = string.format(L["your flip: bought at %s"], FT.Money(F.Flips()[x.id].paid or 0, "short"))
+        end
+        if x.call == "SELL" and x.unit then x.job = "sell" list[#list + 1] = x end
+    end
+    for _, m in ipairs(F.InMail()) do list[#list + 1] = m end
+    local seen = {}
     for _, x in ipairs(P.BuyNext()) do
         if x.kind == "SHOP" or x.kind == "MAKE" then
             local y = Shape(x, false)
             y.job = "buy"
-            deals[#deals + 1] = y
+            seen[y.id] = true
+            list[#list + 1] = y
         end
     end
-    local seen = {}
-    for _, y in ipairs(deals) do seen[y.id] = true end
-    for _, d in ipairs(FT.Flip.Deals()) do
+    for _, d in ipairs(F.Deals()) do
         if not seen[d.id] then
             local y = Shape(d, false)
             y.job = "buy"
-            deals[#deals + 1] = y
+            list[#list + 1] = y
         end
     end
-    for _, x in ipairs(P.SellRows()) do
-        if x.call == "SELL" then x.job = "sell" yours[#yours + 1] = x end
-    end
-    for _, x in ipairs(P.MineRows()) do x.job = "mine" yours[#yours + 1] = x end
-    for _, y in ipairs(deals) do queue[#queue + 1] = y end
-    for _, x in ipairs(yours) do if x.job == "sell" then queue[#queue + 1] = x end end
-    for _, x in ipairs(yours) do if x.job == "mine" then queue[#queue + 1] = x end end
-    return deals, yours, queue
+    return list
 end
 
 function P.Refresh()
@@ -1552,11 +1538,10 @@ function P.Refresh()
     if not P.view then return P.SetView(FT.Flip and "flip" or "buy") end
     local view = P.view
     if view == "flip" then
-        local deals, yours, queue = P.FlipRows()
-        P.rows.flip = queue
+        local list = P.FlipRows()
+        P.rows.flip = list
         P.cur = P.Current("flip")
-        panel.lists.deals:SetItems(deals, true)
-        panel.lists.yours:SetItems(yours, true)
+        panel.lists.flipall:SetItems(list, true)
         panel.badge:Hide()
         if panel.share then panel.share:SetValue(FT.Flip.Share()) end
         UI.FitBits(panel.sub, FlipLine())
@@ -1596,13 +1581,20 @@ end)
 -- the items for the live searches: the one Next acts on, then the next few (what's listed now)
 function P.LiveItems()
     if not (panel and panel:IsVisible()) or P.view == "mine" then return nil end
-    -- (Update 89) Flip: the deals are the sniper's; the live searches keep the row Next is on fresh
     local out = {}
     local cur = P.Current()
     if cur then out[1] = cur.id end
     for _, x in ipairs(P.rows[P.view] or {}) do
         if #out >= 4 then break end
         if x ~= cur and Actionable(P.view, x) then out[#out + 1] = x.id end
+    end
+    -- (89.5) Flip: the sniper's candidates searched exactly, each in turn - only what a search confirms is a deal
+    if P.view == "flip" and FT.Flip then
+        local seen = {}
+        for _, id in ipairs(out) do seen[id] = true end
+        for _, id in ipairs(FT.Flip.ToConfirm()) do
+            if not seen[id] then out[#out + 1] = id seen[id] = true end
+        end
     end
     return out
 end
@@ -1633,7 +1625,7 @@ FT.On("FT_SCAN_DONE", function() P.cache = nil; if panel and panel:IsShown() the
 FT.On("FT_AH_CANCELLED", function() P.Refresh() end)
 FT.On("FT_OWNED_CHANGED", function() if P.view == "mine" or P.view == "flip" then FT.Debounce("ahMine", 0.3, P.Refresh) end end)
 FT.On("FT_FLIP_CHANGED", function() if panel and panel:IsShown() and P.view == "flip" then FT.Debounce("ahMine", 0.3, P.Refresh) end end)
-FT.On("FT_SNIPE_READ", function() if panel and panel:IsShown() and P.view == "flip" then UI.FitBits(panel.sub, FlipLine()) end end)
+FT.On("FT_JOURNAL_CHANGED", function() if panel and panel:IsShown() and P.view == "flip" then UI.FitBits(panel.sub, FlipLine()) end end)
 FT.On("FT_BLOCKED", function()
     ask = nil
     if panel then P.DrawBar() end

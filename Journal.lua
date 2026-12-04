@@ -95,6 +95,7 @@ local function Classify(subject)
     end
     return nil
 end
+J.Classify = Classify -- (89.5: Wolf Flip's mailbox button)
 
 -- a mail read before (the same letter: its kind, item, buyer, price, count and the time it runs out - this last
 -- within a few minutes, as the client counts it)

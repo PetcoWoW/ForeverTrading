@@ -1,3 +1,7 @@
+**Wolf Beta - Update 85.12**
+
+- **The top tabs:** no gold underline under the one you're on - its white name says it.
+
 **Wolf Beta - Update 85.11**
 
 - **Your search comes back:** when a Wolf scan replaced the list the game's auction house window shows, your last

@@ -677,7 +677,7 @@ end
 -- (Update 85, Jay) Today on a leveling alt (Extra\UI6.lua: FT.CharGold): nil on your main, a bank alt or an alt at
 -- the level cap - those keep the usual Today
 function T.Alt()
-    -- (Update 89) the book's read of the character (and your pick on its chips) decides
+    -- (89.5, Jay: "the main should just be the default... for everybody") with the book, one Today for all
     if FT.Book and FT.Book.Mode then return FT.Book.Mode() == "level" end
     local CG = FT.CharGold
     return CG and CG.Leveling and CG.Leveling() or false

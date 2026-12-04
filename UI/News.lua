@@ -13,7 +13,7 @@ FT.News = N
 local function News()
     return {
         ["v0.89"] = {
-            { L["Wolf Flip"], L["The auction house tab is a flipping terminal: deals under their usual price, your goods to post and repost, one Next for all of it. One setting - how much of your gold it may use. Pull it out wide to sit and flip."], nil },
+            { L["Wolf Flip"], L["The auction house tab is a flipping terminal: deals under their usual price, your goods to post and repost, one Next for all of it. One setting - how much of your gold it may use. What you buy comes by mail: a button at the mailbox collects it, and Next posts it at the price Wolf kept."], nil },
             { L["You can retire Auctionator"], L["With the companion's hourly prices and Flip, Wolf does Auctionator's jobs: prices, shopping lists, posting at the right price, reposting what's beaten. Keep it if you like it; Wolf works either way."], nil },
             { L["One Today"], L["The Desk joined Today: Your next moves is the book for the character you're on - a bank alt, a leveling alt or your main - each line with its gold, how sure Wolf is, and a button to do it."], function() FT.SelectTab("today") end },
             { L["Mass craft in three numbers"], L["Buy everything, with what you hold, if you held it all: the rest in the bar's hover."], function() FT.ShowSub("make", "mass") end },

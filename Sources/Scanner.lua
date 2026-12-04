@@ -857,7 +857,15 @@ S.otherAt = 0
 -- the items on screen, all taking turns: the item window's, the open page's item (on the Craft page its
 -- materials too)
 local function LiveTargets()
-    if not FT.S.liveRefresh then return nil end
+    -- (89.5) Wolf Flip's deals are confirmed by these searches: with the live price off, Flip's own still run
+    if not FT.S.liveRefresh then
+        local P = FT.SnipePanel
+        if FT.Flip and P and P.view == "flip" and P.LiveItems then
+            local ids = P.LiveItems()
+            return ids and ids[1] and ids or nil
+        end
+        return nil
+    end
     local list, seen = {}, {}
     local function Add(id)
         if id and not seen[id] then
