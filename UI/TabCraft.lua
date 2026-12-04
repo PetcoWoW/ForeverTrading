@@ -1522,6 +1522,16 @@ local function BuildPlans(p)
             tip = L["What you still have to buy for this step at today's prices (the auction house, or a vendor), after what you hold."] },
     }, function(row, x)
         local c = row.cells.name
+        if x.kind == "go" then
+            -- (89.14, Jay) where to go before this: the guide's note, your side's trainers or vendors
+            row.cells.skill:SetText(FT.C("accent", string.format(L["at %d"], x.skill)))
+            c.icon:SetIcon("Interface\\Icons\\INV_Misc_Map_01")
+            UI.FitBits(c.text, FT.C("accent", L[x.what] or x.what))
+            UI.FitBits(c.sub, x.where ~= "" and x.where or "")
+            row.cells.crafts:SetText("")
+            row.cells.cost:SetText("")
+            return
+        end
         if x.kind == "need" then
             -- (89.12, Jay: "for some of the crafts it's not showing the other vendor reagent - Crimson Silk Vest shows
             -- only dye and silk cloth, not the thread") a step's materials crowded onto one line lost the last ones:
@@ -1597,6 +1607,15 @@ local function BuildPlans(p)
         row.cells.crafts:SetText(FT.Num(r.crafts))
         row.cells.cost:SetText(x.cost > 0 and FT.Money(math.floor(x.cost + 0.5), "short") or FT.C("up", L["have it all"]))
     end, function(row, x)
+        if x.kind == "go" then
+            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(string.format(L["At %d"], x.skill), 1, 0.82, 0.3)
+            GameTooltip:AddLine(L[x.what] or x.what, 1, 1, 1, true)
+            if x.where ~= "" then GameTooltip:AddLine(x.where, 0.85, 0.87, 0.9, true) end
+            GameTooltip:AddLine(L["From the leveling guide: do this before the step below."], 0.6, 0.62, 0.66, true)
+            GameTooltip:Show()
+            return
+        end
         if x.kind == "need" then
             local m = x.m
             UI.TipItem(row, m.id)

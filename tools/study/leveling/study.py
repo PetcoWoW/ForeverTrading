@@ -125,7 +125,8 @@ def check(prof, step):
     else:
         rid, out, qty, rm = rs[0]
         if rid in dead: issues.append("recipe can't be made in Forever (an item it needs or makes isn't in the game)")
-        want = {item_id(n): c / crafts for n, c in mats.items()}
+        # (89.14) a step written without materials takes the recipe's own: nothing to compare
+        want = {item_id(n): c / crafts for n, c in mats.items()} if mats is not None else {i: rm[i] for i in rm}
         for iid, per in want.items():
             if iid is None: continue
             have = rm.get(iid)
@@ -134,6 +135,9 @@ def check(prof, step):
                 issues.append("%s: Forever's recipe takes %s each, the guide %s" % (itemName.get(iid), have, round(per, 2)))
         for iid in rm:
             if iid not in want: issues.append("the guide leaves out %s (%d each)" % (itemName.get(iid, iid), rm[iid]))
+    if mats is None:
+        # (89.14) the recipe's own reagents, by name, for the costing below
+        mats = {itemName.get(i, str(i)): c * crafts for i, c in (rs[0][3].items() if rs else [])}
     cost, vend, thin = {}, [], set()
     for hid in HOUSES:
         total = 0

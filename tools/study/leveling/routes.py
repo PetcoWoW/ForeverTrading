@@ -1,7 +1,8 @@
 # The leveling study (Update 69): every crafting profession, Cooking and First Aid, 1-300 in WoW Forever.
 # Main path: wow-professions.com's Forever guides (www.wow-professions.com/forever, the route most players follow).
 # Deviations: Wowhead's Forever leveling guides (www.wowhead.com/forever/profession-leveling-guides) and the main
-# guide's own alternatives. Both read on 2026-11-29. A step: (from, to, recipe, crafts, {material: how many for the
+# guide's own alternatives. Both read on 2026-11-29; the main guide again on 2026-12-04 (its steps, and "go"
+# below: its notes on where to go - the special trainers, rank training, recipe vendors - before the skill they come at). A step: (from, to, recipe, crafts, {material: how many for the
 # whole step}, where it's learned). Recipes and materials are checked against Forever's own data by study.py.
 
 WP = "wow-professions.com"
@@ -14,19 +15,18 @@ ROUTES = {
   "main": [
     (1, 11, "Elixir of Minor Force", 10, {"Silverleaf": 10, "Empty Vial": 10}, K),
     (11, 56, "Elixir of Minor Defense", 45, {"Silverleaf": 45, "Peacebloom": 45, "Empty Vial": 45}, T),
-    (56, 66, "Minor Mana Potion", 10, {"Mageroyal": 10, "Peacebloom": 10, "Empty Vial": 10}, T),
-    (66, 90, "Elixir of Minor Fortitude", 27, {"Earthroot": 54, "Peacebloom": 27, "Empty Vial": 27}, T),
+    (56, 70, "Minor Mana Potion", 15, {"Mageroyal": 15, "Peacebloom": 15, "Empty Vial": 15}, T),
+    (70, 90, "Elixir of Minor Fortitude", 23, {"Earthroot": 46, "Peacebloom": 23, "Empty Vial": 23}, T),
     (90, 120, "Elixir of Wisdom", 30, {"Mageroyal": 30, "Briarthorn": 60, "Empty Vial": 30}, T),
     (120, 130, "Lesser Mana Potion", 10, {"Mageroyal": 10, "Stranglekelp": 10, "Empty Vial": 10}, T),
     (130, 150, "Fire Oil", 20, {"Firefin Snapper": 40, "Empty Vial": 20}, T),
     (150, 166, "Elixir of Fire Power", 16, {"Fire Oil": 32, "Kingsblood": 16, "Leaded Vial": 16}, T),
     (166, 195, "Mana Potion", 35, {"Stranglekelp": 35, "Kingsblood": 35, "Leaded Vial": 35}, T),
     (195, 225, "Nature Protection Potion", 36, {"Liferoot": 36, "Stranglekelp": 36, "Leaded Vial": 36}, "vendor: Alchemist Pestlezugg (Tanaris), Glyx Brewright (Booty Bay)"),
-    (225, 226, "Philosopher's Stone", 1, {"Iron Bar": 4, "Black Vitriol": 1, "Purple Lotus": 4, "Firebloom": 4}, "vendor: Alchemist Pestlezugg (Tanaris)"),
-    (226, 235, "Nature Protection Potion", 26, {"Liferoot": 26, "Stranglekelp": 26, "Leaded Vial": 26}, T),
+    (225, 235, "Nature Protection Potion", 31, {"Liferoot": 31, "Stranglekelp": 31, "Leaded Vial": 31}, T),
     (235, 250, "Elixir of Greater Intellect", 15, {"Blindweed": 15, "Khadgar's Whisker": 15, "Crystal Vial": 15}, T),
     (250, 260, "Stonescale Oil", 47, {"Stonescale Eel": 47, "Leaded Vial": 47}, T),
-    (260, 265, "Elixir of Greater Intellect", 10, {"Blindweed": 10, "Khadgar's Whisker": 10, "Crystal Vial": 10}, T),
+    (260, 265, "Elixir of Greater Intellect", 12, {"Blindweed": 12, "Khadgar's Whisker": 12, "Crystal Vial": 12}, T),
     (265, 300, "Elixir of Greater Defense", 44, {"Stonescale Oil": 88, "Sungrass": 44, "Crystal Vial": 44}, "vendor: Elixir of Superior Defense recipe teaches it (Kor'geld, Soolie Berryfizz)"),
   ],
   "alt": [
@@ -52,7 +52,8 @@ ROUTES = {
     (95, 100, "Patterned Bronze Bracers", 5, {"Bronze Bar": 25, "Coarse Grinding Stone": 10}, T),
     (100, 115, "Heavy Grinding Stone", 30, {"Heavy Stone": 90}, T),
     (115, 126, "Patterned Bronze Bracers", 11, {"Bronze Bar": 55, "Coarse Grinding Stone": 22}, T),
-    (126, 140, "Silvered Bronze Gauntlets", 14, {"Bronze Bar": 112, "Silver Bar": 14, "Coarse Grinding Stone": 28}, T),
+    (126, 136, "Silvered Bronze Boots", 10, None, T),
+    (136, 140, "Silvered Bronze Gauntlets", 4, {"Bronze Bar": 32, "Silver Bar": 4, "Coarse Grinding Stone": 8}, T),
     (140, 175, "Green Iron Bracers", 40, {"Iron Bar": 240, "Green Dye": 40}, T),
     (175, 180, "Solid Grinding Stone", 8, {"Solid Stone": 32}, T),
     (180, 185, "Solid Sharpening Stone", 28, {"Solid Stone": 28}, T),
@@ -61,7 +62,7 @@ ROUTES = {
     (210, 215, "Heavy Mithril Axe", 6, {"Mithril Bar": 72, "Citrine": 12, "Solid Grinding Stone": 6, "Heavy Leather": 24}, T),
     (215, 225, "Mithril Coif", 10, {"Mithril Bar": 100, "Mageweave Cloth": 60}, T),
     (225, 235, "Dense Sharpening Stone", 16, {"Dense Stone": 16}, T),
-    (235, 240, "Heavy Mithril Boots", 11, {"Mithril Bar": 154, "Thick Leather": 44}, T),
+    (235, 240, "Big Black Mace", 9, None, T),
     (240, 245, "Imperial Plate Belt", 5, {"Thorium Bar": 110, "Rugged Leather": 30, "Aquamarine": 5}, "quest: Derotain Mudsipper (Tanaris)"),
     (245, 270, "Imperial Plate Bracers", 27, {"Thorium Bar": 540, "Star Ruby": 27}, "quest: Derotain Mudsipper (Tanaris)"),
     (270, 290, "Imperial Plate Boots", 20, {"Thorium Bar": 680, "Star Ruby": 20, "Aquamarine": 20}, "quest: Derotain Mudsipper (Tanaris)"),
@@ -122,9 +123,9 @@ ROUTES = {
     (35, 55, "Handful of Copper Bolts", 28, {"Copper Bar": 28}, T),
     (55, 56, "Arclight Spanner", 1, {"Copper Bar": 6}, T),
     (56, 75, "Rough Copper Bomb", 28, {"Copper Bar": 28, "Handful of Copper Bolts": 28, "Rough Blasting Powder": 56, "Linen Cloth": 28}, T),
-    (75, 95, "Coarse Blasting Powder", 51, {"Coarse Stone": 51}, T),
-    (95, 100, "Coarse Dynamite", 17, {"Coarse Blasting Powder": 51, "Linen Cloth": 17}, T),
-    (100, 105, "Silver Contact", 5, {"Silver Bar": 5}, T),
+    (75, 93, "Coarse Blasting Powder", 27, {"Coarse Stone": 27}, T),
+    (93, 97, "Coarse Dynamite", 9, {"Coarse Blasting Powder": 27, "Linen Cloth": 9}, T),
+    (97, 105, "Silver Contact", 8, {"Silver Bar": 8}, T),
     (105, 125, "Bronze Tube", 25, {"Bronze Bar": 50, "Weak Flux": 25}, T),
     (125, 135, "Standard Scope", 10, {"Bronze Tube": 10, "Moss Agate": 10}, T),
     (135, 150, "Heavy Blasting Powder", 40, {"Heavy Stone": 40}, T),

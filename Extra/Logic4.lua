@@ -378,7 +378,62 @@ function Lv.Checklist(plan)
         out[#out + 1] = { kind = "step", row = row, mats = mats, cost = cost, all = stepAll }
         total, all = total + cost, all + stepAll
     end
+    -- (89.14, Jay: "if something requires going to a special trainer it should be noted ahead of time") the guide's
+    -- notes on where to go - rank training, the trainers only some of whom teach a step, recipe vendors and quests -
+    -- right before the step it's reached in, with your side's names
+    local go = Lv.Go(plan)
+    if go[1] then
+        -- a recipe to learn that a note already says where to get (and the auction house doesn't have): the note's
+        local said = {}
+        for _, g in ipairs(go) do said[#said + 1] = g.what:lower() end
+        local function Said(name)
+            name = name and name:lower()
+            for _, w in ipairs(said) do if name and w:find(name, 1, true) then return true end end
+            return false
+        end
+        local merged, gi = {}, 1
+        for _, x in ipairs(out) do
+            if not (x.kind == "learn" and Said(x.name) and not (x.src and x.src.ah and (x.src.ah.listed or 0) > 0)) then
+                -- (a note goes before the step it's reached in - and before that step's recipe to learn)
+                local function Due(g)
+                    if x.kind == "step" then return (x.row.to or x.row.st.to) > g.skill end
+                    return x.kind == "learn" and (x.from or 0) >= g.skill
+                end
+                while go[gi] and Due(go[gi]) do
+                    merged[#merged + 1] = go[gi]
+                    gi = gi + 1
+                end
+                merged[#merged + 1] = x
+            end
+        end
+        for i = gi, #go do merged[#merged + 1] = go[i] end
+        out = merged
+    end
     return { rows = out, total = total, all = all, made = made }
+end
+
+-- the guide's "go" notes still ahead on a plan (from your skill up to where it stops): { kind = "go", skill, what, where }
+function Lv.Go(plan)
+    local out = {}
+    local route = plan and plan.prof and Lv.Route(plan.prof)
+    if not route then return out end
+    local side = UnitFactionGroup and UnitFactionGroup("player")
+    for _, g in ipairs(route.go or {}) do
+        local at = g[1]
+        if at >= (plan.skill or 1) and at < (plan.to or 300) then
+            local where = {}
+            if g[3] ~= "" then where[#where + 1] = g[3] end
+            local mine = side == "Horde" and g[4] or side == "Alliance" and g[5] or nil
+            if mine and mine ~= "" then where[#where + 1] = mine end
+            if not side then
+                if g[4] ~= "" then where[#where + 1] = L["Horde"] .. ": " .. g[4] end
+                if g[5] ~= "" then where[#where + 1] = L["Alliance"] .. ": " .. g[5] end
+            end
+            out[#out + 1] = { kind = "go", skill = at, what = g[2], where = table.concat(where, "; ") }
+        end
+    end
+    table.sort(out, function(a, b) return a.skill < b.skill end)
+    return out
 end
 
 -- (Update 85, Jay) Everything: the checklist's materials once each - the whole route's need, what you hold of it, what's

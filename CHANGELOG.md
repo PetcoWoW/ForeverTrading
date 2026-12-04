@@ -1,5 +1,18 @@
 # Wolf
 
+## Update 89.14 - Level it up says where to go
+
+- **The guide's "go here first" notes, right before the step they're for:** rank training (where, what level, what it
+  costs), the trainers only some of whom teach a step's recipe, and the recipe vendors and quests - with your side's
+  names only. Black Mageweave Shoulders at 200 now comes with "Learn Artisan Tailoring: only from these - the Expert
+  trainers don't teach it: Timothy Worthington (Theramore)" / "Daryl Stack (Tarren Mill)". Annora in Uldaman for
+  Artisan Enchanting, Brikk Keencraft for Artisan Blacksmithing, Triage for First Aid, the Clamlette Surprise quest for
+  Cooking, and the rest, for all eight professions. A note you've passed isn't shown; one ahead of where you stop isn't
+  either. A recipe to learn that a note already covers isn't listed twice.
+- **Routes checked against wow-professions.com's current Forever guides:** Alchemy 56-90 and 225-235, Blacksmithing
+  126-140 (Silvered Bronze Boots first) and 235-240 (Big Black Mace), and Engineering 75-105 follow the guides' new
+  ranges and craft counts.
+
 ## Update 89.13 - Level it up sees your bags
 
 - **What you hold counts again:** Level it up asked the game how many of each material you have with a call the

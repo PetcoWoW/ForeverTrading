@@ -4678,6 +4678,26 @@ step("level up route", function()
       end
     end
     mock.itemCount[4305] = nil
+    -- (89.14, Jay: "if something requires going to a special trainer it should be noted ahead of time") the guide's
+    -- note right before the step: Black Mageweave Shoulders only from the Artisan trainers, your side's
+    local rows = FT.Level.Checklist(FT.Level.Plan("Tailoring", 150)).rows
+    local goAt, shoulders
+    for i, x in ipairs(rows) do
+      if x.kind == "go" and x.skill == 200 then goAt = i end
+      if x.kind == "step" and x.row.st.name == "Black Mageweave Shoulders" then shoulders = i end
+    end
+    assert(goAt and shoulders and goAt < shoulders, "the Artisan trainer note before Black Mageweave Shoulders")
+    local w = rows[goAt].where
+    assert(w:find("Daryl Stack", 1, true) or w:find("Timothy Worthington", 1, true), "your side's Artisan trainer: " .. w)
+    assert(not (w:find("Daryl Stack", 1, true) and w:find("Timothy Worthington", 1, true)), "one side's names only")
+    -- notes you're past aren't shown; every profession's notes come in order
+    for _, x in ipairs(rows) do if x.kind == "go" then assert(x.skill >= 150, "a note you're past: " .. x.skill) end end
+    for prof in pairs(FT.LEVEL_ROUTES) do
+      local last = 0
+      for _, x in ipairs(FT.Level.Checklist(FT.Level.Plan(prof, 1)).rows) do
+        if x.kind == "go" then assert(x.skill >= last, prof .. ": notes in order"); last = x.skill end
+      end
+    end
     -- the shopping list is the checklist's: Runecloth on it, as much as Everything says to get
     local want = 0
     for _, e in ipairs(FT.Level.Everything(full)) do if e.id == 14047 then want = e.buy end end
@@ -5042,7 +5062,7 @@ step("level it up checklist", function()
     if x.kind == "learn" then
       learn = learn + 1
       if (x.how or ""):find("^after ") then triage = true end
-    else
+    elseif x.kind == "step" then
       steps = steps + 1
       assert(#x.mats > 0, "a step lists what it needs")
     end
