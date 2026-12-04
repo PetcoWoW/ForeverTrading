@@ -1502,18 +1502,28 @@ local function BuildPlans(p)
     end
     local function MatsLine(x)
         local bits = {}
-        for _, m in ipairs(x.mats) do
-            local name = FT.ItemText(m.id, 18)
-            if m.made then
-                bits[#bits + 1] = FT.C("dim", string.format(L["%s %s (made on the way)"], FT.Num(m.need), name))
-            elseif m.buy == 0 then
-                bits[#bits + 1] = string.format(L["%s %s"], FT.Num(m.need), name) .. FT.C("up", " " .. L["have them"])
+        -- (89.11, Jay: "it needs to show what mats you have and how much you're missing") every material: what you
+        -- have and what's missing, missing in red
+        local function One(m)
+            local name = string.format(L["%s %s"], FT.Num(m.need), FT.ItemText(m.id, 18))
+            local vend = (m.via == "vendor" or m.via == "vendor~") and FT.C("dim", " " .. L["vendor"]) or ""
+            if m.make and m.make > 0 then
+                -- (89.10, Jay: "it says you'll get these mats along the way but you never have them") the route
+                -- doesn't make enough of it by this step: how many more to make, then what they take
+                local had = (m.have or 0) + (m.got or 0)
+                bits[#bits + 1] = name .. (had > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(had))) or "")
+                    .. FT.C("accent", " " .. string.format(L["make %s"], FT.Num(m.make)))
+                for _, pt in ipairs(m.parts or {}) do One(pt) end
+            elseif m.made then
+                bits[#bits + 1] = name .. FT.C("dim", " " .. L["made earlier in the route"])
+            elseif (m.buy or 0) == 0 then
+                bits[#bits + 1] = name .. FT.C("up", " " .. L["have them"])
             else
-                bits[#bits + 1] = string.format(L["%s %s"], FT.Num(m.need), name)
-                    .. FT.C("dim", m.have > 0 and (" " .. string.format(L["have %s, get %s"], FT.Num(m.have), FT.Num(m.buy))) or "")
-                    .. ((m.via == "vendor" or m.via == "vendor~") and FT.C("dim", " " .. L["vendor"]) or "")
+                bits[#bits + 1] = name .. (m.have > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(m.have))) or "")
+                    .. FT.C("down", " " .. string.format(L["missing %s"], FT.Num(m.buy))) .. vend
             end
         end
+        for _, m in ipairs(x.mats) do One(m) end
         return table.concat(bits, FT.C("dim", "  ·  "))
     end
     local rf = PlanView(p, "route", {
@@ -1532,8 +1542,8 @@ local function BuildPlans(p)
             local bits = {}
             if x.buy == 0 then bits[#bits + 1] = FT.C("up", L["you hold all of it"])
             else
-                if x.have > 0 then bits[#bits + 1] = string.format(L["you hold %s"], FT.Num(x.have)) end
-                bits[#bits + 1] = string.format(L["get %s"], FT.Num(x.buy))
+                bits[#bits + 1] = string.format(L["you hold %s"], FT.Num(x.have))
+                bits[#bits + 1] = FT.C("down", string.format(L["missing %s"], FT.Num(x.buy)))
                     .. (x.unit and FT.C("dim", " " .. string.format(L["at %s"], FT.Money(math.floor(x.unit + 0.5), "short"))) or "")
             end
             bits[#bits + 1] = FT.C("dim", string.format(x.steps == 1 and L["%d step"] or L["%d steps"], x.steps))
@@ -1575,7 +1585,7 @@ local function BuildPlans(p)
             GameTooltip:AddLine(" ")
             GameTooltip:AddDoubleLine(L["The route takes"], FT.Num(x.need), 0.6, 0.64, 0.7, 1, 1, 1)
             GameTooltip:AddDoubleLine(L["You hold"], FT.Num(x.have), 0.6, 0.64, 0.7, 1, 1, 1)
-            GameTooltip:AddDoubleLine(L["Left to get"], FT.Num(x.buy) .. (x.cost > 0 and ("  " .. FT.Money(math.floor(x.cost + 0.5), "short")) or ""), 0.6, 0.64, 0.7, 1, 1, 1)
+            GameTooltip:AddDoubleLine(L["Missing"], FT.Num(x.buy) .. (x.cost > 0 and ("  " .. FT.Money(math.floor(x.cost + 0.5), "short")) or ""), 0.6, 0.64, 0.7, 1, 1, 1)
             GameTooltip:Show()
             return
         end
@@ -1597,10 +1607,20 @@ local function BuildPlans(p)
         end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(string.format(L["%d-%d: %d crafts"], r.from, r.to or st.to, r.crafts), 0.85, 0.87, 0.9, true)
-        for _, m in ipairs(x.mats) do
-            local right = m.made and L["made on the way"] or m.buy == 0 and L["have them"]
-                or (FT.Num(m.buy) .. (m.cost and ("  " .. FT.Money(math.floor(m.cost + 0.5), "short")) or ""))
-            GameTooltip:AddDoubleLine(FT.Num(m.need) .. " " .. FT.ItemText(m.id, 30), right, 0.85, 0.87, 0.9, 1, 1, 1)
+        local function TipMat(m, indent)
+            local had = (m.have or 0) + (m.got or 0)
+            local right = (m.make and m.make > 0) and (string.format(L["have %s"], FT.Num(had)) .. "  " .. FT.C("accent", string.format(L["make %s"], FT.Num(m.make))))
+                or m.made and FT.C("dim", L["made earlier in the route"]) or (m.buy or 0) == 0 and FT.C("up", L["have them"])
+                or (string.format(L["have %s"], FT.Num(m.have or 0)) .. "  " .. FT.C("down", string.format(L["missing %s"], FT.Num(m.buy)))
+                    .. (m.cost and ("  " .. FT.Money(math.floor(m.cost + 0.5), "short")) or ""))
+            GameTooltip:AddDoubleLine((indent and "   " or "") .. FT.Num(m.need) .. " " .. FT.ItemText(m.id, 30), right, 0.85, 0.87, 0.9, 1, 1, 1)
+            for _, pt in ipairs(m.parts or {}) do TipMat(pt, true) end
+        end
+        for _, m in ipairs(x.mats) do TipMat(m) end
+        local short
+        for _, m in ipairs(x.mats) do if m.make and m.make > 0 then short = true end end
+        if short then
+            GameTooltip:AddLine(L["The steps before don't make enough of it for this one: make the rest with the recipe the route uses (it gives no points now) - its materials are counted in."], 0.95, 0.8, 0.4, true)
         end
         if r.back and r.back > 0 then
             GameTooltip:AddLine(string.format(L["What it makes sells for about %s after the cut: that comes off its cost."], FT.Money(math.floor(r.back), "short")), 0.4, 0.9, 0.4, true)
@@ -1618,7 +1638,7 @@ local function BuildPlans(p)
     end)
     rf.shop:FitText(22)
     rf.shop:SetPoint("BOTTOMRIGHT", -10, 8)
-    rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and don't make on the way, and the recipes it needs that the auction house has: on the auction house tab's Buy list, first, each with how many and the most to pay (30% over today's price), counting down as you buy. With Auctionator installed, it's an Auctionator shopping list too. Vendor materials aren't on it: Everything shows them."])
+    rf.shop:SetTip(L["Shopping list"], L["What the route still needs that you don't hold (bags and bank) and doesn't make on the way - the materials for anything it doesn't make enough of included - and the recipes it needs that the auction house has: on the auction house tab's Buy list, first, each with how many and the most to pay (30% over today's price), counting down as you buy. With Auctionator installed, it's an Auctionator shopping list too. Vendor materials aren't on it: Everything shows them."])
     rf.shop:Hide()
     -- (Update 72) whose route, and which way: the guide, the cheapest today, a trainer's recipes only, the least gold
     -- out of pocket - above the route
@@ -1736,7 +1756,7 @@ function T.RefreshPlan()
             route.ctrl.way:SetValue(way)
             local plan = FT.Level.PlanWay(prof, way, pickSkill or 1, pickKey, state.routeTo)
             if not route.ctrl.to:HasFocus() then route.ctrl.to:SetText(state.routeTo and tostring(state.routeTo) or "") end
-            T.routePlan, T.routeProf, T.routeCtrl = plan, prof, route.ctrl
+            T.routePlan, T.routeProf, T.routeCtrl, T.routeView = plan, prof, route.ctrl, route
             -- (Update 84) one checklist and one total: what's left to buy, after what you hold
             local check = FT.Level.Checklist(plan)
             -- (Update 85) Steps, or Everything: each material once

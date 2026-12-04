@@ -4635,6 +4635,38 @@ step("level up route", function()
   local g = FT.Level.Spare(woolen, 1)
   assert(g > 1.1 and g < 1.3, "Bolt of Woolen Cloth, 25 points in 37: spare " .. g)
   assert(FT.Level.Spare({ from = 120, to = 125, crafts = 5 }, 1) == 1, "orange all the way: no spare")
+  -- (89.10, Jay: "it says you'll get these mats along the way but you never have them") walked in order: what the steps
+  -- before made, then crafts still to make with their materials to get - never "made on the way" when it isn't
+  do
+    local full = FT.Level.Checklist(FT.Level.Plan("Tailoring", 1))
+    local belt, bolts
+    for _, x in ipairs(full.rows) do
+      if x.kind == "step" then
+        for _, m in ipairs(x.mats) do
+          if m.made then assert(m.make == 0 and (m.have or 0) + (m.got or 0) >= m.need, "made on the way only when it is: " .. m.id) end
+          if x.row.st.name == "Runecloth Belt" and m.id == 14048 then belt = m end
+        end
+      end
+    end
+    assert(belt and belt.make > 0 and belt.parts and belt.parts[1].id == 14047 and belt.parts[1].buy > 0,
+      "Runecloth Belt: the bolt step made too few - make more, with their Runecloth to get")
+    -- from 125 (past the silk bolts): the bolts aren't made on the way - make them
+    local mid = FT.Level.Checklist(FT.Level.Plan("Tailoring", 125))
+    for _, x in ipairs(mid.rows) do
+      if x.kind == "step" and x.row.st.name == "Small Silk Pack" then
+        for _, m in ipairs(x.mats) do
+          if m.id == 4305 then bolts = m end
+        end
+      end
+    end
+    assert(bolts and bolts.make == bolts.need and not bolts.made, "past the bolt step: every bolt to make")
+    -- the shopping list is the checklist's: Runecloth on it, as much as Everything says to get
+    local want = 0
+    for _, e in ipairs(FT.Level.Everything(full)) do if e.id == 14047 then want = e.buy end end
+    local shop = 0
+    for _, x in ipairs(FT.Level.Shopping(FT.Level.Plan("Tailoring", 1))) do if x.id == 14047 then shop = x.qty end end
+    assert(want > 1000 and shop == want, "the shopping list takes what Everything says: " .. shop .. " / " .. want)
+  end
   local plan = FT.Level.Plan("Tailoring", 55, 80)
   local row = plan.steps[1]
   assert(row.crafts >= 37 + 4, "the step's crafts with spare: " .. row.crafts)
@@ -4670,6 +4702,16 @@ step("level up route", function()
     T.routeCtrl.to:SetText("")
     T.routeCtrl.to:GetScript("OnEditFocusLost")(T.routeCtrl.to)
     assert(T.routePlan and T.routePlan.to == 300, "emptied, clicked away: 300")
+    -- (89.11, Jay: "show what mats you have and how much you're missing") the steps' lines say it
+    local seen = {}
+    T.RefreshPlan()
+    mock.run(0.5, 0.1)
+    for _, r in ipairs(T.routeView.list.rows or {}) do
+      local sub = r.cells and r.cells.name and r.cells.name.sub
+      local tx = sub and sub:GetText()
+      if type(tx) == "string" and tx:find("missing ", 1, true) then seen.missing = true end
+    end
+    assert(seen.missing, "a step's materials: what's missing")
   end
   local mats = FT.Level.Mats()
   print("leveling mats: " .. #mats .. ", first " .. tostring(mats[1] and mats[1].call))
@@ -5213,7 +5255,13 @@ step("shopping list", function()
     local all = FT.Level.Everything(check)
     local sum, seen = {}, {}
     for _, x in ipairs(check.rows) do
-      if x.kind == "step" then for _, m in ipairs(x.mats) do if not m.made then sum[m.id] = (sum[m.id] or 0) + m.need end end end
+      -- (89.10) what the route makes isn't on it; the materials for the crafts of it still to make are
+      if x.kind == "step" then
+        for _, m in ipairs(x.mats) do
+          if m.make == nil then sum[m.id] = (sum[m.id] or 0) + m.need end
+          for _, pt in ipairs(m.parts or {}) do sum[pt.id] = (sum[pt.id] or 0) + pt.need end
+        end
+      end
     end
     for _, x in ipairs(all) do
       assert(not seen[x.id], "once each"); seen[x.id] = true

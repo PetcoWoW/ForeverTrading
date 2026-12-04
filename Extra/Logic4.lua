@@ -116,7 +116,7 @@ function Lv.Plan(prof, skill, to)
             best = best + cost - (row.better and row.better.saves or 0)
         end
     end
-    return { steps = out, total = total, best = best, skill = skill, to = to, notes = r.notes }
+    return { steps = out, total = total, best = best, skill = skill, to = to, notes = r.notes, prof = prof }
 end
 
 ---------------------------------------------------------------------------
@@ -243,34 +243,20 @@ function Lv.PlanWay(prof, way, skill, key, to)
         end
         p = q + 1
     end
-    return { steps = out, total = total, best = total, back = back, skill = skill, to = to, notes = r.notes, way = way }
+    return { steps = out, total = total, best = total, back = back, skill = skill, to = to, notes = r.notes, way = way, prof = prof }
 end
 
--- the shopping list of a plan: { {id, qty, max} } - what the route needs that you don't hold (bags and bank) and
--- don't make on the way, from the auction house (vendor materials: from the vendor, not on the list)
+-- the shopping list of a plan: { {id, qty, max, unit} } - what the checklist still has to get from the auction house
+-- (89.10: from the checklist itself, so the two never disagree - the materials for crafts still to make included;
+-- vendor materials: from the vendor, not on the list)
 function Lv.Shopping(plan)
-    if not plan then return {} end
-    local made, need = {}, {}
-    for _, row in ipairs(plan.steps) do
-        if row.st.output and row.st.output > 0 then made[row.st.output] = true end
-    end
-    for _, row in ipairs(plan.steps) do
-        local span = math.max(row.st.to - row.st.from, 1)
-        local frac = row.st.to - row.st.from <= 1 and 1 or ((row.to or row.st.to) - row.from) / span
-        local g = Spare(row.st, frac)
-        for _, m in ipairs(row.st.mats) do
-            if not made[m.id] then need[m.id] = (need[m.id] or 0) + m.n * frac * g end
-        end
-    end
-    local out = {}
-    for id, n in pairs(need) do
-        local have = (GetItemCount and GetItemCount(id, true)) or 0
-        local qty = math.ceil(n) - have
-        if qty > 0 then
-            local u, via = Unit(id, qty)
-            if via ~= "vendor" and via ~= "vendor~" and not FT.VendorOnly(id) then
-                out[#out + 1] = { id = id, qty = qty, max = u and math.floor(u * MAX_OVER) or nil, unit = u }
-            end
+    local check = Lv.Checklist(plan)
+    if not check then return {} end
+    local by, out = {}, {}
+    for _, x in ipairs(Lv.Everything(check)) do
+        if x.buy > 0 and x.via ~= "vendor" and x.via ~= "vendor~" and not FT.VendorOnly(x.id) and not by[x.id] then
+            by[x.id] = true
+            out[#out + 1] = { id = x.id, qty = x.buy, max = x.unit and math.floor(x.unit * MAX_OVER) or nil, unit = x.unit }
         end
     end
     table.sort(out, function(a, b) return (a.unit or 0) * a.qty > (b.unit or 0) * b.qty end)
@@ -289,16 +275,51 @@ local function TrainerHow(how, access)
 end
 Lv.TrainerHow = TrainerHow
 
+-- (89.10, Jay: "it says 'you'll get these mats along the way' but you never have them") walked in order, counting:
+-- what you hold, what the steps before have made (their crafts, spare included), and when that runs short, the
+-- crafts of it still to make (on the recipe the route makes it with, even a step you're past) and their materials to
+-- get. Before, anything any step made was "made on the way" in full - a later step's, a step you're past, 55 bolts
+-- of silk against 200 needed.
+-- each material: { id, need, have (from your bags and bank), got (made on the way), make (crafts still to make, with
+--   parts: their materials, each like a material), buy, unit, via, cost, made (all of it made on the way) }
+local function OutQty(id)
+    local rs = FT.Craft and FT.Craft.ByOutput and FT.Craft.ByOutput(id)
+    local q = rs and rs[1] and rs[1].outputQty
+    return (q and q > 0) and q or 1
+end
 function Lv.Checklist(plan)
     if not plan then return nil end
-    local made = {}
+    -- who makes what: the route's own steps (yours first, then the whole route's, steps you're past included)
+    local maker, made = {}, {}
     for _, row in ipairs(plan.steps) do
-        if row.st.output and row.st.output > 0 then made[row.st.output] = true end
+        local st = row.st
+        if st.output and st.output > 0 then
+            made[st.output] = true
+            maker[st.output] = maker[st.output] or st
+        end
     end
-    local stock = {}
-    local function Have(id)
-        if stock[id] == nil then stock[id] = (GetItemCount and GetItemCount(id, true)) or 0 end
-        return stock[id]
+    local route = plan.prof and Lv.Route(plan.prof)
+    for _, s in ipairs(route and route.main or {}) do
+        local st = Step(s)
+        if st.output and st.output > 0 and not maker[st.output] then maker[st.output] = st end
+    end
+    local held, got = {}, {}
+    local function Held(id)
+        if held[id] == nil then held[id] = (GetItemCount and GetItemCount(id, true)) or 0 end
+        return held[id]
+    end
+    local function Take(pool, id, n)
+        local h = pool == held and Held(id) or (got[id] or 0)
+        local t = math.min(h, n)
+        pool[id] = h - t
+        return t
+    end
+    -- what you still get of one material: { id, need, have, buy, unit, via, cost }
+    local function Get(id, need)
+        local h = Take(held, id, need)
+        local buy = need - h
+        local u, via = Unit(id, math.max(buy, 1))
+        return { id = id, need = need, have = h, got = 0, buy = buy, unit = u, via = via, cost = u and u * buy or nil }
     end
     local out, total, all = {}, 0, 0
     for _, row in ipairs(plan.steps) do
@@ -313,20 +334,43 @@ function Lv.Checklist(plan)
         local frac = st.to - st.from <= 1 and 1 or ((row.to or st.to) - row.from) / span
         local g = Spare(st, frac)
         local mats, cost, stepAll = {}, 0, 0
-        for _, m in ipairs(st.mats) do
-            local need = math.ceil(m.n * frac * g)
-            if made[m.id] then
-                mats[#mats + 1] = { id = m.id, need = need, have = need, buy = 0, made = true }
+        local function Count(m)
+            if m.cost then cost = cost + m.cost end
+            if m.unit then stepAll = stepAll + m.unit * m.need end
+        end
+        for _, mm in ipairs(st.mats) do
+            local need = math.ceil(mm.n * frac * g)
+            local mk = maker[mm.id]
+            if mk and mk ~= st then
+                -- made by the route: your bags first, then what's been made, then make the rest
+                local h = Take(held, mm.id, need)
+                local from = Take(got, mm.id, need - h)
+                local m = { id = mm.id, need = need, have = h, got = from, buy = 0, make = 0 }
+                local short = need - h - from
+                if short > 0 then
+                    local q = OutQty(mm.id)
+                    local k = math.ceil(short / q)
+                    m.make, m.parts = k, {}
+                    got[mm.id] = (got[mm.id] or 0) + (k * q - short)
+                    for _, r in ipairs(mk.mats) do
+                        local part = Get(r.id, math.ceil(r.n / math.max(mk.crafts, 1) * k))
+                        part.forMake = mm.id
+                        m.parts[#m.parts + 1] = part
+                        Count(part)
+                    end
+                end
+                m.made = short <= 0 and from > 0
+                mats[#mats + 1] = m
             else
-                local h = math.min(Have(m.id), need)
-                stock[m.id] = Have(m.id) - h
-                local buy = need - h
-                local u, via = Unit(m.id, math.max(buy, 1))
-                local c = u and u * buy or nil
-                mats[#mats + 1] = { id = m.id, need = need, have = h, buy = buy, unit = u, via = via, cost = c }
-                if c then cost = cost + c end
-                if u then stepAll = stepAll + u * need end
+                local m = Get(mm.id, need)
+                mats[#mats + 1] = m
+                Count(m)
             end
+        end
+        -- what this step makes, for the steps after it: its crafts, spare included (if you skill up sooner, what the
+        -- spare would have used makes them later - its materials are bought either way, so never counted twice)
+        if st.output and st.output > 0 then
+            got[st.output] = (got[st.output] or 0) + (row.crafts or 0) * OutQty(st.output)
         end
         out[#out + 1] = { kind = "step", row = row, mats = mats, cost = cost, all = stepAll }
         total, all = total + cost, all + stepAll
@@ -341,8 +385,14 @@ function Lv.Everything(check)
     local by, out = {}, {}
     for _, x in ipairs(check.rows or {}) do
         if x.kind == "step" then
+            -- (89.10) what the route makes isn't bought: the materials for the crafts of it still to make are
+            local list = {}
             for _, m in ipairs(x.mats) do
-                if not m.made then
+                if m.make == nil then list[#list + 1] = m end
+                for _, pt in ipairs(m.parts or {}) do list[#list + 1] = pt end
+            end
+            for _, m in ipairs(list) do
+                do
                     local e = by[m.id]
                     if not e then
                         e = { kind = "mat", id = m.id, need = 0, have = 0, buy = 0, cost = 0, steps = 0, via = m.via, unit = m.unit }

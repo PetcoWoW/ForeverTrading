@@ -1,5 +1,19 @@
 # Wolf
 
+## Update 89.11 - Level it up counts what you'll really have, and what's missing
+
+- **No more "made on the way" for what never shows up.** Anything a step of the route made counted as made on the way
+  in full, before or after it, steps you're already past included, however many it made. Bolt of Runecloth (205-215)
+  makes about 30 bolts; the steps after it take over 700, and the other 670 just never appeared. Now the checklist
+  walks the route in order: your bags and bank first, then what the steps before really made, and when that runs
+  short, "make N more" with the materials for them counted in to get (on the step, in Everything, in the cost and on
+  the shopping list). Starting past a step, its bolts aren't counted as made. A full Tailoring route's list now shows
+  the 4,300 Runecloth it takes.
+- **The shopping list is built from the checklist itself,** so the two can never disagree again.
+- **Every material says what you have and what's missing:** on each step "have 12, missing 28" (missing in red),
+  "have them" when you hold it all, "make 57" for what the route doesn't make enough of. Everything shows what you
+  hold and what's missing for each material, and a step's tooltip lists them all.
+
 ## Update 89.10 - Vendor materials stay at the vendor; spare crafts; shift-click links
 
 - **Crafting never sends you to the auction house for what a vendor sells.** Thread, dyes, flux, vials, salt, spices,
