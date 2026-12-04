@@ -1496,6 +1496,8 @@ step("the desk", function()
     assert(T.GROUP[st.group], "a group for " .. tostring(st.group))
     assert(T.KIND_WORD[st.kind], "a word for " .. tostring(st.kind))
     if st.group == "pick" then picks = picks + 1 end
+    -- (86.2, Jay: no 1-300 climb that doesn't pay) a climb pays back within a week and fits the gold you carry
+    if st.kind == "LEVEL" then assert(st.days and st.days <= 7 and st.cost <= FT.Desk.Me().gold * 0.6, "a climb that pays and fits") end
     if st.kind ~= "ERRAND" or st.prof then assert(st.how and #st.how >= 2, "how to do " .. st.kind) end
     kindsSeen[st.kind] = true
   end
@@ -1513,6 +1515,7 @@ step("the desk", function()
       assert(T.IconFor(st):find("Trade_", 1, true) or T.IconFor(st):find("Nature", 1, true) or T.IconFor(st):find("Pelt", 1, true), "a profession's icon for " .. st.prof)
     end
   end
+  assert(WolfOfBootyBayDeskCard and FT.DeskCard and true, "the Desk card")
   FT.DeskCard.Hide()
   -- (86.1, Jay: Holdings ran into the arrows) the top tabs squeeze into what's left of the bar
   local nav = FT.MainRefs and FT.MainRefs.nav

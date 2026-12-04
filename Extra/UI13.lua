@@ -165,8 +165,15 @@ function T.Build(p)
             if FT.DeskCard then FT.DeskCard.Show(x) else T.Go(x) end
         end,
         onEnter = function(row, x)
-            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(x.title or "", 1, 1, 1, true)
+            -- (Update 86.2) a line about an item: the game's own tooltip first, then what to do
+            if x.id then
+                UI.TipItem(row, x.id)
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(x.title or "", 1, 0.82, 0, true)
+            else
+                GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(x.title or "", 1, 1, 1, true)
+            end
             if x.why then GameTooltip:AddLine(x.why, 0.85, 0.87, 0.9, true) end
             if x.how then
                 GameTooltip:AddLine(" ")

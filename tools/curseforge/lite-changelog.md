@@ -1,3 +1,7 @@
+**Wolf Beta - Update 85.8**
+
+- **Every item has its tooltip:** Craft's recipe list and the calculator show the game's own item tooltip on hover.
+
 **Wolf Beta - Update 85.7**
 
 - **The top tabs fit:** the row of tabs makes room for itself instead of running into the arrows and the search box.

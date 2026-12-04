@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 86.2 - Every item has its tooltip, and a realistic Desk
+
+- Hovering an item shows the game's own tooltip everywhere: Craft's recipe list (it showed only the name), The Desk's
+  lines about an item (the item first, then the steps) and the Desk card's icon, and the calculator's picked item and
+  its suggestions. Farm spots and dungeons keep their own hover: it's about the spot, not one item.
+- **The Desk only suggests a profession climb that pays:** "Level your Blacksmithing: 3 to 300" showed even when
+  Blacksmithing pays badly and the climb cost more than you carry. Now a climb is suggested only when the best recipe
+  up there (by what the market takes a day) earns it back within a week, and it costs no more than 60% of the gold
+  on you. The line says what you carry and how many days it takes to earn back.
+
 ## Update 86.1 - The Desk card, the market on Today, tabs that fit
 
 - **The Desk card:** a line of today's money list, clicked, opens a small card: what it pays, why, the steps one to a

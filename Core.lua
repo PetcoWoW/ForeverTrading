@@ -7,7 +7,7 @@ local L = FT.L
 local RELEASE = "v0.86"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. Set it with every hotfix, back to 0 with a new update
-local HOTFIX = 1
+local HOTFIX = 2
 FT.HOTFIX = HOTFIX
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.

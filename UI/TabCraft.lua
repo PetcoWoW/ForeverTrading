@@ -350,8 +350,9 @@ local function BuildTable(p)
             T.Select(x.r.key)
         end,
         onEnter = function(row, x)
-            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(FT.ItemText(x.r.output))
+            -- (Update 86.2) the game's own tooltip for what it makes, as in the other list; Wolf's reason under it
+            UI.TipItem(row, x.r.output)
+            GameTooltip:AddLine(" ")
             GameTooltip:AddLine(x.e.reason or "", 0.85, 0.87, 0.9, true)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L["Click: details || Right-click: price chart"], 0.52, 0.56, 0.61)

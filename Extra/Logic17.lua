@@ -255,14 +255,18 @@ local function Upgrade(me, open, blocked)
     -- 3. a crafting profession of yours that makes nothing worth it today: what leveling it costs, and what pays
     local list = FT.Craft and FT.Craft.ProfitCrafts and FT.Craft.ProfitCrafts()
     if not (list and FT.Level and FT.Level.Plan) then return nil end
+    -- (Update 86.2, Jay: it said "level Blacksmithing 3 to 300" with Blacksmithing paying badly) only a climb that
+    -- pays: the best recipe up there you can get (by what the market takes a day, not the first one found) earns the
+    -- climb back within LEVEL_PAYBACK days of selling, and the climb fits in LEVEL_SPEND of the gold you carry
+    local LEVEL_PAYBACK, LEVEL_SPEND, LEVEL_MIN_DAY = 7, 0.6, 50000
+    local bestLevel
     for prof, skill in pairs(me.craft) do
         if skill < 300 then
-            -- what pays up there: a recipe you can get (a trainer's, a vendor's, or one listed on the auction house)
             local pays, top = false, nil
             for _, c in ipairs(list) do
                 if c.prof == prof then
-                    if c.known and (c.daily or 0) >= 50000 then pays = true break end
-                    if not c.known and not top then
+                    if c.known and (c.daily or 0) >= LEVEL_MIN_DAY then pays = true break end
+                    if not c.known and (c.daily or 0) >= LEVEL_MIN_DAY and (not top or c.daily > top.daily) then
                         local src = FT.Craft.RecipeSource and FT.Craft.RecipeSource(c.recipe)
                         if src and (src.trainer or src.vendor or (src.ah and (src.ah.listed or 0) > 0)) then top = c; top.src = src end
                     end
@@ -271,20 +275,26 @@ local function Upgrade(me, open, blocked)
             if not pays and top then
                 local plan = FT.Level.Plan(prof, skill)
                 local cost = plan and (plan.best or plan.total)
-                if cost and cost > 0 then
-                    return { kind = "LEVEL", prof = prof, gold = 0, cost = cost,
+                local recipe = (top.src.ah and not top.src.trainer and not top.src.vendor and top.src.ah.price) or 0
+                local all = cost and (cost + recipe)
+                local days = all and all / top.daily
+                if cost and cost > 0 and days <= LEVEL_PAYBACK and all <= me.gold * LEVEL_SPEND
+                    and (not bestLevel or days < bestLevel.days) then
+                    bestLevel = { kind = "LEVEL", prof = prof, gold = 0, cost = all, days = days,
                         title = string.format(L["Level your %s: %d to 300"], L[prof], skill),
-                        why = string.format(L["Nothing you can make pays today. Getting to 300 costs about %s on today's prices; up there, %s makes +%s a craft (%s), so about %d crafts pay the climb back."],
-                            FT.Money(math.floor(cost), "short"), FT.ItemText(top.id), FT.Money(math.floor(top.profit or 0), "short"),
+                        why = string.format(L["Nothing you can make pays today. Getting to 300 costs about %s on today's prices (you carry %s); up there, %s makes +%s a craft (%s) and the market takes about %s of them a day: the climb is back in about %s."],
+                            FT.Money(math.floor(all), "short"), FT.Money(me.gold, "short"), FT.ItemText(top.id),
+                            FT.Money(math.floor(top.profit or 0), "short"),
                             top.src.trainer and L["a trainer teaches it"] or (top.src.vendor and L["a vendor sells the recipe"])
                                 or string.format(L["the recipe is on the auction house for %s"], FT.Money(top.src.ah.price, "short")),
-                            math.max(1, math.ceil((cost + (top.src.ah and not top.src.trainer and not top.src.vendor and top.src.ah.price or 0))
-                                / math.max(top.profit or 1, 1)))),
+                            FT.Num(math.max(1, math.floor((top.perDayCrafts or (top.daily / math.max(top.profit or 1, 1))) + 0.5))),
+                            days < 1 and L["a day"] or string.format(L["%d days"], math.ceil(days))),
                         go = { page = "level", prof = prof } }
                 end
             end
         end
     end
+    if bestLevel then return bestLevel end
     return nil
 end
 

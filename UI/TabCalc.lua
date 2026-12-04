@@ -282,8 +282,8 @@ function T.Build(p)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
         r.name:SetPoint("RIGHT", r.price, "LEFT", -6, 0)
         if r.name.SetWordWrap then r.name:SetWordWrap(false) end
-        r:SetScript("OnEnter", function(self) self.hl:Show() end)
-        r:SetScript("OnLeave", function(self) self.hl:Hide() end)
+        r:SetScript("OnEnter", function(self) self.hl:Show(); if self.id then UI.TipItem(self, self.id) end end)
+        r:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
         r:SetScript("OnClick", function(self) if self.id then T.PickItem(self.id) end end)
         sg.rows[i] = r
     end
@@ -293,6 +293,10 @@ function T.Build(p)
     T.item:HookScript("OnEditFocusLost", function() C_Timer.After(0.2, function() if T.sugg and not T.sugg:IsMouseOver() then T.ShowSuggest(nil) end end) end)
     T.icon = UI.Icon(left, 18)
     T.icon:SetPoint("TOPLEFT", T.item, "BOTTOMLEFT", 0, -6)
+    -- (Update 86.2) the picked item's own tooltip
+    T.icon:EnableMouse(true)
+    T.icon:SetScript("OnEnter", function(self) if state.id then UI.TipItem(self, state.id) end end)
+    T.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     T.pick = UI.Text(left, 12, "text")
     T.pick:SetPoint("LEFT", T.icon, "RIGHT", 6, 0)
     T.pick:SetPoint("RIGHT", left, "RIGHT", -14, 0)
