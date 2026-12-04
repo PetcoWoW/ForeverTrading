@@ -810,9 +810,69 @@ function UI.TipItem(owner, itemID, anchor)
     GameTooltip:Show()
 end
 
+-- (89.10, Jay: "every item should be something I can shift-click and link into any chat - the tooltip shows, but I
+-- can't link the thing") whatever Wolf frame shows an item's tooltip, a shift-click on it links the item in the chat
+-- you're typing in, before the frame's own click (which only some lists passed on)
+function UI.LinkInChat(itemID)
+    if not itemID then return false end
+    local _, _, _, _, link = FT.Item(itemID)
+    if not link and GetItemInfo then link = select(2, GetItemInfo(itemID)) end
+    if not link then
+        if FT.RequestItem then FT.RequestItem(itemID) end
+        return false
+    end
+    return ChatEdit_InsertLink and ChatEdit_InsertLink(link) and true or false
+end
+local function WolfFrame(f)
+    for _ = 1, 30 do
+        if not f then return false end
+        if f.__wolf then return true end
+        local name = f.GetName and f:GetName()
+        if name and name:find("^WolfOfBootyBay") then return true end
+        f = f.GetParent and f:GetParent()
+    end
+    return false
+end
+local function Shifted(button)
+    return (button == nil or button == "LeftButton") and IsModifiedClick and IsModifiedClick("CHATLINK")
+end
+function UI.Linkable(owner, itemID)
+    if not (owner and itemID and owner.HasScript) then return end
+    if owner.IsProtected and owner:IsProtected() then return end
+    if not WolfFrame(owner) then return end
+    owner.__wolfItem = itemID
+    if not owner.__wolfLeave and owner:HasScript("OnLeave") then
+        owner.__wolfLeave = true
+        owner:HookScript("OnLeave", function(self) self.__wolfItem = nil end)
+    end
+    if owner:HasScript("OnClick") then
+        local cur = owner:GetScript("OnClick")
+        if cur and cur == owner.__wolfWrap then return end
+        local wrap = function(self, button, ...)
+            if self.__wolfItem and Shifted(button) and UI.LinkInChat(self.__wolfItem) then return end
+            if cur then return cur(self, button, ...) end
+        end
+        owner.__wolfWrap = wrap
+        owner:SetScript("OnClick", wrap)
+    elseif not owner.__wolfUp and owner:HasScript("OnMouseUp") then
+        owner.__wolfUp = true
+        owner:HookScript("OnMouseUp", function(self, button)
+            if self.__wolfItem and Shifted(button) then UI.LinkInChat(self.__wolfItem) end
+        end)
+    end
+end
+if hooksecurefunc and GameTooltip then
+    hooksecurefunc(GameTooltip, "SetItemByID", function(tt, id) UI.Linkable(tt:GetOwner(), id) end)
+    hooksecurefunc(GameTooltip, "SetHyperlink", function(tt, link)
+        local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if id then UI.Linkable(tt:GetOwner(), id) end
+    end)
+end
+
 -- shift-click links the item in chat, ctrl-click previews it
 function UI.ItemClick(itemID)
     if not itemID then return false end
+    if Shifted() and UI.LinkInChat(itemID) then return true end
     local _, _, _, _, link = FT.Item(itemID)
     if link and HandleModifiedItemClick then
         return HandleModifiedItemClick(link)

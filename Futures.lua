@@ -381,7 +381,7 @@ local function Tier()
             tier.pieces[#tier.pieces + 1] = { id = r.output, r = r, mall = need }
             for _, rg in ipairs(r.reagents) do
                 local m = rg.itemID
-                if m and m ~= mall and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[m]) then
+                if m and m ~= mall and not FT.VendorOnly(m) then
                     local u = tier.use[m]
                     if not u then
                         u = { n = 0, total = 0, into = {} }

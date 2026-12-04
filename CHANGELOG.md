@@ -1,5 +1,25 @@
 # Wolf
 
+## Update 89.10 - Vendor materials stay at the vendor; spare crafts; shift-click links
+
+- **Crafting never sends you to the auction house for what a vendor sells.** Thread, dyes, flux, vials, salt, spices,
+  water, copper rods - anything a vendor sells that nobody gathers - were going on Level it up's shopping list, the
+  auction house panel's buy rows and an item card's Shopping list whenever a few were listed a little under the
+  vendor's price. Then the buy walked up the listings and you paid gold for what a vendor sells for copper. Now
+  they're never bought on the auction house: Level it up and Mass craft show them as "vendor", priced at the vendor,
+  and no buy list carries them. Before, the leveling routes had 33 vendor materials on their shopping lists; now none.
+- **Herbs, ore and leather that some vendor also sells** (a few at a time) still come from the auction house when it's
+  cheaper there.
+- **Level it up buys a little extra:** the guides' craft counts are averages, so buying exactly that came up short
+  about half the time once a recipe turned yellow and green. Each step now carries spare crafts, worked out from how
+  often it skills up, so its materials are enough about 9 times in 10 (Bolt of Woolen Cloth: 43 instead of 37). Steps
+  that stay orange (a point every craft) get none. The checklist, Everything, the cost and the shopping list all count
+  them.
+- **Shift-click links any item Wolf shows:** anything in a Wolf window that shows an item's tooltip now links the item in
+  the chat you're typing in on a shift-click. Many lists had their own click and never passed it on.
+- **Vendor detection got wider:** any vendor of your side the sources name, and anything a merchant has sold you,
+  not only Wolf's short list of everyday reagents.
+
 ## Update 89.9 - Scanning when you choose, like Auctionator; Up to that works
 
 - **Wolf no longer scans the auction house by itself.** Opening it starts nothing, Wolf Flip doesn't read the house

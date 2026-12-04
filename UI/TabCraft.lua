@@ -1769,8 +1769,9 @@ function T.RefreshPlan()
                 or way == "trainer" and L["Only recipes a trainer teaches or you already know"]
                 or way == "back" and L["Each stretch on what costs least once what you make is sold"]
                 or L["The guide's path, with today's cheaper steps"]
+            -- (89.10) the counts carry spare crafts: said where the route is explained
             UI.FitBits(route.foot, ProfName(prof) .. FT.C("dim", "  ·  ") .. how .. FT.C("dim", "  ·  ")
-                .. L["Routes: wow-professions.com, Wowhead"])
+                .. L["with spare crafts: enough 9 times in 10"] .. FT.C("dim", "  ·  ") .. L["Routes: wow-professions.com, Wowhead"])
             return
         end
         if route then route:Hide(); route.foot:Hide(); route.shop:Hide(); route.ctrl:Hide() end

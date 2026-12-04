@@ -612,7 +612,7 @@ function M.WatchWithMaterials(id)
     if r then
         for _, rg in ipairs(r.reagents or {}) do
             local mid = rg.itemID
-            if mid and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[mid]) then
+            if mid and not FT.VendorOnly(mid) then -- (89.10: any vendor's, not only the everyday ones)
                 M.Watch(mid, name)
                 n = n + 1
             end

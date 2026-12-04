@@ -662,7 +662,7 @@ function S.MineList()
     for id, why in pairs(set) do
         -- vendor goods are bought from a vendor; skip them unless you watch them.
         -- After a recent full scan: what it didn't find has no listings to read.
-        if (why == "watch" or not FT.VENDOR_REAGENTS[id]) and (not listed or listed[id]) then
+        if (why == "watch" or not FT.VendorOnly(id)) and (not listed or listed[id]) then
             local book = FT.Hist.Book(id)
             local seen = book and book.source ~= "mastercraft" and book.t or 0
             if now - seen > 600 then

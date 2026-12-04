@@ -38,10 +38,19 @@ FT.VENDOR_GOODS = VENDOR_GOODS
 -- the AH), and ~500 items were dropped from every buy list as "vendor items".
 local fakeMemo = {}
 FT.On("FT_SCAN_DONE", function() wipe(fakeMemo) end)
+-- (89.10, Jay: "it's putting all the white vendor stuff in the auction house to buy... I paid 14 gold for stuff I can
+-- buy off a vendor") only for what's also gathered (Dreamfoil from a far-off vendor): thread, dye, flux, flour, spices,
+-- parchment - a vendor's, however briskly the lazy buy them on the auction house
+local function Gathered(itemID)
+    if VENDOR_REAGENTS[itemID] then return false end -- the everyday list: a vendor's, always
+    local g = FT.Where and FT.Where.Get and FT.Where.Get(itemID)
+    return g and ((g.nodes and #g.nodes > 0) or (g.skin and #g.skin > 0)) or false
+end
 local function NotReallyVendor(itemID, estimate)
     local m = fakeMemo[itemID]
     if m == nil then
         m = false
+        if not Gathered(itemID) then fakeMemo[itemID] = false return false end
         local p = FT.Price and FT.Price(itemID)
         if not p then return false end -- no price yet (the feed still loading): ask again later
         if estimate and p > estimate * 1.5 then
@@ -80,6 +89,8 @@ FT.On("FT_SCAN_DONE", function() wipe(vendorMemo) end)
 function FT.VendorItem(id)
     if not id then return false end
     if VENDOR_REAGENTS[id] or VENDOR_GOODS[id] then return true end
+    -- (89.10) a merchant you visited sold it to you
+    if FT.db and FT.db.vendor and FT.db.vendor[id] then return true end
     local m = vendorMemo[id]
     if m == nil then
         -- (only items the sources say a vendor sells are looked up: cheap for the thousands that aren't)
@@ -94,8 +105,17 @@ function FT.VendorItem(id)
     end
     return m and true or false
 end
+-- (89.10, Jay: "anything that you can buy off of a vendor... that would burn a new player") a vendor sells it: never
+-- bought on the auction house, cheaper there or not (Update 73 let it through at a tenth under the vendor's - a few
+-- cheap listings, then the book walked up). Gathered things a vendor also sells: as before.
+-- Herbs, ore and leather some vendor also sells (a few at a time) still come from the auction house when it's cheaper
+-- there: FT.VendorOnly is the rest - what nobody gathers.
+function FT.VendorOnly(id)
+    return FT.VendorItem(id) and not Gathered(id)
+end
 function FT.VendorSkip(id, price)
     if not FT.VendorItem(id) then return false end
+    if FT.VendorOnly(id) then return true end
     local v = FT.VendorBuy(id)
     price = price or FT.Price(id)
     local rate = FT.Sales and FT.Sales.Rate(id)

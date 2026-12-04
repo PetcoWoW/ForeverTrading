@@ -136,7 +136,7 @@ function C.MarketMaterials(r)
     local out = {}
     for _, part in ipairs(C.Eval(r).parts or {}) do
         local id = part.itemID
-        if id and id ~= r.output and (part.source == "ah" or not part.unit) and not FT.VENDOR_REAGENTS[id] then
+        if id and id ~= r.output and (part.source == "ah" or not part.unit) and not FT.VendorOnly(id) then
             out[#out + 1] = id
         end
     end
@@ -180,6 +180,15 @@ end
 -- returns unit cost, source ("ah", "vendor", "vendor~", "craft"), the recipe when crafted
 local function UnitCost(itemID, depth, visiting, qty)
     local best, src, via
+    -- (89.10, Jay: "it's putting all the white vendor stuff in the auction house to buy") a vendor sells it: from the
+    -- vendor, always - its price, or the auction house's as a guess when the vendor's isn't known; never "ah", so no
+    -- shopping list, Mass craft or Level it up buys it there
+    if FT.VendorOnly(itemID) then
+        local v, how = FT.VendorBuy(itemID)
+        if v then return v, (how == "estimate") and "vendor~" or "vendor" end
+        local p = AHUnit(itemID, qty)
+        if p then return p, "vendor~" end
+    end
     local p = AHUnit(itemID, qty)
     if p then best, src = p, "ah" end
     local v, how = FT.VendorBuy(itemID)

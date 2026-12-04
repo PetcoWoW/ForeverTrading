@@ -28,15 +28,34 @@ end
 local function Unit(id, qty)
     local u, via
     if FT.Craft and FT.Craft.UnitCost then u, via = FT.Craft.UnitCost(id, qty) end
-    if not u then u = FT.Price(id); via = u and "ah" or nil end
+    -- (89.10) a vendor's (thread, dye, flux, vials): never "ah", even with only the auction house's price to go on
+    if not u then u = FT.Price(id); via = u and (FT.VendorOnly(id) and "vendor~" or "ah") or nil end
     return u, via
 end
 
--- what `frac` of a step costs: copper, every material priced (false: one has no price yet)
+-- (89.10, Jay: "you're not going to hit it every time on every recipe with the exact amount... there needs to be a
+-- little extra") the guides' craft counts are averages: half the time they come up short as a recipe turns yellow and
+-- green. Spare crafts, so the materials are enough about 9 times in 10: a step of P points in N crafts skills up
+-- P/N of the time on average; the crafts it takes vary by sqrt(P(1-p))/p (a negative binomial), and 1.28 of those
+-- covers 90%. An orange step (one point a craft) needs none.
+Lv.SURE = 1.28
+function Lv.Spare(st, frac)
+    local crafts = (st.crafts or 0) * (frac or 1)
+    if crafts <= 0 then return 1 end
+    local points = math.max((st.to - st.from) * (frac or 1), 1)
+    local p = math.min(1, points / crafts)
+    if p >= 1 then return 1 end
+    local extra = math.ceil(Lv.SURE * math.sqrt(points * (1 - p)) / p)
+    return (crafts + extra) / crafts
+end
+local Spare = Lv.Spare
+
+-- what `frac` of a step costs: copper, every material priced (false: one has no price yet); spare crafts included
 local function Cost(st, frac)
     local total, complete = 0, true
+    local g = Spare(st, frac)
     for _, m in ipairs(st.mats) do
-        local qty = m.n * frac
+        local qty = m.n * frac * g
         local u = Unit(m.id, math.ceil(qty))
         if u then total = total + u * qty else complete = false end
     end
@@ -74,7 +93,7 @@ function Lv.Plan(prof, skill, to)
             local frac = (hi - lo) / span
             if st.to - st.from <= 1 then frac = 1 end -- a one-point step (a rod, the stone): made whole
             local cost, complete = Cost(st, frac)
-            local row = { st = st, crafts = math.max(1, math.ceil(st.crafts * frac)), cost = cost, complete = complete, from = lo,
+            local row = { st = st, crafts = math.max(1, math.ceil(st.crafts * frac * Spare(st, frac))), cost = cost, complete = complete, from = lo,
                 to = hi < st.to and hi or nil }
             -- a deviation over this stretch, cheaper today
             for _, a in ipairs(alts) do
@@ -87,7 +106,8 @@ function Lv.Plan(prof, skill, to)
                     if acomplete and complete and saves >= math.max(CHEAPER_MIN, mine * CHEAPER_BY)
                         and (not row.better or saves > row.better.saves) then
                         row.better = { st = a, cost = ac, saves = saves, from = olo, to = ohi,
-                            crafts = math.max(1, math.ceil(a.crafts * (ohi - olo) / (a.to - a.from))) }
+                            crafts = math.max(1, math.ceil(a.crafts * (ohi - olo) / (a.to - a.from)
+                                * Spare(a, (ohi - olo) / (a.to - a.from)))) }
                     end
                 end
             end
@@ -214,7 +234,7 @@ function Lv.PlanWay(prof, way, skill, key, to)
             local span = math.max(st.to - st.from, 1)
             local frac = st.to - st.from <= 1 and 1 or (q + 1 - p) / span
             local cost, complete = Cost(st, frac)
-            local row = { st = st, from = p, to = q + 1, crafts = math.max(1, math.ceil(st.crafts * frac)), cost = cost,
+            local row = { st = st, from = p, to = q + 1, crafts = math.max(1, math.ceil(st.crafts * frac * Spare(st, frac))), cost = cost,
                 complete = complete, back = st.back * frac, access = st.access,
                 needs = (st.access == "hard" or (way == "trainer" and st.access == "vendor")) and st.how or nil }
             out[#out + 1] = row
@@ -237,8 +257,9 @@ function Lv.Shopping(plan)
     for _, row in ipairs(plan.steps) do
         local span = math.max(row.st.to - row.st.from, 1)
         local frac = row.st.to - row.st.from <= 1 and 1 or ((row.to or row.st.to) - row.from) / span
+        local g = Spare(row.st, frac)
         for _, m in ipairs(row.st.mats) do
-            if not made[m.id] then need[m.id] = (need[m.id] or 0) + m.n * frac end
+            if not made[m.id] then need[m.id] = (need[m.id] or 0) + m.n * frac * g end
         end
     end
     local out = {}
@@ -247,7 +268,7 @@ function Lv.Shopping(plan)
         local qty = math.ceil(n) - have
         if qty > 0 then
             local u, via = Unit(id, qty)
-            if via ~= "vendor" and via ~= "vendor~" then
+            if via ~= "vendor" and via ~= "vendor~" and not FT.VendorOnly(id) then
                 out[#out + 1] = { id = id, qty = qty, max = u and math.floor(u * MAX_OVER) or nil, unit = u }
             end
         end
@@ -290,9 +311,10 @@ function Lv.Checklist(plan)
         end
         local span = math.max(st.to - st.from, 1)
         local frac = st.to - st.from <= 1 and 1 or ((row.to or st.to) - row.from) / span
+        local g = Spare(st, frac)
         local mats, cost, stepAll = {}, 0, 0
         for _, m in ipairs(st.mats) do
-            local need = math.ceil(m.n * frac)
+            local need = math.ceil(m.n * frac * g)
             if made[m.id] then
                 mats[#mats + 1] = { id = m.id, need = need, have = need, buy = 0, made = true }
             else

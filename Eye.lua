@@ -374,7 +374,7 @@ local function FromCrafts(out, p)
             -- crafts your materials cover: every material that isn't sold by vendors, from what you hold
             local can, mine = math.huge, nil
             for _, rg in ipairs(r.reagents or {}) do
-                if rg.itemID and not FT.VENDOR_REAGENTS[rg.itemID] then
+                if rg.itemID and not FT.VendorOnly(rg.itemID) then
                     local have = held[rg.itemID] and held[rg.itemID].total or 0
                     can = math.min(can, math.floor(have / math.max(rg.qty or 1, 1)))
                     if have > 0 and (not mine or have > mine.n) then mine = { id = rg.itemID, n = have } end

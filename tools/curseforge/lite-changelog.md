@@ -1,3 +1,10 @@
+**Wolf Beta - Update 85.17**
+
+- **Crafting never sends you to the auction house for what a vendor sells:** thread, dyes, flux, vials, salt, spices
+  and the like stay off every buy list and are priced at the vendor. Herbs, ore and leather a vendor also sells still
+  come from the auction house when it's cheaper.
+- **Shift-click links any item Wolf shows** in the chat you're typing in.
+
 **Wolf Beta - Update 85.16**
 
 - **Wolf no longer scans the auction house by itself.** A **Scan** button on Wolf's panel beside the auction house

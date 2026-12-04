@@ -1200,6 +1200,48 @@ step("scan when you choose", function()
   P.view = view0
   if not ah0 then mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1) end
 end)
+
+-- (89.10, Jay: "every item should be something I can shift-click and link into any chat... the tooltip shows, but I
+-- can't link the thing") anything in a Wolf window that shows an item's tooltip: shift-click links it, nothing else
+step("shift-click links", function()
+  local UI = FT.UI
+  local linked, clicks = {}, 0
+  local realMod, realInsert = _G.IsModifiedClick, _G.ChatEdit_InsertLink
+  local shift = false
+  _G.IsModifiedClick = function(k) return shift and k == "CHATLINK" end
+  _G.ChatEdit_InsertLink = function(link) linked[#linked + 1] = link return true end
+  local win = FT.MainFrame and FT.MainFrame() or _G.WolfOfBootyBayFrame or UIParent
+  local b = CreateFrame("Button", nil, win)
+  b:SetScript("OnClick", function() clicks = clicks + 1 end)
+  b:SetScript("OnEnter", function(self) UI.TipItem(self, 2589) end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:GetScript("OnEnter")(b)
+  shift = true
+  b:GetScript("OnClick")(b, "LeftButton")
+  assert(#linked == 1 and clicks == 0, "shift-click: linked, not its own click (" .. #linked .. ", " .. clicks .. ")")
+  shift = false
+  b:GetScript("OnClick")(b, "LeftButton")
+  assert(clicks == 1 and #linked == 1, "a plain click: its own")
+  -- the frame sets its click again (rows do): the next hover takes it over again
+  b:SetScript("OnClick", function() clicks = clicks + 10 end)
+  b:GetScript("OnEnter")(b)
+  shift = true
+  b:GetScript("OnClick")(b, "LeftButton")
+  assert(#linked == 2 and clicks == 1, "after the frame set its click again: still links")
+  -- moved off: no stale item
+  b:GetScript("OnLeave")(b)
+  b:GetScript("OnClick")(b, "LeftButton")
+  assert(#linked == 2 and clicks == 11, "not hovering an item: the frame's own click")
+  -- not a Wolf frame: left alone
+  local other = CreateFrame("Button", nil, UIParent)
+  local otherClick = function() end
+  other:SetScript("OnClick", otherClick)
+  UI.TipItem(other, 2589)
+  assert(other:GetScript("OnClick") == otherClick, "another addon's frame: untouched")
+  shift = false
+  _G.IsModifiedClick, _G.ChatEdit_InsertLink = realMod, realInsert
+  GameTooltip:Hide()
+end)
 -- (Update 78.1) an item not loaded yet: its kind says whether it's a stack, no "still loading"
 step("buy: not loaded yet", function()
   local real = C_Item.IsItemDataCachedByID
@@ -4297,6 +4339,60 @@ step("v0.51", function()
     assert(not FT.VendorSkip(13463, 1), "not a vendor item: kept")
   end
 
+  -- (89.10, Jay: "it puts all the white vendor stuff in the auction house to buy... I paid 14 gold for stuff I can buy
+  -- off a vendor") a vendor's material is never bought on the auction house - even listed far under the vendor's
+  -- price, even selling briskly there: not its cost source, not on Mass craft's, Level it up's or a card's list
+  do
+    local thread = 2321 -- Fine Thread
+    local realPrice, realBook = FT.Price, FT.Hist.Book
+    FT.Price = function(id) if id == thread then return 1 end return realPrice(id) end
+    assert(FT.VendorSkip(thread, 1), "a copper on the auction house: still the vendor's")
+    local u, src = FT.Craft.UnitCost(thread, 20)
+    assert(src == "vendor" or src == "vendor~", "its cost: the vendor's, not the auction house's: " .. tostring(src))
+    -- every recipe that takes it: the material from the vendor
+    local checked = 0
+    for _, r in ipairs(FT.Craft.List() or {}) do
+      for _, rg in ipairs(r.reagents or {}) do
+        if rg.itemID == thread and checked < 5 then
+          checked = checked + 1
+          for _, part in ipairs(FT.Craft.Eval(r).parts or {}) do
+            if FT.VendorOnly(part.itemID) then
+              assert(part.source ~= "ah", "a vendor's material bought on the AH: " .. tostring(part.itemID) .. " in " .. tostring(r.name))
+            end
+          end
+          for _, id in ipairs(FT.Craft.MarketMaterials(r)) do
+            assert(not FT.VendorOnly(id), "a vendor's material on the market list: " .. id)
+          end
+        end
+      end
+    end
+    -- a vendor item the sources name, selling well over the vendor's on the auction house, nobody gathers it:
+    -- still the vendor's (only gathered things like Dreamfoil from a far-off vendor are judged by the market)
+    for id, src0 in pairs(FT.SRC or {}) do
+      if type(src0) == "string" and src0:find("v=", 1, true) and FT.Where.VendorSold(id) then
+        local g = FT.Where.Get(id)
+        if #(g.nodes or {}) == 0 and #(g.skin or {}) == 0 then
+          assert(FT.NotReallyVendor(id, 1) == false, "not gathered: a vendor's, whatever the market: " .. id)
+          break
+        end
+      end
+    end
+    FT.Price = realPrice
+    FT.Fire("FT_SCAN_DONE")
+    -- Level it up's shopping and checklist: no vendor material to buy
+    for prof in pairs(FT.LEVEL_ROUTES or {}) do
+      local plan = FT.Level.Plan(prof, 1)
+      for _, x in ipairs(FT.Level.Shopping(plan)) do
+        assert(not FT.VendorOnly(x.id), prof .. ": a vendor's material on the shopping list: " .. x.id)
+      end
+    end
+    -- Mass craft's shopping (the "ah" materials): no vendor's
+    local _, mats = FT.Queue.Plan()
+    for _, m in ipairs(mats or {}) do
+      if m.source == "ah" then assert(not FT.VendorOnly(m.id), "Mass craft buys a vendor's: " .. m.id) end
+    end
+  end
+
   -- (Update 77) Sells to levelers: the investing list - buys first, 80 at most, no vendor mats, the list and the
   -- item's own call agree
   do
@@ -4533,6 +4629,23 @@ step("level up route", function()
     assert(to.total <= whole.total + 1, "up to 225 costs no more than to 300 (" .. way .. ")")
   end
   assert(FT.Level.Plan("Tailoring", 150, 9999).to == 300 and FT.Level.Plan("Tailoring", 150, 100).to == 151, "300 at most, past your skill at least")
+  -- (89.10, Jay: "you're not going to hit it every time with the exact amount... a little extra") spare crafts: a step
+  -- that turns yellow (25 points in 37 crafts) gets enough for 9 times in 10; an orange one (a point a craft) none
+  local woolen = { from = 55, to = 80, crafts = 37 }
+  local g = FT.Level.Spare(woolen, 1)
+  assert(g > 1.1 and g < 1.3, "Bolt of Woolen Cloth, 25 points in 37: spare " .. g)
+  assert(FT.Level.Spare({ from = 120, to = 125, crafts = 5 }, 1) == 1, "orange all the way: no spare")
+  local plan = FT.Level.Plan("Tailoring", 55, 80)
+  local row = plan.steps[1]
+  assert(row.crafts >= 37 + 4, "the step's crafts with spare: " .. row.crafts)
+  local check = FT.Level.Checklist(plan)
+  for _, x in ipairs(check.rows) do
+    if x.kind == "step" then
+      for _, m in ipairs(x.mats) do
+        if m.id == 2592 then assert(m.need >= 111 + 12, "Wool Cloth with spare: " .. m.need) end
+      end
+    end
+  end
   -- the page: Craft it > Level it up on Tailoring
   FT.SelectTab("craft")
   local T = FT.Tabs.craft

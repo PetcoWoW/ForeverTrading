@@ -1622,7 +1622,8 @@ local function CraftWindow()
         local ids = {}
         -- (v0.68) how many one craft takes, and the most to pay: a tenth over today's price
         for _, p in ipairs(d.parts or {}) do
-            if p.source ~= "vendor" then ids[#ids + 1] = { id = p.itemID, qty = p.qty, max = p.unit and p.unit * 1.1 } end
+            -- (89.10) only what comes from the auction house: not a vendor's (vendor~ was let through), nor what you craft
+            if p.source == "ah" then ids[#ids + 1] = { id = p.itemID, qty = p.qty, max = p.unit and p.unit * 1.1 } end
         end
         FT.Shop.Click(d.shop, L["Wolf: "] .. (FT.Item(d.itemID) or "craft"), ids)
     end)

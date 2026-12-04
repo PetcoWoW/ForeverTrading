@@ -1796,6 +1796,7 @@ end
 
 local function BuildFilters()
     local p = CreateFrame("Frame", nil, UIParent)
+    p.__wolf = true -- (89.10: its items link in chat on a shift-click)
     p:SetFrameStrata("FULLSCREEN_DIALOG")
     p:SetFrameLevel(60)
     p:SetClampedToScreen(true)

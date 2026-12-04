@@ -172,7 +172,7 @@ local function MatsCheck(id, r, price)
     -- its main material climbing too: a hold either way
     local best, bestV
     for _, rg in ipairs(r.reagents or {}) do
-        if rg.itemID and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[rg.itemID]) then
+        if rg.itemID and not FT.VendorOnly(rg.itemID) then
             local s = FT.An.Stats(rg.itemID)
             local v = (s and s.price or 0) * (rg.qty or 1)
             if s and s.ch7 and s.ch7 >= CLIMB and (not bestV or v > bestV) then best, bestV = rg.itemID, v end
@@ -243,7 +243,8 @@ function P.BuyNext(max)
                 if e and e.revenue and crafts > 0 then
                     for _, part in ipairs(e.parts or {}) do
                         local m = part.itemID
-                        if m ~= id and not (FT.VENDOR_REAGENTS and FT.VENDOR_REAGENTS[m]) then
+                        -- (89.10) only an auction house material: not a vendor's (only the everyday ones were left out)
+                        if m ~= id and part.source == "ah" and not FT.VendorOnly(m) then
                             local want = crafts * part.qty - Has(m)
                             -- the most to pay: the craft still earns a fifth of what it sells for
                             local others = e.cost - (part.total or 0)
