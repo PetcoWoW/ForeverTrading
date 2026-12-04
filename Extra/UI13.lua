@@ -40,6 +40,8 @@ function T.Go(step)
     local go = step and step.go
     if not go then return end
     if go.page == "spots" then
+        -- (Update 87) the spot's own card: its drops in the web, what it needs, where it is - and Make gold a click on
+        if go.spot and FT.Link then FT.Link.Open("spot", go.spot.n) return end
         FT.ShowSub("make", "spots")
         -- the spot itself, picked out on the page (its name in the header's search)
         if go.spot and FT.FilterPage then FT.FilterPage(L[go.spot.n] or go.spot.n) end
@@ -48,6 +50,8 @@ function T.Go(step)
     elseif go.page == "craft" and go.recipe and FT.ShowCraft then
         FT.ShowCraft(go.recipe)
     elseif go.page == "level" then
+        -- (Update 87) on the profession it's about
+        if FT.Link then FT.Link.Open("level", go.prof or true) return end
         FT.SelectTab("craft")
         if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end
     elseif go.page == "item" and go.id and FT.PeekItem then
@@ -60,7 +64,7 @@ function T.GoButton(step)
     local go = step and step.go
     if not go then return L["Got it"] end
     if go.page == "ah" then return FT.ahOpen and L["Open it at the auction house"] or L["Got it: to the auction house"] end
-    if go.page == "spots" then return L["Show me the spot"] end
+    if go.page == "spots" then return L["Open the spot's card"] end
     if go.page == "level" then return L["Open Level it up"] end
     if go.page == "craft" then return L["Open the recipe"] end
     return L["Open the item"]
@@ -105,6 +109,30 @@ function T.Build(p)
     T.who:SetPoint("TOPLEFT", T.greet, "BOTTOMLEFT", 0, -6)
     T.who:SetPoint("RIGHT", head, "RIGHT", -20, 0)
     if T.who.SetWordWrap then T.who:SetWordWrap(false) end
+    -- (Update 87) the way back to Today, and your professions: each a click to its card
+    local function Link(text, onClick, tip)
+        local b = CreateFrame("Button", nil, head)
+        b:SetHeight(16)
+        b.text = UI.Text(b, 11, "accent", "RIGHT")
+        b.text:SetPoint("RIGHT", 0, 0)
+        b:SetScript("OnClick", function(self) onClick(self) end)
+        b:SetScript("OnEnter", function(self) self.text:SetAlpha(0.75); if tip then tip(self) end end)
+        b:SetScript("OnLeave", function(self) self.text:SetAlpha(1); GameTooltip:Hide() end)
+        function b:Set(t) self.text:SetText(t); self:SetWidth(math.ceil(self.text:GetStringWidth() or 60) + 4) end
+        b:Set(text)
+        return b
+    end
+    T.today = Link("< " .. L["Today"], function() FT.SelectTab("today") end,
+        function(self) UI.TipText(self, L["Today"], L["Your gold, what changed and your next three moves."]) end)
+    T.today:SetPoint("TOPRIGHT", -16, -10)
+    T.profLinks = {}
+    for i = 1, 3 do
+        local b = Link("", function(self) if self.prof then FT.Link.Open("prof", self.prof) end end,
+            function(self) if self.prof then FT.Link.Tip(self, "prof", self.prof) end end)
+        b:SetPoint("TOPRIGHT", i == 1 and T.today or T.profLinks[i - 1], i == 1 and "BOTTOMRIGHT" or "TOPLEFT", i == 1 and 0 or -12, i == 1 and -8 or 0)
+        b:Hide()
+        T.profLinks[i] = b
+    end
 
     -- the list
     local box = UI.Panel(p, "bg1", "line")
@@ -200,6 +228,16 @@ function T.Refresh()
     if not ok then FT.Error(list) list, me = {}, FT.Desk.Me() end
     T.greet:SetText(FT.Desk.Greeting(me, true))
     UI.FitBits(T.who, FT.Desk.MeText(me))
+    -- your professions, a click each to its card
+    local profs = {}
+    for p, n in pairs(me.profs or {}) do if FT.Link.PROF_ICON[p] and (FT.Link.GATHER[p] or (me.craft and me.craft[p])) then profs[#profs + 1] = { p, n } end end
+    table.sort(profs, function(a, b) return a[1] < b[1] end)
+    for i, b in ipairs(T.profLinks) do
+        local x = profs[i]
+        b.prof = x and x[1]
+        if x then b:Set(string.format("%s %d", L[x[1]] or x[1], x[2])) end
+        b:SetShown(x ~= nil)
+    end
     -- (86.1, Jay) the market's line moved to Today
     T.box.list:SetItems(list)
     UI.FitBits(T.box.score, FT.DeskScore and FT.DeskScore.Text(7) or "")

@@ -733,6 +733,33 @@ function T.BuildChars(p)
             row.cells.bank:SetText(AgeText(x.bankT))
             row.cells.mail:SetText(AgeText(x.mailT))
         end,
+        -- (Update 87) a character leads to its professions: hover for them, click for their cards
+        onEnter = function(row, x)
+            local c = FT.db.chars[x.guid]
+            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(x.name, 1, 1, 1)
+            local profs = c and type(c.profs) == "table" and c.profs or {}
+            local any = false
+            for p, n in pairs(profs) do
+                if FT.Link and FT.Link.PROF_ICON[p] then
+                    any = true
+                    GameTooltip:AddDoubleLine(L[p] or p, tostring(n), 0.85, 0.87, 0.9, 1, 1, 1)
+                end
+            end
+            if not any then GameTooltip:AddLine(L["Professions: read when it opens its profession windows."], 0.6, 0.64, 0.7, true)
+            else GameTooltip:AddLine(L["Click: its professions' cards"], 0.6, 0.64, 0.7) end
+            GameTooltip:Show()
+        end,
+        onClick = function(x, button, row)
+            local c = FT.db.chars[x.guid]
+            local items = { { x.name } }
+            for p, n in pairs(c and type(c.profs) == "table" and c.profs or {}) do
+                if FT.Link and FT.Link.PROF_ICON[p] then
+                    items[#items + 1] = { string.format("%s  %s", L[p] or p, FT.C("dim", tostring(n))), function() FT.Link.Open("prof", p) end }
+                end
+            end
+            if #items > 1 then FT.ShowMenu(row, items) end
+        end,
     })
     f.list:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
@@ -813,14 +840,19 @@ end
 ---------------------------------------------------------------------------
 function T.BuildSell(p)
     local M = FT.Tabs.signals
-    local f = M.ListView(p, function(x, button)
-        -- (Update 81) a pile's plan: right-click puts today's crafts into Production
-        if button == "RightButton" and x.plan and FT.SellDown then
-            local n = FT.SellDown.ToProduction(x.plan)
-            if n > 0 then
-                -- (Update 85) Mass craft is Make gold's: it opens there, and that says it (no chat line)
-                FT.ShowSub("make", "mass")
+    local f = M.ListView(p, function(x, button, row)
+        -- (Update 81) a pile's plan: right-click puts today's crafts into Production. (Update 87) it's the first line
+        -- of the item menu
+        if button == "RightButton" then
+            local extras
+            if x.plan and FT.SellDown then
+                extras = { { L["Put today's crafts into Production"], function()
+                    local n = FT.SellDown.ToProduction(x.plan)
+                    -- (Update 85) Mass craft is Make gold's: it opens there, and that says it (no chat line)
+                    if n > 0 then FT.ShowSub("make", "mass") end
+                end } }
             end
+            if FT.Link then FT.Link.Menu(x.id, row, extras) end
             return
         end
         if UI.ItemClick(x.id) then return end
@@ -832,7 +864,7 @@ function T.BuildSell(p)
             GameTooltip:AddLine(x.why, 0.85, 0.87, 0.9, true)
             GameTooltip:Show()
         end
-    end)
+    end, true)
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", 8, -36)
     f:SetPoint("BOTTOMRIGHT", -8, 8)

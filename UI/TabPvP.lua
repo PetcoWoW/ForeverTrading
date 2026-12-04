@@ -108,6 +108,7 @@ function T.Build(p)
             row.chip:SetMove(x.move)
         end,
         onClick = function(x) if x.id and not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
+        clickHint = L["its details on the right"],
         onEnter = function(row, x)
             if x.notListed then return end
             UI.TipItem(row, x.id)

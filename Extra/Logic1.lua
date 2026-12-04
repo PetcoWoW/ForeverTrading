@@ -48,34 +48,49 @@ local function Sum(list, perHour, parts)
     return steady, rare
 end
 
+-- one spot, worth what it is today
+local function Row(sp)
+    local lo, hi = sp.lv:match("(%d+)%-(%d+)")
+    lo, hi = tonumber(lo), tonumber(hi)
+    local parts, skinParts = {}, {}
+    local steady, rare, skin = 0, 0, 0
+    if sp.kind == "nodes" then
+        steady, rare = Sum(Parse(sp.items, 100), 1, parts)
+    else
+        steady, rare = Sum(Parse(sp.items, 10000), sp.kph, parts)
+        steady = steady + (sp.coin + sp.vend) * sp.kph
+        skin = Sum(Parse(sp.skin, 10000), sp.kph * 0.85, skinParts)
+    end
+    table.sort(parts, function(a, b) return a.v > b.v end)
+    table.sort(skinParts, function(a, b) return a.v > b.v end)
+    return { spot = sp, lo = lo, hi = hi, steady = steady, rare = rare, skin = skin,
+        parts = parts, skinParts = skinParts, coin = sp.kind == "mobs" and sp.coin * sp.kph or 0 }
+end
+
 local cache, cacheFor, cacheLv
 function S.List()
     local rows, lv = FT.Market.Rows(), FT.Me.FarmLevel()
     if cache and cacheFor == rows and cacheLv == (lv or "all") then return cache end
     local out = {}
     for _, sp in ipairs(FT.SPOTS or {}) do
-        local lo, hi = sp.lv:match("(%d+)%-(%d+)")
-        lo, hi = tonumber(lo), tonumber(hi)
-        if not lv or lo <= lv + 2 then
-            local parts, skinParts = {}, {}
-            local steady, rare, skin = 0, 0, 0
-            if sp.kind == "nodes" then
-                steady, rare = Sum(Parse(sp.items, 100), 1, parts)
-            else
-                steady, rare = Sum(Parse(sp.items, 10000), sp.kph, parts)
-                steady = steady + (sp.coin + sp.vend) * sp.kph
-                skin = Sum(Parse(sp.skin, 10000), sp.kph * 0.85, skinParts)
-            end
-            table.sort(parts, function(a, b) return a.v > b.v end)
-            table.sort(skinParts, function(a, b) return a.v > b.v end)
-            out[#out + 1] = { spot = sp, lo = lo, hi = hi, steady = steady, rare = rare, skin = skin,
-                parts = parts, skinParts = skinParts, coin = sp.kind == "mobs" and sp.coin * sp.kph or 0 }
-        end
+        local lo = tonumber(sp.lv:match("(%d+)%-"))
+        if not lv or lo <= lv + 2 then out[#out + 1] = Row(sp) end
     end
     cache, cacheFor, cacheLv = out, rows, lv or "all"
     return out
 end
-FT.On("FT_PRICES_CHANGED", function() cache = nil end)
+
+-- (Update 87) every spot, whatever your level: the spot cards and "where it drops" (a link can lead anywhere)
+local all, allFor
+function S.All()
+    local rows = FT.Market.Rows()
+    if all and allFor == rows then return all end
+    local out = {}
+    for _, sp in ipairs(FT.SPOTS or {}) do out[#out + 1] = Row(sp) end
+    all, allFor = out, rows
+    return out
+end
+FT.On("FT_PRICES_CHANGED", function() cache = nil; all = nil end)
 FT.On("FT_FARM_FOR", function() cache = nil end)
 
 -- (v0.68) your own sessions in the spot's zone, of the kind it is (herbs for an herb loop, skinning or mobs for

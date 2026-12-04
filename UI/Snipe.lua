@@ -1206,8 +1206,9 @@ local function Build(parent)
                 row.hot:Hide()
                 update(row, x)
             end,
-            onClick = function(x, button)
-                if button == "RightButton" then FT.OpenItem(x.id) return end
+            rightClick = true,
+            onClick = function(x, button, row)
+                if button == "RightButton" then if FT.Link then FT.Link.Menu(x.id, row) else FT.OpenItem(x.id) end return end
                 if UI.ItemClick(x.id) then return end
                 -- this one next (its listings searched again: what's there now)
                 if Actionable(view, x) then

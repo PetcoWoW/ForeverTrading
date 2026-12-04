@@ -341,13 +341,19 @@ local function BuildTable(p)
             row.cells.sells:SetText(pd and string.format(L["%s/d"], pd >= 10 and FT.Num(math.floor(pd + 0.5)) or string.format("%.1f", pd)) or FT.C("dim", "—"))
         end,
         isSelected = function(x) return x.r.key == state.selected end,
-        onClick = function(x, button)
+        rightClick = true,
+        onClick = function(x, button, row)
             if UI.ItemClick(x.r.output) then return end
             if button == "RightButton" then
-                FT.OpenItem(x.r.output)
+                -- (Update 87) the item menu; its price chart is its first line
+                if FT.Link then FT.Link.Menu(x.r.output, row, { { L["Its price chart"], function() FT.OpenItem(x.r.output) end } })
+                else FT.OpenItem(x.r.output) end
                 return
             end
             T.Select(x.r.key)
+            -- (Update 87, Jay: "it doesn't pull up a card") what it makes: its card, its materials in the web (the
+            -- recipe's details fill in behind it)
+            if FT.Link then FT.ItemCard.Show(x.r.output) end
         end,
         onEnter = function(row, x)
             -- (Update 86.2) the game's own tooltip for what it makes, as in the other list; Wolf's reason under it
@@ -355,7 +361,7 @@ local function BuildTable(p)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(x.e.reason or "", 0.85, 0.87, 0.9, true)
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(L["Click: details || Right-click: price chart"], 0.52, 0.56, 0.61)
+            GameTooltip:AddLine(FT.Link and L["Click: its card (and its details) || Right-click: more"] or L["Click: details || Right-click: more (its price chart, its card)"], 0.52, 0.56, 0.61)
             GameTooltip:Show()
         end,
     })
@@ -396,7 +402,9 @@ local function BuildDetail(p)
     d.icon = UI.Icon(d, 34)
     d.icon:SetPoint("TOPLEFT", 12, -12)
     d.icon:EnableMouse(true)
-    d.icon:SetScript("OnEnter", function(self) if d.r then UI.TipItem(self, d.r.output) end end)
+    d.icon:SetScript("OnEnter", function(self) if d.r then UI.TipItem(self, d.r.output); if FT.Link then FT.Link.Footer(self, "item") end end end)
+    -- (Update 87) the icon is a click: its card
+    d.icon:SetScript("OnMouseUp", function(self, button) if d.r and FT.Link then FT.Link.ItemClick(d.r.output, button, self) end end)
     d.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- into the craft queue (click: one craft more, Shift: five)
     d.btnQueue = UI.Button(d, L["Make it"], 10, 22, "default", function()
@@ -802,6 +810,18 @@ local function BuildQueue(p, top)
         rowHeight = 28, cols = cols,
         update = function(row, x)
             local c = row.cells.name
+            -- (Update 87, Jay: "it isn't showing the recipes the person has already") a recipe of yours that pays
+            -- today, under the ones in Mass craft: a click puts it in
+            row.cells.crafts:SetShown(not x.add)
+            if x.add then
+                c.icon:SetItem(x.r.output)
+                c.text:SetText(FT.C("accent", "+ ") .. FT.ItemText(x.r.output, 30))
+                row.cells.can:SetText(x.canMake and x.canMake > 0 and FT.Num(x.canMake) or FT.C("dim", "—"))
+                if row.mark then row.mark:Hide() end
+                row.cells.profit:SetText(FT.C("up", "+" .. FT.Money(math.floor(x.each), "short")))
+                row.cells.days:SetText(x.perDay and FT.C("dim", string.format(L["%s/day"], FT.Num(math.floor(x.perDay + 0.5)))) or "")
+                return
+            end
             c.icon:SetItem(x.r.output)
             c.text:SetText(FT.ItemText(x.r.output, 32))
             row.cells.crafts.x = x
@@ -818,14 +838,24 @@ local function BuildQueue(p, top)
                 or FT.C("dim", "—"))
             row.cells.days:SetText(DaysText(x.days))
         end,
+        isSelected = function(x) return x ~= nil and not x.add and x.r ~= nil and x.r.key == T.prodSel end,
         onClick = function(x)
             if UI.ItemClick(x.r.output) then return end
+            if x.add then T.AddRecipe(x.r) return end
             -- (Update 80) its production card, on the right
             T.prodSel = x.r.key
             T.RefreshQueue()
         end,
         onEnter = function(row, x)
             UI.TipItem(row, x.r.output)
+            if x.add then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(string.format(L["Yours (%s): +%s a craft after the cut, at what sells today."], FT.Craft.KnownByText(x.r),
+                    FT.Money(math.floor(x.each), "short")), 0.4, 0.9, 0.4, true)
+                GameTooltip:AddLine(L["Click: put it in Mass craft"], 0.6, 0.62, 0.66)
+                GameTooltip:Show()
+                return
+            end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(x.e.reason or "", 0.85, 0.87, 0.9, true)
             local sales = x.e.stats and x.e.stats.sales
@@ -847,7 +877,7 @@ local function BuildQueue(p, top)
     card.icon = UI.Icon(card, 30)
     card.icon:SetPoint("TOPLEFT", 10, -10)
     card.icon:EnableMouse(true)
-    card.icon:SetScript("OnEnter", function(self) if card.x then UI.TipItem(self, card.x.r.output) end end)
+    card.icon:SetScript("OnEnter", function(self) if card.x then UI.TipItem(self, card.x.r.output); if FT.Link then FT.Link.Footer(self, "item") end end end)
     card.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     card.icon:SetScript("OnMouseUp", function() if card.x then T.SetView("recipes"); T.Select(card.x.r.key) end end)
     card.name = UI.Text(card, 13, "text")
@@ -900,7 +930,9 @@ local function BuildQueue(p, top)
             row.cells.buy:SetText(m.buy > 0 and FT.C("accent", FT.Num(m.buy)) or FT.C("up", L["enough"]))
             row.cells.cost:SetText(m.buy == 0 and FT.C("dim", "—") or (m.cost and FT.Money(m.cost, "short")) or FT.C("down", L["no price"]))
         end,
-        onClick = function(m)
+        onClick = function(m, button, row)
+            -- (Update 87) its card: where it comes from is on it
+            if FT.Link then FT.Link.ItemClick(m.id, button, row) return end
             if UI.ItemClick(m.id) then return end
             FT.ShowDetail(m.id)
         end,
@@ -909,6 +941,13 @@ local function BuildQueue(p, top)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(string.format(L["Need %s, have %s (bags and bank of this character): buy %s."], FT.Num(m.need), FT.Num(m.have),
                 FT.Num(m.buy)), 0.85, 0.87, 0.9, true)
+            -- (Update 87) short: where you'd farm it instead
+            local farm = m.buy > 0 and FT.Link and FT.Link.SpotsWith(m.id)[1]
+            if farm then
+                local sp = farm.x.spot
+                GameTooltip:AddLine(string.format(L["Or farm it: %s, %s (about %s an hour)"], L[sp.n] or sp.n, L[sp.zone] or sp.zone,
+                    FT.Num(math.floor(farm.n + 0.5))), 0.4, 0.9, 0.4, true)
+            end
             if m.unit then
                 GameTooltip:AddLine(string.format(L["At %s each: %s"], FT.Money(m.unit, "short"), L[SOURCE_NAMES[m.source] or m.source or ""] or ""), 0.85, 0.87, 0.9, true)
             end
@@ -1101,6 +1140,8 @@ function T.BuildRecipeFind(f)
     T.findShow = Show
 end
 
+function T.QueueView() return queueView end
+
 function T.RefreshQueue()
     local f = queueView
     if not (f and f:IsShown()) then return end
@@ -1109,7 +1150,24 @@ function T.RefreshQueue()
     for _, x in ipairs(rows) do if x.r.key == T.prodSel then sel = x end end
     sel = sel or rows[1]
     T.prodSel = sel and sel.r.key or nil
-    f.list:SetItems(rows, true)
+    -- (Update 87) under them, your recipes that pay today (a click adds one): known by any of your characters
+    local shown = {}
+    for _, x in ipairs(rows) do shown[#shown + 1] = x end
+    local queued = {}
+    for _, x in ipairs(rows) do queued[x.r.output] = true end
+    local yours = {}
+    for _, c in ipairs(FT.Craft.ProfitCrafts and FT.Craft.ProfitCrafts() or {}) do
+        if c.known and c.recipe and not queued[c.id] and (c.profit or 0) > 0 then yours[#yours + 1] = c end
+    end
+    table.sort(yours, function(a, b) return (a.daily or 0) > (b.daily or 0) end)
+    for i = 1, math.min(#yours, 12) do
+        local c = yours[i]
+        local e = c.eval or {}
+        local x = { add = true, r = c.recipe, e = e, each = c.profit, perDay = c.perDay, crafts = 1 }
+        pcall(FT.Queue.Card, x) -- (what you hold makes: canMake)
+        shown[#shown + 1] = x
+    end
+    f.list:SetItems(shown, true)
     f.mats:SetItems(mats, true)
     T.FillCard(f.card, sel)
     local parts = {}
@@ -1127,6 +1185,7 @@ function T.RefreshQueue()
     UI.FitBits(f.total, table.concat(parts, FT.C("dim", "   ||   ")))
     if M_SUB() then
         M_SUB():SetText(#rows > 0 and string.format(L["%d recipes in Mass craft"], #rows)
+            or (#yours > 0 and string.format(L["%d of your recipes pay today: click one to add it"], math.min(#yours, 12)))
             or L["Make a lot of one thing: add any recipe"])
     end
 end
@@ -1234,9 +1293,11 @@ local function PlanView(p, key, cols, update, onEnter, empty, rowHeight)
             if key == "level" then
                 T.SetView("recipes")
                 T.Select(x.r.key)
+                if FT.Link then FT.ItemCard.Show(x.r.output) end
             elseif key == "learn" then
-                -- (Update 83) its materials and total on the right, like a recipe you know
+                -- (Update 83) its materials and total on the right, like a recipe you know. (87) and its card
                 T.Select(x.r.key)
+                if FT.Link then FT.ItemCard.Show(x.r.output) end
             else
                 FT.PeekItem(x.r.output)
             end

@@ -478,6 +478,22 @@ local function BuildMoves(parent)
     c.title:SetPoint("TOPLEFT", 12, -10)
     c.title:SetText(L["Your next moves"])
     TitleIcon(c, ICONS.moves)
+    -- (Update 87) more on The Desk: the whole money list for this character
+    if not FT.LITE then
+        c.desk = CreateFrame("Button", nil, c)
+        c.desk:SetHeight(16)
+        c.desk:SetPoint("TOPRIGHT", -12, -10)
+        c.desk.text = UI.Text(c.desk, 11, "accent", "RIGHT")
+        c.desk.text:SetPoint("RIGHT", 0, 0)
+        c.desk.text:SetText(L["More on The Desk"] .. " >")
+        c.desk:SetWidth(math.ceil(c.desk.text:GetStringWidth() or 100) + 4)
+        c.desk:SetScript("OnClick", function() FT.SelectTab("desk") end)
+        c.desk:SetScript("OnEnter", function(self)
+            self.text:SetAlpha(0.75)
+            UI.TipText(self, L["The Desk"], L["Today's money list for the character you're on: farms, crafts, flips and what to level, with the steps."])
+        end)
+        c.desk:SetScript("OnLeave", function(self) self.text:SetAlpha(1); GameTooltip:Hide() end)
+    end
     c.cards = {}
     for i = 1, 3 do c.cards[i] = MoveCard(c) end
     c.empty = UI.Text(c, 12, "dim", "CENTER")

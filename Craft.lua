@@ -335,6 +335,19 @@ function C.Find(key)
     end
     -- (Update 80) a recipe none of yours knows (Production plans for a partner too)
     if type(key) == "string" and key:sub(1, 3) == "db:" then
+        -- (Update 87, Jay: "none of yours knows it" on a potion he knows) added before Wolf read the profession
+        -- window it was the game's list's; once one of yours knows it, it's that one (the same item, the same name)
+        local d = FT.RECIPE_DB and FT.RECIPE_DB[tonumber(key:sub(4)) or 0]
+        if d then
+            local same
+            for _, r in ipairs(C.List()) do
+                if r.output == d[2] then
+                    if r.name == d[4] then return r end
+                    same = same or r
+                end
+            end
+            if same then return same end
+        end
         for _, r in ipairs(C.AllRecipes()) do
             if r.key == key then return r end
         end

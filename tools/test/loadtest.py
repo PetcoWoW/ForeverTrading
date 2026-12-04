@@ -1520,6 +1520,7 @@ step("the desk", function()
   -- (86.1, Jay: Holdings ran into the arrows) the top tabs squeeze into what's left of the bar
   local nav = FT.MainRefs and FT.MainRefs.nav
   if nav and nav.Fit then
+    nav:Fit(10000)
     local w0 = nav:GetWidth()
     nav:Fit(w0 - 60)
     assert(nav:GetWidth() <= w0 - 60 or nav:GetWidth() < w0, "the tabs take less room: " .. w0 .. " to " .. nav:GetWidth())
@@ -1546,6 +1547,104 @@ step("the desk", function()
   end
   assert(type(FT.DeskScore.Text(7)) == "string", "the scoreboard line")
   print(string.format("desk: %d steps over the three times, %d rare finds, index %s", kinds, #rare, now and string.format("%.1f", now.level) or "none"))
+end)
+
+-- (Update 87, the connectivity update) one card for every thing: a spot, a dungeon, a profession, walked like items,
+-- the back arrow retracing the trail; the item menu; the links on an item's card
+step("connectivity", function()
+  local C, K = FT.ItemCard, FT.Link
+  -- (a big update: the full Wolf only; Wolf Beta keeps its clicks as they were)
+  if FT.LITE then assert(K == nil, "no links in Wolf Beta yet") return end
+  -- every card, laid out: nothing overlaps or is cut
+  local function Look(what)
+    local card = C.Frame()
+    mock.layout.Settle(card)
+    local found, texts = mock.layout.Overlaps(card)
+    for _, o in ipairs(found) do
+      print(string.format("OVERLAP [%s card] %q x %q  (%dx%d px)", what, o[1].text:sub(1, 50), o[2].text:sub(1, 50), o[3], o[4]))
+      if os.getenv and os.getenv("WOLF_DEBUG") then for z = 1, 2 do local r = o[z].ink; print(string.format("    %q ink l%d r%d t%d b%d", o[z].text:sub(1, 30), r[1], r[2], r[3], r[4])) end end
+    end
+    for _, t in ipairs(texts) do if t.cut then print(string.format("CUT [%s card] %q", what, t.text:sub(1, 80))) end end
+  end
+  FT.Show("today")
+  local spots = FT.Spots.All()
+  assert(#spots > 0, "spots")
+  local sp = spots[1].spot
+  K.Open("spot", sp.n)
+  assert(C.Shown() and C.Frame().kind == "spot" and C.Frame().key == sp.n, "a spot's card")
+  local f = C.Frame()
+  local nodes = 0
+  for _, b in ipairs(f.nodes) do if b:IsShown() then nodes = nodes + 1 end end
+  assert(nodes > 0, "a spot's web has its drops")
+  Look("spot")
+  -- walk to a drop, and back
+  local first
+  for _, b in ipairs(f.nodes) do if b:IsShown() and b.itemID then first = b break end end
+  local firstID = first.itemID
+  first:GetScript("OnClick")(first, "LeftButton")
+  assert(f.kind == "item" and f.key == firstID, "a drop's card, walked to")
+  assert(#C.History() == 1 and f.back:IsShown(), "the trail")
+  -- the item's links lead on
+  local chips = 0
+  for _, c in ipairs(f.chips) do if c:IsShown() then chips = chips + 1 end end
+  C.Back()
+  assert(f.kind == "spot", "back to the spot")
+  -- a dungeon, a crafting and a gathering profession
+  local d = FT.Drops.DungeonsNow("full")[1]
+  if d then
+    K.Open("dungeon", d.name)
+    assert(f.kind == "dungeon", "a dungeon's card")
+    Look("dungeon")
+  end
+  for _, prof in ipairs({ "Blacksmithing", "Herbalism", "Skinning", "Alchemy" }) do
+    K.Open("prof", prof, true)
+    assert(f.kind == "prof" and f.key == prof, "a profession's card: " .. prof)
+    Look(prof)
+  end
+  -- every link under every card opens something
+  for _, c in ipairs(f.chips) do
+    if c:IsShown() and c.link then
+      c:GetScript("OnClick")(c, "LeftButton")
+      mock.run(0.05)
+    end
+  end
+  C.Hide()
+  -- the item menu, and an item's card with its links
+  local id = spots[1].parts[1] and spots[1].parts[1].id
+  if id then
+    K.Menu(id, UIParent)
+    C.Show(id)
+    assert(f.kind == "item", "an item's card")
+    Look("item")
+    C.Hide()
+  end
+  -- names in sentences: links where the game lets text be clicked, tags where it doesn't
+  local linked = K.Linkify("Farm " .. sp.n .. " today", { { "spot", sp.n, sp.n } })
+  assert(linked:find("|Hwolf:spot:" .. sp.n .. "|h", 1, true), "a name made a link: " .. linked)
+  K.HyperClick(UIParent, "wolf:spot:" .. sp.n, "LeftButton")
+  assert(C.Shown() and f.kind == "spot", "a clicked name: its card")
+  K.HyperClick(UIParent, "wolf:prof:Herbalism", "LeftButton")
+  assert(f.kind == "prof" and #C.History() >= 1, "on a card: the card walks")
+  C.Hide()
+  if not FT.LITE then
+    local st
+    for _, x in ipairs(FT.Desk.List()) do if #K.StepRefs(x) > 0 then st = x break end end
+    if st then
+      FT.DeskCard.Show(st)
+      local dc = _G.WolfOfBootyBayDeskCard
+      assert(dc.hyper and not dc.tags[1]:IsShown(), "clickable text: no tags")
+      dc.hyper = false
+      FT.DeskCard.Show(st)
+      assert(dc.tags[1]:IsShown() and dc.tags[1].ref, "no clickable text: the names as tags")
+      dc.tags[1]:GetScript("OnClick")(dc.tags[1], "LeftButton")
+      dc.hyper = true
+      FT.DeskCard.Hide()
+      C.Hide()
+    end
+  end
+  -- the hover footer and the one click rule on a list row
+  assert(K.Hint("item") ~= "" and K.Hint("spot") ~= "", "hints")
+  print(string.format("connectivity: %d spots, %d nodes on the first, %d links on its first drop", #spots, nodes, chips))
 end)
 
 -- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
@@ -2365,6 +2464,7 @@ step("layout", function()
   local total, cuts = 0, 0
   FT.S.showCraft = true
   local pages = {
+    { "desk", "desk" }, -- (Update 87) The Desk, its links to Today and your professions
     { "today", "today" },
     { "make: raid prep", "radar", function() FT.ShowSub("make", "raid") end },
     { "you: your runs", "sessions", function() FT.ShowSub("you", "sessions") end },
@@ -2599,8 +2699,18 @@ step("layout", function()
       local name = rows[1].dungeonInfo.name
       local click = view.list.opts and view.list.opts.onClick
       if click then click(rows[1], "LeftButton") end
-      local dw = _G.WolfOfBootyBayDungeon
-      assert(dw and dw:IsShown(), "the dungeon's card")
+      -- (Update 87) its card first (its loot in the web); What a run is made of: the dungeon's own window
+      -- (Wolf Beta: its window straight away, as before)
+      local dw
+      if FT.Link then
+        local card = FT.ItemCard.Frame()
+        assert(card and card:IsShown() and card.kind == "dungeon" and card.key == name, "the dungeon's card")
+        card.open:GetScript("OnClick")(card.open, "LeftButton")
+        dw = _G.WolfOfBootyBayDungeon
+        assert(dw and dw:IsShown() and not card:IsShown(), "What a run is made of: its window")
+      end
+      dw = _G.WolfOfBootyBayDungeon
+      assert(dw and dw:IsShown(), "the dungeon's window")
       mock.layout.Settle(dw)
       local found, texts = mock.layout.Overlaps(dw)
       for _, o in ipairs(found) do print(string.format("OVERLAP [dungeon card] %q x %q  (%dx%d px)", o[1].text:sub(1, 50), o[2].text:sub(1, 50), o[3], o[4])) end
@@ -2645,6 +2755,96 @@ step("layout", function()
     { "settings", "settings" },
     { "settings: all", "settings", function() FT.S.showAdvanced = true; FT.Tabs.settings.Layout() end },
   }
+  -- (Update 87, Jay: "every part of Wolf leads to another part") no dead ends: every item on a page shows its tooltip
+  -- when hovered, and a click on it does something (a page, a card, a panel opening). After the layout checks, so
+  -- its clicks never change what they measure
+  local function DeadEnds(pg)
+    -- (the full Wolf's: Wolf Beta keeps its clicks as they were until the connectivity update reaches it)
+    if FT.LITE or (os.getenv and os.getenv("WOLF_NODEAD")) then return end
+  -- tooltip when hovered, and a click on it does something (a page, a card, a panel opening)
+    local function vis(fr) while fr and fr ~= UIParent do if fr.__shown == false then return false end fr = fr.__parent end return true end
+    local function look()
+      local parts = {}
+      local function w(fr)
+        if fr.__shown == false then return end
+        if fr.__kind == "FontString" and (fr.__text or "") ~= "" then parts[#parts + 1] = fr.__text end
+        for _, k in ipairs(fr.__kids or {}) do w(k) end
+      end
+      for _, k in ipairs(UIParent.__kids or {}) do if k ~= GameTooltip and k ~= ItemRefTooltip then w(k) end end
+      local steps, at = FT.NavSteps()
+      return table.concat(parts, "\1") .. tostring(FT.currentTab) .. tostring(at) .. tostring(#steps)
+    end
+    DEADSEEN = DEADSEEN or {}
+    local icons = {}
+    local function walk(fr)
+      if fr.itemID and fr.tex and vis(fr) then icons[#icons + 1] = fr end
+      for _, k in ipairs(fr.__kids or {}) do walk(k) end
+    end
+    walk(WolfOfBootyBayFrame)
+    -- up to two of each kind of row (a click on the row already picked changes nothing: the next one must)
+    local groups, order = {}, {}
+    for _, ic in ipairs(icons) do
+      local where = mock.layout.Where(ic)
+      if not groups[where] then groups[where] = {}; order[#order + 1] = where end
+      if #groups[where] < 2 then table.insert(groups[where], ic) end
+    end
+    for _, where in ipairs(order) do
+      local key = pg[1] .. "|" .. where
+      if not DEADSEEN[key] then
+        DEADSEEN[key] = true
+        local tipless, unclickable, dead, tried = 0, 0, 0, 0
+        local name
+        for _, ic in ipairs(groups[where]) do
+          name = name or FT.Name(ic.itemID)
+          tried = tried + 1
+          local h, d = ic, 0
+          while h and h ~= UIParent and not (h.__scripts and h.__scripts.OnEnter) and d < 6 do h = h.__parent; d = d + 1 end
+          local tipped = false
+          if h and h ~= UIParent and h.__scripts and h.__scripts.OnEnter then
+            GameTooltip.__lines, GameTooltip.__n = {}, 0
+            local setItem = GameTooltip.SetItemByID
+            GameTooltip.SetItemByID = function() tipped = true end
+            pcall(h.__scripts.OnEnter, h)
+            GameTooltip.SetItemByID = setItem
+            tipped = tipped or #(GameTooltip.__lines or {}) > 0
+            pcall(GameTooltip.Hide, GameTooltip)
+          end
+          if not tipped then tipless = tipless + 1 end
+          local b, e = ic, 0
+          local function Clicks(x) return x.__scripts and (x.__scripts.OnClick or x.__scripts.OnMouseUp) end
+          while b and b ~= UIParent and not Clicks(b) and e < 6 do b = b.__parent; e = e + 1 end
+          if not (b and b ~= UIParent and Clicks(b)) then
+            unclickable = unclickable + 1
+          else
+            -- the row already picked (an item open in Market shows its own row, picked): it's where you are
+            local lst, z = b.__parent, 0
+            while lst and not lst.opts and z < 4 do lst = lst.__parent; z = z + 1 end
+            local picked = lst and lst.opts and lst.opts.isSelected and b.item and lst.opts.isSelected(b.item)
+            mock.run(0.05)
+            local before = look()
+            pcall(b.__scripts.OnClick or b.__scripts.OnMouseUp, b, "LeftButton")
+            mock.run(0.3) -- (some pages redraw a moment after: Mass craft waits a tenth of a second)
+            if look() == before and not picked then dead = dead + 1 end
+            for _, nm in ipairs({ "WolfOfBootyBayItemCard", "WolfOfBootyBayDeskCard", "WolfOfBootyBayFarm", "WolfOfBootyBayDungeon", "WolfOfBootyBayCraft" }) do
+              if _G[nm] and _G[nm]:IsShown() then _G[nm]:Hide() end
+            end
+            FT.Show(pg[2])
+            if pg[3] then pcall(pg[3]) end
+            if FT.Tabs[pg[2]] and FT.Tabs[pg[2]].Refresh then pcall(FT.Tabs[pg[2]].Refresh) end
+            mock.run(0.05)
+            mock.layout.Settle(WolfOfBootyBayFrame)
+          end
+        end
+        local why = (tipless == tried and "no tooltip") or (unclickable == tried and "nothing to click")
+          or (dead + unclickable == tried and "a click does nothing") or nil
+        if why then
+          DEADENDS = (DEADENDS or 0) + 1
+          print(string.format("DEADEND [%s] %s: %s  in %s", pg[1], tostring(name), why, where))
+        end
+      end
+    end
+
+  end
   for _, size in ipairs({ "min", "std", "max" }) do
   FT.SetWindowSize(size)
   for _, pg in ipairs(pages) do
@@ -2776,7 +2976,22 @@ step("layout", function()
     FT.RECIPE_ITEMS, FT.db.recipeVendors = had, nil
   end
   FT.SetWindowSize("min")
+  local sizeWas = FT.S.windowSize
+  FT.SetWindowSize("std")
+  for _, pg in ipairs(pages) do
+    FT.Show(pg[2])
+    if pg[3] then pcall(pg[3]) end
+    if FT.Tabs[pg[2]] and FT.Tabs[pg[2]].Refresh then pcall(FT.Tabs[pg[2]].Refresh) end
+    mock.run(1)
+    mock.layout.Settle(WolfOfBootyBayFrame)
+    DeadEnds(pg)
+  end
+  FT.S.windowSize = sizeWas -- (as the size loop left it, for the steps after)
+  FT.SetWindowSize(sizeWas)
   print("layout: " .. total .. " overlapping text pairs, " .. cuts .. " texts cut short")
+  -- (Update 87) and no dead ends
+  print("dead ends: " .. (DEADENDS or 0))
+  assert((DEADENDS or 0) == 0, "no dead ends: every item hovers and clicks somewhere (DEADEND lines above)")
   for id, n in pairs(held) do inv.bags[id] = n end
   FT.Fire("FT_INVENTORY_CHANGED")
 end)
@@ -3120,7 +3335,8 @@ step("v0.43", function()
   FT.QuickSearchEnter(qs)
   mock.run(0.1)
   assert(FT.currentTab == "market" and FT.Tabs.market.CurrentItem() == first, "Enter opens the first")
-  assert(qs:IsShown(), "the top search stays on Market (Update 77: one search box)")
+  -- (Update 87) Market has its own box over its list again; the top one hides there (one box on screen)
+  assert(not qs:IsShown() and FT.Tabs.market.searchBox:IsShown(), "on Market: Market's own search box, not the top one")
   FT.NavBack()
   mock.run(0.1)
   assert(FT.currentTab == "today", "Back: Today again: " .. tostring(FT.currentTab))
@@ -4107,7 +4323,7 @@ step("item card", function()
   assert(IC.Shown() and FT.currentTab == "today", "a click outside Market: its card, on the same tab")
   local f = IC.Frame()
   -- the mock-up's sizes and places
-  assert(f:GetWidth() == IC.W and f:GetHeight() == IC.H and IC.W == 400 and IC.H == 600, "the card: 400 x 600")
+  assert(f:GetWidth() == IC.W and f:GetHeight() == IC.H and IC.W == 400 and IC.H == 652, "the card: 400 x 652 (87: the Desk's line and the links)")
   assert(f:GetParent() == UIParent, "its own window, not docked into the page")
   assert(IC.Dim() and IC.Dim():IsShown(), "Wolf dimmed behind it")
   local found = false
@@ -4177,7 +4393,10 @@ step("item card", function()
   FT.Show("market")
   assert(not IC.Shown(), "another tab: the card goes")
   FT.PeekItem(id)
-  assert(not IC.Shown(), "on Market, a click opens the page itself")
+  -- (Update 87) on Market: the page behind, and its card (the web) on top - Wolf Beta: the page itself
+  if FT.Link then assert(IC.Shown() and FT.Tabs.market.Selected() == id, "on Market: the page and its card")
+  else assert(not IC.Shown(), "on Market, a click opens the page itself") end
+  IC.Hide()
 end)
 
 -- (Update 85, Jay) Mass craft is Make gold's, after Invest; Craft keeps Profit crafts and Level it up
@@ -4191,6 +4410,46 @@ step("mass craft", function()
   local opts = {}
   for _, b in ipairs(FT.Tabs.craft.viewSeg and FT.Tabs.craft.viewSeg.buttons or {}) do if b.value then opts[#opts + 1] = b.value end end
   if #opts > 0 then assert(table.concat(opts, ",") == "recipes,level", "Craft's two: " .. table.concat(opts, ",")) end
+  -- (Update 87, Jay: "it isn't showing the recipes the person has already") your recipes that pay, under the queue:
+  -- a click puts one in; one added before Wolf knew you had it moves to yours once it does
+  do
+    local T = FT.Tabs.craft
+    FT.ShowSub("make", "mass")
+    T.RefreshQueue()
+    local f = T.QueueView and T.QueueView() or nil
+    local adds = 0
+    if f then for _, x in ipairs(f.list.items or {}) do if x.add then adds = adds + 1 end end end
+    local known
+    for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.known and c.recipe and (c.profit or 0) > 0 then known = c break end end
+    if f and not known then
+      -- (the test's characters know none that pay: one of the list, as if known)
+      local queued = {}
+      for _, x in ipairs(FT.Queue.Plan()) do queued[x.r.output] = true end
+      for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.recipe and (c.profit or 0) > 0 and not queued[c.id] then known = c break end end
+      if known then
+        known.known = true
+        T.RefreshQueue()
+        adds = 0
+        for _, x in ipairs(f.list.items or {}) do if x.add then adds = adds + 1 end end
+        local row
+        for _, x in ipairs(f.list.items or {}) do if x.add then row = x break end end
+        assert(row, "your recipe that pays: listed to add")
+        f.list.opts.onClick(row, "LeftButton")
+        assert(FT.Queue.Count(row.r.key) > 0, "a click puts it in Mass craft")
+        FT.Queue.Set(row.r.key, 0)
+        known.known = false
+      end
+    end
+    if f and known then assert(adds > 0, "your recipes that pay: listed under Mass craft") end
+    -- a game-list key finds the known recipe making the same thing
+    for id, d in pairs(FT.RECIPE_DB or {}) do
+      local r = FT.Craft.Find("db:" .. id)
+      for _, k in ipairs(FT.Craft.List()) do
+        if k.output == d[2] then assert(r and next(r.knownBy) ~= nil, "a recipe of yours, added from the game's list: yours") break end
+      end
+    end
+    print("mass craft: " .. adds .. " of your recipes listed to add")
+  end
 end)
 
 -- (Update 85, Jay) the shopping list, Auctionator or not: first on the auction house tab's Buy list, counting down

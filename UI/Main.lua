@@ -501,6 +501,8 @@ function FT.UpdateQuickSearch()
     if not quickSearch then return end
     -- (Update 77) on every page, Market included: one search box, always in the same place
     local show = not (FT.Scanner and FT.Scanner.mode ~= nil)
+    -- (Update 87) Market has its own box over its list: the header's would be a second one
+    if FT.currentTab == "market" then show = false end
     if not show and quickSearch:HasFocus() then quickSearch:ClearFocus() end
     quickSearch:SetShown(show)
 end
@@ -681,22 +683,38 @@ local function Build()
     FT.MainRefs = { nav = nav, pill = pill, house = houseChip, gear = gearBtn, scan = scanBox, search = quickSearch }
     if FT.BuildNav then FT.BuildNav(header, quickSearch, win) end
     -- (Update 86.1, Jay: Holdings ran into the arrows) the tabs fit what's left of the bar, at every window size
+    -- (Update 87, Jay: "Holdings clips with the arrows" again in game) it ran only when the header changed size: the
+    -- light beside the name ("New prices: click") grows after, and pushes the tabs right with nothing to fit them
+    -- again; and on the frame the window opened the bar wasn't laid out yet, so the fit gave up. Now it fits again
+    -- whenever anything in the bar changes width, and tries again a moment later until the bar has its places.
+    local tries = 0
     local function FitNav()
         local back = FT.NavBackButton
-        if not (nav and nav.Fit and back and nav:GetLeft() and back:GetLeft()) then return end
+        if not (nav and nav.Fit and back) then return end
+        if not (nav:GetLeft() and back:GetLeft()) then
+            tries = tries + 1
+            if tries <= 20 then C_Timer.After(0.1, FitNav) end
+            return
+        end
+        tries = 0
         -- (Jay: "market missing search bar") the search box at full width first; if the tabs still don't fit at
         -- their smallest, it gives up some of its width (never under 120) rather than sitting under them
         quickSearch:SetWidth(210)
         local room = back:GetLeft() - nav:GetLeft() - 14
         local w = nav:Fit(room)
         if w and w > room then
-            quickSearch:SetWidth(math.max(120, 210 - math.ceil(w - room)))
-            nav:Fit(back:GetLeft() - nav:GetLeft() - 14)
+            local over = math.ceil(w - room)
+            quickSearch:SetWidth(math.max(120, 210 - over))
+            -- the search box's new width moves the arrows on the next frame: fit to where they'll be
+            nav:Fit(room + math.min(over, 90))
         end
     end
+    local function Soon() C_Timer.After(0, FitNav); C_Timer.After(0.3, FitNav) end
     FT.FitNav = FitNav
-    header:HookScript("OnSizeChanged", function() C_Timer.After(0, FitNav) end)
-    win:HookScript("OnShow", function() C_Timer.After(0, FitNav) end)
+    header:HookScript("OnSizeChanged", Soon)
+    win:HookScript("OnShow", Soon)
+    if pill then pill:HookScript("OnSizeChanged", Soon) end
+    hooksecurefunc(FT, "SelectTab", function() C_Timer.After(0, FitNav) end)
 
     -- ticker tape
     ticker = BuildTicker(win)

@@ -477,9 +477,9 @@ local function BuildList(parent)
         end)
     end)
     search:SetPoint("TOPLEFT", 10, -10)
-    -- (Update 77) one search box for the whole window, in the header (the mouse travelled corner to corner between two):
-    -- this one stays only as the list's memory of what it's filtered by
-    search:Hide()
+    -- (Update 77) one search box for the whole window, in the header (the mouse travelled corner to corner between two).
+    -- (Update 87, Jay: "the search bar for Market isn't there") Market has its own again, over its list; the header's
+    -- hides on Market, so there's still one box on screen
     T.searchBox = search
     T.filterBtn = UI.Button(panel, L["Filter"], 78, 24, "default", function(self) T.ToggleFilters(self) end)
     T.filterBtn:SetPoint("LEFT", search, "RIGHT", 6, 0)
@@ -516,6 +516,14 @@ local function BuildList(parent)
     end
     local row2 = {}
     local Y1, Y2 = -10, -10 - RH - GAP
+    -- (Update 87) the search box: its own row, the width of the list; the filters chosen under it
+    do
+        local x, w = Cell(1, 4)
+        search:ClearAllPoints()
+        search:SetPoint("TOPLEFT", x, Y2)
+        search:SetSize(w, RH + 2)
+    end
+    local Y3 = Y2 - RH - GAP - 2
     -- (Update 77) the Filter button joins the chips' row where the search box was
     do
         local x, w = Cell(3, 2)
@@ -541,7 +549,7 @@ local function BuildList(parent)
     -- what's chosen in the Filter popup (category, subcategory, a filter on): chips under the Rising / Falling
     -- ones, each × clears it
     T.activeRow = CreateFrame("Frame", nil, panel)
-    T.activeRow:SetPoint("TOPLEFT", select(1, Cell(1, 1)), Y2)
+    T.activeRow:SetPoint("TOPLEFT", select(1, Cell(1, 1)), Y3)
     T.activeRow:SetSize(select(2, Cell(1, 4)), RH)
     countText = UI.Text(panel, 11, "dim", "RIGHT")
     countText:SetPoint("BOTTOMRIGHT", -12, 6)
@@ -562,8 +570,8 @@ local function BuildList(parent)
         if T.sortDD then T.sortDD:SetValue(state.sort) end
         T.RefreshList()
     end)
-    T.header:SetPoint("TOPLEFT", 1, Y2 - RH - 8)
-    T.header:SetPoint("TOPRIGHT", -1, Y2 - RH - 8)
+    T.header:SetPoint("TOPLEFT", 1, Y3 - RH - 8)
+    T.header:SetPoint("TOPRIGHT", -1, Y3 - RH - 8)
     T.header:SetSort(state.sort, state.desc)
 
     list = UI.List(panel, {
@@ -637,7 +645,8 @@ local function BuildList(parent)
             row.cells.spark:SetValues(r.spark, color)
         end,
         isSelected = function(r) return r.id == state.selected end,
-        onClick = function(r, button)
+        rightClick = true,
+        onClick = function(r, button, row)
             if r.header then
                 if button == "RightButton" and r.own then UI.WatchGroupMenu(r.group) return end
                 state.closed = state.closed or {}
@@ -647,13 +656,14 @@ local function BuildList(parent)
             end
             if UI.ItemClick(r.id) then return end
             if button == "RightButton" then
-                -- the watchlist: a click right on it straight away (Settings), or its menu
-                -- (Update 72) one click: on (with what goes with it) or off
-                FT.Market.ToggleWatch(r.id)
+                -- (Update 87) the item menu (watch or stop watching is in it)
+                if FT.Link then FT.Link.Menu(r.id, row) else FT.Market.ToggleWatch(r.id) end
                 return
             end
             T.Select(r.id)
             if state.filter == "mine" and not r.child then ToggleOpen(r.id) end
+            -- (Update 87, Jay: "Market cards are not web") its card on top: the web, where it comes from, the links
+            if FT.Link then FT.ItemCard.Show(r.id) end
         end,
         onEnter = function(row, r)
             if r.header then
@@ -675,11 +685,11 @@ local function BuildList(parent)
                     GameTooltip:AddLine(FT.Money(r.unit) .. "  " .. FT.C("dim", tag) .. "  =  " .. FT.Money(r.unit * r.qty), 0.85, 0.87, 0.9)
                 end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(L["Click: chart || Right-click: watch it (with its materials and recipe) or not || Shift-click: link"], 0.52, 0.56, 0.61)
+                GameTooltip:AddLine(L["Click: chart || Right-click: more (watch it, its card...) || Shift-click: link"], 0.52, 0.56, 0.61)
             elseif state.filter == "mine" then
-                GameTooltip:AddLine(L["Click: chart and materials || Right-click: watch it (with its materials and recipe) or not || Shift-click: link"], 0.52, 0.56, 0.61)
+                GameTooltip:AddLine(L["Click: chart and materials || Right-click: more (watch it, its card...) || Shift-click: link"], 0.52, 0.56, 0.61)
             else
-                GameTooltip:AddLine(L["Click: chart || Right-click: watch it (with its materials and recipe) or not || Shift-click: link"], 0.52, 0.56, 0.61)
+                GameTooltip:AddLine(L["Click: chart || Right-click: more (watch it, its card...) || Shift-click: link"], 0.52, 0.56, 0.61)
             end
             GameTooltip:Show()
         end,

@@ -1058,7 +1058,8 @@ local function BestUseWindow()
                 row.cells.vs:SetText("")
             end
         end,
-        onClick = function(x) if not UI.ItemClick(x.recipe.output) then FT.OpenItem(x.recipe.output) end end,
+        itemOf = function(x) return x.recipe and x.recipe.output end,
+        onClick = function(x, button, row) if FT.Link then FT.Link.ItemClick(x.recipe.output, button, row) elseif not UI.ItemClick(x.recipe.output) then FT.OpenItem(x.recipe.output) end end,
         onEnter = function(row, x)
             local r, e = x.recipe, x.eval
             GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -1559,9 +1560,17 @@ local function CraftWindow()
     d.title = UI.Text(d, 14, "text")
     d.title:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -1)
     d.title:SetPoint("RIGHT", d, "RIGHT", -110, 0)
-    d.sub = UI.Text(d, 11, "muted")
-    d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -4)
-    d.sub:SetPoint("RIGHT", d, "RIGHT", -16, 0)
+    -- (Update 87) the profession is a link: its card (what pays at it, the climb to 300, Level it up)
+    d.subBtn = CreateFrame("Button", nil, d)
+    d.subBtn:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -2)
+    d.subBtn:SetPoint("RIGHT", d, "RIGHT", -16, 0)
+    d.subBtn:SetHeight(16)
+    d.sub = UI.Text(d.subBtn, 11, "muted")
+    d.sub:SetPoint("LEFT", 0, 0)
+    d.sub:SetPoint("RIGHT", 0, 0)
+    d.subBtn:SetScript("OnClick", function() if d.prof and FT.Link then d:Hide(); FT.Link.Open("prof", d.prof) end end)
+    d.subBtn:SetScript("OnEnter", function(self) if d.prof and FT.Link then FT.Link.Tip(self, "prof", d.prof) end end)
+    d.subBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     d.close = UI.Button(d, L["Close"], 10, 22, "default", function() d:Hide() end)
     d.close:FitText(24)
     d.close:SetPoint("TOPRIGHT", -14, -14)
@@ -1641,8 +1650,19 @@ local function CraftWindow()
             row.cells.total:SetText(p.total and FT.Money(math.floor(p.total), "short") or "")
             row.cells.from:SetText(FT.C("dim", FROM[p.source or ""] and L[FROM[p.source]] or ""))
         end,
-        onClick = function(p) if not UI.ItemClick(p.itemID) then FT.OpenItem(p.itemID) end end,
-        onEnter = function(row, p) UI.TipItem(row, p.itemID) end,
+        -- (Update 87) a material: its card (where it comes from is on it)
+        onClick = function(p, button, row) if FT.Link then FT.Link.ItemClick(p.itemID, button, row) elseif not UI.ItemClick(p.itemID) then FT.OpenItem(p.itemID) end end,
+        onEnter = function(row, p)
+            UI.TipItem(row, p.itemID)
+            -- (Update 87) where you'd farm it instead of buying it
+            local farm = p.source ~= "vendor" and FT.Link and FT.Link.SpotsWith(p.itemID)[1]
+            if farm then
+                local sp = farm.x.spot
+                GameTooltip:AddLine(string.format(L["Or farm it: %s, %s (about %s an hour)"], L[sp.n] or sp.n, L[sp.zone] or sp.zone,
+                    FT.Num(math.floor(farm.n + 0.5))), 0.4, 0.9, 0.4, true)
+                GameTooltip:Show()
+            end
+        end,
     })
     d.list:SetPoint("TOPLEFT", d.header, "BOTTOMLEFT", 0, -2)
     d.list:SetPoint("BOTTOMRIGHT", -1, 2)
@@ -1678,7 +1698,8 @@ function FT.ShowCraft(r)
     local known = next(r.knownBy or {}) ~= nil
     local who = {}
     for name in pairs(r.knownBy or {}) do who[#who + 1] = name end
-    d.sub:SetText(L[r.prof or "?"] .. (known and ("  ·  " .. FT.C("up", L["Known by"] .. " " .. table.concat(who, ", "))) or ""))
+    d.prof = r.prof
+    d.sub:SetText(FT.C("accent", L[r.prof or "?"]) .. (known and ("  ·  " .. FT.C("up", L["Known by"] .. " " .. table.concat(who, ", "))) or ""))
     d.parts = e.parts
     d.list:SetItems(e.parts or {})
     -- the recipe: a trainer, a merchant, a drop - and on the auction house or not

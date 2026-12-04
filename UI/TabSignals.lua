@@ -282,9 +282,11 @@ local function BuildDeals(p)
                 or (d.kind == "DE" and L["DE IT"]) or (d.kind == "RECIPE" and L["BUY NOW"]) or nil
             row.badge:Set(d.kind, label, d.noBook and 1 or 3)
         end,
-        onClick = function(d, button)
-            -- between the houses: a right click takes it on (or lets it go)
-            if button == "RightButton" and d.kind == "HOUSES" then
+        rightClick = true,
+        onClick = function(d, button, row)
+            -- between the houses: a right click takes it on (or lets it go). (Update 87) a right click is the item
+            -- menu, and taking it on is its first line
+            local function Carry()
                 local on = FT.Carry.Toggle(d)
                 local H = FT.House
                 if on then
@@ -294,6 +296,10 @@ local function BuildDeals(p)
                     FT.Print(string.format(L["Carry list: %s is out of it."], FT.ItemText(d.id)))
                 end
                 T.RefreshDeals()
+            end
+            if button == "RightButton" then
+                local extras = d.kind == "HOUSES" and { { L["Carry it between the houses (or let it go)"], Carry } } or nil
+                if FT.Link then FT.Link.Menu(d.id, row, extras) elseif extras then Carry() end
                 return
             end
             if UI.ItemClick(d.id) then return end
@@ -766,7 +772,7 @@ end
 ---------------------------------------------------------------------------
 -- A plain list view (Sell yours, the Farm Board): a bar on top, one list
 ---------------------------------------------------------------------------
-local function ListView(p, onClick, onEnter)
+local function ListView(p, onClick, onEnter, rightClick)
     local f = CreateFrame("Frame", nil, p)
     f:SetPoint("TOPLEFT", 8, -34) -- (Update 74: the line above it went)
     f:SetPoint("BOTTOMRIGHT", -8, 8)
@@ -794,6 +800,7 @@ local function ListView(p, onClick, onEnter)
         end,
         onClick = onClick,
         onEnter = onEnter,
+        rightClick = rightClick,
     })
     f.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     f.list:SetPoint("TOPLEFT", 1, -2)
@@ -1113,19 +1120,24 @@ local function DungeonTip(row, x)
         GameTooltip:AddLine(L["Hard solo: under 8 levels below you, its elites hit back. Smaller pulls, and slower."], 1, 0.6, 0.18, true)
     end
     GameTooltip:AddLine(L["The average of its loot tables: a lucky epic beats it, a dry run doesn't."], 0.6, 0.64, 0.7, true)
-    GameTooltip:AddLine(L["Click: its card - what a run is made of, its best loot"], 0.6, 0.64, 0.7)
+    GameTooltip:AddLine(L["Click: its card - its best loot, how it's farmed, what a run is made of"], 0.6, 0.64, 0.7)
     GameTooltip:Show()
 end
 
 local function BuildFarmView(p)
-    local f = ListView(p, function(x, button)
+    local f = ListView(p, function(x, button, row)
+        -- (Update 87) a dungeon or a spot: its card, its loot or drops in its web (what a run is made of, all its
+        -- drops and the spot's place on Make gold are links on it)
         if x.dungeonInfo then
-            -- (v0.61) a dungeon: its card (its whole drop list is a button there)
-            FT.ShowDungeon(x.dungeonInfo, dungeonMode)
+            if FT.Link then FT.Link.Open("dungeon", x.dungeonInfo.name) else FT.ShowDungeon(x.dungeonInfo, dungeonMode) end
             return
         end
+        if x.spotInfo and FT.Link then FT.Link.Open("spot", x.spotInfo.spot.n) return end
         if not x.id then return end
-        if button == "RightButton" then UI.WatchMenu(x.id) return end
+        if button == "RightButton" then
+            if FT.Link then FT.Link.Menu(x.id, row, { { L["Where to farm it"], function() FT.ShowFarm(x.id) end } }) else UI.WatchMenu(x.id) end
+            return
+        end
         if UI.ItemClick(x.id) then return end
         FT.ShowFarm(x.id)
     end, function(row, x)
@@ -1150,9 +1162,9 @@ local function BuildFarmView(p)
             end
             GameTooltip:AddLine(L["Held on two price reads in a row; what you'd drop past what the market takes is counted at a vendor's price. Rises can fade by the time you get there."], 0.6, 0.64, 0.7, true)
         end
-        GameTooltip:AddLine(L["Click: where to farm it || Right-click: watchlist"], 0.6, 0.64, 0.7)
+        GameTooltip:AddLine(L["Click: where to farm it || Right-click: more"], 0.6, 0.64, 0.7)
         GameTooltip:Show()
-    end)
+    end, true)
     local modes = {}
     for _, k in ipairs(FARM_MODES) do modes[#modes + 1] = { k[1], L[k[2]] } end
     f.kind = UI.Segmented(f, modes, function(v)
@@ -1482,7 +1494,7 @@ function SpotTip(row, x)
         or (sp.src == "guide" and L["From the guides: the data can't time it."])
         or L["A guides' spot, and the numbers back it."]
     GameTooltip:AddLine(from, 0.6, 0.64, 0.7, true)
-    if #s.parts > 0 then GameTooltip:AddLine(L["Click: where its best item drops || Right-click: watchlist"], 0.6, 0.64, 0.7) end
+    GameTooltip:AddLine(L["Click: the spot's card - its drops, what it needs, where it is"], 0.6, 0.64, 0.7)
     GameTooltip:Show()
 end
 

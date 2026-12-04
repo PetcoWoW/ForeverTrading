@@ -1,5 +1,33 @@
 # Wolf
 
+## Update 87 - Everything leads somewhere (the connectivity update)
+
+- **One click rule, everywhere.** Every thing in Wolf has one home - an item, a recipe, a profession, a farm spot, a
+  dungeon, a character, a run - and every mention of it opens that home. Click: its home. Right-click an item: one
+  menu everywhere (its card, Market, watch, the Buy list, craft it, where it drops, link it in chat). Shift and ctrl
+  stay the game's. Every hover ends with where a click goes; the card's back arrow says where it goes back to.
+- **A web on every card.** The item card's window now shows farm spots (their drops around them, thicker for more
+  gold an hour), dungeons (their best loot) and professions (what pays at them today, or for a gathering profession
+  the spots that pay). A node walks the card there; the big button opens the thing's page.
+- **An item's card says where it comes from:** the spot to farm it, the dungeon it drops in, what makes it, which of
+  your characters hold it, and The Desk's line about it today - each a click.
+- **Spots and dungeons on Make gold open their cards.** A recipe's profession opens its card; a material you're short
+  on says where to farm it; a character in Holdings leads to its professions.
+- **Names in sentences are clicks** (on The Desk's card and the cards' lines), where the game allows clicking text;
+  elsewhere they show as small tags under the sentence.
+- **The Desk knows where you are:** two farms that pay about the same - the one in your zone wins, marked "you're
+  here"; one across the sea counts the trip. The Desk links to Today and your professions; Today's moves link to The
+  Desk.
+- **No dead ends, checked every build:** every item on every page must show its tooltip and lead somewhere when
+  clicked.
+- **Market has its own search box again**, over its list (the top one hides on Market: one box on screen).
+- **Market's items open their card too:** the page behind, the web on top - like everywhere else.
+- **Craft: a click on a recipe opens its card** (what it's made from in the web), its details filling in behind it.
+- **Mass craft lists your recipes that pay today** under the ones in it - a click puts one in. And a recipe added
+  before Wolf read your profession window no longer says "none of yours knows it" once it has.
+- **The top tabs really fit now:** the fit ran only when the window changed size, so when the light by the name grew
+  ("New prices: click") Holdings slid under the arrows again. It fits whenever anything in the bar changes.
+
 ## Update 86.2 - Every item has its tooltip, and a realistic Desk
 
 - Hovering an item shows the game's own tooltip everywhere: Craft's recipe list (it showed only the name), The Desk's

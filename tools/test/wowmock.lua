@@ -82,6 +82,7 @@ Frame.__index = function(self, k)
     return nil
 end
 function methods:SetScript(s, fn) self.__scripts[s] = fn end
+function methods:SetHyperlinksEnabled(v) self.__hyper = v and true or false end
 function methods:GetScript(s) return self.__scripts[s] end
 function methods:HookScript(s, fn)
     local old = self.__scripts[s]

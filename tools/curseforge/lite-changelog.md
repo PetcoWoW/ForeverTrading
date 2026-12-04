@@ -1,3 +1,11 @@
+**Wolf Beta - Update 85.9**
+
+- **The top tabs really fit:** they fit again whenever anything in the bar changes width (the "New prices" light
+  growing pushed Holdings under the arrows).
+- **Market has its own search box again**, over its list.
+- **Mass craft lists your recipes that pay today** - a click puts one in - and a recipe you've learned no longer says
+  "none of yours knows it".
+
 **Wolf Beta - Update 85.8**
 
 - **Every item has its tooltip:** Craft's recipe list and the calculator show the game's own item tooltip on hover.

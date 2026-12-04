@@ -89,6 +89,29 @@ local function Build()
         if st and FT.Tabs.desk and FT.Tabs.desk.Go then FT.Tabs.desk.Go(st) end
     end)
     f.go:SetPoint("BOTTOM", 0, 16)
+    -- (Update 87) the names in it are clicks: where the game lets text be clicked, in the text; else as small tags
+    f.hyper = FT.Link and FT.Link.Hyper(f)
+    f.tags = {}
+    for i = 1, 3 do
+        local t = CreateFrame("Button", nil, f)
+        t:SetHeight(20)
+        t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        t.bg = t:CreateTexture(nil, "BACKGROUND")
+        t.bg:SetAllPoints()
+        t.bg:SetColorTexture(BAR[1], BAR[2], BAR[3], 1)
+        UI.Border(t, "line")
+        t.text = UI.Text(t, 11, "accent")
+        t.text:SetPoint("LEFT", 8, 0)
+        t:SetScript("OnClick", function(self, button)
+            if not self.ref then return end
+            K.Hide()
+            FT.Link.HyperClick(self, FT.Link.Wrap(self.ref[1], self.ref[2], ""):match("^|H(.-)|h"), button)
+        end)
+        t:SetScript("OnEnter", function(self) if self.ref then FT.Link.Tip(self, self.ref[1], self.ref[2]) end end)
+        t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        t:Hide()
+        f.tags[i] = t
+    end
     card = f
     return f
 end
@@ -107,6 +130,8 @@ function K.Show(step)
     f.gold:SetText(gold)
     f.goldSub:SetText(sub)
     local why = step.why or ""
+    local refs = FT.Link and FT.Link.StepRefs(step) or {}
+    if f.hyper then why = FT.Link.Linkify(why, refs) end
     if step.group == "pick" then why = FT.C("accent", "\"" .. FT.Desk.Voice(step) .. "\"") .. "\n" .. why end
     f.why:SetText(why)
     -- the steps, each its own wrapped line
@@ -128,12 +153,30 @@ function K.Show(step)
         s.text:ClearAllPoints()
         s.text:SetPoint("TOPLEFT", s.num, "TOPRIGHT", 8, 0)
         s.num:SetText(i .. ".")
-        s.text:SetText(line)
+        s.text:SetText(f.hyper and FT.Link.Linkify(line, refs) or line)
         s.num:Show(); s.text:Show()
         prev = s.text
         h = h + 10 + math.max(16, s.text:GetStringHeight() or 16)
     end
     for i = #(step.how or {}) + 1, #f.steps do f.steps[i].num:Hide(); f.steps[i].text:Hide() end
+    -- no clickable text in this game: the names as tags under the steps
+    local x = 0
+    for i, t in ipairs(f.tags) do
+        local r = not f.hyper and refs[i] or nil
+        t.ref = r
+        if r then
+            t.text:SetText(FT.Trunc(r[3], 22))
+            local w = math.ceil(t.text:GetStringWidth() or 40) + 18
+            t:SetWidth(w)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", (prev == f.howTitle and 0 or -26) + x, -12)
+            t:Show()
+            x = x + w + 6
+        else
+            t:Hide()
+        end
+    end
+    if not f.hyper and refs[1] then h = h + 32 end
     f.howTitle:SetShown(step.how ~= nil and #step.how > 0)
     f.go:SetShown(step.go ~= nil)
     f.go.label:SetText(T.GoButton(step))

@@ -88,19 +88,32 @@ local function Spots(me)
             end
         end
     end
-    table.sort(open, function(a, b) return a.h > b.h end)
-    table.sort(blocked, function(a, b) return a.h > b.h end)
+    -- (Update 87, Jay: "it recommends farms near my level or the zone I'm in") where you are counts: when two pay
+    -- about the same, the one you're standing in wins; across the sea costs a boat or a flight (a light nudge, not
+    -- a route planner - the gold an hour shown stays the spot's own)
+    local K = FT.Link
+    for _, set in ipairs({ open, blocked }) do
+        for _, row in ipairs(set) do
+            row.where = K and K.Distance(row.x.spot.zone)
+            row.rank = row.h * ((row.where == "here" and D.HERE) or (row.where == "far" and D.FAR) or 1)
+        end
+    end
+    table.sort(open, function(a, b) return a.rank > b.rank end)
+    table.sort(blocked, function(a, b) return a.rank > b.rank end)
     return open, blocked
 end
 D.Spots = Spots
+D.HERE, D.FAR = 1.15, 0.9
 
 local function FarmStep(row)
     local sp = row.x.spot
     local gather = sp.kind == "nodes"
-    return { kind = gather and "GATHER" or "FARM", rate = row.h, place = sp.zone, spot = sp,
-        title = string.format(gather and L["Gather %s in %s"] or L["Farm %s in %s"], sp.n or "?", sp.zone or "?"),
+    return { kind = gather and "GATHER" or "FARM", rate = row.h, place = sp.zone, spot = sp, here = row.where == "here",
+        title = string.format(gather and L["Gather %s in %s"] or L["Farm %s in %s"], sp.n or "?", sp.zone or "?")
+            .. (row.where == "here" and ("  " .. FT.C("up", L["(you're here)"])) or ""),
         why = (sp.note and sp.note ~= "" and (sp.note:gsub("^%l", string.upper) .. ". ") or "")
-            .. string.format(L["About %s an hour at today's prices."], FT.Money(math.floor(row.h), "short")),
+            .. string.format(L["About %s an hour at today's prices."], FT.Money(math.floor(row.h), "short"))
+            .. (row.where == "far" and (" " .. L["Across the sea from you: count the trip."]) or ""),
         go = { page = "spots", spot = sp } }
 end
 

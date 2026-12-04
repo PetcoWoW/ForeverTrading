@@ -27,7 +27,7 @@ local L = FT.L
 local C = {}
 FT.ItemCard = C
 
-local W, H = 400, 600
+local W, H = 400, 652 -- (Update 87: 600, and the Desk's line and the links under it)
 local WEB_W, WEB_H = 380, 300
 local CX, CY = 190, 150 -- the middle, from the web's top left (y down)
 local NODE, CENTER = 40, 56
@@ -430,7 +430,10 @@ local function Build()
     -- (Update 85.1, Jay: the name a bit left) right after the grip; the back arrow takes its room only when there's
     -- an item to go back to (C.Fill)
     f.icon:EnableMouse(true)
-    f.icon:SetScript("OnEnter", function(self) if f.itemID then UI.TipItem(self, f.itemID) end end)
+    f.icon:SetScript("OnEnter", function(self)
+        if f.kind and f.kind ~= "item" and FT.Link then FT.Link.Tip(self, f.kind, f.key)
+        elseif f.itemID then UI.TipItem(self, f.itemID) end
+    end)
     f.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.close = UI.Button(bar, "X", 10, 24, "default", function() C.Hide() end)
     f.close:SetWidth(24)
@@ -487,13 +490,18 @@ local function Build()
         f.threads[i] = { UI.NewLine(web, "BORDER"), UI.NewLine(web, "BORDER"), C.Glow(web, 14), C.Glow(web, 14) }
         local b = Round(web, NODE, 2)
         b:SetFrameLevel(web:GetFrameLevel() + 3)
-        b:SetScript("OnClick", function(self)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            -- (Update 87) a node is any thing: a spot, a dungeon, a profession - the card walks there
+            if self.link then C.Open(self.link[1], self.link[2], true) return end
             if not self.itemID then return end
+            if button == "RightButton" and FT.Link then FT.Link.Menu(self.itemID, self) return end
             if (IsShiftKeyDown() or (IsControlKeyDown and IsControlKeyDown())) and UI.ItemClick(self.itemID) then return end
             C.Show(self.itemID, true)
         end)
         b:SetScript("OnEnter", function(self)
-            if self.itemID then UI.TipItem(self, self.itemID)
+            if self.link and FT.Link then FT.Link.Tip(self, self.link[1], self.link[2])
+            elseif self.itemID then UI.TipItem(self, self.itemID); if FT.Link then FT.Link.Footer(self, "item") end
             elseif self.enchant then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:AddLine(self.enchant, 1, 1, 1)
@@ -520,7 +528,10 @@ local function Build()
     f.center = Round(web, CENTER, 3)
     f.center:SetPoint("CENTER", web, "TOPLEFT", CX, -CY)
     f.center:SetFrameLevel(web:GetFrameLevel() + 4)
-    f.center:SetScript("OnEnter", function(self) if f.itemID then UI.TipItem(self, f.itemID) end end)
+    f.center:SetScript("OnEnter", function(self)
+        if f.kind and f.kind ~= "item" and FT.Link then FT.Link.Tip(self, f.kind, f.key)
+        elseif f.itemID then UI.TipItem(self, f.itemID) end
+    end)
     f.center:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- (85.4, Jay: the strands ran through it) the middle's price sits on its own dark tag, above the strands
     f.centerTag = CreateFrame("Frame", nil, web)
@@ -561,11 +572,42 @@ local function Build()
     f.who = UI.Text(f, 12, "muted")
     f.who:SetPoint("TOPLEFT", f.hold, "BOTTOMLEFT", 0, -8)
     f.who:SetPoint("RIGHT", -14, 0)
-    for _, t in ipairs({ f.note, f.hold, f.who }) do if t.SetWordWrap then t:SetWordWrap(false) end end
+    -- (Update 87) what the Desk says about it today, and the links on: where it comes from, who holds it, what it needs
+    f.desk = UI.Text(f, 12, "accent")
+    f.desk:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -8)
+    f.desk:SetPoint("RIGHT", -14, 0)
+    f.chips = {}
+    for i = 1, 4 do
+        local c = CreateFrame("Button", nil, f)
+        c:SetHeight(20)
+        c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        c.bg = c:CreateTexture(nil, "BACKGROUND")
+        c.bg:SetAllPoints()
+        c.bg:SetColorTexture(BAR_BG[1], BAR_BG[2], BAR_BG[3], 1)
+        UI.Border(c, EDGE, 0.9)
+        c.text = UI.Text(c, 11, "text")
+        c.text:SetPoint("LEFT", 8, 0)
+        c:SetScript("OnClick", function(self, button)
+            if not self.link then return end
+            if self.link[1] == "item" and button == "RightButton" then FT.Link.Menu(self.link[2], self) return end
+            if self.link[1] == "item" or C.KINDS[self.link[1]] then C.Open(self.link[1], self.link[2], true)
+            else FT.Link.Open(self.link[1], self.link[2]) end
+        end)
+        c:SetScript("OnEnter", function(self)
+            self.text:SetAlpha(0.75)
+            if self.tip then UI.TipText(self, self.tip[1], self.tip[2]); if self.link then FT.Link.Footer(self, self.link[1], false) end
+            elseif self.link then FT.Link.Tip(self, self.link[1], self.link[2]) end
+        end)
+        c:SetScript("OnLeave", function(self) self.text:SetAlpha(1); GameTooltip:Hide() end)
+        c:Hide()
+        f.chips[i] = c
+    end
+    for _, t in ipairs({ f.note, f.hold, f.who, f.desk }) do if t.SetWordWrap then t:SetWordWrap(false) end end
     -- (84's name for the lines under the web, kept for the tests)
     f.market = f.who
 
     f.open = UI.Button(f, L["Open in Market"], 10, 34, "primary", function()
+        if f.openFn then local fn = f.openFn; C.Hide(); fn(); return end
         if f.itemID then local id = f.itemID; C.Hide(); C.OpenMarket(id) end
     end)
     f.open:SetPoint("BOTTOMLEFT", 14, 12)
@@ -585,6 +627,8 @@ local function Build()
     f.shop:SetWidth(120)
     f.shop:SetPoint("BOTTOMRIGHT", f.watch, "BOTTOMLEFT", -8, 0)
     f.shop:Hide()
+    -- (Update 87) names in its lines are clicks where the game lets text be clicked
+    f.hyper = FT.Link and FT.Link.Hyper(f)
     return f
 end
 
@@ -612,13 +656,17 @@ local function Layout(f, web)
             b:SetPoint("CENTER", f.web, "TOPLEFT", nx, -ny)
             b:SetItem(x.id, x.enchant)
             b.enchant = x.enchant
+            b.link = x.link
+            if x.icon then b.icon:SetTexture(x.icon) end
+            if x.link and not x.id then b.ring:SetVertexColor(UI.C.accent[1], UI.C.accent[2], UI.C.accent[3], 0.45) end
             b:Show()
             lab:ClearAllPoints()
             -- (Update 85.1) inside the web, always
             local lx = math.max(LABEL_W / 2 + 4, math.min(WEB_W - LABEL_W / 2 - 4, nx))
             lab:SetPoint("TOP", f.web, "TOPLEFT", lx, -(ny + NODE / 2 + 6))
             lab.cx = lx
-            if x.enchant then lab:SetText(FT.C("purple", x.short or x.enchant))
+            if x.label then lab:SetText(x.label)
+            elseif x.enchant then lab:SetText(FT.C("purple", x.short or x.enchant))
             else lab:SetText(FT.Name(x.id) and FT.ItemText(x.id, 26) or "?") end
             if not lab.sub then
                 lab.sub = UI.Text(f.web, 11, "up", "CENTER")
@@ -668,7 +716,7 @@ local function Layout(f, web)
             end
         else
             b:Hide()
-            b.itemID = nil
+            b.itemID, b.link = nil, nil
             lab:Hide()
             if lab.sub then lab.sub:Hide() end
             for k = 1, SEGS do UI.HideLine(strand[k]); UI.HideLine(f.halos[i][k]) end
@@ -677,19 +725,104 @@ local function Layout(f, web)
     end
 end
 
+C.Layout = Layout
+C.Money = Money
+
+-- (Update 87) the parts only an item has, shown or not; the chips, filled in order ({ text, link, tip })
+function C.ItemParts(f, on)
+    f.badge:SetShown(on)
+    f.watch:SetShown(on)
+    if not on then f.shop:Hide() end
+    f.open:ClearAllPoints()
+    f.open:SetPoint("BOTTOMLEFT", 14, 12)
+    f.open:SetPoint("BOTTOMRIGHT", on and -132 or -14, 12)
+    f.openFn = nil
+    f.open:SetLabel(L["Open in Market"])
+end
+function C.SetChips(f, list)
+    local x = 4
+    for i, c in ipairs(f.chips) do
+        local it = list and list[i]
+        if it then
+            c.text:SetText(it[1])
+            c.link, c.tip = it[2], it[3]
+            local w = math.min(W - 28 - x + 4, math.ceil(c.text:GetStringWidth() or 40) + 18)
+            if w < 40 then c:Hide() else
+                c:SetWidth(w)
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", f.desk, "BOTTOMLEFT", x - 4, -8)
+                c:Show()
+                x = x + w + 6
+            end
+        else
+            c:Hide()
+            c.link, c.tip = nil, nil
+        end
+    end
+end
+function C.SetDesk(f, kind, key)
+    local st = FT.Link and FT.Link.DeskLine(kind, key)
+    local title = st and (st.title or "") or ""
+    -- the names in it, clickable where the game allows (the thing the card is on stays plain)
+    if st and f.hyper then
+        local refs = {}
+        for _, r in ipairs(FT.Link.StepRefs(st)) do if not (r[1] == kind and r[2] == key) then refs[#refs + 1] = r end end
+        title = FT.Link.Linkify(title, refs)
+    end
+    UI.FitBits(f.desk, st and (FT.C("dim", L["The Desk"] .. ": ") .. FT.C("accent", title)) or "")
+end
+-- the back arrow: there when there's somewhere to go back to, its hover says where
+function C.BackArrow(f)
+    local prev = history[#history]
+    f.back:SetShown(prev ~= nil)
+    f.icon:ClearAllPoints()
+    f.icon:SetPoint("LEFT", prev and f.back or f.grip, "RIGHT", prev and 8 or 6, 0)
+    if prev then f.back:SetTip(L["Back"], string.format(L["Back to: %s"], C.NameOf(prev[1], prev[2]))) end
+end
+function C.NameOf(kind, key)
+    if kind == "item" then return FT.Name(key) or "?" end
+    if kind == "spot" then return L[key] or key end
+    if kind == "prof" then return L[key] or key end
+    return tostring(key)
+end
+
+-- the item's links: where it comes from (a spot, a dungeon, the recipe), who holds it
+local function ItemChips(id)
+    local chips = {}
+    if not FT.Link then return chips end
+    local spots = FT.Link.SpotsWith(id)
+    if spots[1] then
+        local sp = spots[1].x.spot
+        chips[#chips + 1] = { FT.C("dim", L["Farm"] .. ": ") .. (L[sp.n] or sp.n), { "spot", sp.n } }
+    end
+    local dng = FT.Link.DungeonsWith(id)
+    if dng[1] and #chips < 2 then chips[#chips + 1] = { FT.C("dim", L["Drops in"] .. ": ") .. dng[1].name, { "dungeon", dng[1].name } } end
+    local r = FT.Link.RecipeOf(id)
+    if r then chips[#chips + 1] = { FT.C("dim", L["Made by"] .. ": ") .. (L[r.prof or ""] or r.prof or "?"), { "recipe", r } } end
+    if r and r.prof and #chips < 4 then chips[#chips + 1] = { L[r.prof] or r.prof, { "prof", r.prof } } end
+    local h = FT.Port.Holdings()[id]
+    if h and #chips < 4 then
+        local names = {}
+        for name, c in pairs(h.chars) do names[#names + 1] = string.format("%s %s", name, FT.Num(c.bags + c.bank + c.mail + (c.post or 0))) end
+        table.sort(names)
+        chips[#chips + 1] = { FT.C("dim", L["Held by"] .. ": ") .. (#names == 1 and names[1] or string.format(L["%d characters"], #names)),
+            { "char", true }, { L["Who holds it"], table.concat(names, "\n") } }
+    end
+    return chips
+end
+
 function C.Fill(id)
     local f = card
     if not (f and id) then return end
     f.itemID = id
+    f.kind, f.key = "item", id
+    C.ItemParts(f, true)
     local s = FT.An.Stats(id)
     local call = FT.Call(id)
     f.icon:SetItem(id)
     f.name:SetText(FT.ItemText(id, 30))
     -- (Update 85.1, Jay: the name a bit left) the back arrow only when there's somewhere to go back to
-    local canBack = history[#history] ~= nil
-    f.back:SetShown(canBack)
-    f.icon:ClearAllPoints()
-    f.icon:SetPoint("LEFT", canBack and f.back or f.grip, "RIGHT", canBack and 8 or 6, 0)
+    C.BackArrow(f)
     local bits = { s.price and FT.Money(s.price, "short") or FT.C("dim", L["no price yet"]) }
     if s.ch1 then bits[#bits + 1] = FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"]) end
     local perDay = s.sales and s.sales.perDay
@@ -760,15 +893,31 @@ function C.Fill(id)
     local who = C.Who(id)
     UI.FitBits(f.who, who and (FT.C("dim", L["Who buys it"] .. ": ") .. who) or FT.C("dim", L["Who buys it: nothing Wolf knows of yet"]))
     f.watch:SetLabel(FT.Market.IsWatched(id) and L["Watched"] or L["Watch"])
+    C.SetDesk(f, "item", id)
+    C.SetChips(f, ItemChips(id))
 end
 
--- show an item's card (walk: a node of the card itself - the item before goes on the back stack)
-function C.Show(id, walk)
-    if not id then return end
+-- (Update 87) the card shows any thing: an item, a spot, a dungeon, a profession (C.KINDS: their fills, in
+-- Extra/UI15.lua). walk: from the card itself - the thing before goes on the back trail
+C.KINDS = C.KINDS or {}
+local function FillAny(kind, key)
+    if kind == "item" then return C.Fill(key) end
+    local k = C.KINDS[kind]
+    if not k then return end
+    card.itemID = nil
+    card.kind, card.key = kind, key
+    C.ItemParts(card, false)
+    k.fill(card, key)
+    C.BackArrow(card)
+end
+C.FillAny = FillAny
+function C.Open(kind, key, walk)
+    if key == nil then return end
+    if kind ~= "item" and not C.KINDS[kind] then return end
     card = card or Build()
-    if not card then return C.OpenMarket(id) end
-    if walk and card:IsShown() and card.itemID and card.itemID ~= id then
-        history[#history + 1] = card.itemID
+    if not card then return kind == "item" and C.OpenMarket(key) or nil end
+    if walk and card:IsShown() and card.kind and not (card.kind == kind and card.key == key) then
+        history[#history + 1] = { card.kind, card.key }
         if #history > 12 then table.remove(history, 1) end
     elseif not walk then
         wipe(history)
@@ -777,13 +926,16 @@ function C.Show(id, walk)
     if dim then dim:Show() end
     card:Show()
     card:Raise()
-    C.Fill(id)
+    FillAny(kind, key)
 end
+-- show an item's card (walk: a node of the card itself - the item before goes on the back stack)
+function C.Show(id, walk) return C.Open("item", id, walk) end
 
 function C.Back()
-    local id = table.remove(history)
-    if id then C.Fill(id) end
+    local prev = table.remove(history)
+    if prev then FillAny(prev[1], prev[2]) end
 end
+function C.History() return history end
 
 function C.Hide() if card then card:Hide() end; if dim then dim:Hide() end end
 function C.Shown() return card ~= nil and card:IsShown() end
@@ -796,7 +948,12 @@ function C.OpenMarket(id) return FT.OpenItem(id) end
 -- (Update 84) a click on an item in a list: its card, except on Market (the full page is right there) and while the
 -- window is closed. (Update 85: Wolf Beta tests the card too)
 function FT.PeekItem(itemID)
-    if FT.currentTab == "market" or not (FT.IsShown and FT.IsShown()) then return FT.OpenItem(itemID) end
+    if not (FT.IsShown and FT.IsShown()) then return FT.OpenItem(itemID) end
+    -- (Update 87, Jay: "Market cards are not web") on Market too: the page opens behind, its card (the web) on top
+    if FT.currentTab == "market" then
+        FT.OpenItem(itemID)
+        if not FT.Link then return end
+    end
     C.Show(itemID)
 end
 

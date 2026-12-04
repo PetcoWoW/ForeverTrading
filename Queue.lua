@@ -196,11 +196,21 @@ FT.On("FT_RECIPES_CHANGED", function()
     C_Timer.After(1, function()
         if not FT.db then return end
         local gone = false
-        for key in pairs(Store()) do
-            if not FT.Craft.Find(key) then
+        local moved = {}
+        for key, n in pairs(Store()) do
+            local r = FT.Craft.Find(key)
+            if not r then
                 Store()[key] = nil
                 gone = true
+            elseif r.key ~= key then
+                -- (Update 87) learned since it was added: kept under the known recipe
+                moved[#moved + 1] = { key, r.key, n }
             end
+        end
+        for _, m in ipairs(moved) do
+            Store()[m[1]] = nil
+            Store()[m[2]] = (Store()[m[2]] or 0) + m[3]
+            gone = true
         end
         if gone then Changed() end
     end)

@@ -970,6 +970,16 @@ end
 
 -- opts.liveID(item) -> itemID: the rows of items kept live show their countdown between the selection bar
 -- and the icon
+-- (Update 87) the item a list row is about (nil: none): opts.itemOf, else its id / itemID / recipe's output
+function UI.ItemOf(it, opts)
+    if not it or (opts and opts.noItem) then return nil end
+    if opts and opts.itemOf then return opts.itemOf(it) end
+    if type(it.id) == "number" and it.id > 0 then return it.id end
+    if type(it.itemID) == "number" and it.itemID > 0 then return it.itemID end
+    if type(it.r) == "table" and type(it.r.output) == "number" then return it.r.output end
+    return nil
+end
+
 function UI.List(parent, opts)
     local f = CreateFrame("Frame", nil, parent)
     f.opts = opts
@@ -1043,7 +1053,13 @@ function UI.List(parent, opts)
         end
         row:SetScript("OnEnter", function(self)
             self.hover:Show()
-            if opts.onEnter and self.item and not self.item.divider then opts.onEnter(self, self.item) end
+            local it = self.item
+            if not it or it.divider then return end
+            if opts.onEnter then opts.onEnter(self, it)
+            elseif UI.ItemOf(it, opts) then UI.TipItem(self, UI.ItemOf(it, opts)) end
+            -- (Update 87) every hover ends with where a click goes
+            local id = UI.ItemOf(it, opts)
+            if id and FT.Link then FT.Link.Footer(self, opts.clickKind or "item", true, opts.clickHint) end
         end)
         row:SetScript("OnLeave", function(self)
             self.hover:Hide()
@@ -1051,7 +1067,14 @@ function UI.List(parent, opts)
             GameTooltip:Hide()
         end)
         row:SetScript("OnClick", function(self, button)
-            if opts.onClick and self.item and not self.item.divider then opts.onClick(self.item, button, self) end
+            local it = self.item
+            if not it or it.divider then return end
+            -- (Update 87) one click rule: right-click on an item is its menu (a list with its own right-click says
+            -- so: opts.rightClick); a list with no click of its own opens the item's home
+            local id = UI.ItemOf(it, opts)
+            if button == "RightButton" and id and not opts.rightClick and FT.Link then FT.Link.Menu(id, self) return end
+            if opts.onClick then opts.onClick(it, button, self)
+            elseif id and FT.Link then FT.Link.ItemClick(id, button, self) end
         end)
         f.rows[i] = row
         return row

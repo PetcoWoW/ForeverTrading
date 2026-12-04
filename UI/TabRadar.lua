@@ -240,6 +240,7 @@ function T.Build(p)
         end,
         -- (Update 75) a click shows how it's made, here (its page is a button on the card)
         onClick = function(x) if not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
+        clickHint = L["its details on the right"],
         onEnter = function(row, x)
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")

@@ -12,6 +12,13 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.87"] = {
+            { L["Everything leads somewhere"], L["Every thing in Wolf has a home: click a name anywhere and it opens there - an item's card, a recipe, a profession, a farm spot, a dungeon. Each hover ends with where a click goes; Back retraces the way."], nil },
+            { L["A web for every card"], L["Farm spots, dungeons and professions have cards like items: a spot's drops, a dungeon's best loot, what pays at a profession - click one and the card walks there."], function() FT.ShowSub("make", "spots") end },
+            { L["Right-click any item"], L["One menu, everywhere: its card, Market, watch it, the Buy list, craft it, where it drops, link it in chat."], nil },
+            { L["Where it comes from"], L["An item's card now says where to farm it, the dungeon it drops in, what makes it, which of your characters hold it, and what The Desk says about it today."], nil },
+            { L["The Desk knows where you are"], L["When two farms pay about the same, the one in your zone wins (marked you're here); one across the sea counts the trip."], function() FT.SelectTab("desk") end },
+        },
         ["v0.86"] = {
             { L["The Desk"], L["A new tab after Today: Wolf runs your fund. Today's market in a line, then today's money list for your character - quick wins, where to farm or gather, what to craft and flip, what to learn - each with its steps."], function() FT.SelectTab("desk") end },
             { L["Bait prices skipped"], L["The Sell list won't match a few cheap ones put up far under the rest - it posts where the real price starts. A bait price under your auction doesn't count as beating it."], nil },
