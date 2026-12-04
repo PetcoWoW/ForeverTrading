@@ -56,6 +56,11 @@ local GLOW = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
 local TAXI_LINE = "Interface\\TaxiFrame\\UI-Taxi-Line"
 local TAXI_SCALE = 6 -- the band is about six times the line it draws
 local SEGS = 1 -- a strand: one straight line (curves of short pieces drew thick and thin at their joints)
+-- (88.1, Jay: "lines of different widths look jagged, not crisp") every strand one crisp width; the gold it carries
+-- shows as brightness and a faint glow around it, and small lights run out along the strongest (option B: they move
+-- only while the card is open - a few textures, nothing when it's closed)
+local LINE_W, GLOW_W = 2, 4
+local FLOW_LINKS, FLOW_DOTS, FLOW_PERIOD = 3, 2, 1.6
 -- the card's own muted greys (any look)
 local CARD_BG, BAR_BG, WEB_BG = { 0.105, 0.106, 0.114 }, { 0.135, 0.137, 0.147 }, { 0.072, 0.073, 0.080 }
 local EDGE = { 0.30, 0.30, 0.32 }
@@ -677,13 +682,15 @@ local function Layout(f, web)
             lab.sub:SetPoint("TOP", lab, "BOTTOM", 0, -1)
             lab.sub:SetText(x.sub or "")
             lab:Show(); lab.sub:Show()
-            -- the strand: as thick as its share of the best, from the middle's edge to the node's (whole pixels, one
-            -- straight line: no joints to draw thick and thin)
-            local w = x.w or W_MIN
+            -- the strand: one width for all (88.1); its share of the best gold shows as brightness and glow
+            local share = math.max(0, math.min(1, ((x.w or W_MIN) - W_MIN) / math.max(1, W_MAX - W_MIN)))
             local color = x.color or ((x.gain and x.gain < 0) and "down" or "accent")
-            -- brighter with the gold; a craft that loses against selling raw: faint red, thinnest
-            local alpha = 0.6 + 0.2 * (w - W_MIN)
-            if x.gain and x.gain < 0 then w, alpha = W_MIN, 0.5 end
+            local w = LINE_W
+            -- brighter with the gold; a craft that loses against selling raw: faint red, no glow, no lights
+            local alpha = 0.45 + 0.55 * share
+            local loses = x.gain and x.gain < 0
+            if loses then alpha, share = 0.45, 0 end
+            b.share = (not loses and not x.enchant) and share or nil
             local dx0, dy0 = nx - CX, ny - CY
             local d0 = math.sqrt(dx0 * dx0 + dy0 * dy0)
             if d0 < 1 then d0 = 1 end
@@ -695,7 +702,16 @@ local function Layout(f, web)
                 local qx, qy = sx + (tx - sx) * t, sy + (ty - sy) * t
                 UI.PlaceLine(strand[k], px, Up(py), qx, Up(qy), w, color, alpha)
                 C.Smooth(strand[k], color, alpha, w)
-                UI.HideLine(f.halos[i][k])
+                -- the glow: the same line, wider and faint, added on (none for a craft that loses)
+                local halo = f.halos[i][k]
+                if share > 0 then
+                    local ga = 0.05 + 0.2 * share
+                    UI.PlaceLine(halo, px, Up(py), qx, Up(qy), GLOW_W, color, ga)
+                    C.Smooth(halo, color, ga, GLOW_W)
+                    if halo.SetBlendMode then halo:SetBlendMode("ADD") end
+                else
+                    UI.HideLine(halo)
+                end
                 px, py = qx, qy
             end
             -- two faint threads past it, each to a dot
@@ -721,8 +737,59 @@ local function Layout(f, web)
             if lab.sub then lab.sub:Hide() end
             for k = 1, SEGS do UI.HideLine(strand[k]); UI.HideLine(f.halos[i][k]) end
             UI.HideLine(th[1]); UI.HideLine(th[2]); th[3]:Hide(); th[4]:Hide()
+            b.share = nil
         end
     end
+    C.Flow(f)
+end
+
+-- (88.1) the lights along the strongest strands: FLOW_DOTS on each of the FLOW_LINKS brightest, running out from the
+-- middle and fading at both ends. Moved by the web's OnUpdate, which runs only while the card is on screen
+function C.Flow(f)
+    local web = f.web
+    if not f.flowDots then
+        f.flowDots = {}
+        for k = 1, FLOW_LINKS * FLOW_DOTS do
+            local d = C.Glow(web, 9)
+            d:SetDrawLayer("OVERLAY")
+            d:SetVertexColor(1, 0.93, 0.7, 1)
+            d:Hide()
+            f.flowDots[k] = d
+        end
+    end
+    local links = {}
+    for i, b in ipairs(f.nodes) do
+        if b:IsShown() and b.share and b.share >= 0.25 then
+            local _, _, _, nx, ny = b:GetPoint(1)
+            if nx then links[#links + 1] = { x = nx, y = -ny, share = b.share } end
+        end
+    end
+    table.sort(links, function(a, b) return a.share > b.share end)
+    f.flow = {}
+    for k, d in ipairs(f.flowDots) do
+        local l = links[math.floor((k - 1) / FLOW_DOTS) + 1]
+        if l then
+            local dx, dy = l.x - CX, l.y - CY
+            local len = math.max(1, math.sqrt(dx * dx + dy * dy))
+            f.flow[#f.flow + 1] = { d = d, sx = CX + dx / len * (CENTER / 2 + 4), sy = CY + dy / len * (CENTER / 2 + 4),
+                tx = l.x - dx / len * (NODE / 2 + 4), ty = l.y - dy / len * (NODE / 2 + 4),
+                off = ((k - 1) % FLOW_DOTS) / FLOW_DOTS, period = FLOW_PERIOD + (1 - l.share) * 1.2, a = 0.5 + 0.5 * l.share }
+        else
+            d:Hide()
+        end
+    end
+    if #f.flow == 0 then web:SetScript("OnUpdate", nil) return end
+    f.flowT = f.flowT or 0
+    web:SetScript("OnUpdate", function(_, elapsed)
+        f.flowT = f.flowT + elapsed
+        for _, x in ipairs(f.flow) do
+            local p = ((f.flowT / x.period) + x.off) % 1
+            x.d:ClearAllPoints()
+            x.d:SetPoint("CENTER", web, "TOPLEFT", x.sx + (x.tx - x.sx) * p, -(x.sy + (x.ty - x.sy) * p))
+            x.d:SetAlpha(math.sin(math.pi * p) * x.a)
+            x.d:Show()
+        end
+    end)
 end
 
 C.Layout = Layout

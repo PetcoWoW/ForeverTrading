@@ -1148,7 +1148,7 @@ end
 -- day candles for the last `days` days: { t, day, o, h, l, c, v, n, own }
 -- Ours are complete; a day only Auctionator has (before you scanned yourself) gets its low and high,
 -- closes at its low (what you could buy for) and opens at the close before it.
-function H.Daily(itemID, days)
+local function DailyBuild(itemID, days)
     local today = FT.Day()
     local from = today - (days or 60) + 1
     local map = {}
@@ -1198,6 +1198,25 @@ function H.Daily(itemID, days)
         last.l = math.min(last.l, l.p)
     end
     return out
+end
+
+-- (Update 88.1, Jay: "Wolf loads at 200 MB") login's jobs (craft profits, Worth learning, the market, the brain)
+-- each built the same items' candles again - hundreds of MB of tables thrown away in the first minutes. One copy is
+-- shared while anything holds it (a weak table: the game frees it when nobody does), and a new price, a new day or
+-- new data makes a new one. Callers read it, never change it.
+local dailyMemo = setmetatable({}, { __mode = "v" })
+local dailyV = 0
+for _, ev in ipairs({ "FT_PRICES_CHANGED", "FT_SCAN_DONE", "FT_LIVE_UPDATED", "FT_SETTINGS_CHANGED", "FT_HOUSE_CHANGED" }) do
+    FT.On(ev, function() dailyV = dailyV + 1 end)
+end
+function H.Daily(itemID, days)
+    local l = latest[itemID]
+    local key = itemID .. ":" .. (days or 60) .. ":" .. dailyV .. ":" .. FT.Day() .. ":" .. tostring(l and l.p) .. ":" .. tostring(l and l.gone)
+    local m = dailyMemo[key]
+    if m then return m end
+    m = DailyBuild(itemID, days)
+    dailyMemo[key] = m
+    return m
 end
 
 -- candles of `bucket` seconds from the intraday observations

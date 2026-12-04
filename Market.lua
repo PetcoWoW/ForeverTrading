@@ -293,7 +293,7 @@ local function Solid(r)
         -- a jump with what's listed thinned out: the cheap ones bought to be relisted higher - tagged "propped up" (77 hotfix: said, not asked - Wolf has checked)
         r.pushed = (r.ch1 or 0) > 0 and s.pumped and s.listed and s.typicalQ and s.listed <= s.typicalQ * 0.6 or false
         local today, before, yest = FT.Day(), {}, nil
-        for _, c in ipairs(s.daily or {}) do
+        for _, c in ipairs(FT.An.Daily(r.id) or {}) do
             if c.day == today - 1 then yest = c.c
             elseif c.day < today - 1 and c.day >= today - 8 then before[#before + 1] = c.c end
         end

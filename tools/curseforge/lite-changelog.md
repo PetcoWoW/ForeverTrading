@@ -1,3 +1,11 @@
+**Wolf Beta - Update 85.10**
+
+- **Mass craft moves to the end of Make gold** and lists your recipes that pay today on their own tab.
+- **The production card is clearer:** one bar for the batch and three plain lines - with what you hold, buying
+  everything, or selling your materials raw - and whether it's worth it.
+- **The item card's lines are crisp:** one width, brightness and a soft glow for strength.
+- **Lighter:** about a fifth less memory after login.
+
 **Wolf Beta - Update 85.9**
 
 - **The top tabs really fit:** they fit again whenever anything in the bar changes width (the "New prices" light

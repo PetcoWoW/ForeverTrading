@@ -28,14 +28,15 @@ FT.GROUPS = {
     -- (Update 84) Invest (was Deals and Sells to levelers): what the leveling routes burn, and what's worth holding
     -- for later; vendor flips went to the auction house's Buy list
     make = { { "levelmats", "Invest", "signals", "make", flip = "level", full = true },
-        -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle)
-        { "mass", "Mass craft", "mass" },
         -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
         { "de", "Enchanting", "signals", "make", flip = "de" },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
         { "crates", "Crates", "signals", "make", flip = "crates" },
         { "spots", "Farm", "signals", "farm", farm = "spots" },
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" } },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" },
+        -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle).
+        -- (88.1, Jay: "too close to the start, inconvenient to click") last, after Dungeons
+        { "mass", "Mass craft", "mass" } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     -- (Update 75) what to buy for raid night or PvP
     raidpvp = { { "raid", "Raid", "radar" }, { "pvp", "PvP", "pvp" } },

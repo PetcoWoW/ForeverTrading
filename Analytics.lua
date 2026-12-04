@@ -544,6 +544,9 @@ function An.Lifecycle(id)
     return v
 end
 
+-- an item's daily candles (up to 60 days), read when asked for - not kept in its stats
+function An.Daily(itemID) return FT.Hist.Daily(itemID, 60) end
+
 function An.Stats(itemID)
     local s = cache[itemID]
     if s and GetTime() - s.countedAt < STATS_FRESH then return s end
@@ -698,6 +701,9 @@ function An.Stats(itemID)
             if s.fair then s.listAt = math.min(s.listAt, math.max(s.fair, first[1])) end
         end
     end
+    -- (Update 88.1, Jay: "Wolf loads at 200 MB") the 60 days of candles it was worked out from aren't kept: thousands
+    -- of items each held 60 little tables (the biggest part of Wolf's memory). An.Daily(id) reads them when needed
+    s.daily, s.closes = nil, nil
     cache[itemID] = s
     return s
 end

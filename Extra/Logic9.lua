@@ -43,10 +43,10 @@ local function Days(id)
         for day, v in pairs(d) do out[day] = v.low end
         return out
     end
-    local s = FT.An and FT.An.Stats(id)
-    if not (s and s.daily) then return nil end
+    local daily = FT.An and FT.An.Daily and FT.An.Daily(id)
+    if not (daily and daily[1]) then return nil end
     local out = {}
-    for _, c in ipairs(s.daily) do
+    for _, c in ipairs(daily) do
         local v = c.c or c.l
         if c.day and v then out[c.day] = v end
     end

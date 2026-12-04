@@ -41,8 +41,7 @@ local function Floor(id)
         for _, v in pairs(d) do if v.low and v.low > 0 and (not low or v.low < low) then low = v.low end end
     end
     if not low then
-        local s = FT.An and FT.An.Stats(id)
-        for _, c in ipairs(s and s.daily or {}) do
+        for _, c in ipairs(FT.An and FT.An.Daily and FT.An.Daily(id) or {}) do
             local v = c.l or c.c
             if v and v > 0 and (not low or v < low) then low = v end
         end

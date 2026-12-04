@@ -1626,6 +1626,18 @@ step("connectivity", function()
   for _, b in ipairs(f.nodes) do if b:IsShown() then nodes = nodes + 1 end end
   assert(nodes > 0, "a spot's web has its drops")
   Look("spot")
+  -- (88.1, Jay: "lines of different widths look jagged") one width for every strand; the strongest carry lights,
+  -- six at most, moving only while the card shows
+  local widths = {}
+  for i, b in ipairs(f.nodes) do
+    local l = f.strands[i][1]
+    local th = b:IsShown() and l.isLine and l.GetThickness and l:GetThickness()
+    if th then widths[th] = true end
+  end
+  local nw = 0
+  for _ in pairs(widths) do nw = nw + 1 end
+  assert(nw <= 1, "every strand one width")
+  assert(#(f.flow or {}) <= 6, "a few lights at most: " .. #(f.flow or {}))
   -- walk to a drop, and back
   local first
   for _, b in ipairs(f.nodes) do if b:IsShown() and b.itemID then first = b break end end
@@ -3777,8 +3789,8 @@ step("v0.51", function()
   local keys = {}
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
-  -- (Update 85) and Mass craft, after Invest
-  assert(table.concat(keys, ",") == "levelmats,mass,de,crates,spots,dungeons", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
+  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,desk,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -4480,7 +4492,8 @@ step("mass craft", function()
   do
     local T = FT.Tabs.craft
     FT.ShowSub("make", "mass")
-    T.RefreshQueue()
+    -- (88.1) your recipes have their own list: My recipes
+    T.SetMassView("mine")
     local f = T.QueueView and T.QueueView() or nil
     local adds = 0
     if f then for _, x in ipairs(f.list.items or {}) do if x.add then adds = adds + 1 end end end
@@ -4501,6 +4514,8 @@ step("mass craft", function()
         assert(row, "your recipe that pays: listed to add")
         f.list.opts.onClick(row, "LeftButton")
         assert(FT.Queue.Count(row.r.key) > 0, "a click puts it in Mass craft")
+        assert(T.massView == "queue", "and shows Mass craft, with it in")
+        T.SetMassView("mine")
         FT.Queue.Set(row.r.key, 0)
         known.known = false
       end
@@ -4513,6 +4528,7 @@ step("mass craft", function()
         if k.output == d[2] then assert(r and next(r.knownBy) ~= nil, "a recipe of yours, added from the game's list: yours") break end
       end
     end
+    T.SetMassView("queue")
     print("mass craft: " .. adds .. " of your recipes listed to add")
   end
 end)

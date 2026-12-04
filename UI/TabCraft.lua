@@ -791,6 +791,18 @@ local function BuildQueue(p, top)
     f:SetPoint("BOTTOMRIGHT", -8, 8)
     f:Hide()
     queueView = f
+    -- (88.1, Jay: "a small sub tab for my own recipes") three lists: what's in Mass craft, your recipes that pay, your
+    -- Wolf Pack's; the box on the right still finds any recipe
+    -- (Wolf Beta has no Wolf Pack: two)
+    local views = { { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
+    if not FT.LITE then views[3] = { "pack", L["Wolf Pack's"] } end
+    f.views = UI.Segmented(f, views, function(v)
+        T.massView = v
+        FT.db.ui = FT.db.ui or {}
+        FT.db.ui.massView = v
+        T.RefreshQueue()
+    end, 22)
+    f.views:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 8)
 
     -- the queued recipes
     f.left = UI.Panel(f, "bg1", "line")
@@ -842,7 +854,8 @@ local function BuildQueue(p, top)
         isSelected = function(x) return x ~= nil and not x.add and x.r ~= nil and x.r.key == T.prodSel end,
         onClick = function(x)
             if UI.ItemClick(x.r.output) then return end
-            if x.add then T.AddRecipe(x.r) return end
+            -- (88.1) one of yours (or your pack's): into Mass craft, and there to see it
+            if x.add then T.AddRecipe(x.r); T.SetMassView("queue") return end
             -- (Update 80) its production card, on the right
             T.prodSel = x.r.key
             T.RefreshQueue()
@@ -898,12 +911,34 @@ local function BuildQueue(p, top)
     card.batch:FitText(18)
     card.batch:SetPoint("TOPRIGHT", -10, -10)
     card.batch:SetTip(L["Make that many"], L["The batch the market takes in about three days, or what you can make if that's less: past it you'd be pushing your own price down."])
-    card.lines = {}
+    -- (88.1, Jay: "not a number salad") one bar for the batch - what it sells for, split into the materials you
+    -- hold, what you'd buy and what crafting adds - then three plain lines and a verdict
+    card.bar = CreateFrame("Frame", nil, card)
+    card.bar:SetPoint("TOPLEFT", 12, -48)
+    card.bar:SetPoint("RIGHT", -12, 0)
+    card.bar:SetHeight(12)
+    card.bar.bg = UI.Tex(card.bar, "BACKGROUND", "line", 0.25)
+    card.bar.bg:SetAllPoints()
+    card.bar.segs = {}
+    for i, c in ipairs({ { "blue", 0.55 }, { "orange", 0.65 }, { "up", 0.95 } }) do
+        local t = UI.Tex(card.bar, "ARTWORK", c[1], c[2])
+        t:SetPoint("TOP", 0, 0)
+        t:SetPoint("BOTTOM", 0, 0)
+        card.bar.segs[i] = t
+    end
+    local Y = { -66, -86, -105, -124, -146, -166 }
+    card.lines, card.vals = {}, {}
     for i = 1, 6 do
         local t = UI.Text(card, 11, "text")
-        t:SetPoint("TOPLEFT", 12, -50 - (i - 1) * 19)
-        t:SetPoint("RIGHT", -12, 0)
+        t:SetPoint("TOPLEFT", 12, Y[i])
+        t:SetPoint("RIGHT", -12 - ((i >= 2 and i <= 4) and 110 or 0), 0)
         card.lines[i] = t
+        if i >= 2 and i <= 4 then
+            local v = UI.Text(card, 12, "text", "RIGHT")
+            v:SetPoint("TOPRIGHT", -12, Y[i] + 1)
+            v:SetWidth(106)
+            card.vals[i] = v
+        end
     end
     card.empty = UI.Text(card, 11, "dim", "CENTER")
     card.empty:SetPoint("LEFT", 16, 0)
@@ -1014,7 +1049,7 @@ local function BuildQueue(p, top)
         self.card:ClearAllPoints()
         self.card:SetPoint("TOPLEFT", self.left, "TOPRIGHT", 8, 0)
         self.card:SetPoint("TOPRIGHT", 0, 0)
-        self.card:SetHeight(UI.RowH(170) + 7 * (FT.S and tonumber(FT.S.textSize) or 0))
+        self.card:SetHeight(UI.RowH(188) + 7 * (FT.S and tonumber(FT.S.textSize) or 0))
         self.right:ClearAllPoints()
         self.right:SetPoint("TOPLEFT", self.card, "BOTTOMLEFT", 0, -8)
         self.right:SetPoint("BOTTOMRIGHT", 0, 40)
@@ -1147,6 +1182,7 @@ function T.BuildRecipeFind(f)
 end
 
 function T.QueueView() return queueView end
+function T.SetMassView(v) T.massView = v; if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.massView = v end; T.RefreshQueue() end
 
 function T.RefreshQueue()
     local f = queueView
@@ -1156,28 +1192,39 @@ function T.RefreshQueue()
     for _, x in ipairs(rows) do if x.r.key == T.prodSel then sel = x end end
     sel = sel or rows[1]
     T.prodSel = sel and sel.r.key or nil
-    -- (Update 87) under them, your recipes that pay today (a click adds one): known by any of your characters
-    local shown = {}
-    for _, x in ipairs(rows) do shown[#shown + 1] = x end
+    -- (88.1) the list shown: what's in Mass craft, your recipes that pay today, or your Wolf Pack's (a click on one of
+    -- those puts it in)
     local queued = {}
     for _, x in ipairs(rows) do queued[x.r.output] = true end
-    local yours = {}
+    local yours, packs = {}, {}
     for _, c in ipairs(FT.Craft.ProfitCrafts and FT.Craft.ProfitCrafts() or {}) do
-        -- (Update 88) and what your Wolf Pack can make (they shared it): marked with who
         local pack = not c.known and FT.Crew and FT.Crew.Knows and FT.Crew.Knows(c.id)
-        if (c.known or pack) and c.recipe and not queued[c.id] and (c.profit or 0) > 0 then
-            c.pack = pack or nil
-            yours[#yours + 1] = c
+        if c.recipe and not queued[c.id] and (c.profit or 0) > 0 then
+            if c.known then yours[#yours + 1] = c
+            elseif pack then c.pack = pack; packs[#packs + 1] = c end
         end
     end
-    table.sort(yours, function(a, b) return (a.daily or 0) > (b.daily or 0) end)
-    for i = 1, math.min(#yours, 12) do
-        local c = yours[i]
-        local e = c.eval or {}
-        local x = { add = true, r = c.recipe, e = e, each = c.profit, perDay = c.perDay, crafts = 1, pack = c.pack }
-        pcall(FT.Queue.Card, x) -- (what you hold makes: canMake)
-        shown[#shown + 1] = x
+    local function Daily(a, b) return (a.daily or 0) > (b.daily or 0) end
+    table.sort(yours, Daily)
+    table.sort(packs, Daily)
+    local function Adds(list)
+        local out = {}
+        for i = 1, math.min(#list, 60) do
+            local c = list[i]
+            local x = { add = true, r = c.recipe, e = c.eval or {}, each = c.profit, perDay = c.perDay, crafts = 1, pack = c.pack }
+            pcall(FT.Queue.Card, x) -- (what you hold makes: canMake)
+            out[#out + 1] = x
+        end
+        return out
     end
+    local view = T.massView or (FT.db.ui and FT.db.ui.massView) or "queue"
+    T.massView = view
+    if f.views then f.views:SetValue(view) end
+    local shown = view == "mine" and Adds(yours) or (view == "pack" and Adds(packs)) or rows
+    f.list:SetEmptyText((view == "mine" and L["None of your recipes pays today. Wolf learns them when you open your profession windows."])
+        or (view == "pack" and ((FT.Crew and #FT.Crew.Members() > 0) and L["Nothing from your Wolf Pack pays today (or they haven't shared yet: both of you need Wolf 88)."]
+            or L["No Wolf Pack yet: add a friend on the Pack, and what they can make shows here."]))
+        or L["Nothing in Mass craft yet: pick one from My recipes, or type a recipe in the box."])
     f.list:SetItems(shown, true)
     f.mats:SetItems(mats, true)
     T.FillCard(f.card, sel)
@@ -1195,9 +1242,8 @@ function T.RefreshQueue()
     f.total.allBits = true
     UI.FitBits(f.total, table.concat(parts, FT.C("dim", "   ||   ")))
     if M_SUB() then
-        local text = #rows > 0 and string.format(L["%d recipes in Mass craft"], #rows)
-            or (#yours > 0 and string.format(L["%d of your recipes pay today: click one to add it"], math.min(#yours, 12)))
-            or L["Make a lot of one thing: add any recipe"]
+        local text = (#rows > 0 and string.format(L["%d in Mass craft"], #rows) or L["Make a lot of one thing"])
+            .. (#yours > 0 and FT.C("dim", "   ·   ") .. string.format(L["%d of your recipes pay today"], #yours) or "")
         -- (Update 88) the Pack, in sight: who shared and when (nothing shows until both of you added each other)
         local pk = {}
         for _, n in ipairs(FT.Crew and FT.Crew.Members() or {}) do
@@ -1235,6 +1281,8 @@ function T.FillCard(card, x)
     card.empty:SetText(show and "" or L["Pick a recipe on the left: how many you can make, what it costs and what it brings."])
     -- (FitBits keeps a text to fit again on a resize: cleared the same way, or the last recipe's lines come back)
     for _, t in ipairs(card.lines) do UI.FitBits(t, "") end
+    for _, v in pairs(card.vals or {}) do v:SetText("") end
+    if card.bar then card.bar:SetShown(false) end
     if not x then
         card.name:SetText("")
         card.sub:SetText("")
@@ -1251,39 +1299,85 @@ function T.FillCard(card, x)
     local can = x.canMake or 0
     x.suggest = x.batch and math.max(1, math.min(x.batch, can > 0 and can or x.batch)) or (can > 0 and can or nil)
     card.batch:SetUsable(x.suggest ~= nil)
-    local crew = (x.canMine or can) < can and FT.Crew and FT.Crew.Members()[1]
-    local L1 = (crew and string.format(L["Can make %s with your pack's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
-        or string.format(L["Can make %s from what you hold"], FT.C("accent", FT.Num(can))))
-        .. (x.scarce and FT.C("dim", "  ·  " .. string.format(L["%s runs out first"], FT.ItemText(x.scarce, 22))) or "")
-    -- (Update 80.2) four lines: what it sells for and how fast, then the profit two ways
-    local each = x.net and r.outputQty > 0 and x.net / r.outputQty
-    local L2 = (each and string.format(L["Sells for %s each, after the cut and the listing"], FT.Money(math.floor(each), "short"))
-        or FT.C("dim", L["Sells for: no price yet"]))
-        .. (x.days and (FT.C("dim", "  ·  ") .. string.format(L["the batch sells in %s"], DaysWords(x.days))) or "")
-        .. (x.crafts > (x.batch or math.huge) and FT.C("down", "  ·  " .. L["more than the market takes"]) or "")
-    local L3 = x.profitEach and (L["Buying every material"] .. FT.C("dim", " (" .. string.format(L["%s a craft"], FT.Money(math.floor(x.costEach), "short")) .. "): ")
-        .. Signed(x.profitEach) .. " " .. L["a craft"] .. FT.C("dim", "  ·  ") .. Signed(x.profit) .. " " .. L["this batch"])
-        or FT.C("dim", L["Buying every material: a material has no price yet"])
-    local L4
-    if x.withYours and (x.buyBatch or 0) == 0 then
-        L4 = L["With what you hold"] .. FT.C("dim", " (" .. L["you hold it all"] .. "): ") .. Signed(x.withYours) .. " " .. L["this batch"]
-    elseif x.withYours then
-        L4 = L["With what you hold"] .. FT.C("dim", " (" .. string.format(L["you buy %s"], FT.Money(math.floor(x.buyBatch), "short")) .. "): ")
-            .. Signed(x.withYours) .. " " .. L["this batch"]
-    else
-        L4 = FT.C("dim", L["With what you hold: a material you'd buy has no price yet"])
+    -- (88.1, Jay: "not a number salad") what the batch is made of: the materials you hold (at what they sell for),
+    -- what you'd buy, and what crafting adds on top - one bar, three lines, a verdict
+    local keep = 1 - FT.Cut()
+    local held, heldRaw = 0, 0
+    for _, part in ipairs(e.parts or {}) do
+        local need = (part.qty or 1) * x.crafts
+        local used = math.min(need, FT.Queue.Have(part.itemID))
+        if used > 0 then
+            local price = FT.Price(part.itemID) or part.unit or 0
+            held = held + used * price
+            if part.source == "vendor" then heldRaw = heldRaw + used * (FT.VendorSell and FT.VendorSell(part.itemID) or 0)
+            else heldRaw = heldRaw + used * price * keep end
+        end
     end
-    local L5 = ""
-    -- (Update 80) the crew's split: their materials back at market value, then the profit as set (50/50 to start)
-    local L6 = ""
+    local revenue, buy, adds = x.revenue, x.buyBatch, x.profit
+    -- the bar: held, to buy, what crafting adds (a craft that loses: no green, the bar is what it costs)
+    local w = card.bar:GetWidth() or 0
+    local total = revenue and buy and math.max(revenue, held + buy) or nil
+    local parts = { held, buy or 0, (adds and adds > 0) and adds or 0 }
+    local xx = 0
+    for i, t in ipairs(card.bar.segs) do
+        local sw = (total and total > 0 and w > 0) and math.floor(w * parts[i] / total + 0.5) or 0
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", card.bar, "TOPLEFT", xx, 0)
+        t:SetPoint("BOTTOMLEFT", card.bar, "BOTTOMLEFT", xx, 0)
+        t:SetWidth(math.max(0.01, sw))
+        t:SetShown(sw >= 1)
+        xx = xx + sw
+    end
+    card.bar:SetShown(total ~= nil)
+    local each = x.net and r.outputQty > 0 and x.net / r.outputQty
+    local Lg = FT.C("blue", L["what you hold"]) .. FT.C("dim", "  ·  ") .. FT.C("orange", buy and string.format(L["to buy %s"], FT.Money(math.floor(buy), "short")) or L["to buy: no price yet"])
+        .. FT.C("dim", "  ·  ") .. ((adds and adds > 0) and FT.C("up", string.format(L["crafting adds %s"], FT.Money(math.floor(adds), "short")))
+            or (adds and FT.C("down", string.format(L["crafting loses %s"], FT.Money(math.floor(-adds), "short")))) or FT.C("dim", L["no price yet"]))
+        .. (revenue and FT.C("dim", "  ·  " .. string.format(L["sells for %s"], FT.Money(math.floor(revenue), "short"))) or "")
+    local rows = {
+        { L["Make it with what you hold"] .. FT.C("dim", (buy and buy > 0) and ("  " .. string.format(L["(buy %s)"], FT.Money(math.floor(buy), "short")))
+            or (buy and ("  " .. L["(you hold it all)"]) or "")),
+            x.withYours and (Signed(x.withYours) .. FT.C("dim", " " .. L["cash"])) or FT.C("dim", "—") },
+        { L["Buy everything"] .. FT.C("dim", x.costEach and ("  (" .. FT.Money(math.floor(x.costEach * x.crafts), "short") .. ")") or ""),
+            adds and Signed(adds) or FT.C("dim", "—") },
+        { held > 0 and FT.C("muted", L["Or sell your materials raw instead"]) or FT.C("dim", L["You hold none of its materials"]),
+            held > 0 and FT.C("muted", FT.Money(math.floor(heldRaw), "short")) or "" },
+    }
+    -- the verdict, in one sentence
+    local sells = x.days and string.format(L["the batch sells in %s"], DaysWords(x.days)) or nil
+    local V
+    if not adds then
+        V = FT.C("dim", L["A material has no price yet: the verdict waits for it."])
+    elseif adds <= 0 then
+        V = FT.C("down", string.format(L["Crafting loses %s against its materials: sell them raw instead."], FT.Money(math.floor(-adds), "short")))
+    elseif revenue and adds < revenue * 0.05 then
+        V = FT.C("orange", string.format(L["Crafting earns only %s over its materials."], FT.Money(math.floor(adds), "short")))
+            .. (sells and FT.C("dim", " " .. string.format(L["Worth it if it sells: %s."], sells)) or "")
+    else
+        V = FT.C("up", string.format(L["Crafting adds %s (%d%%) over its materials."], FT.Money(math.floor(adds), "short"),
+            math.floor(adds / math.max(1, (revenue or adds) - adds) * 100 + 0.5)))
+            .. (sells and FT.C("dim", " " .. sells:gsub("^%l", string.upper) .. ".") or "")
+    end
+    if x.crafts > (x.batch or math.huge) then V = V .. FT.C("down", "  " .. L["More than the market takes."]) end
+    -- the last line: how many you can make (with your pack's), what runs out first, and the pack's split
+    local crew = (x.canMine or can) < can and FT.Crew and FT.Crew.Members()[1]
+    local L6 = (crew and string.format(L["Can make %s with your pack's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
+        or string.format(L["Can make %s from what you hold"], FT.C("accent", FT.Num(can))))
+        .. (x.scarce and can < x.crafts and FT.C("dim", "  ·  " .. string.format(L["%s runs out first"], FT.ItemText(x.scarce, 22))) or "")
+        .. (each and FT.C("dim", "  ·  " .. string.format(L["%s each"], FT.Money(math.floor(each), "short"))) or "")
     if x.crewMats and x.crewMats > 0 and x.profitEach then
         local share = (FT.db.crew and FT.db.crew.split or 50) / 100
         local profit = x.profitEach * math.min(x.crafts, can)
-        L6 = string.format(L["Split: %s for their materials, then the profit %d/%d - you %s, them %s"],
-            FT.Money(math.floor(x.crewMats), "short"), math.floor(share * 100 + 0.5), 100 - math.floor(share * 100 + 0.5),
-            FT.Money(math.floor(math.max(0, profit) * share), "short"), FT.Money(math.floor(x.crewMats + math.max(0, profit) * (1 - share)), "short"))
+        L6 = L6 .. FT.C("dim", "  ·  " .. string.format(L["split: them %s, you %s"],
+            FT.Money(math.floor(x.crewMats + math.max(0, profit) * (1 - share)), "short"), FT.Money(math.floor(math.max(0, profit) * share), "short")))
     end
-    for i, t in ipairs({ L1, L2, L3, L4, L6, L5 }) do UI.FitBits(card.lines[i], t) end
+    UI.FitBits(card.lines[1], Lg)
+    for i = 2, 4 do
+        UI.FitBits(card.lines[i], rows[i - 1][1])
+        card.vals[i]:SetText(rows[i - 1][2])
+    end
+    UI.FitBits(card.lines[5], V)
+    UI.FitBits(card.lines[6], L6)
 end
 
 

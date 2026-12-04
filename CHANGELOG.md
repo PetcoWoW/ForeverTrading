@@ -1,5 +1,18 @@
 # Wolf
 
+## Update 88.1 - Mass craft, clearer; crisper webs; lighter
+
+- **Mass craft moves to the end of Make gold**, after Dungeons, and gets three lists: In Mass craft, My recipes (every
+  recipe of yours that pays today) and Wolf Pack's. The box on the right still finds any recipe; a click on one puts it
+  in Mass craft and shows it there.
+- **The production card, without the number salad:** one bar for the batch - the materials you hold, what you'd buy,
+  and what crafting adds - then three lines (make it with what you hold; buy everything; or sell your materials raw)
+  and one sentence saying whether it's worth it. Crafting that adds little over selling your herbs raw says so.
+- **The webs' lines are crisp:** every strand the same width, the gold it carries shown as brightness and a soft glow,
+  and small lights running out along the strongest links while a card is open.
+- **Lighter:** each item's stats no longer keep 60 days of price candles in memory (they're read when needed) - about a
+  fifth less memory after login.
+
 ## Update 88 - The brain reads the connections
 
 - **New links in the brain's web**, from the connectivity update's map: a farm spot's or a dungeon's drop jumping

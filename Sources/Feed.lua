@@ -363,10 +363,20 @@ function F.Time(house)
 end
 
 -- the feed's daily lows of an item from `fromDay` on (our days, FT.Day): day -> { low }
+-- (Update 88.1) the same item's days asked for again and again at login: one copy while anything holds it
+local feedMemo = setmetatable({}, { __mode = "v" })
 function F.Daily(itemID, fromDay, house)
     local h = F.House(house)
     local e = h and h.items[itemID]
     if not e then return nil end
+    local key = tostring(h) .. ":" .. itemID .. ":" .. tostring(fromDay)
+    local m = feedMemo[key]
+    if m then return m end
+    m = F.DailyBuild(e, h, fromDay)
+    if m then feedMemo[key] = m end
+    return m
+end
+function F.DailyBuild(e, h, fromDay)
     local out, any, k = {}, false, 0
     for v in (e.lowsRaw .. ","):gmatch("([^,]*),") do
         k = k + 1
