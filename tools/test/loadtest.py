@@ -143,6 +143,30 @@ step("disenchant", function()
   FT.Show("signals"); FT.Tabs.signals.SetView("make")
   GameTooltip:ClearLines(); mock.tdp(GameTooltip, { id = deals[1] and deals[1].id or 10 })
   print("tooltip gear: " .. table.concat(GameTooltip.__lines or {}, " // "))
+  -- (89.8, Jay: "blues don't have a disenchant but greens do randomly") soulbound gear (dungeon blues are bind on
+  -- pickup) still says what it disenchants for: Mender's Leather Shoes, a level 45 blue
+  local blue = 252533
+  local tt = GameTooltip
+  tt:ClearLines()
+  tt:AddLine("Mender's Leather Shoes")
+  tt:AddLine(_G.ITEM_SOULBOUND or "Soulbound")
+  mock.tdp(tt, { id = blue })
+  local all = table.concat(tt.__lines or {}, " // ")
+  assert(all:find(FT.L["Disenchant it: %s"]:gsub("%%s", ""), 1, true) or all:find(FT.L["Vendor it: %s beats disenchanting (%s)"]:sub(1, 10), 1, true),
+    "a soulbound blue: its disenchant line: " .. all)
+  local bl = FT.TooltipBound(blue)
+  assert(bl and bl[1] and #bl == 1, "only that line (no price, no call)")
+  -- past the tables' item levels: the top row
+  local realGear = FT.SRC_GEAR[blue]
+  FT.SRC_GEAR[blue] = 3000 + 78
+  FT.Enchant.Value(blue)
+  local out = FT.Enchant.Outcome(blue)
+  assert(out and out[1][1] == 14344, "a level 78 blue: a Large Brilliant Shard")
+  FT.SRC_GEAR[blue] = 2000 + 70
+  out = FT.Enchant.Outcome(blue)
+  assert(out and #out >= 2, "a level 70 green: dust and essence")
+  FT.SRC_GEAR[blue] = realGear
+  FT.Fire("FT_PRICES_CHANGED")
 end)
 mock.run(1)
 -- every "To Auctionator" button, clicked (Make gold's once called a function before it was declared)

@@ -491,7 +491,7 @@ local function TipLines(itemID, detail)
     local s = FT.An.Stats(itemID)
     local rs = FT.Craft.ByOutput(itemID)
     local de = FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(itemID)
-    if not s.price and not rs and not de then return false end
+    if not s.price and not rs and not de and not Into(itemID) then return false end
     local out = {}
     -- 1: our price, like Auctionator's line it sits under: "Wolf API      8g 05s  1h"
     -- (Update 74) the one call (the item page's), not the sell side alone
@@ -518,6 +518,10 @@ local function TipLines(itemID, detail)
             second = string.format(L["Craft it: profit %s"], FT.C(e.profit >= 0 and "up" or "down", FT.Money(e.profit, "short")))
                 .. FT.C("dim", " " .. L["after the cut"])
         end
+    end
+    -- (89.8) its materials have no price yet: still say what it breaks into
+    if not second and not de and Into(itemID) then
+        second = string.format(L["Disenchants into %s"], FT.Name(Into(itemID)) or "?")
     end
     if not second and de then
         -- worth disenchanting, or worth more sold as it is (auction house after its cut, or a vendor)?
@@ -546,7 +550,32 @@ local function TipLines(itemID, detail)
     end
     return out
 end
+-- (89.8, Jay: "blues don't have a disenchant but greens do randomly") a soulbound item had no lines at all - and
+-- dungeon blues are bind on pickup, like many greens (quest rewards, what you wear). It can't go to the auction
+-- house, but it can be disenchanted or sold to a vendor: that line, and only that.
+local function Into(itemID)
+    local out = FT.Enchant and FT.Enchant.Outcome and FT.Enchant.Outcome(itemID)
+    if not out then return nil end
+    local best
+    for _, o in ipairs(out) do if not best or o[2] > best[2] then best = o end end
+    return best and best[1]
+end
+local function BoundLines(itemID)
+    local de = FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(itemID)
+    local vendor = FT.VendorSell and FT.VendorSell(itemID) or 0
+    if de then
+        if vendor > 0 and vendor >= de then
+            return { { string.format(L["Vendor it: %s beats disenchanting (%s)"], FT.Money(math.floor(vendor), "short"),
+                FT.Money(math.floor(de), "short")) } }
+        end
+        return { { string.format(L["Disenchant it: %s"], FT.Money(math.floor(de), "short")) } }
+    end
+    local into = Into(itemID)
+    if into then return { { string.format(L["Disenchants into %s"], FT.Name(into) or "?") } } end
+    return false
+end
 FT.TooltipLines = function(id, detail) return TipLines(id, detail) end -- (Update 85, for the tests)
+FT.TooltipBound = BoundLines -- (89.8, for the tests)
 
 -- Our lines go right under Auctionator's (Vendor / Auction / Disenchant), not after every other addon's (bag counts,
 -- drop sources): the lines between move down. Only when it's safe: Auctionator's lines are found, and no line in
@@ -632,16 +661,17 @@ end
 local function AddLines(tt, itemID)
     if not (FT.S and FT.S.tooltip and itemID) then return end
     if tt.IsForbidden and tt:IsForbidden() then return end
-    if Bound(tt, itemID) then return end
+    local bound = Bound(tt, itemID)
     local detail = IsShiftKeyDown and IsShiftKeyDown() or false
-    local view = BuyerView(tt)
-    local key = itemID .. (detail and "+" or "") .. (view and ("b" .. math.floor(view.unit or 0)) or "")
+    local view = not bound and BuyerView(tt)
+    local key = itemID .. (bound and "!" or "") .. (detail and "+" or "") .. (view and ("b" .. math.floor(view.unit or 0)) or "")
     local c = tipCache[key]
     local now = GetTime()
     if not (c and (now - c.t < TIP_FRESH or InCombatLockdown())) then
         if InCombatLockdown() then return end -- nothing is worked out in a fight
         local ok, lines
-        if view then ok, lines = pcall(BuyerLines, itemID, view) else ok, lines = pcall(TipLines, itemID, detail) end
+        if bound then ok, lines = pcall(BoundLines, itemID)
+        elseif view then ok, lines = pcall(BuyerLines, itemID, view) else ok, lines = pcall(TipLines, itemID, detail) end
         if not ok then FT.Debug(lines) lines = false end
         c = { t = now, lines = lines }
         tipCache[key] = c

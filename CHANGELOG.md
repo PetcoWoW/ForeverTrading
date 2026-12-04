@@ -1,5 +1,16 @@
 # Wolf
 
+## Update 89.8 - A disenchant line on every piece of gear
+
+- **Soulbound gear says what it disenchants for:** a soulbound item showed no Wolf line at all - and dungeon blues are
+  bind on pickup, like many greens (quest rewards, what you wear), so blues never had a disenchant and greens only
+  sometimes. Now a soulbound piece gets one line: what disenchanting it is worth (or that a vendor pays more). Still no
+  auction price on it - it can't go there.
+- **Gear past Classic's item levels** (Forever's new pieces) disenchants as the top row does, instead of showing
+  nothing; a piece whose materials have no price yet says what it breaks into.
+- **Disenchant values follow new prices:** worked out before the hourly prices were read, one stayed "none" all
+  session.
+
 ## Update 89.7 - Light again at the auction house; Holdings you can trust; Level it up to the skill you want
 
 - **Light again at the auction house:** with Flip open, Wolf was throwing away hundreds of MB every few minutes (the

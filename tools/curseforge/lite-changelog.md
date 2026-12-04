@@ -1,3 +1,10 @@
+**Wolf Beta - Update 85.15**
+
+- **Soulbound gear says what it disenchants for:** dungeon blues (bind on pickup) and soulbound greens had no Wolf line;
+  now one line says what disenchanting it is worth, or that a vendor pays more.
+- **Gear past Classic's item levels** disenchants as the top row does, and a piece whose materials have no price yet
+  says what it breaks into.
+
 **Wolf Beta - Update 85.14**
 
 - **Holdings' Paid is first in, first out**, and shows what you paid each for what you bought (farmed ones apart).

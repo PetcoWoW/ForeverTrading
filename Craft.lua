@@ -743,9 +743,10 @@ function E.Outcome(itemID)
         quality, ilvl = select(3, FT.GetItemInfo(itemID))
     end
     if not (quality and ilvl) then return nil end
+    -- (89.8) past the tables' last item level (Forever's new gear): the top row, as in Classic
     if quality == 2 then
-        for _, b in ipairs(GREEN) do
-            if ilvl <= b[1] then
+        for i, b in ipairs(GREEN) do
+            if ilvl <= b[1] or i == #GREEN then
                 local weapon = classID == 2
                 -- weapons give more essence, armor more dust (Classic: 75/20/5 flipped to 20/75/5)
                 local pd, pe = weapon and 0.20 or 0.75, weapon and 0.75 or 0.20
@@ -759,8 +760,8 @@ function E.Outcome(itemID)
             end
         end
     elseif quality == 3 then
-        for _, b in ipairs(BLUE) do
-            if ilvl <= b[1] then
+        for i, b in ipairs(BLUE) do
+            if ilvl <= b[1] or i == #BLUE then
                 if b[3] == SHARD.lbril and ilvl >= 56 then return { { b[3], 0.995, 1 }, { NEXUS, 0.005, 1 } }, b[2] end
                 return { { b[3], 1, 1 } }, b[2]
             end
@@ -774,7 +775,10 @@ end
 -- what disenchanting one is worth, its materials sold at the auction house after the cut, and the skill it needs
 -- (nil: can't be disenchanted, or its likely materials have no price)
 local valueCache, matCache = {}, {}
-FT.On("FT_SCAN_DONE", function() wipe(valueCache); wipe(matCache) end)
+-- (89.8) and when new prices come in (a value worked out before the hourly prices were read stayed "none" all session)
+for _, ev in ipairs({ "FT_SCAN_DONE", "FT_PRICES_CHANGED", "FT_HOUSE_CHANGED" }) do
+    FT.On(ev, function() wipe(valueCache); wipe(matCache) end)
+end
 
 -- a material's price to count on: today's, or its average when that is lower (a spike doesn't last), and its
 -- 30-day low (the worst case); nil when it hardly sells (seen a day: under one a day) - it can't be counted on
