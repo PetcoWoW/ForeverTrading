@@ -83,6 +83,7 @@ local function Dungeons()
     if not dCache then dCache = FT.Drops and FT.Drops.DungeonsNow and FT.Drops.DungeonsNow("full") or {} end
     return dCache
 end
+K.Dungeons = Dungeons
 function K.Dungeon(name)
     for _, d in ipairs(Dungeons()) do if d.name == name or d.base == name then return d end end
     return nil

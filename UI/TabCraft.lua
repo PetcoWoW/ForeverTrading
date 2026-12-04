@@ -926,20 +926,40 @@ local function BuildQueue(p, top)
         t:SetPoint("BOTTOM", 0, 0)
         card.bar.segs[i] = t
     end
-    local Y = { -66, -86, -105, -124, -146, -166 }
-    card.lines, card.vals = {}, {}
-    for i = 1, 6 do
-        local t = UI.Text(card, 11, "text")
-        t:SetPoint("TOPLEFT", 12, Y[i])
-        t:SetPoint("RIGHT", -12 - ((i >= 2 and i <= 4) and 110 or 0), 0)
-        card.lines[i] = t
-        if i >= 2 and i <= 4 then
-            local v = UI.Text(card, 12, "text", "RIGHT")
-            v:SetPoint("TOPRIGHT", -12, Y[i] + 1)
-            v:SetWidth(106)
-            card.vals[i] = v
-        end
+    -- (88.2, Jay: "too many words: think like a mass crafter") three numbers under the bar - buy everything, with
+    -- what you hold, if you held it all - and one line of what's short. The rest (selling raw, the verdict, how fast
+    -- it sells) is the bar's hover
+    card.bar:EnableMouse(true)
+    card.bar:SetScript("OnEnter", function(self) if card.tip then UI.TipText(self, card.tip[1], card.tip[2]) end end)
+    card.bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    card.cols = {}
+    for i = 1, 3 do
+        local c = CreateFrame("Frame", nil, card)
+        c:SetHeight(46)
+        c.k = UI.Text(c, 10, "dim")
+        c.k:SetPoint("TOPLEFT", 0, 0)
+        c.k:SetPoint("RIGHT", -4, 0)
+        c.v = UI.Text(c, 16, "up")
+        c.v:SetPoint("TOPLEFT", c.k, "BOTTOMLEFT", 0, -3)
+        c.v:SetPoint("RIGHT", -4, 0)
+        c.s = UI.Text(c, 10, "dim")
+        c.s:SetPoint("TOPLEFT", c.v, "BOTTOMLEFT", 0, -3)
+        c.s:SetPoint("RIGHT", -4, 0)
+        for _, t in ipairs({ c.k, c.v, c.s }) do if t.SetWordWrap then t:SetWordWrap(false) end end
+        card.cols[i] = c
     end
+    card:HookScript("OnSizeChanged", function(self, w)
+        local cw = math.floor(((w or self:GetWidth() or 300) - 24) / 3)
+        for i, c in ipairs(self.cols) do
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", self, "TOPLEFT", 12 + (i - 1) * cw, -70)
+            c:SetWidth(cw)
+        end
+    end)
+    card.lines, card.vals = {}, {}
+    card.lines[1] = UI.Text(card, 11, "text")
+    card.lines[1]:SetPoint("TOPLEFT", 12, -124)
+    card.lines[1]:SetPoint("RIGHT", -12, 0)
     card.empty = UI.Text(card, 11, "dim", "CENTER")
     card.empty:SetPoint("LEFT", 16, 0)
     card.empty:SetPoint("RIGHT", -16, 0)
@@ -1049,7 +1069,7 @@ local function BuildQueue(p, top)
         self.card:ClearAllPoints()
         self.card:SetPoint("TOPLEFT", self.left, "TOPRIGHT", 8, 0)
         self.card:SetPoint("TOPRIGHT", 0, 0)
-        self.card:SetHeight(UI.RowH(188) + 7 * (FT.S and tonumber(FT.S.textSize) or 0))
+        self.card:SetHeight(UI.RowH(150) + 6 * (FT.S and tonumber(FT.S.textSize) or 0))
         self.right:ClearAllPoints()
         self.right:SetPoint("TOPLEFT", self.card, "BOTTOMLEFT", 0, -8)
         self.right:SetPoint("BOTTOMRIGHT", 0, 40)
@@ -1283,6 +1303,8 @@ function T.FillCard(card, x)
     for _, t in ipairs(card.lines) do UI.FitBits(t, "") end
     for _, v in pairs(card.vals or {}) do v:SetText("") end
     if card.bar then card.bar:SetShown(false) end
+    for _, c in ipairs(card.cols or {}) do c:Hide() end
+    card.tip = nil
     if not x then
         card.name:SetText("")
         card.sub:SetText("")
@@ -1330,54 +1352,46 @@ function T.FillCard(card, x)
     end
     card.bar:SetShown(total ~= nil)
     local each = x.net and r.outputQty > 0 and x.net / r.outputQty
-    local Lg = FT.C("blue", L["what you hold"]) .. FT.C("dim", "  ·  ") .. FT.C("orange", buy and string.format(L["to buy %s"], FT.Money(math.floor(buy), "short")) or L["to buy: no price yet"])
-        .. FT.C("dim", "  ·  ") .. ((adds and adds > 0) and FT.C("up", string.format(L["crafting adds %s"], FT.Money(math.floor(adds), "short")))
-            or (adds and FT.C("down", string.format(L["crafting loses %s"], FT.Money(math.floor(-adds), "short")))) or FT.C("dim", L["no price yet"]))
-        .. (revenue and FT.C("dim", "  ·  " .. string.format(L["sells for %s"], FT.Money(math.floor(revenue), "short"))) or "")
-    local rows = {
-        { L["Make it with what you hold"] .. FT.C("dim", (buy and buy > 0) and ("  " .. string.format(L["(buy %s)"], FT.Money(math.floor(buy), "short")))
-            or (buy and ("  " .. L["(you hold it all)"]) or "")),
-            x.withYours and (Signed(x.withYours) .. FT.C("dim", " " .. L["cash"])) or FT.C("dim", "—") },
-        { L["Buy everything"] .. FT.C("dim", x.costEach and ("  (" .. FT.Money(math.floor(x.costEach * x.crafts), "short") .. ")") or ""),
-            adds and Signed(adds) or FT.C("dim", "—") },
-        { held > 0 and FT.C("muted", L["Or sell your materials raw instead"]) or FT.C("dim", L["You hold none of its materials"]),
-            held > 0 and FT.C("muted", FT.Money(math.floor(heldRaw), "short")) or "" },
-    }
-    -- the verdict, in one sentence
-    local sells = x.days and string.format(L["the batch sells in %s"], DaysWords(x.days)) or nil
-    local V
-    if not adds then
-        V = FT.C("dim", L["A material has no price yet: the verdict waits for it."])
-    elseif adds <= 0 then
-        V = FT.C("down", string.format(L["Crafting loses %s against its materials: sell them raw instead."], FT.Money(math.floor(-adds), "short")))
-    elseif revenue and adds < revenue * 0.05 then
-        V = FT.C("orange", string.format(L["Crafting earns only %s over its materials."], FT.Money(math.floor(adds), "short")))
-            .. (sells and FT.C("dim", " " .. string.format(L["Worth it if it sells: %s."], sells)) or "")
-    else
-        V = FT.C("up", string.format(L["Crafting adds %s (%d%%) over its materials."], FT.Money(math.floor(adds), "short"),
-            math.floor(adds / math.max(1, (revenue or adds) - adds) * 100 + 0.5)))
-            .. (sells and FT.C("dim", " " .. sells:gsub("^%l", string.upper) .. ".") or "")
+    -- (88.2 / 89, Jay: "think like a mass crafter") three numbers: the profit buying everything, the cash with what
+    -- you hold (and what's left to buy), and everything it brings if you held it all
+    local function Col(i, k, v, sub)
+        local c = card.cols[i]
+        c.k:SetText(k)
+        c.v:SetText(v or FT.C("dim", "—"))
+        UI.FitBits(c.s, sub or "")
+        c:Show()
     end
-    if x.crafts > (x.batch or math.huge) then V = V .. FT.C("down", "  " .. L["More than the market takes."]) end
-    -- the last line: how many you can make (with your pack's), what runs out first, and the pack's split
+    Col(1, L["Buy everything"], adds and Signed(adds), adds and FT.C("dim", L["profit"]) or FT.C("dim", L["no price yet"]))
+    Col(2, L["With what you hold"], x.withYours and Signed(x.withYours),
+        (buy and buy > 0) and string.format(L["buy %s more"], FT.Money(math.floor(buy), "short")) or (buy and L["you hold it all"]) or nil)
+    Col(3, L["If you held it all"], revenue and Signed(revenue), L["all cash"])
+    -- what's short: the materials to get, and how many
+    local short = {}
+    for _, part in ipairs(e.parts or {}) do
+        local need = (part.qty or 1) * x.crafts
+        local miss = need - FT.Queue.Have(part.itemID)
+        if miss > 0 then short[#short + 1] = FT.Num(miss) .. " " .. (FT.Name(part.itemID) or "?") end
+    end
+    UI.FitBits(card.lines[1], #short > 0 and (FT.C("dim", L["Short"] .. ": ") .. table.concat(short, FT.C("dim", ", ")))
+        or FT.C("up", L["You hold everything for it."]))
+    -- the hover on the bar: the detail - selling your materials raw, the verdict, how fast it sells, the pack's split
+    local tip = {}
+    if held > 0 then tip[#tip + 1] = string.format(L["Your materials, sold raw instead: %s."], FT.Money(math.floor(heldRaw), "short")) end
+    if adds then
+        tip[#tip + 1] = adds <= 0 and string.format(L["Crafting loses %s against its materials."], FT.Money(math.floor(-adds), "short"))
+            or string.format(L["Crafting adds %s over its materials."], FT.Money(math.floor(adds), "short"))
+    end
+    if x.days then tip[#tip + 1] = string.format(L["The batch sells in %s."], DaysWords(x.days)) end
+    if x.crafts > (x.batch or math.huge) then tip[#tip + 1] = L["More than the market takes in a few days."] end
     local crew = (x.canMine or can) < can and FT.Crew and FT.Crew.Members()[1]
-    local L6 = (crew and string.format(L["Can make %s with your pack's (%s yours)"], FT.C("accent", FT.Num(can)), FT.Num(x.canMine or 0))
-        or string.format(L["Can make %s from what you hold"], FT.C("accent", FT.Num(can))))
-        .. (x.scarce and can < x.crafts and FT.C("dim", "  ·  " .. string.format(L["%s runs out first"], FT.ItemText(x.scarce, 22))) or "")
-        .. (each and FT.C("dim", "  ·  " .. string.format(L["%s each"], FT.Money(math.floor(each), "short"))) or "")
-    if x.crewMats and x.crewMats > 0 and x.profitEach then
+    if crew and x.crewMats and x.crewMats > 0 and x.profitEach then
         local share = (FT.db.crew and FT.db.crew.split or 50) / 100
         local profit = x.profitEach * math.min(x.crafts, can)
-        L6 = L6 .. FT.C("dim", "  ·  " .. string.format(L["split: them %s, you %s"],
-            FT.Money(math.floor(x.crewMats + math.max(0, profit) * (1 - share)), "short"), FT.Money(math.floor(math.max(0, profit) * share), "short")))
+        tip[#tip + 1] = string.format(L["Split with your pack: them %s, you %s."],
+            FT.Money(math.floor(x.crewMats + math.max(0, profit) * (1 - share)), "short"), FT.Money(math.floor(math.max(0, profit) * share), "short"))
     end
-    UI.FitBits(card.lines[1], Lg)
-    for i = 2, 4 do
-        UI.FitBits(card.lines[i], rows[i - 1][1])
-        card.vals[i]:SetText(rows[i - 1][2])
-    end
-    UI.FitBits(card.lines[5], V)
-    UI.FitBits(card.lines[6], L6)
+    card.tip = { L["The batch"], FT.C("blue", L["blue: what you hold"]) .. "  " .. FT.C("orange", L["orange: to buy"]) .. "  "
+        .. FT.C("up", L["green: what crafting adds"]) .. "\n\n" .. table.concat(tip, "\n") }
 end
 
 

@@ -28,6 +28,7 @@ function D.Me()
     me.class = UnitClass and (UnitClass("player")) or nil
     me.classFile = classFile
     me.race = UnitRace and (UnitRace("player")) or nil
+    me.name = UnitName and (UnitName("player")) or nil
     local mine = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs()
     me.profs, me.known = mine or {}, mine ~= nil
     me.worth = FT.Port and FT.Port.Rows and (function()
@@ -121,6 +122,7 @@ local function FarmStep(row)
                 or ""),
         go = { page = "spots", spot = sp } }
 end
+D.FarmStep = FarmStep
 
 -- what's in your bags that sells today: one step for the lot
 local function SellStep()

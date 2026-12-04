@@ -237,6 +237,48 @@ end
 ---------------------------------------------------------------------------
 -- { cost, complete, parts, missing, sellUnit, revenue, via ("ah"/"vendor"), profit, margin, roi, stats,
 --   liquidity, signal, strength, reason, sell (signal for the product), sellReason }
+-- (89, the performance pass) an evaluation's words - its risks, signal, reason and sell call - worked out the first
+-- time one is read: pricing every recipe made all of them for the few ever shown (the biggest churn at login)
+local WORDS = { liquidity = true, risks = true, signal = true, strength = true, reason = true, sell = true,
+    sellStrength = true, sellReason = true }
+local function Words(e)
+    e.liquidity = FT.An.Liquidity(e.stats)
+    e.risks = FT.An.Risks(e.stats, e.liquidity)
+
+    if not e.complete then
+        e.signal, e.strength = "NODATA", 0
+        local name = e.missing and FT.Item(e.missing)
+        e.reason = string.format(L["No price for %s"], name or L["a material"])
+    elseif not e.revenue then
+        e.signal, e.strength, e.reason = "NODATA", 0, L["No price for the crafted item"]
+    elseif e.profit <= 0 then
+        e.signal, e.strength = "AVOID", 3
+        e.reason = string.format(L["Loses %s per craft"], FT.Money(-e.profit, "short"))
+    elseif e.profit < FT.S.minProfit or (e.margin or 0) * 100 < FT.S.minMargin then
+        e.signal, e.strength = "WATCH", 1
+        e.reason = string.format(L["Small profit: %s (%d%%)"], FT.Money(e.profit, "short"), math.floor((e.margin or 0) * 100 + 0.5))
+    elseif e.via == "ah" and #e.risks > 0 then
+        -- falling fast, fallen since the last check, flooded, more sellers, rarely listed, falling for a week:
+        -- by the time yours is listed the price may be lower still, or it may not sell
+        e.signal, e.strength = "RISKY", 2
+        e.reason = table.concat(e.risks, "; ")
+    else
+        e.signal = "CRAFT"
+        e.strength = ((e.margin or 0) >= 0.3) and 3 or 2
+        e.reason = string.format(L["Profit %s (%d%%)"], FT.Money(e.profit, "short"), math.floor((e.margin or 0) * 100 + 0.5))
+    end
+    if e.spike and e.reason then
+        e.reason = e.reason .. "  ||  " .. FT.C("accent", string.format(L["buyout? counted at %s"], FT.Money(e.sellUnit, "short")))
+    end
+    e.sell, e.sellStrength, e.sellReason = FT.An.SellSignal(e.stats)
+end
+local wordsMeta = { __index = function(e, k)
+    if not WORDS[k] or rawget(e, "worded") then return nil end
+    rawset(e, "worded", true)
+    Words(e)
+    return rawget(e, k)
+end }
+
 function C.Eval(r)
     local e = evalCache[r.key]
     if e then return e end
@@ -271,35 +313,7 @@ function C.Eval(r)
         e.margin = e.revenue > 0 and e.profit / e.revenue or nil
         e.roi = e.cost > 0 and e.profit / e.cost or nil
     end
-    e.liquidity = FT.An.Liquidity(e.stats)
-    e.risks = FT.An.Risks(e.stats, e.liquidity)
-
-    if not e.complete then
-        e.signal, e.strength = "NODATA", 0
-        local name = e.missing and FT.Item(e.missing)
-        e.reason = string.format(L["No price for %s"], name or L["a material"])
-    elseif not e.revenue then
-        e.signal, e.strength, e.reason = "NODATA", 0, L["No price for the crafted item"]
-    elseif e.profit <= 0 then
-        e.signal, e.strength = "AVOID", 3
-        e.reason = string.format(L["Loses %s per craft"], FT.Money(-e.profit, "short"))
-    elseif e.profit < FT.S.minProfit or (e.margin or 0) * 100 < FT.S.minMargin then
-        e.signal, e.strength = "WATCH", 1
-        e.reason = string.format(L["Small profit: %s (%d%%)"], FT.Money(e.profit, "short"), math.floor((e.margin or 0) * 100 + 0.5))
-    elseif e.via == "ah" and #e.risks > 0 then
-        -- falling fast, fallen since the last check, flooded, more sellers, rarely listed, falling for a week:
-        -- by the time yours is listed the price may be lower still, or it may not sell
-        e.signal, e.strength = "RISKY", 2
-        e.reason = table.concat(e.risks, "; ")
-    else
-        e.signal = "CRAFT"
-        e.strength = ((e.margin or 0) >= 0.3) and 3 or 2
-        e.reason = string.format(L["Profit %s (%d%%)"], FT.Money(e.profit, "short"), math.floor((e.margin or 0) * 100 + 0.5))
-    end
-    if e.spike and e.reason then
-        e.reason = e.reason .. "  ||  " .. FT.C("accent", string.format(L["buyout? counted at %s"], FT.Money(e.sellUnit, "short")))
-    end
-    e.sell, e.sellStrength, e.sellReason = FT.An.SellSignal(e.stats)
+    setmetatable(e, wordsMeta)
     evalCache[r.key] = e
     return e
 end
@@ -563,6 +577,16 @@ function C.ProfitCrafts(done)
     -- every profession's recipes, whoever knows them: the best of selling what it makes and disenchanting it
     FT.Job("craftProfit", #all, function(k)
         local r = all[k]
+        -- (89, Jay: "what if you don't load all the recipes") a product with no market and nothing to disenchant into
+        -- can't make the list: its materials aren't priced at all (the same test as below, before the work)
+        local o = r.output
+        if not (FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(o)) then
+            if not FT.Price(o) then return end
+            local rt = FT.Sales.Rate(o)
+            local pd = rt and (rt.sold or 0) >= 3 and rt.perDay or nil
+            local unseen0 = not rt or (rt.hours or 0) < 6
+            if not ((pd and pd >= 1) or (unseen0 and (select(4, FT.Price(o)) or 0) >= 5)) then return end
+        end
         local e = C.Eval(r)
         if not (e.complete and e.cost and e.cost > 0) then return end
         local qty = r.outputQty or 1
@@ -572,7 +596,8 @@ function C.ProfitCrafts(done)
         -- 1) sell it: the product's market must really move (or not be watched yet, and be listed)
         local sell
         if e.revenue and e.via == "ah" and e.revenue > e.cost then
-            local listed = select(2, FT.Price(r.output))
+            -- (89: the listed count is FT.Price's fourth value; the second, its time, let every unwatched product in)
+            local listed = select(4, FT.Price(r.output))
             if perDay and perDay >= 1 then sell = { profit = e.revenue - e.cost, crafts = math.min(perDay / qty, 20) }
             elseif unseen and (listed or 0) >= 5 then sell = { profit = e.revenue - e.cost, crafts = 0.5, unseen = true } end
         end

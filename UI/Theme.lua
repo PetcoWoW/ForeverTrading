@@ -780,6 +780,31 @@ function UI.FitBits(fs, text)
     Fit(fs)
 end
 
+-- (Update 89) FitBits, and when even its first bit is too long, whole words off the end and "..." (a sentence in a
+-- narrow row: the hover has all of it)
+local function Clip(fs)
+    Fit(fs)
+    local w = fs:GetWidth()
+    local text = fs:GetText() or ""
+    if not w or w <= 0 or (fs:GetStringWidth() or 0) <= w + 0.5 then return end
+    local words = {}
+    for word in text:gmatch("%S+") do words[#words + 1] = word end
+    for n = #words - 1, 1, -1 do
+        fs:SetText(table.concat(words, " ", 1, n):gsub("[,;:%.%s]+$", "") .. "...")
+        if (fs:GetStringWidth() or 0) <= w + 0.5 then return end
+    end
+end
+function UI.FitClip(fs, text)
+    fs.fitText = text or ""
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    if not fs.clipHooked then
+        fs.clipHooked = true
+        local p = fs:GetParent()
+        if p and p.HookScript then p:HookScript("OnSizeChanged", function() if fs.fitText then Clip(fs) end end) end
+    end
+    Clip(fs)
+end
+
 -- A text that shrinks (up to `less` points, 2 by default) before it would be cut short: a name in a narrow column
 function UI.FitSize(fs, text, size, less)
     local full = UI.Size(size or 12)

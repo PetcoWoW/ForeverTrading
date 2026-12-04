@@ -12,6 +12,13 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.89"] = {
+            { L["Wolf Flip"], L["The auction house tab is a flipping terminal: deals under their usual price, your goods to post and repost, one Next for all of it. One setting - how much of your gold it may use. Pull it out wide to sit and flip."], nil },
+            { L["You can retire Auctionator"], L["With the companion's hourly prices and Flip, Wolf does Auctionator's jobs: prices, shopping lists, posting at the right price, reposting what's beaten. Keep it if you like it; Wolf works either way."], nil },
+            { L["One Today"], L["The Desk joined Today: Your next moves is the book for the character you're on - a bank alt, a leveling alt or your main - each line with its gold, how sure Wolf is, and a button to do it."], function() FT.SelectTab("today") end },
+            { L["Mass craft in three numbers"], L["Buy everything, with what you hold, if you held it all: the rest in the bar's hover."], function() FT.ShowSub("make", "mass") end },
+            { L["Lighter at login"], L["Only the recipes that can pay are priced at login, and the daily study waits until you've settled in."], nil },
+        },
         ["v0.88"] = {
             { L["The brain reads the connections"], L["Farm spots, dungeons and leveling routes join the brain's web: one drop jumping sends farmers to its spot and its other drops dip; levelers buying one step's material come for the next. Each link counts only once the prices prove it."], nil },
             { L["The brain on the cards"], L["A spot's, a dungeon's and a profession's web show which way the brain sees each item going this week, with a line on the biggest moves."], function() FT.ShowSub("make", "spots") end },

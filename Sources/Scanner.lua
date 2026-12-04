@@ -364,7 +364,8 @@ local function Clean()
         S.timeoutTimer = nil
     end
     S.mode, S.phase, S.waiting, S.current, S.wantMore, S.asked = nil, nil, false, nil, false, false
-    S.sum, S.deep, S.auto = nil, false, false
+    S.wasSnipe = S.snipe
+    S.sum, S.deep, S.auto, S.snipe = nil, false, false, false
     FT.scanning = false
 end
 
@@ -487,6 +488,15 @@ local function BrowseFinished()
         S.ticker = nil
     end
     local sum = S.sum
+    -- (Update 89) every read of the browse list is the sniper's latest (Extra/Logic21.lua: Wolf Flip's deals); a
+    -- sniper's read goes into the price history at most every 15 minutes - not every 30 seconds
+    S.lastBrowse = { items = sum.items, t = time(), count = sum.count }
+    if S.snipe and time() - (S.snipeSaved or 0) < S.SNIPE_SAVE then
+        Clean()
+        FT.Fire("FT_SNIPE_READ")
+        return
+    end
+    if S.snipe then S.snipeSaved = time() end
     S.SaveSummary(sum, time(), "full", function(items)
         Finish("full", string.format(L["Full scan done: %s items."], FT.Num(items)))
     end)
@@ -539,6 +549,18 @@ function S.StartFull(quiet)
         S.ticker = FT.Ticker(0.2, BrowseStep)
     end
     FT.Fire("FT_SCAN_START", "full")
+    return true
+end
+
+-- (Update 89) Wolf Flip's sniper: one quiet read of the browse list (a full scan that gives way to anything you do)
+S.SNIPE_SAVE = 15 * 60
+function S.StartSnipe()
+    if S.mode or not FT.ahOpen or not Modern() then return false end
+    S.mode, S.phase, S.done, S.total = "full", "wait", 0, 0
+    FT.scanning = true
+    S.snipe, S.auto = true, true
+    S.deep, S.asked, S.sum, S.waitFrom = false, false, S.NewSummary(), GetTime()
+    S.ticker = FT.Ticker(0.2, BrowseStep)
     return true
 end
 
@@ -1130,11 +1152,43 @@ local EVENTS = {
 -- Searches that aren't ours
 ---------------------------------------------------------------------------
 local hooked = false
+-- (Update 89) what replaces the game's browse list, and the searches of yours that can be put back
+local BROWSE_KINDS = { SendBrowseQuery = true, ReplicateItems = true, RequestMoreBrowseResults = true }
+local REPLAY = { SendBrowseQuery = true, SendSearchQuery = true, SearchForFavorites = true }
+S.BROWSE_KINDS, S.REPLAY = BROWSE_KINDS, REPLAY
+
+-- your last search again, when a scan of ours replaced what the game's window shows (and the window is on screen,
+-- and you haven't searched since): the list you were looking at comes back without searching again
+function S.Restore()
+    local q = S.userQ
+    if not (S.dirty and q and FT.ahOpen and not S.mode) then return false end
+    local f = AuctionHouseFrame
+    if not (f and f:IsVisible()) then return false end
+    if not Ready() then
+        C_Timer.After(1, S.Restore)
+        return false
+    end
+    S.dirty = false
+    local fn = AH[q.name]
+    if type(fn) ~= "function" then return false end
+    local ok = pcall(fn, unpack(q, 1, q.n))
+    return ok
+end
+FT.On("FT_SCAN_DONE", function() C_Timer.After(0.5, S.Restore) end)
+FT.On("FT_SCAN_FAILED", function() C_Timer.After(0.5, S.Restore) end)
+
 local function HookSearches()
     if hooked or not Modern() then return end
     hooked = true
-    local function Other(name)
-        if S.sending then return end
+    local function Other(name, ...)
+        if S.sending then
+            -- (Update 89, Jay: "after Wolf scans, a lot of the auction house lists are empty until you search
+            -- again") ours replaced the list the game's window shows: a scan's searches, or any browse of ours
+            if S.mode or BROWSE_KINDS[name] then S.dirty = true end
+            return
+        end
+        -- yours: the one to put back after a scan of ours
+        if REPLAY[name] then S.userQ, S.dirty = { name = name, n = select("#", ...), ... }, false end
         S.otherAt = GetTime()
         -- (Update 79.1) the price check Wolf started by itself gives way to anything you do: posting, a search,
         -- a buy. It never holds up the auction house; the next visit (an hour on) checks again.
@@ -1156,7 +1210,7 @@ local function HookSearches()
         "RequestMoreItemSearchResults", "PostItem", "PostCommodity", "StartCommoditiesPurchase", "PlaceBid",
         "CancelAuction" }) do
         if type(AH[name]) == "function" then
-            hooksecurefunc(AH, name, function() Other(name) end)
+            hooksecurefunc(AH, name, function(...) Other(name, ...) end)
         end
     end
 end
@@ -1186,6 +1240,7 @@ function S.SetOnline(on)
         end
         live.id, live.head, live.list, live.waiting, live.rest, live.answered = nil, nil, nil, false, {}, {}
         live.named, live.browseFor = {}, nil
+        S.userQ, S.dirty = nil, false
         if S.mode then S.Stop("closed") end
         frame:UnregisterAllEvents()
     end
@@ -1201,6 +1256,19 @@ FT.On("AUCTION_HOUSE_SHOW", function()
     C_Timer.After(2.5, function()
         if not FT.ahOpen or S.mode == "full" then return end
         local tried = FT.db and tonumber(FT.db.freshTried) or 0
+        -- (Update 89) the book first: what Today's lines and Wolf Flip's Next act on, searched item by item - a few
+        -- seconds, fresh exactly where you spend or post, and never the game's own browse list (Flip's sniper reads
+        -- the whole house while it's open; Wolf Beta keeps the check below)
+        if S.BookIds and not FT.LITE then
+            if FT.S.freshScan ~= false and not S.mode and time() - tried > S.BOOK_EVERY then
+                local ids = S.BookIds()
+                if #ids > 0 and S.StartMine(true, ids) then
+                    S.auto = true
+                    if FT.db then FT.db.freshTried = time() end
+                end
+            end
+            return
+        end
         if FT.S.freshScan ~= false and S.PriceAge() > S.ARRIVE_AFTER and time() - tried > S.ARRIVE_AFTER then
             if S.mode then S.Stop("user", true) end
             if S.StartFull(true) then
@@ -1210,6 +1278,22 @@ FT.On("AUCTION_HOUSE_SHOW", function()
         end
     end)
 end)
+
+-- (Update 89) what the arrival checks: Today's book lines and Wolf Flip's next rows, a dozen at most
+S.BOOK_EVERY, S.BOOK_MAX = 600, 12
+function S.BookIds()
+    local ids, seen = {}, {}
+    local function Add(id)
+        if type(id) == "number" and not seen[id] and #ids < S.BOOK_MAX then seen[id] = true ids[#ids + 1] = id end
+    end
+    local T = FT.Tabs and FT.Tabs.desk
+    local ok, list = pcall(function() return T and T.list or (FT.Desk and FT.Desk.List and (FT.Desk.List())) end)
+    for _, x in ipairs(ok and list or {}) do Add(x.id) end
+    for _, d in ipairs(FT.Flip and FT.Flip.Deals() or {}) do Add(d.id) end
+    local P = FT.SnipePanel
+    for _, x in ipairs(P and P.rows and P.rows.flip or {}) do Add(x.id) end
+    return ids
+end
 
 -- the other auction house: its own keys of the listings (read from its data when needed)
 FT.On("FT_HOUSE_CHANGED", function()

@@ -464,7 +464,9 @@ FT.On("FT_READY", function()
         if InCombatLockdown and InCombatLockdown() then C_Timer.After(30, Go) return end
         An.LearnKinds()
     end
-    C_Timer.After(120, Go)
+    -- (89, the performance pass) once a day, after the login's own work has settled: its garbage on top of theirs
+    -- made the 200 MB after login
+    C_Timer.After(240, Go)
 end)
 
 local WEEKDAYS = { [0] = "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }

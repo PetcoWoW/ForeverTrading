@@ -1,3 +1,11 @@
+**Wolf Beta - Update 85.11**
+
+- **Your search comes back:** when a Wolf scan replaced the list the game's auction house window shows, your last
+  search goes out again when the scan ends.
+- **Mass craft's card, three numbers:** buy everything, with what you hold, if you held it all - the rest in the
+  bar's hover.
+- **A lighter start:** only the recipes that can pay are priced at login, and each item's price history is read once.
+
 **Wolf Beta - Update 85.10**
 
 - **Mass craft moves to the end of Make gold** and lists your recipes that pay today on their own tab.

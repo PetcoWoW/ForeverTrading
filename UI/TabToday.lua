@@ -677,6 +677,8 @@ end
 -- (Update 85, Jay) Today on a leveling alt (Extra\UI6.lua: FT.CharGold): nil on your main, a bank alt or an alt at
 -- the level cap - those keep the usual Today
 function T.Alt()
+    -- (Update 89) the book's read of the character (and your pick on its chips) decides
+    if FT.Book and FT.Book.Mode then return FT.Book.Mode() == "level" end
     local CG = FT.CharGold
     return CG and CG.Leveling and CG.Leveling() or false
 end
@@ -1061,12 +1063,19 @@ function T.Build(p)
     T.up.list = ItemList(T.up, false, true)
     T.up.list:SetEmptyText(L["Nothing sold or came back since you last played. Sales show once you open your mail."])
     T.cards = { T.moves }
+    -- (Update 89, Jay: the Desk and Today merged) the book for the character you're on (Extra/Logic20.lua, drawn by
+    -- Extra/UI13.lua) is the middle: Your next moves, the whole height under your gold; In your bags went into it
+    if not FT.LITE and FT.Book and FT.Tabs.desk and FT.Tabs.desk.BuildBook then
+        T.book = FT.Tabs.desk.BuildBook(top)
+    end
     UI.OnSize(top, function(self, w, h)
         local cw = math.floor((w - GAP * 2) / 3)
-        for _, f in ipairs({ T.coming, T.moves, T.first }) do
+        for _, f in ipairs({ T.coming, T.moves, T.first, T.book or false }) do
+          if f then
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
             f:SetSize(cw * 2 + GAP, h)
+          end
         end
         T.up:ClearAllPoints()
         T.up:SetPoint("TOPLEFT", self, "TOPLEFT", (cw + GAP) * 2, 0)
@@ -1083,6 +1092,14 @@ function T.Build(p)
     T.bags.list = ItemList(T.bags, true, true)
     T.bags.list:SetEmptyText(L["Nothing to do with what's in your bags: keep it."])
     T.bags:SetAllPoints(bottom)
+    if T.book then
+        top:ClearAllPoints()
+        top:SetPoint("TOPLEFT", own, "BOTTOMLEFT", 0, -GAP)
+        top:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+        bottom:Hide()
+        T.moves:Hide()
+    end
+    T.bottom = bottom
     built = true
 end
 
@@ -1101,9 +1118,12 @@ function T.Middle()
     local which = T.calOpen and "cal" or (ff and not ff.done and "first") or "moves"
     -- (Update 85) a leveling alt: On your way, always
     if T.Alt() then which = "moves" end
+    -- (Update 89) the book: always, but for the calendar (your first flip is one of its lines' kind now)
+    if T.book then which = T.calOpen and "cal" or "book" end
     T.coming:SetShown(which == "cal")
     T.first:SetShown(which == "first")
     T.moves:SetShown(which == "moves")
+    if T.book then T.book:SetShown(which == "book") end
     if which == "first" then T.FillFirstFlip(ff, a, b, c) end
     T.middle = which
     -- (Update 75) the tile: today and the next two days, what's on each (a day's own start first, else what runs
@@ -1438,6 +1458,27 @@ function T.Refresh()
     end
     T.Middle()
     if T.calOpen then T.FillComing() end
+    if T.book then
+        -- (Update 89) the book, and beside it what you picked up (on the road) or what sold and your auctions
+        FT.Tabs.desk.FillBook(T.book)
+        if T.ZoneArt and T.artMap == nil then T.ZoneArt() end
+        if T.Alt() then
+            local got, worth = FT.CharGold.Picked()
+            T.up.title:SetText(L["Picked up this session"])
+            T.up:SetIcon(ICONS.loot)
+            T.up.list:SetEmptyText(L["Nothing picked up since you logged in."])
+            T.up.list:SetItems(got, true)
+            T.awayTotal:SetText(worth > 0 and FT.Money(math.floor(worth), "gold") or "")
+        else
+            T.up:SetIcon(ICONS.mail)
+            local rows, title, right, empty = T.Third()
+            T.up.title:SetText(title)
+            T.up.list:SetEmptyText(empty)
+            T.up.list:SetItems(rows, true)
+            T.awayTotal:SetText(right)
+        end
+        return
+    end
     T.FillMoves()
     if T.ZoneArt and T.artMap == nil then T.ZoneArt() end
     if T.Alt() then
@@ -1483,16 +1524,20 @@ T.OnShow = T.Refresh
 
 function T.OnItems()
     if not built then return end
-    for _, l in ipairs({ T.bags.list, T.up.list, T.moves.list, T.coming.list }) do l:Refresh() end
+    for _, l in ipairs({ T.bags.list, T.up.list, T.moves.list, T.coming.list, T.book and T.book.list or nil }) do l:Refresh() end
 end
 
-local function IfShown() if built and T.bags:IsVisible() then T.Refresh() end end
+local function IfShown() if built and T.own:IsVisible() then T.Refresh() end end
 -- (Update 80) the character line follows your gold as it comes in
 FT.On("PLAYER_MONEY", function() if built and T.charLine:IsVisible() then FT.Debounce("todayChar", 1, T.FillWorth) end end)
-FT.On("FT_COMING_UP", function() if built and T.bags:IsVisible() then T.FillComing() end end)
-FT.On("FT_WORTH_CHANGED", function() if built and T.bags:IsVisible() then T.FillWorth() end end)
+FT.On("FT_COMING_UP", function() if built and T.own:IsVisible() then T.FillComing() end end)
+FT.On("FT_WORTH_CHANGED", function() if built and T.own:IsVisible() then T.FillWorth() end end)
 FT.On("FT_DEALS_READY", IfShown)
 FT.On("FT_CRAFTS_READY", IfShown)
 FT.On("FT_MOVERS_READY", IfShown)
 FT.On("FT_INVENTORY_CHANGED", function() FT.Debounce("todayBags", 1, IfShown) end)
-FT.On("PLAYER_MONEY", function() if built and T.bags:IsVisible() then FT.Debounce("todayWorth", 1, T.FillWorth) end end)
+FT.On("PLAYER_MONEY", function() if built and T.own:IsVisible() then FT.Debounce("todayWorth", 1, T.FillWorth) end end)
+-- (Update 89) the book's own news: a pick of yours, your auctions, rare finds, recipes read, new prices
+for _, ev in ipairs({ "FT_DESK_MODE", "FT_OWNED_CHANGED", "FT_RARE_READY", "FT_RECIPES_CHANGED", "FT_MARKET_READY", "FT_WATCH_CHANGED" }) do
+    FT.On(ev, function() if T.book then FT.Debounce("todayBook", 1, IfShown) end end)
+end

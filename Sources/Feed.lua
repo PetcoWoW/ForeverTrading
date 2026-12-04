@@ -369,12 +369,24 @@ function F.Daily(itemID, fromDay, house)
     local h = F.House(house)
     local e = h and h.items[itemID]
     if not e then return nil end
-    local key = tostring(h) .. ":" .. itemID .. ":" .. tostring(fromDay)
-    local m = feedMemo[key]
+    -- (89) the item's whole run of days, read once while anything holds it; a later start: only those days (a small
+    -- table of the same rows, no text read again)
+    local key = tostring(h) .. ":" .. itemID
+    local all = feedMemo[key]
+    if not all then
+        all = F.DailyBuild(e, h, nil)
+        if not all then return nil end
+        feedMemo[key] = all
+    end
+    if not fromDay then return all end
+    local fkey = key .. ":" .. fromDay
+    local m = feedMemo[fkey]
     if m then return m end
-    m = F.DailyBuild(e, h, fromDay)
-    if m then feedMemo[key] = m end
-    return m
+    local out, any = {}, false
+    for d, row in pairs(all) do if d >= fromDay then out[d] = row; any = true end end
+    if not any then return nil end
+    feedMemo[fkey] = out
+    return out
 end
 function F.DailyBuild(e, h, fromDay)
     local out, any, k = {}, false, 0

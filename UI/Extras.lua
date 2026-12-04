@@ -267,18 +267,27 @@ local function ToggleFromAH()
     p:SetSize(660, 440)
     p:SetFrameStrata("HIGH")
     p:Show()
+    -- (Update 89) Wolf Flip: its own size, usual or pulled out wide
+    if FT.SnipePanel.ApplySize then FT.SnipePanel.ApplySize(); FT.SnipePanel.Layout() end
+end
+
+-- (Update 89) open Wolf Flip beside the auction house (a line on Today acting on something there)
+function FT.OpenAHPanel()
+    local p = FT.SnipePanel.Panel()
+    if not (p and p:IsShown()) then ToggleFromAH() end
 end
 
 local function TipAH(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("|cfff0b90bWolf|r")
-    GameTooltip:AddLine(L["Buy, Sell and Your auctions: one Next button does each, one press at a time."], 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(FT.Flip and L["Wolf Flip: deals under their usual price, your goods to post and repost, one Next button, one press at a time."]
+        or L["Buy, Sell and Your auctions: one Next button does each, one press at a time."], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
 end
 
 -- the text of the tab: Wolf, and how far a scan got while one runs (Update 71: no count - the tab itself says)
 local function AHLabel()
-    local frac = FT.Scanner.Running() and FT.Scanner.Progress()
+    local frac = FT.Scanner.Running() and not FT.Scanner.snipe and FT.Scanner.Progress()
     if frac then return string.format("%s  %d%%", L["Wolf"], math.floor(frac * 100)) end
     return L["Wolf"]
 end

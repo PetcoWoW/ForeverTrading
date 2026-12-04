@@ -215,6 +215,11 @@ function T.Build(p)
     local sc = Section(left, L["Scanning"], 4)
     Check(sc, "liveRefresh", L["Live price of the open item"],
         L["While the auction house is open, the item you have open (on the Market or in its own window) is searched again every 8 seconds: its price and order book stay fresh. On the Craft page the recipe's item and its materials take turns, so its cost and profit stay fresh too. It pauses while you search, buy or sell yourself, and slows down when the server is busy."])
+    -- (Update 89) Wolf Flip: its sniper, and undercut or match (Flip's one setting, the gold share, is on Flip itself)
+    if FT.Flip then
+        Check(sc, "flipSnipe", L["Flip reads the auction house"], L["While Wolf Flip is open at the auction house, it reads the browse list about every 30 seconds for deals. It waits a minute after anything you search, buy or post, and slows down when the server is busy."])
+        Check(sc, "undercut", L["Undercut by a copper"], L["Off (the usual): post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
+    end
     Check(sc, "freshScan", L["Fresh prices at the auction house"], L["When the newest prices (yours, Auctionator's, the companion's) are over an hour old, Wolf checks them as you arrive. It stops the moment you post, search or buy, so it never holds you up."])
     Check(sc, "deepFull", L["Deep full scan (every auction)"],
         L["Reads every single auction (the game allows it once every 15 minutes): order books and auction counts of every item, not only the lowest price. The game freezes for a few seconds while it is read. In between, the quick full scan runs."])

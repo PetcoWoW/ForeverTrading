@@ -1209,12 +1209,26 @@ local dailyV = 0
 for _, ev in ipairs({ "FT_PRICES_CHANGED", "FT_SCAN_DONE", "FT_LIVE_UPDATED", "FT_SETTINGS_CHANGED", "FT_HOUSE_CHANGED" }) do
     FT.On(ev, function() dailyV = dailyV + 1 end)
 end
+local SPAN = 120 -- (89) one build of an item's last 120 days; a shorter ask is a slice of it (the same candles)
 function H.Daily(itemID, days)
+    days = days or 60
     local l = latest[itemID]
-    local key = itemID .. ":" .. (days or 60) .. ":" .. dailyV .. ":" .. FT.Day() .. ":" .. tostring(l and l.p) .. ":" .. tostring(l and l.gone)
+    local base = itemID .. ":" .. dailyV .. ":" .. FT.Day() .. ":" .. tostring(l and l.p) .. ":" .. tostring(l and l.gone)
+    if days > SPAN then
+        local key = base .. ":" .. days
+        local m = dailyMemo[key]
+        if not m then m = DailyBuild(itemID, days); dailyMemo[key] = m end
+        return m
+    end
+    local full = dailyMemo[base]
+    if not full then full = DailyBuild(itemID, SPAN); dailyMemo[base] = full end
+    if days == SPAN then return full end
+    local key = base .. ":" .. days
     local m = dailyMemo[key]
     if m then return m end
-    m = DailyBuild(itemID, days)
+    local from = FT.Day() - days + 1
+    m = { __full = full } -- (holding a slice holds the full run: it isn't built again while either is in use)
+    for _, c in ipairs(full) do if c.day >= from then m[#m + 1] = c end end
     dailyMemo[key] = m
     return m
 end

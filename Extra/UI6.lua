@@ -268,8 +268,11 @@ CG.GOALS = GOALS
 -- leveling: an alt (not your main, not a bank alt) under the level cap
 function CG.Leveling()
     local c = Me()
-    if not c or CG.Role() ~= "alt" then return false end
+    if not c then return false end
     local lv = tonumber(c.level) or (UnitLevel and UnitLevel("player")) or MAX
+    -- (Update 89) the book's read of the character (Extra/Logic20.lua), your pick on Today's chips included
+    if FT.Book and FT.Book.Mode then return FT.Book.Mode() == "level" and lv < MAX, lv end
+    if CG.Role() ~= "alt" then return false end
     return lv < MAX, lv
 end
 

@@ -1,5 +1,41 @@
 # Wolf
 
+## Update 89 - Wolf Flip, one Today, and a lighter start
+
+- **Wolf Flip: the auction house tab is a flipping terminal now.** One setting - how much of your gold flipping may
+  use (25, 50 or 100%) - and everything else baked in from a study of what successful TradeSkillMaster flippers set:
+  buy under a sliding share of the usual price (a deep cut on cheap items, a small one on dear ones), only what one
+  seller moves in about three days, no single item over a fifth of your flipping gold, at least 15% over the price
+  after the cut, never a bait price or a staircase; post at the lowest listing (on Forever the newest at a price sells
+  first), never under what you paid after the cut; repost when beaten only when the fee pays for itself.
+  - **Deals now** (your shopping list first, then the sniper's deals, each Sure, Likely or A bet), **Yours** (what's in
+    your bags worth posting, your auctions up, beaten or sold) and **one Next** for all of it: buy the deal, post, repost.
+  - **The sniper** reads the auction house about every 30 seconds while Flip is open, waits a minute after anything
+    you search, buy or post, slows down when the server is busy, and stops when Flip closes.
+  - **Pull out** makes it wide beside the auction house; today's spent, sold and profit sit on top.
+  - Undercut-or-match moved to Settings (match stays the usual).
+  - **You can retire Auctionator:** with the companion's prices and Flip, Wolf covers its jobs (prices, shopping
+    lists, posting priced, reposting what's beaten). Nothing breaks if you keep it.
+- **Today and the Desk are one page.** Today keeps your gold on top; under it, Your next moves is the book for the
+  character you're on:
+  - **Wolf reads the character:** a bank alt (low level, holding the account's goods or usually at the auction house)
+    gets sell calls on everything the account holds, reposts, dip buys and what to mail the main; a leveling alt a
+    farm and gathering loop for its level, what to sell or mail from the trip, and its riding goal on the strip; your
+    main farms, the best dungeon, crafts from what you hold, ready cooldowns, the raid and battleground calendar and
+    what to learn. Chips on the panel (Auto, Bank alt, Leveling, Main) set it yourself.
+  - **The account book:** lines cross your characters ("Mail 100 Linen to Bankie: it sells there").
+  - **Every line:** its gold, how sure Wolf is (Sure, Likely, A bet), a button to act, the steps on a click. Ranked by
+    gold weighed by how sure, eight at most. Your first flip is its first line until your first sale.
+  - The Desk tab is gone; In your bags went into the book.
+- **Mass craft's card, three numbers:** Buy everything, With what you hold, If you held it all - one Short line under
+  them, the rest in the bar's hover.
+- **A lighter start:** only the recipes that can pay are priced at login (the rest when you open them), each item's
+  price history is read once, and the daily study waits until login has settled - about 175 MB at the peak after
+  login on the same test, down from 234 (88) and 186 (88.1), and 70 MB kept.
+- **Your search comes back:** when a Wolf scan replaced the list the game's auction house window shows, your last
+  search goes out again when the scan ends.
+- **Arriving at the auction house** checks what Today and Flip act on, item by item - never the whole house's list.
+
 ## Update 88.1 - Mass craft, clearer; crisper webs; lighter
 
 - **Mass craft moves to the end of Make gold**, after Dungeons, and gets three lists: In Mass craft, My recipes (every

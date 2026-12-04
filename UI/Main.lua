@@ -12,10 +12,10 @@ FT.Tabs = {}
 -- item page's Sell math
 -- (Update 73) Raids and PvP are tabs of their own; Holdings always last
 -- (Update 75) Raids and PvP are one tab, Raid & PvP, with the two as its sections
--- (Update 86, the Advisor update) The Desk, right after Today: Wolf tells you where to go (full Wolf only for now)
-local TAB_ORDER = { "today", "desk", "market", "make", "craft", "raidpvp", "you", "settings" }
+-- (Update 86, the Advisor update) The Desk, right after Today; (Update 89, Jay: "the Desk and Today should just get
+-- merged") its list is Today's middle now, and the tab is gone (an old link to it opens Today)
+local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
-if FT.LITE then table.remove(TAB_ORDER, 2) end
 local TAB_LABELS = { today = "Today", desk = "The Desk", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
     calc = "Calculator", mass = "Make gold", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
     full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
@@ -945,7 +945,7 @@ function FT.SelectTab(name)
         end
         return FT.ShowSub(name, groupLast[name])
     end
-    if not FT.Tabs[name] then name = "today" end
+    if not FT.Tabs[name] or name == "desk" then name = "today" end
     FT.currentTab = name
     -- (Update 69) the page counts (no names; Settings > Exchange)
     if FT.Net and FT.Net.CountPage and not GROUP_OF[name] then FT.Net.CountPage(TAB_LABELS[name] or name) end
