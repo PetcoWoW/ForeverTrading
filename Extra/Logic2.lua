@@ -10,7 +10,7 @@ local L = FT.L
 local SH = {}
 FT.Shop = SH
 
-local function Count(id) return (GetItemCount and GetItemCount(id, true)) or 0 end
+local function Count(id) return FT.ItemCount(id, true) end -- (89.13: C_Item; the old call counted 0)
 
 -- items: { { id, qty, max (the most to pay a unit, copper) } }. -> how many items, whether Auctionator has it too
 function SH.Set(name, items)

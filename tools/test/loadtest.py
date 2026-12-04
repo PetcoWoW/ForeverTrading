@@ -4663,7 +4663,12 @@ step("level up route", function()
     -- bolts you bought: held, counted (Jay: "if you buy the bolts it doesn't show as having it")
     mock.itemCount = mock.itemCount or {}
     mock.itemCount[4305] = 500
+    -- (89.13, Jay: "doesn't detect bolts in my bag") the client has only C_Item.GetItemCount now: counted all the same
+    local oldCount = _G.GetItemCount
+    _G.GetItemCount = nil
     local bought = FT.Level.Checklist(FT.Level.Plan("Tailoring", 150))
+    assert(FT.ItemCount(4305, true) == 500, "C_Item's count")
+    _G.GetItemCount = oldCount
     for _, x in ipairs(bought.rows) do
       if x.kind == "step" and x.row.st.name == "Crimson Silk Vest" then
         for _, m in ipairs(x.mats) do

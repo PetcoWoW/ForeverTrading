@@ -1,5 +1,13 @@
 # Wolf
 
+## Update 89.13 - Level it up sees your bags
+
+- **What you hold counts again:** Level it up asked the game how many of each material you have with a call the
+  client has since moved (to C_Item), got nothing back and counted 0 for everything - bolts in your bags included.
+  It now asks the way the rest of Wolf does, counts all your characters (bags, bank, mail) when that's more, and
+  refreshes when your bags change. The shopping list's count-down as you buy, and the vendor flips' "still in your
+  bags" check, had the same problem and the same fix.
+
 ## Update 89.12 - Level it up: a row for every material
 
 - **Every material of a step gets its own row under it:** what the step takes, what you have, what's missing (in red)

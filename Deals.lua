@@ -591,7 +591,7 @@ local function Tidy()
     if not FT.db then return end
     local s, now, changed = Store(), time(), false
     for id, e in pairs(s) do
-        local count = GetItemCount and GetItemCount(id) or 0
+        local count = FT.ItemCount(id)
         if count > 0 then
             e.had = true
         elseif e.had and FT.ahHere and FT.atHouse == e.sell then

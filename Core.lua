@@ -7,7 +7,7 @@ local L = FT.L
 local RELEASE = "v0.89"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. Set it with every hotfix, back to 0 with a new update
-local HOTFIX = 12
+local HOTFIX = 13
 FT.HOTFIX = HOTFIX
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
@@ -800,6 +800,15 @@ function FT.SellPriceKnown(itemID)
 end
 
 -- name, quality, icon, sellPrice, link (name from our book while the game hasn't loaded the item yet)
+-- (89.13, Jay: "doesn't detect bolts in my bag") how many of an item this character has (bank: the bank too). The
+-- game moved the plain GetItemCount to C_Item; Level it up and the shopping list asked the old one, got nothing,
+-- and counted 0 for everything
+function FT.ItemCount(itemID, bank)
+    if not itemID then return 0 end
+    local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+    return fn and fn(itemID, bank and true or false) or 0
+end
+
 function FT.Item(itemID)
     if not itemID then return nil end
     -- (Update 71.1) not loaded yet: what we know, and the game asked slowly

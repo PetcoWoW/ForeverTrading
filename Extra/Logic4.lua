@@ -305,7 +305,10 @@ function Lv.Checklist(plan)
     end
     local held, got = {}, {}
     local function Held(id)
-        if held[id] == nil then held[id] = (GetItemCount and GetItemCount(id, true)) or 0 end
+        -- (89.13) this character's bags and bank (C_Item: the old call is gone), or all your characters' when more
+        if held[id] == nil then
+            held[id] = math.max(FT.ItemCount(id, true), FT.Port and FT.Port.Count and FT.Port.Count(id) or 0)
+        end
         return held[id]
     end
     local function Take(pool, id, n)

@@ -1,3 +1,8 @@
+**Wolf Beta - Update 85.18**
+
+- **Counts what's in your bags again:** a few places asked the game with a call the client has since moved, and
+  counted 0 - fixed the way the rest of Wolf asks.
+
 **Wolf Beta - Update 85.17**
 
 - **Crafting never sends you to the auction house for what a vendor sells:** thread, dyes, flux, vials, salt, spices

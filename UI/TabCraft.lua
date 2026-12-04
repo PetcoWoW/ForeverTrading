@@ -1901,6 +1901,10 @@ FT.On("FT_QUEUE_CHANGED", function()
 end)
 -- the bags changed (bought, crafted): what is left to buy follows
 FT.On("BAG_UPDATE_DELAYED", function() FT.Debounce("queueBags", 1, T.RefreshQueue) end)
+-- (89.13) Level it up follows your bags too: what you bought shows as held
+FT.On("BAG_UPDATE_DELAYED", function()
+    FT.Debounce("routeBags", 1, function() if T.routeView and T.routeView:IsShown() then T.RefreshPlan() end end)
+end)
 
 ---------------------------------------------------------------------------
 -- Page
