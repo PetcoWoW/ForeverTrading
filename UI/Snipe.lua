@@ -1059,6 +1059,14 @@ local function RowWords(view, x)
             .. (x.adv and x.adv.target and string.format(L["then post again at %s"], FT.Money(x.adv.target, "short")) or "")
 end
 
+-- (89.9) the Scan button: greyed while a scan runs or away from the auction house
+function P.DrawScan()
+    if not (panel and panel.scan) then return end
+    local S = FT.Scanner
+    local busy = S and S.mode ~= nil
+    panel.scan:SetUsable(FT.ahOpen and not busy and true or false)
+end
+
 -- (Update 79) how fresh the prices are, over the bar; while Wolf scans: how far along
 function P.PriceAge()
     local S = FT.Scanner
@@ -1123,7 +1131,8 @@ function P.DrawBar()
     if not x then
         bar.icon:SetIcon(EMPTY_ICON)
         UI.FitBits(bar.title, ({ buy = L["Nothing to buy right now."], sell = L["Nothing to post right now."],
-            mine = L["Nothing to take off: your auctions are fine."], flip = L["Nothing to do right now: Wolf keeps reading the house."] })[view])
+            mine = L["Nothing to take off: your auctions are fine."], flip = FT.S.autoScan and L["Nothing to do right now: Wolf keeps reading the house."]
+            or L["Nothing to do right now: press Scan to look for deals."] })[view])
         UI.FitBits(bar.detail, FT.ahOpen and "" or L["Talk to an auctioneer: Next works at the auction house."])
         bar.next:SetLabel(L[NEXT_LABEL[view]])
         bar.next:SetUsable(false)
@@ -1196,7 +1205,16 @@ local function Build(parent)
         P.Refresh()
     end)
     f.under:FitText(20)
-    f.under:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
+    -- (89.9, Jay: "the player can choose, like Auctionator") Wolf reads the house when you press this (Settings,
+    -- Scanning: "Scan by itself" for the old way)
+    f.scan = UI.Button(f, L["Scan"], 10, 22, "accent", function()
+        if FT.Scanner and FT.Scanner.ScanNow() then P.DrawScan() end
+    end)
+    f.scan:FitText(20)
+    f.scan:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
+    f.scan:SetTip(L["Scan"], FT.Flip and L["Reads the auction house once for deals, then searches each one it found to confirm it. Wolf doesn't scan by itself unless you turn that on in Settings."]
+        or L["A quick read of the whole auction house for fresh prices. Wolf doesn't scan by itself unless you turn that on in Settings."])
+    f.under:SetPoint("RIGHT", f.scan, "LEFT", -6, 0)
     f.under:SetTip(L["Undercut"], L["Off: post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
     f.sub:SetPoint("RIGHT", f.under, "LEFT", -12, 0)
     if FT.Flip then
@@ -1395,7 +1413,7 @@ local function Build(parent)
             GameTooltip:AddLine(L["Purchases come by mail. At a mailbox, Wolf's \"Take your auction house mail\" button collects them; back here, Next posts them."], 0.85, 0.87, 0.9, true)
         end
         List("flipall", function(row, x) f.upd[x.job](row, x) end, function(x) f.tips[x.job](x) end,
-            L["Nothing to do right now. Wolf reads the auction house while Flip is open: a deal shows here the moment it finds one."], "flip")
+            L["Nothing to do right now. Press Scan to look for deals: one shows here the moment Wolf confirms it."], "flip")
     end
 
     f:SetScript("OnHide", function()
@@ -1535,6 +1553,7 @@ end
 
 function P.Refresh()
     if not (panel and panel:IsShown()) then return end
+    P.DrawScan()
     if not P.view then return P.SetView(FT.Flip and "flip" or "buy") end
     local view = P.view
     if view == "flip" then
@@ -1620,8 +1639,11 @@ FT.On("FT_AH_BOUGHT", function(id)
     P.Refresh()
 end)
 FT.On("FT_AH_POSTED", function() P.Refresh() end)
-FT.On("FT_SCAN_START", function() if panel and panel:IsShown() then Watch(); P.DrawBar() end end)
-FT.On("FT_SCAN_DONE", function() P.cache = nil; if panel and panel:IsShown() then P.Refresh() end end)
+FT.On("FT_SCAN_START", function() if panel and panel:IsShown() then Watch(); P.DrawBar(); P.DrawScan() end end)
+FT.On("FT_SCAN_DONE", function() P.cache = nil; if panel and panel:IsShown() then P.Refresh(); P.DrawScan() end end)
+for _, ev in ipairs({ "FT_SNIPE_READ", "FT_SCAN_FAILED", "FT_AH_CHANGED" }) do
+    FT.On(ev, function() if panel and panel:IsShown() then P.DrawScan() end end)
+end
 FT.On("FT_AH_CANCELLED", function() P.Refresh() end)
 FT.On("FT_OWNED_CHANGED", function() if P.view == "mine" or P.view == "flip" then FT.Debounce("ahMine", 0.3, P.Refresh) end end)
 FT.On("FT_FLIP_CHANGED", function() if panel and panel:IsShown() and P.view == "flip" then FT.Debounce("ahMine", 0.3, P.Refresh) end end)

@@ -1,3 +1,10 @@
+**Wolf Beta - Update 85.16**
+
+- **Wolf no longer scans the auction house by itself.** A **Scan** button on Wolf's panel beside the auction house
+  reads it when you want (a quick read of the whole house for fresh prices), like Auctionator.
+- **Settings, Scanning: "Scan by itself at the auction house"** brings back the old way (prices checked as you arrive,
+  the open item's live price). Off unless you turn it on.
+
 **Wolf Beta - Update 85.15**
 
 - **Soulbound gear says what it disenchants for:** dungeon blues (bind on pickup) and soulbound greens had no Wolf line;

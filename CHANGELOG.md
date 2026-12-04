@@ -1,5 +1,17 @@
 # Wolf
 
+## Update 89.9 - Scanning when you choose, like Auctionator; Up to that works
+
+- **Wolf no longer scans the auction house by itself.** Opening it starts nothing, Wolf Flip doesn't read the house
+  every minute, and the item you have open isn't searched over and over. A **Scan** button on Wolf's panel beside the
+  auction house reads it when you want: on Flip, one read for deals, then each deal it found searched once to confirm
+  it. Wolf Beta's Scan is a quick read of the whole house for fresh prices.
+- **Settings, Scanning: "Scan by itself at the auction house"** brings back the old way for whoever wants it (the
+  arrival check, the live price of the open item, Flip reading once a minute). It's off unless you turn it on, and it
+  replaces the three separate scanning switches.
+- **Level it up's "Up to" follows as you type:** it only took the number on Enter, so changing it looked like it did
+  nothing. Now the route, its checklist and what to buy change a moment after you stop typing, or when you click away.
+
 ## Update 89.8 - A disenchant line on every piece of gear
 
 - **Soulbound gear says what it disenchants for:** a soulbound item showed no Wolf line at all - and dungeon blues are

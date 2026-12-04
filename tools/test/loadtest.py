@@ -66,6 +66,8 @@ if os.environ.get('WOLF_ONLY'):
         lua.globals().WOLF_ONLY[n.strip()] = True
 script = r'''
 local FT = ...
+-- (89.9) the steps were written with Wolf scanning by itself at the auction house; "scan when you choose" checks it off
+FT.S.autoScan = true
 -- WOLF_ONLY="step a,step b": run just those (to look into one quickly; the full run is what counts)
 local function step(name, fn)
   if WOLF_ONLY and not WOLF_ONLY[name] then return end
@@ -1144,6 +1146,59 @@ step("wolf flip", function()
   FT.Hist.SetBook(id, realBook)
   P.SetView("buy")
   GetMoney, FT.S.freshScan = realMoney, realFresh
+end)
+
+-- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
+-- Auctionator... put auto scans in the options") off by default: arriving starts nothing, Flip doesn't read by
+-- itself, the open item isn't searched; Scan reads the house once and searches what it found once each
+step("scan when you choose", function()
+  assert(FT.DEFAULTS.autoScan == false, "off by default")
+  local S, F = FT.Scanner, FT.Flip
+  local ah0 = FT.ahOpen
+  FT.S.autoScan = false
+  if S.mode then S.Stop("user", true) end
+  mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1)
+  local tried = FT.db.freshTried
+  FT.db.freshTried = 0
+  mock.fire("AUCTION_HOUSE_SHOW"); mock.run(6, 0.5)
+  assert(S.mode == nil, "arriving: no scan by itself: " .. tostring(S.mode))
+  local P = FT.SnipePanel
+  local view0, parent0, shown0 = P.view, nil, nil
+  local f = P.Get(UIParent)
+  parent0, shown0 = f:GetParent(), f:IsShown()
+  f:SetParent(UIParent); f:Show()
+  if F then P.SetView("flip") end
+  local read = S.lastBrowse
+  mock.run(150, 1)
+  assert(S.mode == nil and S.lastBrowse == read, "no read by itself")
+  assert(f.scan and f.scan:IsShown(), "the Scan button")
+  f.scan:GetScript("OnClick")(f.scan, "LeftButton")
+  assert(S.mode == "full", "Scan: a read of the house")
+  if F then
+    assert(S.snipe and not S.auto, "Flip's read, yours")
+    mock.run(0.5, 0.1)
+    mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    mock.run(0.5, 0.1)
+    assert(S.mode == nil and S.lastBrowse ~= read, "read once, then idle")
+    -- what it found: each searched once, then left alone
+    local was = F.cands
+    F.cands, F.answered = { { id = 2589 }, { id = 2592 } }, {}
+    assert(#F.ToConfirm(true) == 2, "both to confirm")
+    FT.Fire("FT_LIVE_UPDATED", 2589)
+    assert(#F.ToConfirm(true) == 1 and F.ToConfirm(true)[1] == 2592, "the one searched is left alone")
+    F.cands = was
+  else
+    S.Stop("user", true)
+  end
+  mock.run(150, 1)
+  assert(S.mode == nil, "still nothing by itself")
+  FT.S.autoScan = true
+  FT.db.freshTried = tried
+  -- as it was
+  f:SetShown(shown0)
+  if parent0 then f:SetParent(parent0) end
+  P.view = view0
+  if not ah0 then mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1) end
 end)
 -- (Update 78.1) an item not loaded yet: its kind says whether it's a stack, no "still loading"
 step("buy: not loaded yet", function()
@@ -4493,6 +4548,15 @@ step("level up route", function()
     T.routeCtrl.to:SetText("")
     T.routeCtrl.to:GetScript("OnEnterPressed")(T.routeCtrl.to)
     assert(T.routePlan and T.routePlan.to == 300, "emptied: 300")
+    -- (89.9, Jay: "changing the number doesn't do anything") typed, no Enter: the route follows a moment later
+    T.routeCtrl.to:SetText("200")
+    T.routeCtrl.to:GetScript("OnTextChanged")(T.routeCtrl.to, true)
+    mock.run(1, 0.1)
+    assert(T.routePlan and T.routePlan.to == 200, "typed 200: " .. tostring(T.routePlan and T.routePlan.to))
+    for _, r in ipairs(T.routePlan.steps) do assert((r.to or r.st.to) <= 200, "nothing past 200") end
+    T.routeCtrl.to:SetText("")
+    T.routeCtrl.to:GetScript("OnEditFocusLost")(T.routeCtrl.to)
+    assert(T.routePlan and T.routePlan.to == 300, "emptied, clicked away: 300")
   end
   local mats = FT.Level.Mats()
   print("leveling mats: " .. #mats .. ", first " .. tostring(mats[1] and mats[1].call))
@@ -5363,3 +5427,4 @@ print(len(errs), 'errors,', len(seen), 'distinct')
 prints = list(lua.eval('mock.prints').values())
 print('chat lines:', len(prints))
 for p in prints[:60]: print('  chat:', re.sub(r'\|c\w{8}|\|r|\|H[^|]*\|h|\|h', '', p)[:200])
+

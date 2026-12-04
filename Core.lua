@@ -7,7 +7,7 @@ local L = FT.L
 local RELEASE = "v0.89"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. Set it with every hotfix, back to 0 with a new update
-local HOTFIX = 8
+local HOTFIX = 9
 FT.HOTFIX = HOTFIX
 -- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
@@ -254,6 +254,10 @@ FT.DEFAULTS = {
     liveRefresh = true,     -- the item you have open is searched again every few seconds at the auction house
     shareAuto = false,      -- prices older than an hour: ask guild and group for fresher ones (off: the hourly API covers it)
     shareSend = true,       -- give our fresh scan to guild and group members who ask
+    -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
+    -- Auctionator") off: Wolf reads the auction house only when you press Scan. On: the arrival check (freshScan),
+    -- the open item's live price (liveRefresh) and Flip's read once a minute (flipSnipe), as before 89.9
+    autoScan = false,
     flipSnipe = true,       -- (Update 89) Wolf Flip's sniper, while Flip is open at the auction house
     flipShare = 50,         -- (Update 89) Flip's one setting: the share of your gold flipping may tie up
     freshScan = true,       -- (Update 79) a quick full scan at the auction house when prices are over an hour old (79.1)

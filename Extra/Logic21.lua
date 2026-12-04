@@ -199,11 +199,17 @@ function F.Build()
     FT.Fire("FT_FLIP_CHANGED")
 end
 -- the items to search exactly, the candidates first (Flip's live searches)
-function F.ToConfirm()
+-- fresh: only those not searched since the read (89.9: with Scan pressed by hand, each is searched once)
+F.answered = {}
+function F.ToConfirm(fresh)
     local ids = {}
-    for _, c in ipairs(F.cands or {}) do ids[#ids + 1] = c.id end
+    for _, c in ipairs(F.cands or {}) do
+        if not (fresh and F.answered[c.id]) then ids[#ids + 1] = c.id end
+    end
     return ids
 end
+FT.On("FT_LIVE_UPDATED", function(id) if id then F.answered[id] = true end end)
+FT.On("FT_SNIPE_READ", function() F.answered = {} end)
 function F.SeenToday()
     if F.seenDay ~= FT.Day() then return 0 end
     local n = 0
@@ -307,11 +313,20 @@ function F.Waiting()
     return nil
 end
 function F.Step()
+    if not FT.S.autoScan then return end -- (89.9) only when you press Scan, unless you chose otherwise
     if not F.Shown() then return end
     if F.Waiting() then return end
     if GetTime() - lastStart < F.every then return end
     lastStart = GetTime()
     FT.Scanner.StartSnipe()
+end
+-- (89.9) the Scan button: one read now (not waiting out your own search - pressing Scan is yours)
+function F.ScanNow()
+    local S = FT.Scanner
+    if not (FT.ahOpen and S and S.StartSnipe) or S.mode then return false end
+    if FT.Buy and FT.Buy.Busy() or FT.Sell and FT.Sell.Busy() or FT.Owned and FT.Owned.Busy() then return false end
+    lastStart = GetTime()
+    return S.StartSnipe(true)
 end
 -- (ticking only while the auction house is open)
 FT.On("AUCTION_HOUSE_SHOW", function()

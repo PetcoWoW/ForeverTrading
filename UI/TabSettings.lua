@@ -213,14 +213,15 @@ function T.Build(p)
 
     -- scanning
     local sc = Section(left, L["Scanning"], 4)
-    Check(sc, "liveRefresh", L["Live price of the open item"],
-        L["While the auction house is open, the item you have open (on the Market or in its own window) is searched again every 8 seconds: its price and order book stay fresh. On the Craft page the recipe's item and its materials take turns, so its cost and profit stay fresh too. It pauses while you search, buy or sell yourself, and slows down when the server is busy."])
-    -- (Update 89) Wolf Flip: its sniper, and undercut or match (Flip's one setting, the gold share, is on Flip itself)
+    -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house... put auto scans in the options")
+    -- one switch, off: Wolf reads the auction house when you press Scan (on the panel beside it), like Auctionator.
+    -- On: the arrival check, the open item's live price and Flip's read once a minute, as before
+    Check(sc, "autoScan", L["Scan by itself at the auction house"],
+        L["Off (the usual, like Auctionator): Wolf reads the auction house only when you press Scan, on its panel beside the auction house. On: it checks prices as you arrive when they're over an hour old, keeps the item you have open fresh, and Wolf Flip reads the house once a minute for deals. Everything pauses while you search, buy or post."],
+        function() FT.Fire("FT_SETTINGS_CHANGED") end)
     if FT.Flip then
-        Check(sc, "flipSnipe", L["Flip reads the auction house"], L["While Wolf Flip is open at the auction house, it reads the browse list about every 30 seconds for deals. It waits a minute after anything you search, buy or post, and slows down when the server is busy."])
         Check(sc, "undercut", L["Undercut by a copper"], L["Off (the usual): post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
     end
-    Check(sc, "freshScan", L["Fresh prices at the auction house"], L["When the newest prices (yours, Auctionator's, the companion's) are over an hour old, Wolf checks them as you arrive. It stops the moment you post, search or buy, so it never holds you up."])
     Check(sc, "deepFull", L["Deep full scan (every auction)"],
         L["Reads every single auction (the game allows it once every 15 minutes): order books and auction counts of every item, not only the lowest price. The game freezes for a few seconds while it is read. In between, the quick full scan runs."])
     Choice(sc, "scanPages", L["My items: pages per item"], { { 1, "1 (50)" }, { 2, "2 (100)" }, { 5, "5 (250)" }, { 10, "10 (500)" } },

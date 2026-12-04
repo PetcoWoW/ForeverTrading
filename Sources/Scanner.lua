@@ -579,12 +579,17 @@ function S.SnipeSaves()
     local last = math.max(S.snipeSaved or 0, (FT.Hist.LastScan and FT.Hist.LastScan("full")) or 0)
     return time() - last >= S.SNIPE_SAVE
 end
-function S.StartSnipe()
+-- manual: a Scan you pressed (89.9) - saved to the history when the last whole-house read is over 15 minutes old
+function S.StartSnipe(manual)
     if S.mode or not FT.ahOpen or not Modern() then return false end
     S.mode, S.phase, S.done, S.total = "full", "wait", 0, 0
     FT.scanning = true
-    S.snipe, S.auto = true, true
+    S.snipe, S.auto = true, not manual
     S.snipeSave = S.SnipeSaves()
+    if manual and not S.snipeSave then
+        local last = math.max(S.snipeSaved or 0, (FT.Hist.LastScan and FT.Hist.LastScan("full")) or 0)
+        S.snipeSave = time() - last >= 15 * 60
+    end
     S.deep, S.asked, S.sum, S.waitFrom = false, false, S.NewSummary(not S.snipeSave and S.snipePool or nil), GetTime()
     S.ticker = FT.Ticker(0.2, BrowseStep)
     return true
@@ -883,6 +888,15 @@ S.otherAt = 0
 -- the items on screen, all taking turns: the item window's, the open page's item (on the Craft page its
 -- materials too)
 local function LiveTargets()
+    -- (89.9) not scanning by itself: only what a Scan you pressed found for Flip, each searched once to confirm it
+    if not FT.S.autoScan then
+        local P = FT.SnipePanel
+        if FT.Flip and P and P.view == "flip" and FT.Flip.Shown() then
+            local ids = FT.Flip.ToConfirm(true)
+            return ids[1] and ids or nil
+        end
+        return nil
+    end
     -- (89.5) Wolf Flip's deals are confirmed by these searches: with the live price off, Flip's own still run
     if not FT.S.liveRefresh then
         local P = FT.SnipePanel
@@ -1288,6 +1302,8 @@ FT.On("AUCTION_HOUSE_SHOW", function()
     -- short (closing the auction house, posting), so opening and closing it doesn't start one each time; and it
     -- steps aside for anything you do.
     C_Timer.After(2.5, function()
+        -- (89.9, Jay) nothing by itself unless you chose it: Scan is yours to press
+        if not FT.S.autoScan then return end
         if not FT.ahOpen or S.mode == "full" then return end
         local tried = FT.db and tonumber(FT.db.freshTried) or 0
         -- (Update 89) the book first: what Today's lines and Wolf Flip's Next act on, searched item by item - a few
@@ -1312,6 +1328,16 @@ FT.On("AUCTION_HOUSE_SHOW", function()
         end
     end)
 end)
+
+-- (89.9, Jay: "the player can choose, like Auctionator") the Scan button: Flip's read of the house (with Flip), a
+-- quick full scan (Wolf Beta)
+function S.ScanNow()
+    if not FT.ahOpen or S.mode then return false end
+    if FT.Flip and FT.Flip.ScanNow then return FT.Flip.ScanNow() end
+    local ok = S.StartFull(true)
+    if ok then S.auto = false end
+    return ok
+end
 
 -- (Update 89) what the arrival checks: Today's book lines and Wolf Flip's next rows, a dozen at most
 S.BOOK_EVERY, S.BOOK_MAX = 600, 12

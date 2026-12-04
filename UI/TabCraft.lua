@@ -1645,20 +1645,21 @@ local function BuildPlans(p)
     ctrl.show:SetPoint("RIGHT", 0, 0)
     ctrl.show:SetValue(state.routeShow or "steps")
     -- (89.7, Jay: "pick what level you want to go") the skill to stop at: 300 unless you type another
-    ctrl.to = UI.Input(ctrl, 48, 22, "300", nil, function(t)
+    -- (89.9, Jay: "changing the number doesn't seem to change the list or do anything") it only took on Enter: now
+    -- the route follows as you type (a moment after the last key), and when you click away
+    local function TakeTo(t)
         local n = tonumber(t)
+        local was = state.routeTo
         state.routeTo = (n and n >= 2 and n < 300) and math.floor(n) or nil
-        T.RefreshPlan()
-    end)
+        if state.routeTo ~= was then T.RefreshPlan() end
+    end
+    ctrl.to = UI.Input(ctrl, 48, 22, "300", function(t)
+        FT.Debounce("levelTo", 0.6, function() TakeTo(t) end)
+    end, function(t) TakeTo(t) end)
     ctrl.to:SetNumeric(true)
     ctrl.to:SetMaxLetters(3)
     ctrl.to:SetPoint("RIGHT", ctrl.show, "LEFT", -14, 0)
-    ctrl.to:SetScript("OnEnterPressed", function(self)
-        local n = tonumber(self:GetText())
-        state.routeTo = (n and n >= 2 and n < 300) and math.floor(n) or nil
-        self:ClearFocus()
-        T.RefreshPlan()
-    end)
+    ctrl.to:HookScript("OnEditFocusLost", function(self) TakeTo(self:GetText()) end)
     ctrl.toLabel = UI.Text(ctrl, 12, "muted", "RIGHT")
     ctrl.toLabel:SetPoint("RIGHT", ctrl.to, "LEFT", -6, 0)
     ctrl.toLabel:SetText(L["Up to"])
