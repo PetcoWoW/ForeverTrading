@@ -209,3 +209,34 @@ test("(Update 69) tracks every house, ships the chosen ones, starts a new house'
   // the price is the cheapest 5% of what's listed, not one copper lot
   assert.equal(b.items["2447"][0], 100);
 });
+
+// (Update 91, the lab) the strict count of what sold sits beside the usual one, and the busiest items' order book is
+// kept hour by hour in the archive - none of it in Data/Feed.lua
+test("keeps the lab's records: strict sales and the hourly order book", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feed-lab-"));
+  const cache = path.join(dir, "cache"), out = path.join(dir, "Feed.lua");
+  run("run1", out, cache, 1795500100);
+  run("run2", out, cache, 1795503700);
+  const hist = JSON.parse(fs.readFileSync(path.join(cache, "history-us.json"), "utf8"));
+  let five = 0, strictNotMore = true, books = 0;
+  for (const h of Object.values(hist)) {
+    for (const r of Object.values(h.items || {})) {
+      for (const d of Object.values(r.s || {})) {
+        if (d.length === 5) { five++; if (d[3] > d[0]) strictNotMore = false; }
+      }
+      for (const v of Object.values(r.hb || {})) {
+        assert.match(v, /^[0-9a-z]+\.[0-9a-z]+\.[0-9a-z]+\.[0-9a-z]+\.[0-9a-z]+$/);
+        books++;
+      }
+    }
+  }
+  assert.ok(five > 0, "days with the strict count");
+  assert.ok(strictNotMore, "the strict count is never more than the usual one");
+  assert.ok(books > 0, "order books kept");
+  const hours = fs.readdirSync(path.join(cache, "archive")).filter((f) => f.endsWith("-hours.json.gz"));
+  assert.ok(hours.length > 0, "the hourly archive written");
+  const a = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(cache, "archive", hours[0]))).toString("utf8"));
+  assert.ok(Object.keys(a.houses).length > 0, "houses in the hourly archive");
+  assert.ok(!fs.readFileSync(out, "utf8").includes(".") || !/data = "[^"]*\.[^"]*"/.test(fs.readFileSync(out, "utf8")),
+    "no order book in the shipped feed");
+});

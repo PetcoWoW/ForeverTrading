@@ -51,12 +51,14 @@ day of outcomes. Needs `lupa` (the test harness's Lua).
   run high, so the lab only sells at the day's low.
 - **Hourly lows are kept 48 hours**, and there are no order books, so dips are judged a day at a time.
 
-What would make it sharper (robot changes, archive branch only, nothing shipped to players):
+From Dec 5 the robot keeps more for the lab (archive branch only, nothing shipped to players):
 
-1. Keep the hourly lows for good.
-2. Record a few points of each busy item's order book hourly: the quantity at the lowest, and the price at 5 / 25 /
-   50% of what's listed.
-3. Count a vanished listing as sold only if it was among the cheapest when it vanished.
+1. **A strict sales count** next to the usual one: a vanished listing counts only if it was within 10% of the
+   item's price the hour before. The lab uses it where it exists (`WOLF_LAB_STRICT=0` for the old count).
+2. **The busiest 500 items' order book, hour by hour, for good**: the price, the prices at 25% and 50% of what's
+   listed, how many at the cheapest price, and how many in all. It's kept in the archive as
+   `<region>-<YYYY-MM>-hours.json.gz`. Once there's a week of it, the lab can judge dips by the hour instead of
+   the day.
 
 ## First results (Dec 1-3 decided, outcomes to Dec 4, 12 US houses)
 

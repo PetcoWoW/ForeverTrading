@@ -9,6 +9,7 @@
 import gzip, json, os, datetime
 
 DAY0 = datetime.date(1970, 1, 1)
+STRICT = os.environ.get("WOLF_LAB_STRICT", "1") != "0"
 
 
 def day_str(d):
@@ -32,9 +33,15 @@ class House:
         return r[0].get(day) if r else None
 
     def sales(self, item, day):
+        # (sold, value, expired). From Update 91 the robot also keeps a strict count (only listings that were among
+        # the cheapest when they vanished: sellers taking theirs off don't count); the lab uses it where it exists
         r = self.items.get(item)
         v = r[1].get(day) if r else None
-        return tuple(v) if v else (0, 0, 0)
+        if not v:
+            return (0, 0, 0)
+        if STRICT and len(v) >= 5:
+            return (v[3], v[4], v[2])
+        return (v[0], v[1], v[2])
 
     def hourly(self, item):
         r = self.items.get(item)

@@ -69,6 +69,17 @@ const MAX_GAP = 3 * 3600;     // two downloads further apart than this: no sales
 // which looks the same from outside); with under 30 minutes left it ran out. 30 min - 2 h: can't tell, not counted.
 const SOLD_BANDS = new Set(["LONG", "VERY_LONG"]);
 const EXPIRED_BANDS = new Set(["SHORT"]);
+// (Update 91, the lab) for the paper-trading lab (tools/study/lab), kept in the archive branch only - nothing of it
+// goes into Data/Feed.lua:
+//  * a stricter count of what sold: a listing gone with hours left counts only when it was among the cheapest (at
+//    most STRICT_OVER over the item's price at the download before); one far over the price that vanished was most
+//    likely taken off by its seller. Kept beside the usual count (each day's sales: [sold, value, expired,
+//    strict sold, strict value])
+//  * the busiest items' order book, hour by hour: the price, the prices at 25% and 50% of what's listed, how many at
+//    the cheapest price, how many in all (BOOK_ITEMS a house, the most sold over the last week)
+const STRICT_OVER = 1.10;
+const BOOK_ITEMS = 500;
+const BOOK_KEEP = 48;         // hours of order book kept in the history (the archive keeps them for good)
 const RELIST_UNDER = 0.85;     // (Update 75) a stack back at 85-100% of its old price, gone with hours left: a repost
 
 const log = (...a) => console.log("[feed]", ...a);
@@ -192,12 +203,33 @@ function processHouse(region, houseId, got, hist) {
   const sales = new Map(); // item -> { sold, value, expired }
   const add = (item, k, v) => {
     let s = sales.get(item);
-    if (!s) { s = { sold: 0, value: 0, expired: 0, relisted: 0 }; sales.set(item, s); }
+    if (!s) { s = { sold: 0, value: 0, expired: 0, relisted: 0, ssold: 0, svalue: 0 }; sales.set(item, s); }
     s[k] += v;
   };
   let watched = 0, soldTotal = 0, relistedTotal = 0;
   if (prev && prev.t < t && t - prev.t <= MAX_GAP) {
     watched = t - prev.t;
+    // (Update 91) each item's price at the download before (its robust price, as above): what "among the
+    // cheapest" is measured against
+    const before = new Map(); // item -> [[unit, qty], ...]
+    for (const [item, qty, unit] of Object.values(prev.a)) {
+      let b = before.get(item);
+      if (!b) { b = []; before.set(item, b); }
+      b.push([unit, qty]);
+    }
+    const prevLow = new Map();
+    for (const [item, b] of before) {
+      b.sort((x, y) => x[0] - y[0]);
+      let total = 0;
+      for (const [, q] of b) total += q;
+      const need = Math.max(1, Math.ceil(total * ROBUST_SHARE));
+      let have = 0;
+      for (const [unit, q] of b) { have += q; if (have >= need) { prevLow.set(item, unit); break; } }
+    }
+    const strict = (item, qty, unit) => {
+      const low = prevLow.get(item);
+      if (low !== undefined && unit <= low * STRICT_OVER) { add(item, "ssold", qty); add(item, "svalue", qty * unit); }
+    };
     // (Update 75) a cancel and repost isn't a sale: an auction gone with hours left whose stack shows up again a
     // little cheaper (an undercut, 0-15% under) in this download is counted as relisted. Each new auction matches
     // one vanished auction at most, so two sellers' 20-stacks don't cancel out a real sale twice.
@@ -214,6 +246,7 @@ function processHouse(region, houseId, got, hist) {
         // part of a stack of goods bought
         add(item, "sold", qty - cur.qty);
         add(item, "value", (qty - cur.qty) * unit);
+        strict(item, qty - cur.qty, unit);
       }
     }
     if (gone.size > 0) {
@@ -233,7 +266,7 @@ function processHouse(region, houseId, got, hist) {
             if (!used[i] && f[i][0] === qty && f[i][1] < unit && f[i][1] >= unit * RELIST_UNDER) { hit = i; break; }
           }
           if (hit >= 0) { used[hit] = true; add(item, "relisted", qty); relistedTotal += qty; }
-          else { add(item, "sold", qty); add(item, "value", qty * unit); soldTotal += qty; }
+          else { add(item, "sold", qty); add(item, "value", qty * unit); soldTotal += qty; strict(item, qty, unit); }
         }
       }
     }
@@ -260,6 +293,9 @@ function processHouse(region, houseId, got, hist) {
     const r = h.items[item] || (h.items[item] = { l: {}, s: {} });
     const d = r.s[day] || (r.s[day] = [0, 0, 0]);
     d[0] += s.sold; d[1] += s.value; d[2] += s.expired;
+    // (Update 91) the strict count, from the day it started (days before have three numbers)
+    if (d.length === 3 && watched > 0) d.push(0, 0);
+    if (d.length === 5) { d[3] += s.ssold; d[4] += s.svalue; }
   }
   // hour by hour: what sold in the hour this download closes, and how long that hour was watched
   const hour = Math.floor(t / 3600);
@@ -296,6 +332,32 @@ function processHouse(region, houseId, got, hist) {
       }
     }
   }
+  // (Update 91) the busiest items' order book this hour (for the lab): "price.p25.p50.atLowest.listed", base 36
+  {
+    const week = [];
+    for (const [item, r] of Object.entries(h.items)) {
+      let n = 0;
+      for (let d = day - 7; d <= day; d++) { const x = r.s && r.s[d]; if (x) n += x[0]; }
+      if (n > 0 && now.has(Number(item))) week.push([n, item]);
+    }
+    week.sort((x, y) => y[0] - x[0]);
+    const b36 = (v) => Math.round(v).toString(36);
+    for (const [, item] of week.slice(0, BOOK_ITEMS)) {
+      const e = now.get(Number(item));
+      const a = (lots.get(Number(item)) || []).slice().sort((x, y) => x[0] - y[0]);
+      if (!e || a.length === 0) continue;
+      let have = 0, p25 = null, p50 = null, atLow = 0;
+      for (const [unit, qty] of a) {
+        if (unit === a[0][0]) atLow += qty;
+        have += qty;
+        if (p25 === null && have >= e.q * 0.25) p25 = unit;
+        if (p50 === null && have >= e.q * 0.5) { p50 = unit; break; }
+      }
+      const r = h.items[item];
+      r.hb = r.hb || {};
+      r.hb[hour] = [e.p, p25 ?? e.p, p50 ?? e.p, atLow, e.q].map(b36).join(".");
+    }
+  }
   const fromHour = hour - HOURLY_KEEP + 1;
   for (const k of Object.keys(h.hours)) if (Number(k) < fromHour) delete h.hours[k];
   // forget what's older than the window
@@ -308,6 +370,10 @@ function processHouse(region, houseId, got, hist) {
     if (r.h) {
       for (const k of Object.keys(r.h)) if (Number(k) < fromHour) delete r.h[k];
       if (Object.keys(r.h).length === 0) delete r.h;
+    }
+    if (r.hb) {
+      for (const k of Object.keys(r.hb)) if (Number(k) <= hour - BOOK_KEEP) delete r.hb[k];
+      if (Object.keys(r.hb).length === 0) delete r.hb;
     }
     if (r.hp) {
       for (const k of Object.keys(r.hp)) if (Number(k) <= hour - HOURLY_SHIP) delete r.hp[k];
@@ -374,6 +440,40 @@ function writeArchive(region, hist) {
     fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ v: 1, region, month: m, houses }), { level: 9 }));
   }
   log(`${region}: archive written for ${Object.keys(months).sort().join(", ")}`);
+  writeHourArchive(region, hist);
+}
+
+// (Update 91) the hour-by-hour archive for the lab (tools/study/lab): every busy item's lowest price each hour and
+// its order book's shape, one file a month (<region>-<YYYY-MM>-hours.json.gz): { v, region, month, houses:
+// { <house>: { <item>: { <hour>: "price.p25.p50.atLowest.listed" } } } }, hours since 1970 (UTC). Never shrinks.
+function writeHourArchive(region, hist) {
+  const months = {};
+  for (const [houseId, h] of Object.entries(hist)) {
+    if (!h || !h.items) continue;
+    for (const [item, r] of Object.entries(h.items)) {
+      for (const [hr, v] of Object.entries(r.hb || {})) {
+        const m = monthOf(Math.floor(Number(hr) / 24));
+        const mo = months[m] || (months[m] = {});
+        const x = mo[houseId] || (mo[houseId] = {});
+        (x[item] || (x[item] = {}))[hr] = v;
+      }
+    }
+  }
+  for (const [m, houses] of Object.entries(months)) {
+    const file = path.join(ARCHIVE, `${region}-${m}-hours.json.gz`);
+    let old = null;
+    try { old = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString("utf8")); } catch { old = null; }
+    if (old && old.houses) {
+      for (const [houseId, ox] of Object.entries(old.houses)) {
+        const x = houses[houseId] || (houses[houseId] = {});
+        for (const [item, hrs] of Object.entries(ox)) {
+          const it = x[item] || (x[item] = {});
+          for (const [hr, v] of Object.entries(hrs)) if (it[hr] === undefined) it[hr] = v;
+        }
+      }
+    }
+    fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ v: 1, region, month: m, houses }), { level: 9 }));
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
