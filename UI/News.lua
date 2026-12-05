@@ -16,7 +16,7 @@ local function News()
             { L["Level it up, like the guide"], L["Each rank its own section: before you start, the trainer to go to (your side's) and the vendor goods it takes; then a card a step with what it needs - what you have, what's missing, what to make - and the guide's tips. Everything is still the list."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
             { L["Raid night"], L["Raid & PvP has a Raid night view: your role's kit as a plan - what to buy, what's cheaper to craft (and what that takes), what you have."], function() FT.SelectTab("radar"); FT.Tabs.radar.SetSection("night") end },
             { L["Mass craft's plan"], L["The plan: what's in Mass craft as buy, craft and sell - what's missing, how many crafts, what it sells for and how long that takes."], function() FT.ShowSub("make", "mass"); FT.Tabs.craft.SetMassView("plan") end },
-            { L["Your next moves, as cards"], L["Each move's why in full, its first step, the gold and its button."], function() FT.SelectTab("today") end },
+            { L["Your next moves, as cards"], L["Each move's why in full, its first step, the gold and its button."], function() FT.SelectTab("today") end, full = true },
         },
         ["v0.89"] = {
             { L["Wolf Flip"], L["The auction house tab is a flipping terminal: deals under their usual price, your goods to post and repost, one Next for all of it. One setting - how much of your gold it may use. What you buy comes by mail: a button at the mailbox collects it, and Next posts it at the price Wolf kept."], nil },
@@ -430,9 +430,12 @@ local function ListFor(v)
     local all, list = News(), {}
     local base = HOTFIX_OF[v]
     for _, it in ipairs(base and all[base] or {}) do list[#list + 1] = it end
-    for _, it in ipairs(all[v] or {}) do list[#list + 1] = it end
+    for _, it in ipairs(all[v] or {}) do
+        if not (it.full and FT.LITE) then list[#list + 1] = it end -- (Update 90) a line on the full Wolf's: not Wolf Beta's
+    end
     return #list > 0 and list or nil
 end
+N.ListFor = ListFor
 
 local win
 

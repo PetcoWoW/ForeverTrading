@@ -11,9 +11,7 @@ assert sum(1 for l in out if l.startswith("    { n = ")) == len(KEEP), "the samp
 open(p, "w").write("\n".join(out))
 open(os.path.join(d, "Data", "Extra2.lua"), "w").write(
     "-- Wolf Beta: the dungeon run notes come with the full Wolf.\nlocal _, FT = ...\nFT.DUNGEON_FARMS = {}\n")
-# (Update 69) the leveling study's routes come with the full Wolf
-open(os.path.join(d, "Extra", "Logic3.lua"), "w").write(
-    "-- Wolf Beta: the leveling routes come with the full Wolf.\nlocal _, FT = ...\nFT.LEVEL_ROUTES = {}\n")
+# (Update 90, Jay) the leveling routes are Wolf Beta's too: the routes are the public guide's; the farm study stays the full Wolf's
 core = os.path.join(d, "Core.lua")
 s = open(core).read()
 assert "local LITE = false" in s

@@ -1,3 +1,16 @@
+**Wolf Beta - Update 90**
+
+Wolf Beta catches up with the full Wolf, and gets its leveling guide.
+
+- **Level it up, for every profession:** a section per rank, the trainer to go to before each (your side's, with a
+  heads-up when only a special trainer teaches it) and the vendor goods to bring; then a card per step with what to
+  craft, what you have, what's missing, and the guide's tips. It plans spare materials, since you won't skill up on
+  every craft, counts what earlier steps make, and follows the skill you set.
+- **Raid night:** Raid & PvP shows your role's kit as a plan - what to buy, what's cheaper to craft, what you have.
+- **Mass craft:** My recipes lists every recipe of yours that pays today; the production card is one bar and three
+  lines; **The plan** lays the batch out as buy, craft, sell.
+- **A lighter start:** fewer recipes priced at login and less kept in memory.
+
 **Wolf Beta - Update 85.18**
 
 - **Counts what's in your bags again:** a few places asked the game with a call the client has since moved, and

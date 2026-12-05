@@ -13,7 +13,7 @@ local MAX_OVER = 1.3                         -- the shopping list's most to pay:
 
 function Lv.Route(prof) return FT.LEVEL_ROUTES and FT.LEVEL_ROUTES[prof] end
 
-function Lv.HasRoute(prof) return not FT.LITE and Lv.Route(prof) ~= nil end
+function Lv.HasRoute(prof) return Lv.Route(prof) ~= nil end -- (Update 90, Jay: Wolf Beta has the routes too)
 
 -- a step as a table: { from, to, name, recipe, output, crafts, how, src, mats = { {id, n}, ... } }
 local function Step(s)

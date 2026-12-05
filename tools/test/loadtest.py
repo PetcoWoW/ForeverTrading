@@ -1246,7 +1246,6 @@ end)
 -- (Update 90, Jay: "recreating wow-professions into our own system with our own skin... run with this similar style for
 -- other tabs") the guide view: Level it up's Steps, Raid night, Mass craft's plan and Today's moves
 step("guide view", function()
-  if FT.LITE then return end
   local function Kinds(g) local k = {} for _, b in ipairs(g.blocks) do k[b.kind] = (k[b.kind] or 0) + 1 end return k end
   -- Level it up: a section a rank, the trainer box before Artisan, a card a step with every material
   FT.Show("craft"); mock.run(0.5)
@@ -1291,7 +1290,12 @@ step("guide view", function()
   C.SetMassView("queue"); mock.run(0.2)
   assert(not mg:IsShown() and C.QueueView().left:IsShown(), "back to the lists")
   FT.Queue.Clear()
-  -- Today: the moves as cards, each with its button
+  -- Today: the moves as cards, each with its button (Wolf Beta has no Desk: its Today has no moves)
+  if FT.LITE then
+    local list = FT.News.ListFor and FT.News.ListFor("v0.90")
+    if list then for _, it in ipairs(list) do assert(not it.full, "Beta's what's new: none of the full Wolf's") end end
+    return
+  end
   FT.Show("today"); mock.run(1)
   local box = FT.Tabs.desk.box
   if #(FT.Tabs.desk.list or {}) > 0 then
@@ -4662,7 +4666,7 @@ step("honest numbers", function()
 end)
 -- (Update 69) Level it up: the route to 300 from your skill, priced, the cheaper steps, the shopping list
 step("level up route", function()
-  if FT.LITE then assert(not FT.Level.HasRoute("Tailoring"), "Lite: no routes") return end
+  assert(FT.Level.HasRoute("Tailoring"), "a route (Wolf Beta too, Update 90)")
   local c = FT.db.chars[FT.charKey]
   local saved = c.profs
   c.profs = { Tailoring = 150, ["First Aid"] = 1 }

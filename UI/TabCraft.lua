@@ -217,7 +217,7 @@ local function UpdateFilters()
         return ProfName(a) < ProfName(b)
     end)
     -- (Update 72) Level it up: every profession with a route - one you haven't started too - yours first
-    if state.view == "level" and FT.Level and FT.LEVEL_ROUTES and not FT.LITE then
+    if state.view == "level" and FT.Level and FT.LEVEL_ROUTES then
         local mine = FT.Me and FT.Me.Profs() or {}
         profs = {}
         for k in pairs(FT.LEVEL_ROUTES) do profs[#profs + 1] = k end
