@@ -795,7 +795,7 @@ local function BuildQueue(p, top)
     -- Wolf Pack's; the box on the right still finds any recipe
     -- (Wolf Beta has no Wolf Pack: two)
     local views = { { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
-    if not FT.LITE then views[3] = { "pack", L["Wolf Pack's"] } end
+    if not FT.LITE then views[3] = { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] } end
     -- (Update 90, Jay) the plan: what's in Mass craft as a guide - buy, craft, sell
     views[#views + 1] = { "plan", L["The plan"] }
     f.views = UI.Segmented(f, views, function(v)
@@ -1893,7 +1893,8 @@ local function BuildPlans(p)
     ctrl.way:SetPoint("LEFT", ctrl.who, "RIGHT", 16, 0)
     ctrl.way:SetValue(state.routeWay or "guide")
     -- (Update 85, Jay) the steps, or everything the route takes at once
-    ctrl.show = UI.Segmented(ctrl, { { "steps", L["Steps"] }, { "all", L["Everything"] } }, function(v) state.routeShow = v; T.RefreshPlan() end, 22)
+    ctrl.show = UI.Segmented(ctrl, { { "steps", L["Steps"], tip = L["The route step by step: what to craft at each skill level."] },
+        { "all", L["Everything"], tip = L["What the whole route takes at once: every material to buy."] } }, function(v) state.routeShow = v; T.RefreshPlan() end, 22)
     ctrl.show:SetPoint("RIGHT", 0, 0)
     ctrl.show:SetValue(state.routeShow or "steps")
     -- (89.7, Jay: "pick what level you want to go") the skill to stop at: 300 unless you type another

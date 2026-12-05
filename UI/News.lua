@@ -14,6 +14,7 @@ local function News()
     return {
         ["v0.95"] = {
             { L["A sniper that works"], L["Snipe, on the shelf: Wolf reads the house again and again until you press Stop, and a deal shows the moment it's listed at or under the most to pay - to resell, to vendor or to disenchant. Next buys it only at that price or under."], nil, full = true },
+            { L["Wolf's lines on every item tooltip"], L["Most items showed no Wolf lines in their tooltips (bags, the auction house, vendors, chat links): fixed."], nil },
             { L["Light at the auction house"], L["Reading your own auctions no longer makes Wolf rebuild everything: no more lag at the auction house."], nil },
             { L["What you have, what you paid"], L["Level it up and recipes count what this character carries; your other characters' items are said apart. Holdings' Paid is right again."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
         },

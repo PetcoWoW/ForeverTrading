@@ -169,6 +169,9 @@ function T.BuildBook(parent)
         update = function(row, x)
             row.x = x
             row.act.label:SetText(T.ActWord(x))
+            -- (95.5) the button says where it takes you
+            local goes = GoText(x)
+            row.act:SetTip(T.ActWord(x), goes and (L["Click: "] .. goes) or L["Click: the steps - what to do, and where."])
             if x.id then row.icon:SetItem(x.id) else row.icon:SetIcon(T.IconFor(x)) end
             local g = GROUP[x.group] or { "", "accent" }
             row.group:SetText(FT.C(g[2], L[g[1]]) .. FT.C("dim", "  ·  ") .. FT.C(KIND_COLOR[x.kind] or "muted", L[KIND_WORD[x.kind] or x.kind]))

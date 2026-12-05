@@ -20,6 +20,13 @@
     stops it and brings your list back). Stopping, or leaving the auction house, brings your list back too.
   - **Light**: a round saves nothing and rebuilds nothing (its read goes into the price history once an hour), and
     its rows are read a few milliseconds a frame. A test runs it against a house of 9,000 listings.
+- **Wolf's lines are back on item tooltips - everywhere**: bags, the auction house, vendors, loot, mail, chat links,
+  the profession window. Since Update 89.8 the tooltip asked a helper written below it and failed, silently, for
+  every priced item that isn't a craft or disenchanted - herbs, ore, cloth, potions: most of the market showed no
+  Wolf lines at all. A test now hovers every priced item, and a new check finds that kind of mistake anywhere in Wolf.
+- **Hover says what the unclear buttons do**: Invest's Levelers and Futures, Most traded and Market Makers, Holdings'
+  How liquid, Wolf Pack's, Level it up's Steps and Everything, Today's buttons (where they take you), the cheat
+  sheet's Wipe, the shelf's Next and Skip - and the shelf's Stop says Stop.
 - **Make gold's pages refresh fast again**: the guide drew every card anew at each refresh (and Invest worked out the
   brain's read of every leveling material again), so a page could hitch for half a second. It redraws only what
   changed now: Invest's refresh went from about half a second to 30 ms in the test's market.

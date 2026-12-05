@@ -2668,6 +2668,42 @@ step("tag order", function()
   end
 end)
 
+-- (95.5, Jay: item tooltips "not showing at all" - bags, the auction house, vendors, loot, mail, chat links) every
+-- priced item gets Wolf's lines: TipLines asked a helper written below it (a nil global), and errored - no lines at
+-- all - for each item that isn't a craft or disenchanted, since 89.8. Herbs, ore, cloth, potions: most of the market.
+step("item tooltips", function()
+  local n, lines, err = 0, 0, nil
+  for _, r in ipairs(FT.Market.Rows()) do
+    if FT.Price(r.id) then
+      n = n + 1
+      local ok, out = pcall(FT.TooltipLines, r.id, false)
+      if not ok then err = err or (r.id .. ": " .. tostring(out)) end
+      if ok and out and out[1] and tostring(out[1][1]):find("Wolf", 1, true) then lines = lines + 1 end
+      local ok2, out2 = pcall(FT.TooltipLines, r.id, true) -- (Shift: the detail)
+      if not ok2 then err = err or (r.id .. " (Shift): " .. tostring(out2)) end
+    end
+    if n >= 400 then break end
+  end
+  assert(not err, "a tooltip errors: " .. tostring(err))
+  assert(n > 50 and lines == n, string.format("Wolf's line on every priced item: %d of %d", lines, n))
+  -- and through the game's hook, as a bag's or the auction house's tooltip has it (an item that isn't bound)
+  local realInfo = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) local t = { realInfo(id) } t[14] = 0 return unpack(t, 1, 14) end
+  local id
+  for _, r in ipairs(FT.Market.Rows()) do
+    if FT.Price(r.id) and not FT.Craft.ByOutput(r.id) and not (FT.Enchant.Value and FT.Enchant.Value(r.id)) then id = r.id break end
+  end
+  GameTooltip:ClearLines()
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  GameTooltip:AddLine("Item " .. id)
+  local before = GameTooltip:NumLines()
+  local ok, e = pcall(mock.tdp, GameTooltip, { id = id })
+  C_Item.GetItemInfo = realInfo
+  assert(ok, tostring(e))
+  assert(GameTooltip:NumLines() > before, "the game's tooltip of a plain item (no craft, no disenchant) gets Wolf's lines")
+  GameTooltip:Hide()
+end)
+
 -- (Update 85) a buy's size is the market's: a character with little gold still sees the buy ("buy what you can afford")
 step("buy size", function()
   local was = mock.money

@@ -353,6 +353,7 @@ function T.Build(p)
         end
     end)
     T.wipe:FitText(16)
+    T.wipe:SetTip(L["Wipe"], L["Clears the cheat sheet. Click twice: the first click asks on the button."])
     T.wipe:SetPoint("TOPRIGHT", -10, -8)
     T.totals = UI.Text(right, 11, "text")
     T.totals:SetPoint("TOPLEFT", 14, -34)

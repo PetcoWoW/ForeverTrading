@@ -11,6 +11,7 @@ gunzip -c tools/test/feeds/base.lua.gz > "$T/base.lua"
 fail=0
 line() { printf '%-28s %s\n' "$1" "$2"; }
 node tools/test/luacheck.js . >"$T/lc.txt" 2>&1 && line "lua syntax" ok || { line "lua syntax" FAIL; cat "$T/lc.txt"; fail=1; }
+node tools/test/latelocal.js . >"$T/ll.txt" 2>&1 && line "locals in order" ok || { line "locals in order" FAIL; cat "$T/ll.txt"; fail=1; }
 node tools/test/audit.js . >"$T/au.txt" 2>&1 && line "audit" ok || { line "audit" FAIL; tail -5 "$T/au.txt"; fail=1; }
 node --test tools/feed/build.test.mjs >"$T/fd.txt" 2>&1 && line "price robot" ok || { line "price robot" FAIL; grep -E "not ok|error:" "$T/fd.txt"; fail=1; }
 # every item that trades has a source (tools/sources/build.py writes the list of the ones it can't place)

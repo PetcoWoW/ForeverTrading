@@ -872,8 +872,8 @@ local function BuildOverview(parent)
     v.traded.mode = "traded"
     v.makers = T.MakersList(v)
     -- two places, each a switch (their titles are its buttons): the day's moves, and who trades most
-    local function Pair(a, b, keyA, keyB, labelA, labelB, saved)
-        local seg = UI.Segmented(v, { { keyA, labelA }, { keyB, labelB } }, function(k)
+    local function Pair(a, b, keyA, keyB, labelA, labelB, saved, tipA, tipB)
+        local seg = UI.Segmented(v, { { keyA, labelA, tip = tipA }, { keyB, labelB, tip = tipB } }, function(k)
             FT.db.ui = FT.db.ui or {}
             FT.db.ui[saved] = k
             a:SetShown(k == keyA)
@@ -888,7 +888,8 @@ local function BuildOverview(parent)
         return seg
     end
     v.moveSeg = Pair(v.gainers, v.losers, "up", "down", meme and L["TO THE MOON"] or L["Top gainers"], meme and L["RUG PULLS"] or L["Top losers"], "marketMoves")
-    v.whoSeg = Pair(v.traded, v.makers, "traded", "makers", L["Most traded"], L["Market Makers"], "marketWho")
+    v.whoSeg = Pair(v.traded, v.makers, "traded", "makers", L["Most traded"], L["Market Makers"], "marketWho",
+        L["The items with the most gold changing hands."], L["The sellers with the most gold listed, from your last Full scan."])
 
     UI.OnSize(v, function(self, w, h)
         local cw = (w - 3 * 8) / 4

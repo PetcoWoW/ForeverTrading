@@ -391,7 +391,7 @@ end
 function T.BuildDonut(p)
     local box = UI.Panel(p, "bg1", "line")
     T.donutBox = box
-    box.seg = UI.Segmented(box, { { "what", L["What it is"] }, { "where", L["Where it is"] }, { "liquid", L["How liquid"] } }, function(v)
+    box.seg = UI.Segmented(box, { { "what", L["What it is"] }, { "where", L["Where it is"] }, { "liquid", L["How liquid"], tip = L["Your things by how fast they turn into gold: sells today, sells this week, slow to sell, already listed."] } }, function(v)
         donutView, donutPick = v, nil
         T.FillDonut()
         T.RefreshList()

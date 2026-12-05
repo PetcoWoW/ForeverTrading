@@ -1,5 +1,8 @@
 **Wolf Beta - Update 95.5**
 
+- **Wolf's lines are back on item tooltips, everywhere**: since Update 89.8 most items (herbs, ore, cloth,
+  potions...) showed no Wolf lines at all - a silent error, now fixed and tested.
+- **Hover says what the unclear buttons do** (Market Makers, How liquid, Today's buttons, Wipe...).
 - **Make gold's pages refresh fast again**: the guide redraws only what changed (a page could hitch for half a
   second).
 - **Holdings is its table again**: no Guide | List switch there, just the list.

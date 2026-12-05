@@ -1703,7 +1703,8 @@ function T.Build(p)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
         f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
         -- (Update 84) Invest's two lanes: what the leveling routes burn now, and what's worth holding for later
-        f.lane = UI.Segmented(f, { { "level", L["Levelers"] }, { "futures", L["Futures"] } }, function(v)
+        f.lane = UI.Segmented(f, { { "level", L["Levelers"], tip = L["What the leveling routes use up now: the materials people buy to level their professions, each with Wolf's call."] },
+            { "futures", L["Futures"], tip = L["Worth holding for later: what a recipe nobody has found yet will need, and what's coming that moves a price."] } }, function(v)
             T.investLane = v
             T.RefreshMats()
         end, 22)

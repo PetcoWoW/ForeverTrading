@@ -191,6 +191,8 @@ function UI.Segmented(parent, options, onChange, h)
         b:SetPoint("LEFT", x, 0)
         x = x + b:GetWidth()
         b.value = opt[1]
+        -- (95.5) a choice that isn't plain says what it is on hover: { value, text, tip = "..." }
+        if opt.tip then b:SetTip(opt[2], opt.tip) end
         b.onClick = function()
             f:SetValue(opt[1])
             if onChange then onChange(opt[1]) end

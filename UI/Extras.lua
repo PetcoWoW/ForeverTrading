@@ -490,6 +490,19 @@ end
 
 FT.BuyerTip, FT.BuyerView = BuyerLines, BuyerView -- (for the tests)
 
+-- (95.5, Jay: tooltips "not showing at all") what an item disenchants into - above TipLines, which asks it: written
+-- below it, TipLines asked a global Into (nil) and errored for every priced item that isn't a craft or disenchanted
+-- (no Wolf lines at all on most items, since Update 89.8). tools/test/latelocal.js finds the like.
+-- (89.8, Jay: "blues don't have a disenchant but greens do randomly") a soulbound item had no lines at all - and
+-- dungeon blues are bind on pickup, like many greens (quest rewards, what you wear). It can't go to the auction
+-- house, but it can be disenchanted or sold to a vendor: that line, and only that.
+local function Into(itemID)
+    local out = FT.Enchant and FT.Enchant.Outcome and FT.Enchant.Outcome(itemID)
+    if not out then return nil end
+    local best
+    for _, o in ipairs(out) do if not best or o[2] > best[2] then best = o end end
+    return best and best[1]
+end
 local function TipLines(itemID, detail)
     local s = FT.An.Stats(itemID)
     local rs = FT.Craft.ByOutput(itemID)
@@ -552,16 +565,6 @@ local function TipLines(itemID, detail)
         -- (the hint fits on line 2 when there's room)
     end
     return out
-end
--- (89.8, Jay: "blues don't have a disenchant but greens do randomly") a soulbound item had no lines at all - and
--- dungeon blues are bind on pickup, like many greens (quest rewards, what you wear). It can't go to the auction
--- house, but it can be disenchanted or sold to a vendor: that line, and only that.
-local function Into(itemID)
-    local out = FT.Enchant and FT.Enchant.Outcome and FT.Enchant.Outcome(itemID)
-    if not out then return nil end
-    local best
-    for _, o in ipairs(out) do if not best or o[2] > best[2] then best = o end end
-    return best and best[1]
 end
 local function BoundLines(itemID)
     local de = FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(itemID)
