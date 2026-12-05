@@ -403,7 +403,7 @@ local function Sweep(how)
     end
 end
 I.Sweep = Sweep
-FT.On("FT_SCAN_DONE", function() unfoundCache = nil; FT.Debounce("intelSweep", 4, function() Sweep("ah") end) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end unfoundCache = nil; FT.Debounce("intelSweep", 4, function() Sweep("ah") end) end)
 FT.On("FT_RECIPES_CHANGED", function() unfoundCache = nil; FT.Debounce("intelSweep", 4, function() Sweep("learned") end) end)
 FT.On("PLAYER_ENTERING_WORLD", function()
     C_Timer.After(45, function()

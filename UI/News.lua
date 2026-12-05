@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.95"] = {
+            { L["A sniper that works"], L["Snipe, on the shelf: Wolf reads the house again and again until you press Stop, and a deal shows the moment it's listed at or under the most to pay - to resell, to vendor or to disenchant. Next buys it only at that price or under."], nil, full = true },
+            { L["Light at the auction house"], L["Reading your own auctions no longer makes Wolf rebuild everything: no more lag at the auction house."], nil },
+            { L["What you have, what you paid"], L["Level it up and recipes count what this character carries; your other characters' items are said apart. Holdings' Paid is right again."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
+        },
         ["v0.91"] = {
             { L["One look everywhere"], L["Every Make gold section and Holdings reads like Level it up: the best move on top, then a card a thing by what to do with it. Guide | List, top right, brings the list back (kept per page)."], function() FT.ShowSub("make", "de") end },
             { L["The Wolf shelf"], L["Beside the auction house: what to post, what to buy, what's in the mail, in that order. A click searches it in the game's own window and lights what Wolf would buy. Scan is on it, top right."], nil, full = true },

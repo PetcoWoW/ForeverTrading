@@ -301,7 +301,23 @@ end
 ---------------------------------------------------------------------------
 local function M(c) return FT.Money(c, "short") end
 
+local Importance
+-- (95.5) the read without a market (Invest asks it of every candidate at each redraw - over half a second with the
+-- guide drawing every row): kept until the brain is worked out again or the day turns
+local impCache, impDay = {}, nil
 function B.Importance(id, mk)
+    if mk ~= nil then return Importance(id, mk) end
+    local day = FT.Day()
+    if impDay ~= day then impCache, impDay = {}, day end
+    local c = impCache[id]
+    if not c then
+        c = Importance(id, nil)
+        impCache[id] = c
+    end
+    return c
+end
+function B.ForgetImportance() impCache = {} end
+Importance = function(id, mk)
     if not madeFrom then Build() end -- (asked before any call: Wolf Beta has no calls)
     local KB = FT.BRAIN_KB or {}
     local why, tags = {}, {}
@@ -588,6 +604,7 @@ end
 local callCache, callDay = {}, nil
 local function Invalidate()
     wipe(callCache); wipe(hourCache); wipe(lowCache); wipe(econCache); wipe(webCache)
+    B.ForgetImportance()
 end
 B.Invalidate = Invalidate
 
@@ -602,7 +619,7 @@ local function Warm()
 end
 B.Warm = Warm
 FT.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(12, Warm) end)
-FT.On("FT_SCAN_DONE", function() Invalidate(); FT.Debounce("brainWarm", 3, Warm) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end Invalidate(); FT.Debounce("brainWarm", 3, Warm) end)
 
 local SIZE_STR = { full = 3, half = 2, small = 1 }
 -- (Update 85.1) the brain's reasons that didn't pay on their own (the backtest: a recipe nobody has found +0% three

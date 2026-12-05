@@ -11,10 +11,8 @@
 --   * no single item over a fifth of the gold flipping may use; at least 15% over the price after the cut
 --   * posting and reposting are the Sell and Your auctions engines Wolf has: match the lowest, never under what you
 --     paid after the cut, repost only when the fee pays for itself (UI/Snipe.lua)
--- The sniper: while Flip is open at the auction house, Wolf reads the browse list (the cheapest of every item) about
--- once a minute (89.7: it was every 30 seconds), backs off when the server throttles, waits a minute after any
--- search or click of yours, and saves what it read to the price history at most once an hour (Sources/Scanner.lua:
--- S.StartSnipe).
+-- The sniper (95.5): rebuilt on the loop the working snipers run - Snipe on, the house read again and again, a hit
+-- the moment a row is at or under its most to pay (below: F.Cap, F.Row, the loop).
 local _, FT = ...
 if FT.LITE then return end
 local L = FT.L
@@ -29,10 +27,6 @@ F.MIN_EDGE = 0.15        -- at least 15% over the price after the cut
 F.DAYS = 3               -- what one seller moves in about three days
 F.SELLER_SHARE = 0.3     -- (one seller's share of a day's sales)
 F.MAX_DEALS = 12
--- (89.7, Jay: "back at 250 MB, lagging the game") once a minute: each read is the whole house again
-F.EVERY, F.EVERY_MAX = 60, 240
-F.QUIET = 60             -- a minute after a search or click of yours
-F.FRESH = 15 * 60        -- a browse read this old still makes deals
 
 function F.Share() return tonumber(FT.S and FT.S.flipShare) or 50 end
 function F.SetShare(v)
@@ -67,20 +61,25 @@ function F.Under(usual)
 end
 
 ---------------------------------------------------------------------------
--- (89.5, Jay: "strip it down to the very basics and make sure the functions actually work") A deal is the classic
--- snipe: a few listed far under the next seller, on something that sells. The relist price is right there in the
--- listing - the next seller's - so it needs no price history. The sniper's read of the browse list (the cheapest of
--- every item) finds candidates: the cheapest far under the item's real price (FT.Price looks past a few cheap
--- ones). Each is then searched exactly (the live searches, a few seconds apart): only what that search confirms -
--- the cheap ones still there, a cliff up to the next seller - is a deal. Sure or Likely only: no bets.
+-- (95.5, Jay: "we're not really approaching this from a perspective of something that's already been built and we're
+-- making a better version. We're trying to recreate the wheel, and the wheel already works fine") The sniper, rebuilt
+-- on the loop every working sniper runs - read in their code: Point Blank Sniper (TSM's retail sniper works like it
+-- now), ForeverFlip, ForeverSniper, MarketWall, AnS. Dumb and fast at the snipe; the thinking is done beforehand:
+--   1. the most to pay for each item, worked out once (F.Cap): the best of reselling it (the robot's price on the
+--      buy-under curve, when it sells at least once a day), a vendor's price, or disenchanting it (when one of your
+--      characters can)
+--   2. a row of the house's read at or under it is a hit, at once: no other gates (89.5's took the top 6 only, then
+--      needed an exact search and five rules each - sells 5 a day, a cliff to the next seller, 15% edge, 20s gain,
+--      a share of the budget - and found nothing). What it makes sorts them.
+--   3. the top few searched exactly (the live searches): one gone over its most to pay is dropped, and Next buys
+--      only at or under it (FT.Buy checks the price once more at the purchase)
 ---------------------------------------------------------------------------
-F.GAP = 0.8              -- the cheapest at 80% of the real price or less: a candidate
-F.MIN_SELLS = 5          -- it sells at least five a day (no bets)
--- (Update 91, the lab) "Sure" was "sells twenty a day", and those deals did no better than the rest (Dec 1-3, 12
--- houses: 61% in profit against 64%). Every deal is Likely until Wolf's record says otherwise
-F.SURE_SELLS = math.huge
-F.MAX_CANDIDATES = 6
-F.CONFIRM_FOR = 180      -- an exact search this recent confirms a deal
+F.MIN_SELL_DAY = 1       -- reselling: it sells at least once a day
+F.HIT_GAIN = 500         -- 5s: under it, not worth the click
+F.MAX_HITS = 40
+F.CHECK = 3              -- the top hits searched exactly
+F.CONFIRM_FOR = 180      -- an exact search this recent says what's there
+F.DE_SHARE = 0.9         -- disenchanting: up to 90% of the low price of what comes out (after the cut)
 
 local function PerDay(id) local r = FT.Sales.Rate(id) return r and r.perDay or 0 end
 local function Ok(id, p)
@@ -89,12 +88,15 @@ local function Ok(id, p)
     return true
 end
 
--- (89.7, Jay: "back at 250 MB") each read asked the price of every item in the house again - thousands of lookups,
--- each making tables, every read. Kept until a price moves (an item's own live answer: that one).
-local realMemo, rateMemo, realDay = {}, {}, nil
-local function Real(id)
+-- (89.7, Jay: "back at 250 MB") the price and sales of every item in the house looked up once, kept until a price
+-- moves (an item's own live answer: that one)
+local realMemo, rateMemo, capMemo, memoDay = {}, {}, {}, nil
+local function Fresh()
     local day = FT.Day()
-    if realDay ~= day then realMemo, rateMemo, realDay = {}, {}, day end
+    if memoDay ~= day then realMemo, rateMemo, capMemo, memoDay = {}, {}, {}, day end
+end
+local function Real(id)
+    Fresh()
     local v = realMemo[id]
     if v == nil then
         v = FT.Price(id) or false
@@ -103,13 +105,12 @@ local function Real(id)
     return v or nil
 end
 for _, ev in ipairs({ "FT_PRICES_CHANGED", "FT_SCAN_DONE", "FT_SETTINGS_CHANGED", "FT_HOUSE_CHANGED" }) do
-    FT.On(ev, function() realMemo, rateMemo = {}, {} end)
+    FT.On(ev, function(mode) if mode ~= "mine" then realMemo, rateMemo, capMemo = {}, {}, {} end end)
 end
-FT.On("FT_LIVE_UPDATED", function(id) if id then realMemo[id], rateMemo[id] = nil, nil end end)
+FT.On("FT_LIVE_UPDATED", function(id) if id then realMemo[id], rateMemo[id], capMemo[id] = nil, nil, nil end end)
 F.Real = Real
--- how many sell a day, kept the same way (its sales are worked out from the history: tables each time)
 local function Rate(id)
-    if realDay ~= FT.Day() then Real(id) end
+    Fresh()
     local v = rateMemo[id]
     if v == nil then
         v = PerDay(id)
@@ -118,110 +119,148 @@ local function Rate(id)
     return v
 end
 
--- candidates from the sniper's last read: { id, p (the cheapest), real (its price past the cheap ones), q }
-function F.Candidates()
-    local S = FT.Scanner
-    local read = S and S.lastBrowse
-    local out = {}
-    if not (read and time() - (read.t or 0) <= F.FRESH) then return out end
-    for id, e in pairs(read.items or {}) do
+-- the most to pay for one of it, how it pays (resale, vendor, de) and what it comes to each (the price to post at,
+-- the vendor's, the materials'); nil: no price at which it pays
+function F.Cap(id)
+    Fresh()
+    local c = capMemo[id]
+    if c == nil then
+        c = false
+        local best, how, post
         local real = Real(id)
-        if real and e.p and e.p <= real * F.GAP and Ok(id, e.p) then
-            local per = Rate(id)
-            if per >= F.MIN_SELLS then
-                out[#out + 1] = { id = id, p = e.p, real = real, q = e.q, perDay = per,
-                    worth = (real * (1 - FT.Cut()) - e.p) * math.min(e.q or 1, per) }
+        if real and Rate(id) >= F.MIN_SELL_DAY then
+            local keep = 1 - FT.Cut()
+            local cap = math.floor(math.min(real * F.Under(real), real * keep / (1 + F.MIN_EDGE)))
+            if cap > 0 then best, how, post = cap, "resale", math.floor(real) end
+        end
+        local v = FT.SellPriceKnown and FT.SellPriceKnown(id)
+        if v and v - 1 > (best or 0) then best, how, post = v - 1, "vendor", v end
+        local E = FT.Enchant
+        if E and E.Value and E.Skill then
+            local _, skill, lo = E.Value(id)
+            local have = lo and E.Skill()
+            if have and (skill or 0) <= have then
+                local cap = math.floor(lo * F.DE_SHARE)
+                if cap > (best or 0) then best, how, post = cap, "de", math.floor(lo) end
+            end
+        end
+        if best then c = { best, how, post } end
+        capMemo[id] = c
+    end
+    if not c then return nil end
+    return c[1], c[2], c[3]
+end
+
+-- the hits: item -> { id, p (the cheapest), q (how many listed), cap, how, post, key, r (the round that saw it) }
+F.hits = {}
+F.round = 0
+-- one row of a read (a browse or key answer): a hit, kept up to date, or dropped. true when the hits changed
+function F.Row(r, keys)
+    local k = r.itemKey
+    local id = k and k.itemID
+    local p, q = r.minPrice, r.totalQuantity
+    if not (id and p and p > 0 and q and q > 0) or r.containsOwnerItem then return false end
+    local h = F.hits[id]
+    -- (gear: one row for each of its versions - the cheapest of this round counts)
+    if h and h.r == F.round and h.p <= p and not keys then return false end
+    local cap, how, post = F.Cap(id)
+    if cap and p <= cap and Ok(id, p) then
+        if not h then
+            h = { id = id }
+            F.hits[id] = h
+        end
+        local was = h.p
+        h.p, h.q, h.cap, h.how, h.post, h.key, h.r = p, q, cap, how, post, k, F.round
+        if not h.at or was ~= p then h.at = time() end
+        return was ~= p
+    elseif h and (h.r ~= F.round or keys) then
+        F.hits[id] = nil
+        return true
+    end
+    return false
+end
+-- a round read to its end: what it didn't see is gone
+function F.RoundDone()
+    for id, h in pairs(F.hits) do
+        if h.r ~= F.round then F.hits[id] = nil end
+    end
+end
+
+local WHY = {
+    resale = function(d) return string.format(L["post at %s (the next seller)"], FT.Money(d.post, "short"))
+        .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(d.perDay + 0.5))) end,
+    vendor = function(d) return string.format(L["a vendor pays %s each"], FT.Money(d.post, "short")) end,
+    de = function(d) return string.format(L["disenchant it: %s in materials"], FT.Money(d.post, "short")) end,
+}
+
+-- one hit as a deal (nil: not one): its exact search, when fresh, says how many are there at or under its most to pay
+-- { id, kind = "FLIP", how, qty, max (the most to pay each), price (the cheapest), post, gain, perDay, conf, why }
+function F.Deal(h, budget)
+    local price, n, post = h.p, h.q, h.post
+    local book = FT.Hist.Book(h.id)
+    if book and book.levels and book.levels[1] and (book.t or 0) >= math.max(time() - F.CONFIRM_FOR, h.at or 0) then
+        price = book.levels[1][1]
+        if price > h.cap then return nil, true end -- (gone: bought by someone else, or a version over it)
+        n = 0
+        for _, lv in ipairs(book.levels) do
+            if lv[1] <= h.cap then n = n + (lv[2] or 0)
+            else
+                -- resold: at the next seller, when under the robot's price
+                if h.how == "resale" then post = math.min(post, lv[1]) end
+                break
             end
         end
     end
-    table.sort(out, function(a, b) return a.worth > b.worth end)
-    for i = #out, F.MAX_CANDIDATES + 1, -1 do out[i] = nil end
-    return out
-end
-
--- one item, from its exact search (its order book): a deal, or nil. { id, kind = "FLIP", qty, max (the most to pay
--- each), price (the cheapest), post (the next seller's price), gain, perDay, conf, why }
-function F.Confirm(id, budget)
-    local book = FT.Hist.Book(id)
-    if not (book and book.levels and book.levels[1] and (book.t or 0) >= time() - F.CONFIRM_FOR) then return nil end
-    local mine = FT.Owned and FT.Owned.MineOf and FT.Owned.MineOf(id)
-    local s = FT.An.Stats(id)
-    local real, bait = FT.Scanner.RealLevel(book.levels, mine, s and (s.avg or s.fair))
-    if not (real and bait and bait.qty and bait.qty > 0 and bait.low) then return nil end
-    local low = bait.low
-    if not Ok(id, low) then return nil end
-    -- the most to pay: the top of the cheap ones (anything under the cliff), never past what leaves 15% at the
-    -- next seller's price after the cut
-    local keep = 1 - FT.Cut()
-    local max = math.floor(math.min(real / 1.25, real * keep / (1 + F.MIN_EDGE)))
-    if max < low then return nil end
-    local per = PerDay(id)
-    if per < F.MIN_SELLS then return nil end
-    local qty = math.min(bait.qty, math.max(1, math.floor(per * F.SELLER_SHARE * F.DAYS)))
-    qty = math.min(qty, math.floor((budget or F.Budget()) * F.ITEM_SHARE / math.max(low, 1)))
+    local per = Rate(h.id)
+    local qty = n
+    if h.how == "resale" then qty = math.min(qty, math.max(1, math.floor(per * F.SELLER_SHARE * F.DAYS))) end
+    qty = math.min(qty, math.floor((budget or F.Budget()) * F.ITEM_SHARE / math.max(price, 1)))
     if qty < 1 then return nil end
-    local gain = (real * keep - max) * qty
-    if gain < F.MIN_GAIN then return nil end
-    return { id = id, kind = "FLIP", qty = qty, max = max, price = low, post = math.floor(real), gain = gain, perDay = per,
-        conf = per >= F.SURE_SELLS and 3 or 2,
-        why = string.format(L["post at %s (the next seller)"], FT.Money(math.floor(real), "short"))
-            .. FT.C("dim", "  ·  ") .. string.format(L["sells %s a day"], FT.Num(math.floor(per + 0.5))) }
+    local each = h.how == "resale" and post * (1 - FT.Cut()) or post
+    local gain = math.floor((each - price) * qty)
+    if gain < F.HIT_GAIN then return nil end
+    local d = { id = h.id, kind = "FLIP", how = h.how, qty = qty, max = h.cap, price = price, post = post, gain = gain,
+        perDay = per, conf = h.how == "vendor" and 3 or 2 }
+    d.why = WHY[h.how](d)
+    return d
 end
 
--- the deals: the candidates an exact search has confirmed, the most gold first
+-- the deals: the hits that pay, the most gold first
 function F.Deals() return F.deals or {}, F.dealsAt end
 function F.Build()
     local budget = F.Budget()
-    -- (89.7) the candidates once per read: every live answer rebuilt them from the whole house (thousands of prices
-    -- looked up, every second) - the answers only change the confirming below
-    local read = FT.Scanner and FT.Scanner.lastBrowse
-    if not (read and F.candsFor == read and time() - (read.t or 0) <= F.FRESH) then
-        F.cands, F.candsFor = F.Candidates(), read
-    end
-    local cands = F.cands
     local out = {}
-    for _, c in ipairs(cands) do
-        local d = F.Confirm(c.id, budget)
-        if d then out[#out + 1] = d end
-    end
-    -- (a deal confirmed a little while ago stays while its search is fresh, though the next read missed it)
-    for _, d in ipairs(F.deals or {}) do
-        local seen = false
-        for _, x in ipairs(out) do if x.id == d.id then seen = true end end
-        if not seen then
-            local again = F.Confirm(d.id, budget)
-            if again then out[#out + 1] = again end
-        end
+    for id, h in pairs(F.hits) do
+        local d, gone = F.Deal(h, budget)
+        if d then out[#out + 1] = d elseif gone then F.hits[id] = nil end
     end
     table.sort(out, function(a, b) return a.gain > b.gain end)
+    for i = #out, F.MAX_HITS + 1, -1 do out[i] = nil end
     F.deals, F.dealsAt = out, time()
     local day = FT.Day()
     if F.seenDay ~= day then F.seenDay, F.seenToday = day, {} end
     for _, d in ipairs(out) do F.seenToday[d.id] = true end
     FT.Fire("FT_FLIP_CHANGED")
 end
--- the items to search exactly, the candidates first (Flip's live searches)
--- fresh: only those not searched since the read (89.9: with Scan pressed by hand, each is searched once)
-F.answered = {}
+-- the items to search exactly: the top hits (fresh: only those not searched since they were seen at this price)
 function F.ToConfirm(fresh)
     local ids = {}
-    for _, c in ipairs(F.cands or {}) do
-        if not (fresh and F.answered[c.id]) then ids[#ids + 1] = c.id end
+    for _, d in ipairs(F.deals or {}) do
+        if #ids >= F.CHECK then break end
+        local h = F.hits[d.id]
+        local book = FT.Hist.Book(d.id)
+        local seen = book and (book.t or 0) >= ((h and h.at) or 0) and (book.t or 0) >= time() - F.CONFIRM_FOR
+        if not (fresh and seen) then ids[#ids + 1] = d.id end
     end
     return ids
 end
-FT.On("FT_LIVE_UPDATED", function(id) if id then F.answered[id] = true end end)
-FT.On("FT_SNIPE_READ", function() F.answered = {} end)
+FT.On("FT_LIVE_UPDATED", function(id) if id and F.hits[id] and FT.ahOpen then FT.Debounce("flipBuild", 0.3, F.Build) end end)
 function F.SeenToday()
     if F.seenDay ~= FT.Day() then return 0 end
     local n = 0
     for _ in pairs(F.seenToday or {}) do n = n + 1 end
     return n
 end
--- (worked out only at the auction house: nothing of it at login)
-FT.On("FT_SNIPE_READ", function() F.Build() end)
-FT.On("FT_LIVE_UPDATED", function() if FT.ahOpen then FT.Debounce("flipBuild", 0.5, F.Build) end end)
-FT.On("FT_SCAN_DONE", function() if FT.ahOpen then FT.Debounce("flipBuild", 1, F.Build) end end)
 
 ---------------------------------------------------------------------------
 -- (89.5) What Wolf bought to flip: the price to post it at, kept until it sells. Purchases come by mail on Forever:
@@ -237,6 +276,13 @@ function F.Bought(id, qty)
     local d
     for _, x in ipairs(F.deals or {}) do if x.id == id then d = x end end
     if not d then return end
+    F.hits[id] = nil
+    -- (95.5) one bought for a vendor or to disenchant isn't posted: off the deals, nothing kept
+    if d.how and d.how ~= "resale" then
+        for i = #F.deals, 1, -1 do if F.deals[i].id == id then table.remove(F.deals, i) end end
+        FT.Fire("FT_FLIP_CHANGED")
+        return
+    end
     local list = F.Flips()
     local r = list[id] or { qty = 0 }
     r.qty, r.post, r.paid, r.t, r.posted = (r.qty or 0) + (qty or d.qty), d.post, d.price, time(), nil
@@ -295,53 +341,268 @@ function F.Today()
 end
 
 ---------------------------------------------------------------------------
--- The sniper: a read of the browse list once a minute while Flip is open at the auction house
+-- (95.5) The sniper's loop, while Snipe is on at the auction house (the way Point Blank Sniper and ForeverFlip run):
+-- the whole house read - one browse, every item's cheapest, ~8.5 s on Forever - then a short pause, then again;
+-- in the pauses your watched items and the hits again, 100 a request. It gives way: to a search of yours in the
+-- auction house (half a minute; a row of the shelf clicked is one), to a purchase or a post, to a scan; and to the server (a dropped request
+-- doubles the pause). Light: a round saves nothing and rebuilds nothing (its read goes into the price history once
+-- an hour), and its rows are read a few milliseconds a frame.
 ---------------------------------------------------------------------------
-F.every = F.EVERY
-local lastStart = 0
+F.PAUSE, F.PAUSE_MAX = 3, 30 -- seconds between rounds (doubled when the server drops a request)
+F.KEYS = 100                 -- items in one key request
+F.TIMEOUT = 12               -- seconds without an answer: given up
+F.BUDGET = 3                 -- milliseconds of rows read a frame (300 rows where there's no clock that fine)
+F.QUIET = 30                 -- half a minute after a search of yours in the auction house
+F.SAVE_EVERY = 3600          -- a round's read into the price history at most once an hour
+local loop = { on = false, state = "idle", next = 0, pause = F.PAUSE, backlog = {}, at = 1 }
+F.loop = loop
+
+function F.Sniping() return loop.on end
+-- the shelf (or Flip's panel) on screen
 function F.Shown()
     local P = FT.SnipePanel
+    local shelf = P and P.Shelf and P.Shelf.Frame and P.Shelf.Frame()
+    if shelf and shelf:IsVisible() then return true end
     local panel = P and P.Panel and P.Panel()
     return panel ~= nil and panel:IsVisible() and P.view == "flip"
 end
 -- why the sniper waits, or nil when it may read
 function F.Waiting()
     local S = FT.Scanner
-    if not (FT.ahOpen and S and S.StartSnipe) then return L["at the auction house"] end
-    if FT.S.flipSnipe == false then return L["off"] end
-    if S.mode then return S.mode == "full" and S.snipe and L["reading the house"] or L["a scan is running"] end
-    if GetTime() - (S.otherAt or 0) < F.QUIET then return L["paused while you search"] end
+    if not (FT.ahOpen and S) then return L["at the auction house"] end
+    if S.mode then return L["a scan is running"] end
+    if GetTime() - (S.searchAt or 0) < F.QUIET then return L["paused while you search"] end
     if FT.Buy and FT.Buy.Busy() or FT.Sell and FT.Sell.Busy() or FT.Owned and FT.Owned.Busy() then return L["paused while you buy or post"] end
     return nil
 end
-function F.Step()
-    if not FT.S.autoScan then return end -- (89.9) only when you press Scan, unless you chose otherwise
-    if not F.Shown() then return end
-    if F.Waiting() then return end
-    if GetTime() - lastStart < F.every then return end
-    lastStart = GetTime()
-    FT.Scanner.StartSnipe()
+
+local function Ready()
+    local AH = C_AuctionHouse
+    return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady()
 end
--- (89.9) the Scan button: one read now (not waiting out your own search - pressing Scan is yours)
-function F.ScanNow()
+local function Send(fn, ...)
     local S = FT.Scanner
-    if not (FT.ahOpen and S and S.StartSnipe) or S.mode then return false end
-    if FT.Buy and FT.Buy.Busy() or FT.Sell and FT.Sell.Busy() or FT.Owned and FT.Owned.Busy() then return false end
-    lastStart = GetTime()
-    return S.StartSnipe(true)
+    S.dirty = true -- (the game's list is ours now: put back when the sniper stops)
+    S.sending = true
+    local ok = pcall(fn, ...)
+    S.sending = false
+    return ok
 end
--- (ticking only while the auction house is open)
+-- the items read again between rounds: your watchlist and shopping list, then the hits
+local function KeyIds()
+    local ids, seen = {}, {}
+    local function Add(id) if id and not seen[id] and #ids < F.KEYS then seen[id] = true ids[#ids + 1] = id end end
+    for _, d in ipairs(F.deals or {}) do Add(d.id) end
+    if FT.Shop and FT.Shop.Items then for _, m in ipairs((FT.Shop.Items())) do Add(m.id) end end
+    for id in pairs(FT.db.watch or {}) do Add(id) end
+    return ids
+end
+
+-- the save once an hour: the round's read kept whole (only that round)
+local function Saving() return time() - math.max(loop.savedAt or 0, (FT.Hist.LastScan and FT.Hist.LastScan("full")) or 0) >= F.SAVE_EVERY end
+
+local function StartRound()
+    F.round = F.round + 1
+    loop.sum = Saving() and FT.Scanner.NewSummary() or nil
+    if not Send(C_AuctionHouse.SendBrowseQuery, { searchString = "", sorts = {}, filters = {}, itemClassFilters = {} }) then
+        loop.state, loop.next = "idle", GetTime() + loop.pause
+        return
+    end
+    loop.state, loop.sent, loop.kind, loop.started = "browse", GetTime(), "browse", GetTime()
+    loop.rows = 0
+end
+local function SendKeys()
+    local ids = KeyIds()
+    loop.lastKeys = GetTime()
+    if #ids == 0 then return false end
+    local S = FT.Scanner
+    local keys = {}
+    for i, id in ipairs(ids) do keys[i] = (S.KeyFor and S.KeyFor(id)) or C_AuctionHouse.MakeItemKey(id) end
+    if not Send(C_AuctionHouse.SearchForItemKeys, keys, {}) then return false end
+    loop.state, loop.sent, loop.kind = "keys", GetTime(), "keys"
+    return true
+end
+
+local function Changed() FT.Debounce("flipBuild", 0.5, F.Build) end
+-- the rows waiting, read a few milliseconds a frame
+local clock = type(debugprofilestop) == "function" and debugprofilestop or nil
+local function ReadBacklog()
+    local b = loop.backlog
+    if #b == 0 then return true end
+    local t0 = clock and clock()
+    local changed, n = false, 0
+    while #b > 0 do
+        local page = b[1]
+        local r = page.rows[loop.at]
+        if not r then
+            table.remove(b, 1)
+            loop.at = 1
+        else
+            loop.at = loop.at + 1
+            n = n + 1
+            if F.Row(r, page.keys) then changed = true end
+            if page.sum then FT.Scanner.AddBrowse(page.sum, { r }) end
+            if clock then
+                if n % 25 == 0 and clock() - t0 > F.BUDGET then break end
+            elseif n >= 300 then break end
+        end
+    end
+    loop.rows = (loop.rows or 0) + n
+    if changed then Changed() end
+    return #b == 0
+end
+
+-- the round is read: what it didn't see is gone; once an hour into the price history
+local function RoundEnd()
+    F.RoundDone()
+    loop.last = { t = time(), took = GetTime() - (loop.started or GetTime()), rows = loop.rows or 0 }
+    loop.rounds = (loop.rounds or 0) + 1
+    loop.pause = F.PAUSE
+    local sum = loop.sum
+    loop.sum = nil
+    if sum and sum.count > 0 then
+        loop.savedAt = time()
+        FT.Scanner.SaveSummary(sum, time(), "full", function() end)
+    end
+    Changed()
+    loop.state, loop.next = "idle", GetTime() + loop.pause
+end
+
+-- the game's browse answers are the sniper's while a request of its own is out or being read (Sources/Scanner.lua
+-- leaves them alone then)
+function F.Owns()
+    return loop.on and (loop.state == "browse" or loop.state == "more" or loop.state == "keys" or loop.state == "reading")
+end
+-- an answer from the game: true when it was ours
+function F.Take(added)
+    if not loop.on or (loop.state ~= "browse" and loop.state ~= "more" and loop.state ~= "keys") then return false end
+    local AH = C_AuctionHouse
+    local rows = added or (AH.GetBrowseResults and AH.GetBrowseResults()) or {}
+    if added == nil then
+        -- the whole list (again): read from its top, in place of what was waiting
+        loop.backlog, loop.at = {}, 1
+        if loop.kind == "browse" then
+            loop.rows = 0
+            if loop.sum then loop.sum = FT.Scanner.NewSummary() end
+        end
+    end
+    loop.backlog[#loop.backlog + 1] = { rows = rows, keys = loop.kind == "keys", sum = loop.kind == "browse" and loop.sum or nil }
+    loop.sent = GetTime()
+    if loop.kind == "keys" then
+        loop.state, loop.next = "reading", GetTime() + 1
+    elseif AH.HasFullBrowseResults and not AH.HasFullBrowseResults() then
+        loop.state = "more"
+    else
+        loop.state = "reading"
+    end
+    return true
+end
+-- the server dropped a request: the next round waits twice as long
+function F.Dropped()
+    if not loop.on then return end
+    loop.pause = math.min(F.PAUSE_MAX, loop.pause * 2)
+    loop.state, loop.next = "idle", GetTime() + loop.pause
+end
+
+function F.Step()
+    if not loop.on then return end
+    if not FT.ahOpen then return F.Stop() end
+    local now = GetTime()
+    local done = ReadBacklog()
+    if loop.state == "reading" then
+        if not done then return end
+        if loop.kind == "browse" then RoundEnd() else loop.state = "idle"; Changed() end
+        return
+    end
+    if loop.state ~= "idle" and now - (loop.sent or now) > F.TIMEOUT then
+        -- no answer: given up, the next round after a pause
+        loop.state, loop.next = "idle", now + loop.pause
+        if loop.kind == "browse" and (loop.rows or 0) > 0 then RoundEnd() end
+        return
+    end
+    if F.Waiting() then
+        if loop.state == "more" then loop.state, loop.next = "idle", now + loop.pause end
+        return
+    end
+    local S = FT.Scanner
+    -- an exact search of a hit just sent: its answer first
+    if S.LiveBusy and S.LiveBusy() then return end
+    if not Ready() then return end
+    if loop.state == "more" then
+        loop.state, loop.sent = "browse", now
+        Send(C_AuctionHouse.RequestMoreBrowseResults)
+        return
+    end
+    if loop.state ~= "idle" then return end
+    if now >= loop.next then return StartRound() end
+    -- in the pause: your watched items and the hits again, once
+    if (loop.lastKeys or 0) < (loop.started or 0) and now - (loop.sent or 0) >= 1 then SendKeys() end
+end
+
+-- its own ears: the answers come to it whether or not Wolf's scanner listens (the scanner only listens at the
+-- auction house whose prices are on)
+local ears = CreateFrame("Frame")
+ears:SetScript("OnEvent", function(_, event, ...)
+    if event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then F.Take(nil)
+    elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then F.Take(...)
+    elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then if F.Owns() then loop.state, loop.next = "idle", GetTime() + loop.pause end
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then F.Dropped() end
+end)
+local EARS = { "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
+    "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" }
+
+function F.Start()
+    if loop.on then return true end
+    if not FT.ahOpen or not (FT.Scanner and C_AuctionHouse.SendBrowseQuery) then return false end
+    -- (Snipe takes over from the "my items" check, as a full scan does: what it read is kept)
+    if FT.Scanner.mode == "mine" then FT.Scanner.Stop("user", true) end
+    loop.on, loop.state, loop.next, loop.pause, loop.rounds = true, "idle", 0, F.PAUSE, 0
+    FT.Scanner.searchAt = 0 -- (pressing Snipe is yours: no waiting out the game's own first list)
+    loop.backlog, loop.at, loop.last, loop.lastKeys, loop.started = {}, 1, nil, nil, nil
+    for _, e in ipairs(EARS) do pcall(ears.RegisterEvent, ears, e) end
+    if not loop.ticker then loop.ticker = FT.Ticker(0.05, function() local ok, err = pcall(F.Step) if not ok then FT.Debug("snipe:", err) end end) end
+    FT.Fire("FT_SNIPE_STATE", true)
+    return true
+end
+function F.Stop()
+    if not loop.on then return end
+    loop.on, loop.state, loop.backlog, loop.sum = false, "idle", {}, nil
+    if loop.ticker then loop.ticker:Cancel() loop.ticker = nil end
+    ears:UnregisterAllEvents()
+    FT.Fire("FT_SNIPE_STATE", false)
+    -- what the game's window showed comes back
+    local S = FT.Scanner
+    if S and S.Restore then C_Timer.After(0.3, S.Restore) end
+end
+function F.Toggle() if loop.on then F.Stop() return true end return F.Start() end
+-- the Scan button (Sources/Scanner.lua: S.ScanNow): Snipe on or off
+function F.ScanNow() return F.Toggle() end
+
+-- where the sniper is, for the shelf: fraction of the round read (nil: none), words
+function F.Status()
+    if not loop.on then return nil end
+    local why = F.Waiting()
+    local n = #(F.deals or {})
+    local found = n > 0 and FT.C("up", string.format(L["%d deals"], n)) or FT.C("muted", L["no deals yet"])
+    if why then return nil, FT.C("orange", string.format(L["Sniping waits: %s"], why)) .. FT.C("dim", "  ·  ") .. found end
+    local last = loop.last
+    local lastText = last and FT.C("dim", "  ·  " .. string.format(L["round %d took %.1fs"], loop.rounds, last.took)) or ""
+    if loop.state == "browse" or loop.state == "more" or (loop.state == "reading" and loop.kind == "browse") then
+        local total = last and last.rows > 0 and last.rows or 8000
+        local f = math.min(0.99, (loop.rows or 0) / total)
+        return f, FT.C("accent", string.format(L["Sniping: reading the house %d%%"], math.floor(f * 100))) .. FT.C("dim", "  ·  ") .. found .. lastText
+    end
+    return nil, FT.C("accent", L["Sniping"]) .. FT.C("dim", "  ·  ") .. found .. lastText
+end
+
 FT.On("AUCTION_HOUSE_SHOW", function()
-    if not F.ticker then F.ticker = FT.Ticker(1, function() local ok, err = pcall(F.Step) if not ok then FT.Debug("flip:", err) end end) end
+    -- (89.9) Snipe starts with the shelf only when you chose that in Settings ("Scan by itself")
+    if FT.S.autoScan then C_Timer.After(1, function() if FT.ahOpen and F.Shown() then F.Start() end end) end
 end)
 FT.On("AUCTION_HOUSE_CLOSED", function()
-    if F.ticker then F.ticker:Cancel() F.ticker = nil end
-    F.every = F.EVERY
+    F.Stop()
+    F.hits, F.deals = {}, nil
 end)
--- the server asked us to slow down: half the pace (back to a minute after a read that worked)
-FT.On("FT_SNIPE_READ", function() F.every = F.EVERY end)
-FT.On("FT_SCAN_FAILED", function(mode) if mode == "full" and FT.Scanner and FT.Scanner.wasSnipe then F.every = math.min(F.EVERY_MAX, F.every * 2) end end)
 function F.SinceRead()
-    local read = FT.Scanner and FT.Scanner.lastBrowse
-    return read and (time() - read.t) or nil
+    return loop.last and (time() - loop.last.t) or nil
 end

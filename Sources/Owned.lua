@@ -106,13 +106,15 @@ function O.Ended(itemID, qty)
             end
         end
     end
-    if not best then return end
+    if not best then return nil end
     best.ended = true
     -- the same auction in the other list (the live one and the kept one share auction IDs)
     for _, l in ipairs({ s and s.list or {}, list or {} }) do
         for _, a in ipairs(l) do if a.auctionID and a.auctionID == best.auctionID then a.ended = true end end
     end
     FT.Fire("FT_OWNED_CHANGED")
+    -- (91.1) how many it was: the journal's count for a letter that says 0 (Forever's, for a stack sold whole)
+    return best.qty
 end
 
 -- At once, before the server's list comes: an auction cancelled goes, one posted comes (the list read after

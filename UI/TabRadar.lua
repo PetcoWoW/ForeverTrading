@@ -480,7 +480,7 @@ local function KitLine()
     local have, need = 0, 0
     for _, x in ipairs(kit) do
         need = need + 1
-        if FT.Port.Count(x.id) >= (x.uses or 1) then have = have + 1 end
+        if FT.Port.Here(x.id) >= (x.uses or 1) then have = have + 1 end -- (91.1: on this character)
     end
     if need == 0 then return nil end
     return string.format(L["Your raid night (%s): %s"], L[state.role:gsub("^%l", string.upper)], FT.Money(math.floor(total), "short"))
@@ -497,12 +497,12 @@ function T.NightBlocks()
     local buyCost, craftCost, n, ready = 0, 0, 0, 0
     for _, x in ipairs(kit) do
         n = n + 1
-        local held = FT.Port.Count(x.id)
+        local held = FT.Port.Here(x.id) -- (91.1) on the character going to raid; the others' said apart
         local missing = math.max(0, (x.uses or 1) - held)
         local each = x.craft or x.price
         local line = string.format(L["the night takes %s"], FT.Num(x.uses or 1)) .. FT.C("dim", "  ·  ")
             .. (missing == 0 and FT.C("up", string.format(L["have %s: all of it"], FT.Num(held)))
-                or ((held > 0 and (string.format(L["have %s,"], FT.Num(held)) .. " ") or "") .. FT.C("down", string.format(L["missing %s"], FT.Num(missing)))))
+                or ((held > 0 and (string.format(L["have %s,"], FT.Num(held)) .. " ") or "") .. FT.C("down", string.format(L["missing %s"], FT.Num(missing))) .. FT.Port.AwayText(x.id)))
         local card = { kind = "card", left = "x" .. FT.Num(x.uses or 1), item = x.id, title = FT.ItemText(x.id, 40),
             lines = { line }, tip = x.c and x.c.raids and string.format(L["For: %s"], x.c.raids) or nil,
             right = missing > 0 and each and money(each * missing) or (missing == 0 and FT.C("up", L["have it all"]) or FT.C("dim", L["no price yet"])) }
@@ -517,7 +517,7 @@ function T.NightBlocks()
             local mats = {}
             for _, part in ipairs(e and e.parts or {}) do
                 local need = (part.qty or 1) * crafts
-                local hold = math.min(FT.Port.Count(part.itemID), need)
+                local hold = math.min(FT.Port.Here(part.itemID), need)
                 local vendor = part.source == "vendor" or part.source == "vendor~"
                 mats[#mats + 1] = FT.Num(need) .. " " .. FT.ItemText(part.itemID, 22) .. " "
                     .. (hold >= need and FT.C("up", L["have them"]) or ((hold > 0 and (string.format(L["have %s,"], FT.Num(hold)) .. " ") or "")

@@ -728,7 +728,7 @@ function E.AfterScan()
     end
     E.Remember()
 end
-FT.On("FT_SCAN_DONE", function() C_Timer.After(3, function() pcall(E.AfterScan) end) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end C_Timer.After(3, function() pcall(E.AfterScan) end) end)
 
 -- after the auction house: only what's new since
 function E.AfterAH()

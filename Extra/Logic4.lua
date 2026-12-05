@@ -305,9 +305,10 @@ function Lv.Checklist(plan)
     end
     local held, got = {}, {}
     local function Held(id)
-        -- (89.13) this character's bags and bank (C_Item: the old call is gone), or all your characters' when more
+        -- (89.13) this character's bags and bank (C_Item: the old call is gone). (91.1, Jay) only this character's:
+        -- what your others hold was counted as yours, and the route said "have them" for what wasn't in your bags
         if held[id] == nil then
-            held[id] = math.max(FT.ItemCount(id, true), FT.Port and FT.Port.Count and FT.Port.Count(id) or 0)
+            held[id] = FT.Port and FT.Port.Here and FT.Port.Here(id) or FT.ItemCount(id, true)
         end
         return held[id]
     end
@@ -322,7 +323,8 @@ function Lv.Checklist(plan)
         local h = Take(held, id, need)
         local buy = need - h
         local u, via = Unit(id, math.max(buy, 1))
-        return { id = id, need = need, have = h, got = 0, buy = buy, unit = u, via = via, cost = u and u * buy or nil }
+        return { id = id, need = need, have = h, got = 0, buy = buy, unit = u, via = via, cost = u and u * buy or nil,
+            away = buy > 0 and FT.Port and FT.Port.Away and FT.Port.Away(id) or 0 }
     end
     local out, total, all = {}, 0, 0
     for _, row in ipairs(plan.steps) do

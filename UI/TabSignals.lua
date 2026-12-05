@@ -962,9 +962,15 @@ local function FarmLater()
         if T.RefreshFarm then T.RefreshFarm() end
     end, 3)
 end
-local function Stale() farmStale = farmCache ~= nil; FT.Debounce("farmList", 0.5, FarmLater) end
+-- (91.1, Jay: "running at 300 MB while the auction house is up") the Farm list is worked out again only while its
+-- page is on screen: new prices at the auction house rebuilt it - every item in the market - in the background
+-- whatever page was open (it's worked out on the page's next opening instead)
+local function Stale()
+    farmStale = farmCache ~= nil
+    if farmView and farmView:IsVisible() then FT.Debounce("farmList", 0.5, FarmLater) end
+end
 FT.On("FT_MARKET_READY", Stale)
-FT.On("FT_SCAN_DONE", Stale)
+FT.On("FT_SCAN_DONE", function(mode) if mode ~= "mine" then Stale() end end)
 local function FarmRows()
     local rowsNow = FT.Market.Rows()
     -- the same list, or the last one while the new one is worked out
@@ -1506,6 +1512,7 @@ end
 function T.RefreshFarm()
     if not (farmView and farmView:IsShown()) then return end
     local f = farmView
+    if farmStale and not farmJob then FT.Debounce("farmList", 0.5, FarmLater) end -- (91.1: new prices while away)
     f.mat:SetShown(farmMode == "all")
     f.sort:SetShown(farmMode == "drops")
     f.trash:SetShown(farmMode == "dungeons")

@@ -394,7 +394,10 @@ end
 FT.On("AUCTION_HOUSE_SHOW", function()
     -- a moment later: Auctionator adds its tabs first, ours goes after them
     C_Timer.After(0.4, function()
-        if not FT.S.ahButton then
+        -- (91.1, Jay: "you can probably just remove the wolf tab") the full Wolf's shelf is its place at the auction
+        -- house now: no tab beside it (Wolf Beta, with no shelf, keeps its tab)
+        local shelf = not FT.LITE and FT.Flip and FT.S.shelf ~= false and FT.SnipePanel and FT.SnipePanel.Shelf
+        if not FT.S.ahButton or shelf then
             if ahButton then ahButton:Hide() end
             return
         end
@@ -423,7 +426,7 @@ end)
 local tipCache = {}
 local TIP_FRESH = 10
 FT.On("FT_PRICES_CHANGED", function() wipe(tipCache) end)
-FT.On("FT_SCAN_DONE", function() wipe(tipCache) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end wipe(tipCache) end)
 FT.On("FT_LEARNED", function() wipe(tipCache) end)
 
 -- (v0.62) Shopping: at the auction house, hovering a listing (not something in your bags) reads as a buyer would

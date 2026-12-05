@@ -240,7 +240,7 @@ end
 
 FT.On("FT_READY", function() C_Timer.After(3, M.Rebuild) end)
 -- the changed items (everything when it's a whole market or another auction house: FT.Hist.TakeChanged says)
-FT.On("FT_SCAN_DONE", function() FT.Debounce("marketRebuild", 1, M.Refresh) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end FT.Debounce("marketRebuild", 1, M.Refresh) end)
 FT.On("FT_PRICES_CHANGED", function() FT.Debounce("marketRebuild", 4, M.Refresh) end)
 FT.On("FT_SOURCES_CHANGED", function() FT.Debounce("marketRebuild", 1, M.Refresh) end)
 FT.On("FT_HOUSE_CHANGED", function() FT.Debounce("marketRebuild", 0.1, M.Refresh) end)
@@ -727,7 +727,7 @@ function M.CheckAlerts()
     end
 end
 
-FT.On("FT_SCAN_DONE", function() FT.Debounce("alerts", 2, M.CheckAlerts) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end FT.Debounce("alerts", 2, M.CheckAlerts) end)
 FT.On("FT_PRICES_CHANGED", function() FT.Debounce("alerts", 2, M.CheckAlerts) end)
 FT.On("FT_LIVE_UPDATED", function() FT.Debounce("alerts", 2, M.CheckAlerts) end)
 

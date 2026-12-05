@@ -888,15 +888,14 @@ S.otherAt = 0
 -- the items on screen, all taking turns: the item window's, the open page's item (on the Craft page its
 -- materials too)
 local function LiveTargets()
-    -- (89.9) not scanning by itself: only what a Scan you pressed found for Flip, each searched once to confirm it
-    if not FT.S.autoScan then
-        local P = FT.SnipePanel
-        if FT.Flip and P and P.view == "flip" and FT.Flip.Shown() then
-            local ids = FT.Flip.ToConfirm(true)
-            return ids[1] and ids or nil
-        end
-        return nil
+    -- (95.5) the sniper's top hits first, each searched once to see what's there (the shelf or Flip's panel open, or
+    -- sniping); (89.9) not scanning by itself: nothing else
+    local F = FT.Flip
+    if F and F.ToConfirm and (F.Sniping() or F.Shown()) then
+        local ids = F.ToConfirm(true)
+        if ids[1] then return ids end
     end
+    if not FT.S.autoScan then return nil end
     -- (89.5) Wolf Flip's deals are confirmed by these searches: with the live price off, Flip's own still run
     if not FT.S.liveRefresh then
         local P = FT.SnipePanel
@@ -972,6 +971,8 @@ local function LiveStep()
     live.list = list
     if not (list and list[1]) then
         live.head = nil
+        -- (91.1) the checks are done: what the game's window showed comes back
+        if S.dirty and not S.mode and GetTime() - (live.sentAt or 0) > 2 then S.Restore() end
         return
     end
     -- a scan goes first (ours or Auctionator's): the items wait for it, their circles pale
@@ -1048,6 +1049,10 @@ function S.LiveNow(id)
 end
 
 -- for /wolf debug
+-- (95.5) the sniper waits on a live search just sent
+function S.LiveBusy()
+    return live.waiting and GetTime() - (live.sentAt or 0) < 2
+end
 function S.LiveState()
     local ids = {}
     for _, id in ipairs(live.list or {}) do ids[#ids + 1] = tostring(id) end
@@ -1123,6 +1128,8 @@ end
 
 -- the browse list changed: our full scan, our search by name, or your own search
 local function OnBrowse(added)
+    -- (95.5) the sniper's loop reads its own answers (Extra/Logic21.lua: F.Take, on a frame of its own)
+    if FT.Flip and FT.Flip.Owns and FT.Flip.Owns() then return end
     if OnBrowseFull(added) then return end
     local results = added or (AH.GetBrowseResults and AH.GetBrowseResults()) or {}
     -- live: the versions of a gear item looked up by name - its cheapest key is searched next
@@ -1207,9 +1214,14 @@ S.BROWSE_KINDS, S.REPLAY = BROWSE_KINDS, REPLAY
 
 -- your last search again, when a scan of ours replaced what the game's window shows (and the window is on screen,
 -- and you haven't searched since): the list you were looking at comes back without searching again
+-- (91.1, Jay: "the auction house listings disappearing") also after a Scan's read and its checks (they only ended
+-- with a full scan's done before), and with no search of yours to put back: the game's own first view, your
+-- favorites
 function S.Restore()
     local q = S.userQ
-    if not (S.dirty and q and FT.ahOpen and not S.mode) then return false end
+    if not (S.dirty and FT.ahOpen and not S.mode) then return false end
+    -- (95.5) not while the sniper reads the house: its rounds own the list until it stops
+    if FT.Flip and FT.Flip.Sniping and FT.Flip.Sniping() then return false end
     local f = AuctionHouseFrame
     if not (f and f:IsVisible()) then return false end
     if not Ready() then
@@ -1217,12 +1229,19 @@ function S.Restore()
         return false
     end
     S.dirty = false
-    local fn = AH[q.name]
-    if type(fn) ~= "function" then return false end
-    local ok = pcall(fn, unpack(q, 1, q.n))
+    S.restoring = true
+    local ok = false
+    if not q then
+        if type(AH.SearchForFavorites) == "function" then ok = pcall(AH.SearchForFavorites, PriceSort()) end
+    else
+        local fn = AH[q.name]
+        if type(fn) == "function" then ok = pcall(fn, unpack(q, 1, q.n)) end
+    end
+    S.restoring = false
     return ok
 end
 FT.On("FT_SCAN_DONE", function() C_Timer.After(0.5, S.Restore) end)
+FT.On("FT_SNIPE_READ", function() C_Timer.After(0.5, S.Restore) end)
 FT.On("FT_SCAN_FAILED", function() C_Timer.After(0.5, S.Restore) end)
 
 local function HookSearches()
@@ -1232,11 +1251,13 @@ local function HookSearches()
         if S.sending then
             -- (Update 89, Jay: "after Wolf scans, a lot of the auction house lists are empty until you search
             -- again") ours replaced the list the game's window shows: a scan's searches, or any browse of ours
-            if S.mode or BROWSE_KINDS[name] then S.dirty = true end
+            if S.mode or BROWSE_KINDS[name] or name == "SendSearchQuery" then S.dirty = true end
             return
         end
-        -- yours: the one to put back after a scan of ours
-        if REPLAY[name] then S.userQ, S.dirty = { name = name, n = select("#", ...), ... }, false end
+        -- (95.5) Wolf putting your list back isn't you searching
+        if S.restoring then return end
+        -- yours: the one to put back after a scan of ours (95.5: and the sniper gives way to it for a while)
+        if REPLAY[name] then S.userQ, S.dirty, S.searchAt = { name = name, n = select("#", ...), ... }, false, GetTime() end
         S.otherAt = GetTime()
         -- (Update 79.1) the price check Wolf started by itself gives way to anything you do: posting, a search,
         -- a buy. It never holds up the auction house; the next visit (an hour on) checks again.

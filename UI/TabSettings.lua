@@ -217,7 +217,8 @@ function T.Build(p)
     -- one switch, off: Wolf reads the auction house when you press Scan (on the panel beside it), like Auctionator.
     -- On: the arrival check, the open item's live price and Flip's read once a minute, as before
     Check(sc, "autoScan", L["Scan by itself at the auction house"],
-        L["Off (the usual, like Auctionator): Wolf reads the auction house only when you press Scan, on its panel beside the auction house. On: it checks prices as you arrive when they're over an hour old, keeps the item you have open fresh, and Wolf Flip reads the house once a minute for deals. Everything pauses while you search, buy or post."],
+        FT.Flip and L["Off (the usual, like Auctionator): Wolf reads the auction house only when you press Snipe or Scan. On: it checks prices as you arrive when they're over an hour old, keeps the item you have open fresh, and starts sniping when the shelf opens. Everything pauses while you search, buy or post."]
+            or L["Off (the usual, like Auctionator): Wolf reads the auction house only when you press Scan, on its panel beside the auction house. On: it checks prices as you arrive when they're over an hour old and keeps the item you have open fresh. Everything pauses while you search, buy or post."],
         function() FT.Fire("FT_SETTINGS_CHANGED") end)
     if FT.Flip then
         Check(sc, "undercut", L["Undercut by a copper"], L["Off (the usual): post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])

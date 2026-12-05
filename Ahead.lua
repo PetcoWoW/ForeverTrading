@@ -195,7 +195,7 @@ local function Stale(force)
         calls, callsAt = {}, 0
     end
 end
-FT.On("FT_SCAN_DONE", function() Stale(true) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end Stale(true) end)
 FT.On("FT_MARKET_READY", function() Stale(false) end)
 
 local function Row(id, kind, c, extra)

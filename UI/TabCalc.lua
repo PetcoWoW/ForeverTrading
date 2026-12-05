@@ -424,5 +424,5 @@ function FT.ShowCalc(itemID, mode)
 end
 
 -- new prices: the sum follows
-FT.On("FT_SCAN_DONE", function() if built and T.left:IsVisible() then T.Update() end end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end if built and T.left:IsVisible() then T.Update() end end)
 FT.On("FT_LIVE_UPDATED", function() if built and T.left:IsVisible() then T.Update() end end)

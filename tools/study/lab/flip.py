@@ -67,7 +67,9 @@ def wolf_deals(house, days, p, cache=None, log=print):
                 browse[item] = {"p": lo, "q": cheap, "cheap": cheap}
             if pd >= 5 and lo <= prev * 0.8:
                 pool.append({"id": item, "price": lo, "post": prev, "perDay": pd})
-        deals, cands = w.flip(browse, flip_max=12)
+        deals, cands = w.flip(browse, flip_max=40)
+        # (95.5) the lab replays resale: a deal for a vendor or to disenchant pays on the spot, and isn't a flip to test
+        deals = [d for d in deals if d.get("how", "resale") == "resale"]
         for d in deals:
             d["vendor"] = w.vendor(d["id"])
         for x in pool:

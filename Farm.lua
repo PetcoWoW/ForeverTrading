@@ -369,7 +369,7 @@ FT.On("FT_MARKET_READY", function()
     tipped = true
     C_Timer.After(30, function() pcall(F.MaybeTip) end)
 end)
-FT.On("FT_SCAN_DONE", function() FT.Debounce("farmTip", 25, function() pcall(F.MaybeTip) end) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end FT.Debounce("farmTip", 25, function() pcall(F.MaybeTip) end) end)
 
 ---------------------------------------------------------------------------
 -- (Update 85.5, Jay: "it's overpriced, but you can farm it yourself") the cheapest way for YOU to get an item, when
@@ -379,7 +379,7 @@ FT.On("FT_SCAN_DONE", function() FT.Debounce("farmTip", 25, function() pcall(F.M
 -- FT.Call puts it in place of BUY / STOCK / OVERPRICED.
 ---------------------------------------------------------------------------
 local wayCache = {}
-FT.On("FT_SCAN_DONE", function() wipe(wayCache) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end wipe(wayCache) end)
 FT.On("FT_MARKET_READY", function() wipe(wayCache) end)
 local FARM_GOLD_HOUR = 50000
 function F.Way(id)

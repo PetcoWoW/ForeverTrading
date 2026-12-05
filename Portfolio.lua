@@ -71,6 +71,33 @@ function P.Count(itemID)
     return h and h.total or 0
 end
 
+-- (91.1, Jay: "it's showing things that they don't actually have in their bags as if they had it") what this
+-- character can use now: its bags and bank (the game's count) and its own mailbox (its last reading). What your
+-- other characters hold, or what's on its way to them, is theirs: said apart (P.Away), never counted as yours here.
+function P.Here(itemID)
+    if not itemID then return 0 end
+    local n = FT.ItemCount(itemID, true) or 0
+    local inv = FT.charKey and FT.db.inv and FT.db.inv[FT.charKey]
+    if inv and inv.mailT and inv.mail then n = n + (inv.mail[itemID] or 0) end
+    return n
+end
+-- what your other characters hold of it (bags, bank, mail, on its way to them)
+function P.Away(itemID)
+    if not itemID then return 0 end
+    local total = P.Count(itemID)
+    local inv = FT.charKey and FT.db.inv and FT.db.inv[FT.charKey]
+    local mine = 0
+    if inv then
+        mine = (inv.bags and inv.bags[itemID] or 0) + (inv.bank and inv.bank[itemID] or 0)
+            + ((inv.mailT and inv.mail and inv.mail[itemID]) or 0)
+    end
+    return math.max(0, total - mine)
+end
+function P.AwayText(itemID)
+    local n = P.Away(itemID)
+    return n > 0 and FT.C("dim", " " .. string.format(L["(%s on your other characters)"], FT.Num(n))) or ""
+end
+
 -- gold of this side's characters
 function P.Gold()
     local total, seen = 0, {}

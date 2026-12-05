@@ -1564,6 +1564,7 @@ local function MatText(m)
     return name .. ((m.have or 0) > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(m.have))) or "")
         .. FT.C("down", " " .. string.format(L["missing %s"], FT.Num(m.buy)))
         .. ((m.via == "vendor" or m.via == "vendor~") and FT.C("dim", " " .. L["vendor"]) or "")
+        .. ((m.away or 0) > 0 and FT.C("dim", " " .. string.format(L["(%s on your other characters)"], FT.Num(m.away))) or "")
 end
 local RANK = { Apprentice = L["Apprentice"], Journeyman = L["Journeyman"], Expert = L["Expert"], Artisan = L["Artisan"] }
 local MAP = "Interface\\Icons\\INV_Misc_Map_01"

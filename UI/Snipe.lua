@@ -1061,17 +1061,129 @@ local function RowWords(view, x)
 end
 
 -- (89.9) the Scan button: greyed while a scan runs or away from the auction house
-function P.DrawScan()
-    if not (panel and panel.scan) then return end
-    local S = FT.Scanner
+-- (95.5) with Flip: Snipe / Stop
+local function ScanLabel()
+    local S, F = FT.Scanner, FT.Flip
+    if F and F.Sniping then
+        return F.Sniping() and L["Stop"] or L["Snipe"], FT.ahOpen and not (S and S.mode and not F.Sniping()) and true or false
+    end
     local busy = S and S.mode ~= nil
-    panel.scan:SetUsable(FT.ahOpen and not busy and true or false)
+    return busy and L["Scanning..."] or L["Scan"], FT.ahOpen and not busy and true or false
+end
+P.ScanLabel = ScanLabel
+function P.DrawScan()
+    P.DrawVeil()
+    if not (panel and panel.scan) then return end
+    local label, usable = ScanLabel()
+    panel.scan:SetUsable(usable)
+    panel.scan:SetLabel(label)
+    panel.scan:FitText(20)
+end
+
+-- (95.5) while Wolf snipes, the game's own list is Wolf's reads of the house: a light veil over it says so, and a click
+-- on it stops the sniper and brings your list back (the way Point Blank and ForeverFlip keep off the game's Buy list)
+local veil
+function P.DrawVeil()
+    local F, f = FT.Flip, AuctionHouseFrame
+    local browse = f and type(f.BrowseResultsFrame) == "table" and f.BrowseResultsFrame or nil
+    local on = F and F.Sniping and F.Sniping() and not F.Waiting() and browse and browse.IsVisible and browse:IsVisible()
+    if not on then
+        if veil then veil:Hide() end
+        return
+    end
+    if not veil then
+        veil = CreateFrame("Button", nil, browse)
+        veil.bg = UI.Tex(veil, "BACKGROUND", "bg0", 0.88)
+        veil.bg:SetAllPoints()
+        veil.text = UI.Text(veil, 13, "accent", "CENTER")
+        veil.text:SetPoint("CENTER", 0, 8)
+        veil.text:SetText(L["Wolf is sniping"])
+        veil.sub = UI.Text(veil, 11, "dim", "CENTER")
+        veil.sub:SetPoint("TOP", veil.text, "BOTTOM", 0, -6)
+        veil.sub:SetText(L["Click to stop and search the auction house yourself."])
+        veil:SetScript("OnClick", function() if FT.Flip then FT.Flip.Stop() end end)
+    end
+    if veil:GetParent() ~= browse then veil:SetParent(browse) end
+    veil:ClearAllPoints()
+    veil:SetAllPoints(browse)
+    pcall(function() veil:SetFrameLevel(browse:GetFrameLevel() + 20) end)
+    veil:Show()
+end
+P.Veil = function() return veil end
+
+-- (91.1, Jay: "when you run scan... it doesn't show a progress bar of the scan or anything. I don't even know if
+-- it's working") what a Scan is doing, start to end: reading the house (how far), then checking what it found (each
+-- candidate searched exactly), then what came of it for two minutes. -> fraction (nil: none running), words
+P.SCAN_SHOW = 120
+FT.On("FT_SNIPE_READ", function() P.scanReadAt = time() end)
+function P.ScanState()
+    local S = FT.Scanner
+    if not S then return nil end
+    if S.mode == "full" then
+        local f, txt = S.Progress()
+        return (f or 0) * 0.8, string.format(L["Scanning the auction house: %d%%"], math.floor((f or 0) * 100))
+            .. (txt and FT.C("dim", "  ·  " .. txt) or "")
+    end
+    -- (95.5) the sniper: where its round is, what it has found; stopped, what it left for two minutes
+    local F = FT.Flip
+    if F and F.Sniping and F.Sniping() then return F.Status() end
+    if F and P.snipeStoppedAt and time() - P.snipeStoppedAt <= P.SCAN_SHOW then
+        local n = #(F.Deals() or {})
+        return nil, n > 0 and FT.C("up", string.format(L["Sniping stopped: %d deals still on the list"], n))
+            or FT.C("muted", L["Sniping stopped. Press Snipe to read the house again and again for deals."])
+    end
+    return nil
+end
+FT.On("FT_SNIPE_STATE", function(on)
+    if not on then P.snipeStoppedAt = time() end
+    P.DrawScan()
+    if P.Shelf and P.Shelf.DrawScan then P.Shelf.DrawScan() end
+    P.WatchScan()
+end)
+-- the bar under the header: how far a Scan is (hidden when none runs)
+function P.ScanBar(owner, anchorL, anchorR, y)
+    local b = CreateFrame("Frame", nil, owner)
+    b:SetHeight(3)
+    b:SetPoint("TOPLEFT", anchorL, y)
+    b:SetPoint("TOPRIGHT", anchorR, y)
+    b.bg = UI.Tex(b, "BACKGROUND", "line", 0.6)
+    b.bg:SetAllPoints()
+    b.fill = UI.Tex(b, "ARTWORK", "accent", 1)
+    b.fill:SetPoint("TOPLEFT")
+    b.fill:SetPoint("BOTTOMLEFT")
+    b:Hide()
+    function b:Set(f)
+        if not f then self:Hide() return end
+        self:Show()
+        self.fill:SetWidth(math.max(1, (self:GetWidth() or 0) * math.min(1, f)))
+    end
+    return b
+end
+-- while a Scan runs: the bars and words drawn twice a second, until it's done
+local scanTicker
+function P.WatchScan()
+    if scanTicker then return end
+    scanTicker = FT.Ticker(0.5, function()
+        local f = P.ScanState()
+        if panel and panel.scanBar then panel.scanBar:Set(f) end
+        P.DrawScan()
+        if panel and panel:IsShown() then UI.FitBits(panel.bar.hint, P.PriceAge()) end
+        if P.Shelf and P.Shelf.DrawScan then P.Shelf.DrawScan() end
+        local S, F = FT.Scanner, FT.Flip
+        local sniping = F and F.Sniping and F.Sniping()
+        if not f and not (S and S.mode) and not sniping and not (P.snipeStoppedAt and time() - P.snipeStoppedAt <= P.SCAN_SHOW) then
+            scanTicker:Cancel()
+            scanTicker = nil
+        end
+    end)
 end
 
 -- (Update 79) how fresh the prices are, over the bar; while Wolf scans: how far along
 function P.PriceAge()
     local S = FT.Scanner
     if not S then return "" end
+    local _, scanWords = P.ScanState()
+    if scanWords then return FT.C("accent", "") .. scanWords end
     if Scanning() then
         local f = S.Progress()
         return FT.C("accent", string.format(L["Checking prices... %d%%"], math.floor((f or 0) * 100)))
@@ -1132,8 +1244,8 @@ function P.DrawBar()
     if not x then
         bar.icon:SetIcon(EMPTY_ICON)
         UI.FitBits(bar.title, ({ buy = L["Nothing to buy right now."], sell = L["Nothing to post right now."],
-            mine = L["Nothing to take off: your auctions are fine."], flip = FT.S.autoScan and L["Nothing to do right now: Wolf keeps reading the house."]
-            or L["Nothing to do right now: press Scan to look for deals."] })[view])
+            mine = L["Nothing to take off: your auctions are fine."], flip = FT.Flip and FT.Flip.Sniping() and L["Nothing to do right now: Wolf keeps reading the house."]
+            or L["Nothing to do right now: press Snipe to look for deals."] })[view])
         UI.FitBits(bar.detail, FT.ahOpen and "" or L["Talk to an auctioneer: Next works at the auction house."])
         bar.next:SetLabel(L[NEXT_LABEL[view]])
         bar.next:SetUsable(false)
@@ -1197,6 +1309,8 @@ local function Build(parent)
     f.badge:Hide()
     f.sub = UI.Text(f, 11, "dim")
     f.sub:SetPoint("TOPLEFT", 12, -38)
+    -- (91.1) how far a Scan is, under the header
+    f.scanBar = P.ScanBar(f, 12, -12, -56)
     f.open = UI.Button(f, L["Open Wolf"], 10, 22, "default", function() FT.Show("market") end)
     f.open:FitText(20)
     f.open:SetPoint("TOPRIGHT", -10, -32)
@@ -1208,12 +1322,16 @@ local function Build(parent)
     f.under:FitText(20)
     -- (89.9, Jay: "the player can choose, like Auctionator") Wolf reads the house when you press this (Settings,
     -- Scanning: "Scan by itself" for the old way)
-    f.scan = UI.Button(f, L["Scan"], 10, 22, "accent", function()
-        if FT.Scanner and FT.Scanner.ScanNow() then P.DrawScan() end
+    f.scan = UI.Button(f, FT.Flip and L["Snipe"] or L["Scan"], 10, 22, "accent", function()
+        if FT.Scanner and FT.Scanner.ScanNow() then P.DrawScan(); P.WatchScan()
+        else
+            local why = FT.Flip and FT.Flip.Waiting and FT.Flip.Waiting()
+            FT.Tell(why and string.format(L["Snipe waits: %s."], why) or L["Snipe waits: a scan or a purchase is under way."])
+        end
     end)
     f.scan:FitText(20)
     f.scan:SetPoint("RIGHT", f.open, "LEFT", -6, 0)
-    f.scan:SetTip(L["Scan"], FT.Flip and L["Reads the auction house once for deals, then searches each one it found to confirm it. Wolf doesn't scan by itself unless you turn that on in Settings."]
+    f.scan:SetTip(FT.Flip and L["Snipe"] or L["Scan"], FT.Flip and L["Reads the auction house again and again for deals until you press Stop: a hit shows the moment one is listed at or under the most to pay, and Next buys only at that price or under."]
         or L["A quick read of the whole auction house for fresh prices. Wolf doesn't scan by itself unless you turn that on in Settings."])
     f.under:SetPoint("RIGHT", f.scan, "LEFT", -6, 0)
     f.under:SetTip(L["Undercut"], L["Off: post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it."])
@@ -1414,7 +1532,7 @@ local function Build(parent)
             GameTooltip:AddLine(L["Purchases come by mail. At a mailbox, Wolf's \"Take your auction house mail\" button collects them; back here, Next posts them."], 0.85, 0.87, 0.9, true)
         end
         List("flipall", function(row, x) f.upd[x.job](row, x) end, function(x) f.tips[x.job](x) end,
-            L["Nothing to do right now. Press Scan to look for deals: one shows here the moment Wolf confirms it."], "flip")
+            L["Nothing to do right now. Press Snipe: Wolf reads the house again and again, and a deal shows here the moment one is listed."], "flip")
     end
 
     f:SetScript("OnHide", function()
@@ -1689,6 +1807,7 @@ end)
 local Shelf = {}
 P.Shelf = Shelf
 Shelf.W, Shelf.ROW = 300, 38
+Shelf.TUCK = 12 -- (the auction house's right border overlaps the shelf's left edge this much)
 local shelf
 local target -- { id, max, post, qty }: the row clicked, lit in the game's window
 local function T(x) return type(x) == "table" and x or nil end -- (the game's frames: only what's really there)
@@ -1817,26 +1936,27 @@ local function Build()
     f:Hide()
     -- the handle: folds the shelf to a strip and back
     f.handle = UI.Button(f, "<", 14, 48, "default", function() Shelf.Fold(not FT.S.shelfFolded) end)
-    f.handle:SetPoint("LEFT", f, "LEFT", -12, 0)
+    f.handle:SetTip(L["Wolf"], L["Fold the shelf away, or open it again."])
     f.head = UI.Text(f, 15, "accent")
-    f.head:SetPoint("TOPLEFT", 12, -10)
+    f.head:SetPoint("TOPLEFT", 12 + Shelf.TUCK, -10)
     f.head:SetText(L["Wolf"])
     f.age = UI.Text(f, 10, "dim")
     f.age:SetPoint("LEFT", f.head, "RIGHT", 8, -1)
-    f.scan = UI.Button(f, L["Scan"], 10, 22, "accent", function() Shelf.Scan() end)
+    f.scan = UI.Button(f, L["Snipe"], 10, 22, "accent", function() Shelf.Scan() end)
     f.scan:FitText(20)
     f.scan:SetPoint("TOPRIGHT", -10, -8)
-    f.scan:SetTip(L["Scan"], L["Reads the auction house once for deals, then searches each one it found to confirm it. Wolf doesn't scan by itself unless you turn that on in Settings."])
+    f.scan:SetTip(L["Snipe"], L["Reads the auction house again and again for deals until you press Stop: a hit shows the moment one is listed at or under the most to pay, and Next buys only at that price or under."])
     -- the loop: where this visit is
+    f.scanBar = P.ScanBar(f, 12 + Shelf.TUCK, -10, -31)
     f.steps = UI.Text(f, 11, "muted")
-    f.steps:SetPoint("TOPLEFT", 12, -36)
+    f.steps:SetPoint("TOPLEFT", 12 + Shelf.TUCK, -36)
     f.steps:SetPoint("RIGHT", -10, 0)
     f.today = UI.Text(f, 10, "dim")
-    f.today:SetPoint("TOPLEFT", 12, -52)
+    f.today:SetPoint("TOPLEFT", 12 + Shelf.TUCK, -52)
     f.today:SetPoint("RIGHT", -10, 0)
     -- the rows
     local scroll, content = UI.ScrollArea(f)
-    scroll:SetPoint("TOPLEFT", 4, -68)
+    scroll:SetPoint("TOPLEFT", 4 + Shelf.TUCK, -68)
     scroll:SetPoint("BOTTOMRIGHT", -4, 84)
     f.scroll, f.content = scroll, content
     f.rows = UI.Pool(content, function(parent)
@@ -1863,11 +1983,11 @@ local function Build()
     end)
     -- Next: what it does, Skip, Next
     f.hint = UI.Text(f, 10, "dim")
-    f.hint:SetPoint("BOTTOMLEFT", 12, 52)
+    f.hint:SetPoint("BOTTOMLEFT", 12 + Shelf.TUCK, 52)
     f.hint:SetPoint("RIGHT", -10, 0)
     if f.hint.SetWordWrap then f.hint:SetWordWrap(true) end
     f.what = UI.Text(f, 12, "text")
-    f.what:SetPoint("BOTTOMLEFT", 12, 38)
+    f.what:SetPoint("BOTTOMLEFT", 12 + Shelf.TUCK, 38)
     f.what:SetPoint("RIGHT", -10, 0)
     f.next = UI.Button(f, L["Next"], 120, 28, "primary", function() P.view = "flip"; P.Press(); Shelf.Refresh() end)
     f.next:SetPoint("BOTTOMRIGHT", -10, 8)
@@ -1888,11 +2008,20 @@ end
 function Shelf.Fold(folded)
     FT.S.shelfFolded = folded and true or false
     if not shelf then return end
-    shelf:SetWidth(folded and 4 or Shelf.W)
+    shelf:SetWidth(folded and (Shelf.TUCK + 2) or Shelf.W)
+    -- the handle: folded, a tab just outside the auction house's edge; open, a small button by Scan
+    shelf.handle:ClearAllPoints()
+    if folded then
+        shelf.handle:SetSize(14, 48)
+        shelf.handle:SetPoint("LEFT", shelf, "RIGHT", -1, 0)
+    else
+        shelf.handle:SetSize(18, 22)
+        shelf.handle:SetPoint("RIGHT", shelf.scan, "LEFT", -6, 0)
+    end
     for _, k in ipairs({ "head", "age", "scan", "steps", "today", "scroll", "hint", "what", "next", "skip" }) do
         if shelf[k] then shelf[k]:SetShown(not folded) end
     end
-    shelf.handle.label:SetText(folded and ">" or "<")
+    shelf.handle.label:SetText(folded and "<" or ">")
     if folded then Shelf.Unlight() else Shelf.Refresh() end
 end
 
@@ -1900,20 +2029,26 @@ function Shelf.Scan()
     local S = FT.Scanner
     if not (S and S.ScanNow) then return end
     if S.ScanNow() then
-        shelf.today:SetText(FT.C("accent", L["Scanning the auction house for deals..."]))
+        P.WatchScan()
     else
         local why = FT.Flip and FT.Flip.Waiting and FT.Flip.Waiting()
-        shelf.today:SetText(FT.C("orange", why and string.format(L["Scan waits: %s."], why) or L["Scan waits: a scan or a purchase is under way."]))
+        shelf.today:SetText(FT.C("orange", why and string.format(L["Snipe waits: %s."], why) or L["Snipe waits: a scan or a purchase is under way."]))
     end
     Shelf.DrawScan()
 end
 function Shelf.DrawScan()
     if not shelf then return end
-    local busy = FT.Scanner and FT.Scanner.mode ~= nil
-    shelf.scan:SetUsable(FT.ahOpen and not busy and true or false)
-    shelf.scan:SetLabel(busy and L["Scanning..."] or L["Scan"])
+    local label, usable = ScanLabel()
+    local busy = FT.Scanner and FT.Scanner.mode ~= nil or FT.Flip and FT.Flip.Sniping()
+    shelf.scan:SetUsable(usable)
+    shelf.scan:SetLabel(label)
     shelf.scan:FitText(20)
-    shelf.age:SetText(P.PriceAge())
+    shelf.age:SetText(busy and "" or P.PriceAge())
+    P.DrawVeil()
+    -- (91.1) what the Scan is doing, on the line under the steps, and its bar
+    local f, words = P.ScanState()
+    if shelf.scanBar then shelf.scanBar:Set(f) end
+    if words then UI.FitBits(shelf.today, words) end
 end
 
 function Shelf.Click(row, button)
@@ -1956,7 +2091,7 @@ function Shelf.Refresh()
         bits[i] = (i == stage and FT.C("accent", i .. " " .. L[s]) or FT.C("dim", i .. " " .. L[s]))
     end
     shelf.steps:SetText(table.concat(bits, FT.C("dim", "  ·  ")))
-    if not (shelf.today:GetText() or ""):find(L["Scan"], 1, true) then shelf.today:SetText(P.FlipLine()) end
+    if not select(2, P.ScanState()) then shelf.today:SetText(P.FlipLine()) end
     local cur = P.Current("flip")
     local groups = { { "post", L["Post and repost"], nPost }, { "buy", L["Buy"], nBuy }, { "mail", L["Mailbox"], nMail } }
     local y = 0
@@ -2009,7 +2144,8 @@ function Shelf.Refresh()
         row.x = nil
         row.icon:SetItem(nil)
         UI.FitBits(row.name, L["Nothing to do right now"])
-        UI.FitBits(row.line, L["Dips last 8 to 14 hours: press Scan now, or come back tonight."])
+        UI.FitBits(row.line, FT.Flip and FT.Flip.Sniping() and L["Sniping: a deal shows here the moment one is listed."]
+            or L["Press Snipe: Wolf reads the house again and again for deals."])
         row.gain:SetText("")
         row.mark:Hide()
         row:ClearAllPoints()
@@ -2047,8 +2183,14 @@ function Shelf.Attach()
     if not ah then return end
     shelf = shelf or Build()
     shelf:ClearAllPoints()
-    shelf:SetPoint("TOPLEFT", ah, "TOPRIGHT", 2, 0)
-    shelf:SetPoint("BOTTOMLEFT", ah, "BOTTOMRIGHT", 2, 0)
+    -- (91.1, Jay: "the border... doesn't really hook right to the edge") tucked under the auction house's own right
+    -- border, a little behind it, so the two read as one window
+    shelf:SetPoint("TOPLEFT", ah, "TOPRIGHT", -Shelf.TUCK, -2)
+    shelf:SetPoint("BOTTOMLEFT", ah, "BOTTOMRIGHT", -Shelf.TUCK, 2)
+    pcall(function()
+        shelf:SetFrameStrata(ah:GetFrameStrata())
+        shelf:SetFrameLevel(math.max(1, ah:GetFrameLevel() - 1))
+    end)
     shelf:Show()
     P.view = P.view or "flip"
     Shelf.Fold(FT.S.shelfFolded)

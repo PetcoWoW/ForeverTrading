@@ -59,6 +59,10 @@ local function MakeCard(content)
     f.left = UI.Text(f, 12, "muted")
     f.left:SetPoint("TOPLEFT", PAD, -9)
     f.left:SetWidth(LEFT_W - 4)
+    -- (91.1, Jay: "all the tags are missing") the call's tag, as the list's rows have it: BUY, SELL, KEEP...
+    f.badge = UI.Badge(f, LEFT_W - 8, 18)
+    f.badge:SetPoint("TOPLEFT", PAD, -7)
+    f.badge:Hide()
     f.icon = UI.Icon(f, 20)
     f.icon:SetPoint("TOPLEFT", PAD + LEFT_W, -6)
     f.title = UI.Text(f, 13, "text")
@@ -120,6 +124,28 @@ local function Line(f, i, size, color)
     return l
 end
 
+-- what a set of blocks says, as one string (their words, numbers and tags; one level into their tables)
+function UI.GuideSig(blocks)
+    local parts = {}
+    local function Put(t, k, v)
+        local tv = type(v)
+        if tv == "string" or tv == "number" or tv == "boolean" then t[#t + 1] = tostring(k) .. "=" .. tostring(v) end
+    end
+    for i, b in ipairs(blocks) do
+        local t = {}
+        for k, v in pairs(b) do
+            if type(v) == "table" then
+                for k2, v2 in pairs(v) do Put(t, tostring(k) .. "." .. tostring(k2), v2) end
+            else
+                Put(t, k, v)
+            end
+        end
+        table.sort(t)
+        parts[i] = table.concat(t, ";")
+    end
+    return table.concat(parts, "|")
+end
+
 function UI.Guide(parent)
     local scroll, content = UI.ScrollArea(parent)
     local g = scroll
@@ -141,6 +167,7 @@ function UI.Guide(parent)
         content:SetWidth(w)
         for _, p in pairs(self.pools) do p:Reset() end
         local y = 0
+        self.frames = {}
         for _, b in ipairs(self.blocks) do
             local f
             if b.kind == "section" then
@@ -188,7 +215,15 @@ function UI.Guide(parent)
                 local rw = math.min(math.max(RIGHT_W, math.ceil(f.right:GetStringWidth() or 0) + 4), 210)
                 f.right:SetWidth(rw)
                 local tw = w - x - rw - PAD - GAP
-                f.left:SetText(b.left or "")
+                if b.badge then
+                    f.badge:Set(b.badge.kind, b.badge.label, b.badge.strength or 2)
+                    f.badge:Show()
+                    f.left:SetText("")
+                else
+                    f.badge:Hide()
+                    if f.verdictEdge then f.verdictEdge:Hide() end
+                end
+                if not b.badge then f.left:SetText(b.left or "") end
                 UI.FitBits(f.right, b.right or "")
                 f.title:ClearAllPoints()
                 f.title:SetPoint("TOPLEFT", x, -9)
@@ -234,6 +269,7 @@ function UI.Guide(parent)
                 f:SetHeight(H(f.title, w - x - PAD) + 12)
             end
             f.block = b
+            self.frames[#self.frames + 1] = f
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", content, "TOPLEFT", b.kind == "box" and PAD or 0, -y)
             f:SetPoint("RIGHT", content, "RIGHT", b.kind == "box" and -PAD or 0, 0)
@@ -246,8 +282,17 @@ function UI.Guide(parent)
         if (self:GetVerticalScroll() or 0) > maxS then self:SetVerticalScroll(maxS) end
     end
     -- blocks: as above; keep: stay where you were scrolled (a refresh of the same page)
+    -- (95.5) a refresh of the same page with the same blocks draws nothing again: drawing every card was most of a
+    -- page's refresh (Invest's 45 cards, each a few milliseconds), and most refreshes change nothing
     function g:SetBlocks(blocks, keep)
         self.blocks = blocks or {}
+        local sig = UI.GuideSig(self.blocks)
+        if keep and sig == self.sig and self.drawnW == self:GetWidth() and self.frames and #self.frames == #self.blocks then
+            -- (the cards act on the new blocks: their buttons and hovers carry the rows of this refresh)
+            for i, f in ipairs(self.frames) do f.block = self.blocks[i] end
+            return
+        end
+        self.sig, self.drawnW = sig, self:GetWidth()
         if not keep then self:SetVerticalScroll(0) end
         self:Layout()
     end
@@ -322,6 +367,8 @@ local function Read(list, x)
     local chip = row.chip and row.chip.text and row.chip:IsShown() and TextOf(row.chip.text) or nil
     local v = kind and FT.Verdict(kind) or (chip and FT.Verdict(chip)) or nil
     local label = row.badge and row.badge.text and TextOf(row.badge.text) or nil
+    local badge = row.badge and row.badge.kind and row.badge:IsShown() ~= false and { kind = row.badge.kind, label = label } or nil
+    if not badge and chip then badge = { kind = FT.Verdict(chip) and chip or "WATCH", label = chip } end
     -- a table's row: the first column is the name, the price column the right side, the rest "Title value" lines
     local cols = list.opts.cols
     if cols and #cols > 0 and not row.name then
@@ -330,22 +377,25 @@ local function Read(list, x)
             if c.GetText and not c.text then return TextOf(c) end
             return TextOf(c.name) or TextOf(c.text) or TextOf(c.label) or (c.GetText and TextOf(c))
         end
-        local name, price, bits, cv = nil, nil, {}, nil
+        local name, price, bits, cv, cb = nil, nil, {}, nil, nil
         local pk = (list.guideOpts and list.guideOpts.priceKey) or nil
         for i, c in ipairs(cols) do
             local cell = row.cells[c.key]
-            if cell and cell.kind and cell.Set then cv = FT.Verdict(cell.kind) or cv end
+            if cell and cell.kind and cell.Set then
+                cv = FT.Verdict(cell.kind) or cv
+                cb = { kind = cell.kind, label = cell.text and TextOf(cell.text) or nil }
+            end
             local t = cell and cell:IsShown() ~= false and CellText(cell) or nil
             if i == 1 then name = t
             elseif t and (c.key == pk or (not pk and (c.key == "value" or c.key == "profit"))) then price = t
             elseif t and not (cell.kind and cell.Set) then bits[#bits + 1] = FT.C("dim", (c.title or "") .. " ") .. t end
         end
-        return { name = name, line = table.concat(bits, FT.C("dim", "  ·  ")), price = price, verdict = cv or v }
+        return { name = name, line = table.concat(bits, FT.C("dim", "  ·  ")), price = price, verdict = cv or v, badge = cb }
     end
     return {
         name = TextOf(row.name), line = TextOf(row.line) or TextOf(row.reason), note = TextOf(row.note),
         sub = TextOf(row.sub), price = TextOf(row.price) or TextOf(row.value), verdict = v, chip = chip,
-        label = label and (label:sub(1, 1) .. label:sub(2):lower()) or nil,
+        label = label and (label:sub(1, 1) .. label:sub(2):lower()) or nil, badge = badge,
     }
 end
 
@@ -373,7 +423,7 @@ function UI.ListBlocks(list, items, opts)
             if w.note then lines[#lines + 1] = w.note end
             s.cards[#s.cards + 1] = {
                 kind = "card", left = opts.left and opts.left(x, w) or (w.verdict and VERB[w.verdict] and L[VERB[w.verdict]]) or w.chip or w.label or "",
-                title = w.name, right = w.price, lines = lines, tip = w.sub, item = x.id or x.itemID,
+                title = w.name, right = w.price, lines = lines, tip = w.sub, item = x.id or x.itemID, badge = w.badge,
                 dim = w.verdict == "WAIT" or w.verdict == "PASS",
                 onEnter = list.opts.onEnter and function(f) list.opts.onEnter(f, x) end or nil,
                 onClick = list.opts.onClick and function(button) if button ~= "RightButton" then list.opts.onClick(x) end end or nil,

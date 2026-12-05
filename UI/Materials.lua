@@ -36,7 +36,7 @@ local function Advice(id, r, e, known)
     local canMake
     for _, part in ipairs(parts) do
         if part.itemID and part.source ~= "vendor" then
-            local n = math.floor(FT.Port.Count(part.itemID) / math.max(1, part.qty or 1))
+            local n = math.floor(FT.Port.Here(part.itemID) / math.max(1, part.qty or 1)) -- (91.1: what this character can craft)
             canMake = canMake and math.min(canMake, n) or n
         end
     end

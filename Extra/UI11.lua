@@ -11,7 +11,7 @@ local _, FT = ...
 -- list and the tooltip all ask FT.Tradeable.
 ---------------------------------------------------------------------------
 local memo = {}
-FT.On("FT_SCAN_DONE", function() wipe(memo) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end wipe(memo) end)
 
 local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local QUEST_CLASS = 12

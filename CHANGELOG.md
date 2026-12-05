@@ -1,5 +1,54 @@
 # Wolf
 
+## Update 95.5 - A sniper that works, light at the auction house, your listings stay, the tags back
+
+- **The sniper, rebuilt on the wheel that works.** Before building, Wolf read the code of the snipers that work on
+  this auction house: Point Blank Sniper (TSM's own sniper works like it now), ForeverFlip, ForeverSniper, MarketWall,
+  AnS. They all run one loop, and Wolf runs it now:
+  - **Snipe** on the shelf (top right) reads the whole house - every item's cheapest, about 8 seconds on Forever -
+    then again after a short pause, until you press **Stop**. Between rounds it reads your watch and shopping lists
+    and its hits again, 100 items a request.
+  - **The most to pay for each item is worked out beforehand**, the best of: reselling it (the companion's price on
+    the buy-under curve, when it sells at least once a day), what a vendor pays, or what disenchanting it gives (when
+    one of your characters can). A listing at or under it is a deal **the moment its row is read**.
+  - **No wall of rules any more.** Flip took the top 6 finds of a Scan, searched each a few seconds apart (only with
+    the old Wolf tab open - since the shelf, never), and needed five rules to pass at once; it found next to nothing.
+    Now every find shows, sorted by what it makes; the top 3 get their listings checked, one bought out is dropped,
+    and Next buys only at or under the most to pay (the purchase checks the price once more).
+  - **It keeps out of your way**: it waits half a minute after a search of yours, gives way to a purchase or a post,
+    slows down when the server drops a request, and a light veil over the game's list says it's sniping (a click
+    stops it and brings your list back). Stopping, or leaving the auction house, brings your list back too.
+  - **Light**: a round saves nothing and rebuilds nothing (its read goes into the price history once an hour), and
+    its rows are read a few milliseconds a frame. A test runs it against a house of 9,000 listings.
+- **Make gold's pages refresh fast again**: the guide drew every card anew at each refresh (and Invest worked out the
+  brain's read of every leveling material again), so a page could hitch for half a second. It redraws only what
+  changed now: Invest's refresh went from about half a second to 30 ms in the test's market.
+- **Holdings is its table again**: no Guide | List switch there, just the list.
+- **Vendor and disenchant snipes**: a listing under what a vendor pays says "a vendor pays 1s 22c each"; one worth
+  more as enchanting materials says "disenchant it". Neither is posted again.
+
+- **Light at the auction house again**: reading your own auctions (at every visit and after each post) counted as a
+  finished scan, and a dozen parts of Wolf rebuilt everything on it - the market list, every brain call, the alerts -
+  and the Farm list was worked out again in the background whatever page was open. Your own auctions don't move
+  prices, so they don't now, and the Farm list waits for its page. About 1.7 MB a second of work at the auction
+  house down to about 0.1 (the test's market); a test keeps it there.
+- **Your listings stay**: after Wolf reads the house, the list the game's window showed comes back - your last
+  search, or your favorites when you hadn't searched yet.
+- **No Wolf tab in the full Wolf**: the shelf is Wolf's place at the auction house (one Snipe, one Next). It sits
+  tucked under the auction house's border now, and folds to a small tab on its edge.
+- **The shelf shows what the sniper is doing**: a bar under the header and a line - "Sniping: reading the house 40%
+  · 3 deals · round 4 took 8.2s", or why it waits. (Wolf Beta's Scan says the same: how far, then what it found.)
+- **The tags are back** on Invest, Enchanting and Crates: Update 91's guide cards said the call in plain words and left
+  the BUY / SELL / STOCK tag behind. Every card carries its row's tag now, and a test checks every card and row has
+  one, so a redrawn page can't drop them again.
+- **Level it up, Raid night and recipes count what this character has**: its bags, bank and mailbox. What your other
+  characters hold was counted as yours, so a route said "have them" for what wasn't in your bags. It's said apart
+  now: "(40 on your other characters)". Holdings still counts everything you own.
+- **What you paid, right**: Forever's sale letters say 0 for a stack sold whole, and each was written as one sold, so
+  the buys you'd sold stayed on the books and Paid priced what you hold from them. A letter's count now comes from
+  its subject's "(20)", the auction Wolf saw, or its gold against the price; the letters already written are put
+  right once.
+
 ## Update 91 - One look everywhere, the Wolf shelf, calls that earned it
 
 - **One look everywhere.** Enchanting, Invest, Crates, Farm, Dungeons, Mass craft's lists and Holdings read like Level

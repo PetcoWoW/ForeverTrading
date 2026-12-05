@@ -55,8 +55,28 @@ local function Save()
     R().journal = table.concat(parts)
 end
 
+-- (91.1) once: sales and buys written as one that were plainly a stack (Forever's letters say 0 for a stack sold
+-- whole) get their count back from their gold and the item's price - the same test as a new letter
+local function Repair()
+    local r = R()
+    if r.journalFix911 or not (FT.Price and events) then return end
+    -- (with prices to judge by: not before the first ones are in)
+    local rows = FT.Market and FT.Market.Rows and FT.Market.Rows()
+    if not (rows and #rows > 0) then return end
+    local fixed = 0
+    for _, e in ipairs(events) do
+        if (e.k == "S" or e.k == "B") and e.q == 1 and e.id and e.v and e.v > 0 then
+            local q = J.HowMany and J.HowMany(nil, nil, nil, e.v, e.id) or 1
+            if q > 1 then e.q, fixed = q, fixed + 1 end
+        end
+    end
+    r.journalFix911 = true
+    if fixed > 0 then Save(); FT.Debug("journal: counts put back on", fixed, "letters") end
+end
+FT.On("FT_PRICES_CHANGED", function() if events then Repair() end end)
+
 -- every event kept, oldest first (read-only: { t, k, id, q, v, f })
-function J.Events() return Load() end
+function J.Events() Load(); Repair(); return events end
 
 -- one event (kind as above); said to the pages
 function J.Add(k, itemID, qty, value, fee, t)
@@ -125,6 +145,24 @@ local function PruneSeen()
 end
 
 -- the item of a letter: its attachment, else the item of the name in the subject
+-- (91.1, Jay: "holdings are not showing accurate numbers for what they bought it as") how many a letter is for
+-- when its count says 0 (Forever's letters do, for a stack sold whole - each such sale was written as one, so the
+-- buys it sold stayed on the books and Paid priced what you hold from buys long sold): the "(20)" in its subject,
+-- else what Wolf saw of that auction, else its gold over the item's price when that's plainly a stack
+local function HowMany(count, name, known, gold, id)
+    if type(count) == "number" and count > 0 then return count end
+    local n = type(name) == "string" and tonumber(name:match("%((%d+)%)%s*$"))
+    if n and n > 0 then return n end
+    if type(known) == "number" and known > 0 then return known end
+    local p = id and FT.Price and FT.Price(id)
+    if p and p > 0 and type(gold) == "number" and gold > p * 1.5 then
+        local q = math.floor(gold / p + 0.5)
+        if q >= 2 and math.abs(gold / q - p) / p <= 0.35 then return q end
+    end
+    return 1
+end
+J.HowMany = HowMany
+
 local function ItemOf(i, name)
     -- the link says the item for sure; the count is the 4th answer of newer clients (name, itemID, texture,
     -- count), told by their 2nd being the same item
@@ -209,10 +247,10 @@ ReadMail = function(only)
                     if bid and type(cut) == "number" and bid >= 1000 and not (seenCut and (seenCut.at or 0) > at) then
                         FT.db[field] = { rate = cut / bid, at = at }
                     end
-                    if FT.Owned and FT.Owned.Ended then FT.Owned.Ended(id, (type(count) == "number" and count > 0) and count or nil) end
+                    local known = FT.Owned and FT.Owned.Ended and FT.Owned.Ended(id, (type(count) == "number" and count > 0) and count or nil)
                     if invType and bid then
-                        -- how many: the letter's count when it says one (Forever's say 0 for an item sold whole)
-                        J.Add("S", id, (type(count) == "number" and count > 0) and count or 1, bid, cut, at)
+                        -- how many: the letter's count when it says one; Forever's say 0 for a stack sold whole (91.1)
+                        J.Add("S", id, HowMany(count, subject, known, bid, id), bid, cut, at)
                         if deposit and deposit > 0 then J.Add("R", id, 0, deposit, 0, at) end
                     elseif type(money) == "number" and money > 0 then
                         -- no invoice to read: the gold that came (the price less the cut, with the deposit back)
@@ -222,7 +260,8 @@ ReadMail = function(only)
                 elseif kind == "won" then
                     local itemID, qty = ItemOf(i, name)
                     if invType and bid then
-                        J.Add("B", itemID or id, (type(count) == "number" and count > 0) and count or qty or 1, bid, 0, at)
+                        J.Add("B", itemID or id, (type(count) == "number" and count > 0) and count or qty
+                            or HowMany(nil, subject, nil, bid, itemID or id), bid, 0, at)
                         added = added + 1
                     end
                 else

@@ -1,3 +1,18 @@
+**Wolf Beta - Update 95.5**
+
+- **Make gold's pages refresh fast again**: the guide redraws only what changed (a page could hitch for half a
+  second).
+- **Holdings is its table again**: no Guide | List switch there, just the list.
+- **Light at the auction house again**: reading your own auctions made Wolf rebuild everything; it doesn't now.
+- **Your listings stay** after a Scan: the list the game's window showed comes back.
+- **Scan shows what it's doing**: a progress bar and a line from start ("Scanning the auction house: 40%") to end
+  ("Scan done").
+- **The tags are back** on Enchanting and Crates' guide cards (BUY, STOCK, OVERPRICED, FILL...).
+- **Level it up, Raid night and recipes count what this character has** (bags, bank, mailbox). Your other
+  characters' items are said apart now instead of showing as yours.
+- **Holdings' Paid is right again**: a stack sold whole was counted as one sold, so Paid priced what you hold from
+  buys you'd already sold. Fixed, and your past sales are corrected once.
+
 **Wolf Beta - Update 91**
 
 - **One look everywhere:** Enchanting, Crates, Farm, Dungeons, Mass craft and Holdings read like Level it up: the best

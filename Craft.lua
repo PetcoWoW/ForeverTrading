@@ -29,7 +29,7 @@ end
 FT.On("FT_HOUSE_CHANGED", UseEvalCache)
 FT.On("FT_HOUSE_USE", UseEvalCache)
 FT.On("FT_LIVE_UPDATED", function() wipe(evalCache) end)
-FT.On("FT_SCAN_DONE", function() wipe(evalCache) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end wipe(evalCache) end)
 FT.On("FT_SETTINGS_CHANGED", function() wipe(evalCache) end)
 
 local function Build()
@@ -557,7 +557,7 @@ function C.TimerOf(itemID)
     return nil
 end
 
-FT.On("FT_SCAN_DONE", function() profitList = nil end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end profitList = nil end)
 FT.On("FT_PRICES_CHANGED", function(source) if source ~= "live" then profitList = nil end end)
 
 -- (Update 85.6, a Reddit post: 140 leatherworking blues a session, disenchanted to shards) how many a day a
@@ -919,7 +919,7 @@ FT.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, ReadSkill) end)
 -- Worked out a little each frame (thousands of items), kept a minute: the list there is returned meanwhile (empty
 -- the first time), and FT_DEALS_READY says when the new one is done.
 local dealsCache, dealsAt, dealsJob
-FT.On("FT_SCAN_DONE", function() dealsAt = nil end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end dealsAt = nil end)
 function E.Deals()
     if dealsCache and dealsAt and GetTime() - dealsAt < 60 then return dealsCache end
     if dealsJob then return dealsCache or {} end
@@ -1014,7 +1014,7 @@ end
 -- price less what the rest of it brings, per mat of this), skill, quality }, ... cheapest first } } - worked out a
 -- little each frame (every listed piece), kept a minute; FT_ENCHANT_READY when a new one is done
 local srcCache, srcAt, srcJob
-FT.On("FT_SCAN_DONE", function() srcAt = nil end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end srcAt = nil end)
 function E.Sources()
     if srcCache and srcAt and GetTime() - srcAt < 60 then return srcCache end
     if srcJob then return srcCache or {} end

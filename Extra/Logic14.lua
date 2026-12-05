@@ -147,6 +147,6 @@ function BT.Buys(n)
     return out
 end
 
-FT.On("FT_SCAN_DONE", function() wipe(cache) end)
+FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end wipe(cache) end)
 FT.On("FT_RECIPE_FOUND", function() wipe(cache); mats = nil; if FT.Brain and FT.Brain.Invalidate then FT.Brain.Invalidate() end end)
 FT.On("FT_INTEL_CHANGED", function() wipe(cache) end)
