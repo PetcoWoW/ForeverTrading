@@ -12,6 +12,11 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.91"] = {
+            { L["One look everywhere"], L["Every Make gold section and Holdings reads like Level it up: the best move on top, then a card a thing by what to do with it. Guide | List, top right, brings the list back (kept per page)."], function() FT.ShowSub("make", "de") end },
+            { L["The Wolf shelf"], L["Beside the auction house: what to post, what to buy, what's in the mail, in that order. A click searches it in the game's own window and lights what Wolf would buy. Scan is on it, top right."], nil, full = true },
+            { L["Calls that earned it"], L["Wolf tested its own calls on past prices. Weak buys were right about half the time, so they're a watch now, and every Flip deal says Likely until Wolf's record says Sure."], nil },
+        },
         ["v0.90"] = {
             { L["Level it up, like the guide"], L["Each rank its own section: before you start, the trainer to go to (your side's) and the vendor goods it takes; then a card a step with what it needs - what you have, what's missing, what to make - and the guide's tips. Everything is still the list."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
             { L["Raid night"], L["Raid & PvP has a Raid night view: your role's kit as a plan - what to buy, what's cheaper to craft (and what that takes), what you have."], function() FT.SelectTab("radar"); FT.Tabs.radar.SetSection("night") end },

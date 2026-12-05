@@ -181,7 +181,13 @@ function UI.Guide(parent)
                 else
                     f.icon:Hide()
                 end
-                local tw = w - x - RIGHT_W - PAD - GAP
+                -- (Update 91) the right column as wide as its value needs ("1g 89s an hour" at the largest text), within reason
+                f.right.fitText = nil
+                f.right:SetWidth(400)
+                f.right:SetText(b.right or "")
+                local rw = math.min(math.max(RIGHT_W, math.ceil(f.right:GetStringWidth() or 0) + 4), 210)
+                f.right:SetWidth(rw)
+                local tw = w - x - rw - PAD - GAP
                 f.left:SetText(b.left or "")
                 UI.FitBits(f.right, b.right or "")
                 f.title:ClearAllPoints()
@@ -189,6 +195,9 @@ function UI.Guide(parent)
                 f.title:SetText(b.title or "")
                 UI.SetTextColor(f.title, b.dim and "muted" or "text")
                 local hy = 9 + H(f.title, tw)
+                -- (a long label wraps under itself: "Rare / spawn")
+                if not f.left.wraps then Wrap(f.left); f.left.wraps = true end
+                hy = math.max(hy, 9 + H(f.left, LEFT_W - 4) - 3)
                 for i, text in ipairs(b.lines or {}) do
                     local l = Line(f, i, 12, "text")
                     l:ClearAllPoints()
@@ -255,4 +264,177 @@ function UI.Guide(parent)
     local key = "guideLayout" .. tostring(g):sub(-8)
     UI.OnSize(g, function() FT.Debounce(key, 0.05, function() g:Layout() end) end)
     return g
+end
+
+---------------------------------------------------------------------------
+-- (Update 91, Jay: "a unified look across the whole add-on", with "the ability to swap") Any list, as a guide.
+-- UI.ListGuide(list, key, place) puts a guide over a UI.List and a Guide | List switch where place(switch) puts it.
+-- The guide is drawn from the list's own rows: each row is painted once on a hidden row (the list's own setup and
+-- update), and its words are read back - its name, its lines, its price, its call - so the guide and the list can
+-- never say different things. Rows go into sections by their call (buy, stock up, sell, keep, not yet), the first
+-- one a "best move" box. The choice is kept per page (Guide unless you pick List).
+---------------------------------------------------------------------------
+local L = FT.L
+local GUIDE_MAX = 60
+local ORDER = { "BUY", "CRAFT", "STOCK", "SELL", "KEEP", "HOLD", "WAIT", "PASS" }
+local TITLE = { BUY = "Buy now", CRAFT = "Craft it", STOCK = "Stock up", SELL = "Sell", KEEP = "Keep", HOLD = "Keep",
+    WAIT = "Not yet", PASS = "Pass" }
+local VERB = { BUY = "Buy", CRAFT = "Craft", STOCK = "Stock", SELL = "Sell", KEEP = "Keep", HOLD = "Keep", WAIT = "Watch",
+    PASS = "Pass" }
+
+local function TextOf(fs)
+    if not fs then return nil end
+    local t = fs.fitText or (fs.GetText and fs:GetText())
+    if t == "" then return nil end
+    return t
+end
+
+function UI.GuideMode(key)
+    local ui = FT.db and FT.db.ui
+    local m = ui and ui.guideView and ui.guideView[key]
+    return m == "list" and "list" or "guide"
+end
+
+-- the words a list row says, read off a hidden row painted by the list itself
+local function Probe(list)
+    if list.probe then return list.probe end
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:SetSize(2400, 200)
+    holder:Hide()
+    local row = CreateFrame("Button", nil, holder)
+    row:SetSize(2400, 60)
+    row:SetPoint("TOPLEFT")
+    -- (a table's row: its cells, as the list makes them)
+    row.cells = {}
+    for _, c in ipairs(list.opts.cols or {}) do
+        row.cells[c.key] = c.make and c.make(row) or UI.Text(row, c.size or 12, c.color or "text", c.justify or "LEFT")
+    end
+    if list.opts.setup then list.opts.setup(row) end
+    list.probe = row
+    return row
+end
+
+local function Read(list, x)
+    local row = Probe(list)
+    local ok = pcall(list.opts.update, row, x)
+    if not ok then return nil end
+    local kind = row.badge and row.badge:IsShown() ~= false and row.badge.kind or nil
+    local chip = row.chip and row.chip.text and row.chip:IsShown() and TextOf(row.chip.text) or nil
+    local v = kind and FT.Verdict(kind) or (chip and FT.Verdict(chip)) or nil
+    local label = row.badge and row.badge.text and TextOf(row.badge.text) or nil
+    -- a table's row: the first column is the name, the price column the right side, the rest "Title value" lines
+    local cols = list.opts.cols
+    if cols and #cols > 0 and not row.name then
+        local function CellText(c)
+            if not c then return nil end
+            if c.GetText and not c.text then return TextOf(c) end
+            return TextOf(c.name) or TextOf(c.text) or TextOf(c.label) or (c.GetText and TextOf(c))
+        end
+        local name, price, bits, cv = nil, nil, {}, nil
+        local pk = (list.guideOpts and list.guideOpts.priceKey) or nil
+        for i, c in ipairs(cols) do
+            local cell = row.cells[c.key]
+            if cell and cell.kind and cell.Set then cv = FT.Verdict(cell.kind) or cv end
+            local t = cell and cell:IsShown() ~= false and CellText(cell) or nil
+            if i == 1 then name = t
+            elseif t and (c.key == pk or (not pk and (c.key == "value" or c.key == "profit"))) then price = t
+            elseif t and not (cell.kind and cell.Set) then bits[#bits + 1] = FT.C("dim", (c.title or "") .. " ") .. t end
+        end
+        return { name = name, line = table.concat(bits, FT.C("dim", "  ·  ")), price = price, verdict = cv or v }
+    end
+    return {
+        name = TextOf(row.name), line = TextOf(row.line) or TextOf(row.reason), note = TextOf(row.note),
+        sub = TextOf(row.sub), price = TextOf(row.price) or TextOf(row.value), verdict = v, chip = chip,
+        label = label and (label:sub(1, 1) .. label:sub(2):lower()) or nil,
+    }
+end
+
+-- a list's rows as guide blocks: opts.group(x, words) -> section key, title (else by the call)
+function UI.ListBlocks(list, items, opts)
+    opts = opts or {}
+    local secs, keys = {}, {}
+    local n = math.min(#items, GUIDE_MAX)
+    for i = 1, n do
+        local x = items[i]
+        local w = Read(list, x)
+        if w and w.name then
+            local key, title
+            if opts.group then key, title = opts.group(x, w) end
+            key = key or w.verdict or "OTHER"
+            title = title or (TITLE[key] and L[TITLE[key]]) or L["The rest"]
+            local s = secs[key]
+            if not s then
+                s = { title = title, cards = {} }
+                secs[key] = s
+                keys[#keys + 1] = key
+            end
+            local lines = {}
+            if w.line then lines[#lines + 1] = w.line end
+            if w.note then lines[#lines + 1] = w.note end
+            s.cards[#s.cards + 1] = {
+                kind = "card", left = opts.left and opts.left(x, w) or (w.verdict and VERB[w.verdict] and L[VERB[w.verdict]]) or w.chip or w.label or "",
+                title = w.name, right = w.price, lines = lines, tip = w.sub, item = x.id or x.itemID,
+                dim = w.verdict == "WAIT" or w.verdict == "PASS",
+                onEnter = list.opts.onEnter and function(f) list.opts.onEnter(f, x) end or nil,
+                onClick = list.opts.onClick and function(button) if button ~= "RightButton" then list.opts.onClick(x) end end or nil,
+            }
+        end
+    end
+    local rank = {}
+    for i, k in ipairs(ORDER) do rank[k] = i end
+    if not opts.group then
+        table.sort(keys, function(a, b) return (rank[a] or 99) < (rank[b] or 99) end)
+    end
+    local blocks = {}
+    local first = keys[1] and secs[keys[1]].cards[1]
+    if first and not opts.noBox and (keys[1] == "BUY" or keys[1] == "SELL" or keys[1] == "CRAFT" or keys[1] == "STOCK" or opts.group) then
+        local line = (first.left ~= "" and (first.left .. " ") or "") .. (first.title or "")
+            .. (first.right and first.right ~= "" and (FT.C("dim", "  ·  ") .. first.right) or "")
+        blocks[1] = { kind = "box", title = L["Best move right now"], lines = { line, first.lines[1] }, item = first.item }
+    end
+    for _, k in ipairs(keys) do
+        local s = secs[k]
+        blocks[#blocks + 1] = { kind = "section", title = s.title, range = string.format(L["%d here"], #s.cards) }
+        for _, c in ipairs(s.cards) do blocks[#blocks + 1] = c end
+    end
+    if #items > n then
+        blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", string.format(L["%d more in the List view."], #items - n)) }
+    end
+    if list.tasteLine and list.tasteLine:IsShown() then
+        blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", TextOf(list.tasteLine) or "") }
+    end
+    if #blocks == 0 then
+        blocks[1] = { kind = "note", left = "", title = FT.C("dim", list.emptyText or L["Nothing here yet."]) }
+    end
+    return blocks
+end
+
+function UI.ListGuide(list, key, place, opts)
+    local g = UI.Guide(list:GetParent())
+    g:SetAllPoints(list)
+    g:Hide()
+    list.guide, list.guideKey, list.guideOpts = g, key, opts
+    local sw = UI.Segmented(list:GetParent():GetParent() or list:GetParent(), { { "guide", L["Guide"] }, { "list", L["List"] } }, function(v)
+        FT.db.ui = FT.db.ui or {}
+        FT.db.ui.guideView = FT.db.ui.guideView or {}
+        FT.db.ui.guideView[key] = v
+        list:SetItems(list.items, true)
+    end, 20)
+    list.guideSwitch = sw
+    if place then place(sw) end
+    local setItems = list.SetItems
+    function list:SetItems(items, keepOffset)
+        setItems(self, items, keepOffset)
+        local guide = UI.GuideMode(key) == "guide"
+        sw:SetValue(guide and "guide" or "list")
+        if guide then
+            g:SetBlocks(UI.ListBlocks(self, self.items or {}, opts), keepOffset)
+            g:Show()
+            self:Hide()
+        else
+            g:Hide()
+            self:Show()
+        end
+    end
+    return g, sw
 end

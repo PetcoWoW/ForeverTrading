@@ -1211,7 +1211,12 @@ local function BuildFarmView(p)
         FT.Me.SetFarmFor(v ~= "all" and v or nil)
         T.RefreshFarm()
     end)
-    f.forPick:SetPoint("TOPRIGHT", 0, 0)
+    -- (Update 91) the guide look: one section of the farms this mode shows, the best one first in a box
+    UI.ListGuide(f.list, "farm", function(sw) sw:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) end, {
+        group = function() return "all", (farmMode == "dungeons" and L["Dungeons"]) or (farmMode == "drops" and L["Drops"])
+            or (farmMode == "spots" and L["Spots"]) or L["What you gather"] end,
+    })
+    f.forPick:SetPoint("RIGHT", f.list.guideSwitch, "LEFT", -12, 0)
     f.forLabel:SetPoint("RIGHT", f.forPick, "LEFT", -8, 0)
     f.forLabel:SetText(L["For"])
     function f.FillFor()
@@ -1510,7 +1515,7 @@ function T.RefreshFarm()
     f.forPick:SetShown(forOn); f.forLabel:SetShown(forOn)
     -- (Update 72) the count beside For (they share the first row now)
     f.count:ClearAllPoints()
-    if forOn then f.count:SetPoint("RIGHT", f.forLabel, "LEFT", -16, 0) else f.count:SetPoint("TOPRIGHT", 0, -6) end
+    if forOn then f.count:SetPoint("RIGHT", f.forLabel, "LEFT", -16, 0) else f.count:SetPoint("RIGHT", f.list.guideSwitch, "LEFT", -12, 0) end
     if forOn then f.FillFor() end
     -- (v0.61) two rows: the sections, then this mode's own choice (Spots has only For, on the right)
     f.row2:SetShown(true)
@@ -1701,6 +1706,12 @@ function T.Build(p)
         f.box:SetPoint("TOPLEFT", 0, -28)
         f.box:SetPoint("BOTTOMRIGHT", 0, 0)
         T.matsView = f
+        -- (Update 91) the guide look, the Guide | List switch top right (Level it up moves left of it)
+        UI.ListGuide(f.list, "levelmats", function(sw)
+            sw:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
+            f.toRoutes:ClearAllPoints()
+            f.toRoutes:SetPoint("RIGHT", sw, "LEFT", -8, 0)
+        end)
         f:HookScript("OnShow", function() T.RefreshMats() end)
         FT.On("FT_BRAIN_READY", function() if f:IsShown() then T.RefreshMats() end end)
     end

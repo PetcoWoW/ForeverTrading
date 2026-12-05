@@ -186,6 +186,11 @@ function V.Build(page)
     })
     f.list:SetPoint("TOPLEFT", 1, -1)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
+    -- (Update 91) the guide look, with a Guide | List switch top right
+    UI.ListGuide(f.list, "de", function(sw)
+        sw:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+        f.hint:SetPoint("RIGHT", sw, "LEFT", -8, 0)
+    end)
     FT.On("FT_ENCHANT_READY", function() if f:IsVisible() then V.Refresh() end end)
     return f
 end
@@ -223,3 +228,4 @@ end
 -- (for the tests and Today) the two sides' rows
 V.InvestRows, V.DERows = InvestRows, DERows
 function V.SetSide(v, mat) state.side, state.mat = v, mat or state.mat; V.Refresh() end
+function V.Frame() return f end

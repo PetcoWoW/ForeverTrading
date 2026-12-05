@@ -207,6 +207,8 @@ function T.Build(p)
             GameTooltip:Show()
         end,
     })
+    -- (Update 91) the guide look: what you hold, by Wolf's call (sell, keep, wait), the best move first
+    UI.ListGuide(list, "holdings", function(sw) sw:SetParent(panel); T.guideSw = sw end, { priceKey = "value" }) -- (shown with Holdings' table only)
     list:SetPoint("TOPLEFT", T.header, "BOTTOMLEFT", 0, -2)
     list:SetPoint("BOTTOMRIGHT", -1, 4)
     list:SetEmptyText(L["Nothing priced yet. Open your bags and bank once per character."])
@@ -228,9 +230,16 @@ function T.Build(p)
         if T.worth and T.rows then FT.Debounce("worthFit", 0.1, T.FillDonut) end
         T.filter:ClearAllPoints()
         T.filter:SetPoint("TOPLEFT", T.donutBox, "TOPRIGHT", 12, -6)
-        T.filter:SetPoint("RIGHT", T.showAll, "LEFT", -10, 0)
         T.showAll:ClearAllPoints()
         T.showAll:SetPoint("TOPRIGHT", -8, -38)
+        -- (Update 91) the Guide | List switch beside Show all
+        if T.guideSw then
+            T.guideSw:ClearAllPoints()
+            T.guideSw:SetPoint("RIGHT", T.showAll, "LEFT", -10, 0)
+            T.filter:SetPoint("RIGHT", T.guideSw, "LEFT", -10, 0)
+        else
+            T.filter:SetPoint("RIGHT", T.showAll, "LEFT", -10, 0)
+        end
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", T.donutBox, "TOPRIGHT", 10, -30)
         panel:SetPoint("BOTTOMRIGHT", -8, 8)

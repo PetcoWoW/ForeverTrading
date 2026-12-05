@@ -888,6 +888,11 @@ local function BuildQueue(p, top)
             GameTooltip:Show()
         end,
     })
+    -- (Update 91) the guide look: In Mass craft and My recipes as cards (The plan is a guide already)
+    UI.ListGuide(f.list, "mass", function(sw) sw:SetPoint("LEFT", f.views, "RIGHT", 12, 0) end, {
+        group = function(x) return x.add and "mine" or "queue", x.add and L["My recipes that pay today"] or L["In Mass craft"] end,
+        left = function(x) return x.add and L["Add it"] or L["Craft"] end, priceKey = "profit",
+    })
     f.list:SetPoint("TOPLEFT", f.lhead, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
     f.list:SetEmptyText(L["Nothing in Mass craft yet: add any recipe with the box above, or press Make it on a recipe in Craft."])
@@ -1318,6 +1323,7 @@ function T.RefreshQueue()
     f.guide:SetShown(plan)
     f.left:SetShown(not plan)
     f.right:SetShown(not plan)
+    if f.list.guideSwitch then f.list.guideSwitch:SetShown(not plan) end
     f.card:SetShown(not plan)
     if plan then f.guide:SetBlocks(T.MassBlocks(rows, mats, tot), T.massWas == "plan") end
     T.massWas = view

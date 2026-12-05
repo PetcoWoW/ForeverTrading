@@ -260,6 +260,11 @@ function V.Build(page)
             GameTooltip:Show()
         end,
     })
+    -- (Update 91) the guide look: each crate's cheapest fill, the best first
+    UI.ListGuide(f.list, "crates", function(sw)
+        sw:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+        f.hint:SetPoint("RIGHT", sw, "LEFT", -8, 0)
+    end, { group = function() return "all", L["The crates"] end, left = function(r) return r.signal and L["Filling"] or L["Fill"] end })
     f.list:SetTaste(3) -- (Update 81) Wolf Beta: a taste
     f.list:SetPoint("TOPLEFT", 1, -1)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)

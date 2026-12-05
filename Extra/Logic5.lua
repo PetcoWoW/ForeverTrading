@@ -730,6 +730,13 @@ function B.Call(id, s)
             o.act = math.floor(mk.normal * 0.90)
             entry = o.act
         end
+        -- (Update 91, the lab: tools/study/lab) a small BUY was a coin flip - right 49% of 33,679 calls over 12 houses,
+        -- -0.7% after the cut, Dec 1-3. It's a watch now: why it's interesting stays, no buy and no button
+        if o.verdict == "BUY" and o.size == "small" and FT.S.smallBuys ~= true then
+            o.verdict, o.size, o.watch = "WAIT", "", true
+            o.act = nil
+            table.insert(imp.why, 1, L["worth watching, not a buy yet: calls this weak were right about half the time"])
+        end
         if o.verdict == "BUY" and not o.act then
             local target = mk.normal * ((imp.dir == "up") and ((imp.toEvent or 99) <= 14 and 1.05 or 0.97) or 0.90)
             o.act = mk.state == "dip" and mk.now or min(mk.now, target)

@@ -1676,3 +1676,405 @@ FT.On("BAG_UPDATE_DELAYED", function()
         if panel and panel:IsShown() then FT.Debounce("ahShopBags", 0.5, P.Refresh) end
     end
 end)
+
+---------------------------------------------------------------------------
+-- (Update 91, Jay: "an anchor... almost like a shelf... to the right... it'll merge with the auction house") The
+-- Wolf shelf: Flip as a list hung on the auction house's right edge, in the order the paper-trading lab says makes
+-- gold (tools/study/lab): 1 post and repost what you hold (the stuck gold is in selling), 2 buy the deals, 3 the
+-- mailbox, 4 come back later (a dip lasts 8-14 hours: a second visit a day made about half again). A click on a
+-- row searches it in the game's own window and lights the listings Wolf would buy there, with a line between the
+-- two. Next and Skip are Flip's own (the same rows, the same one press a buy). Scan top right, saying what it does.
+-- Full Wolf only; Settings: FT.S.shelf = false hides it (the Wolf tab stays).
+---------------------------------------------------------------------------
+local Shelf = {}
+P.Shelf = Shelf
+Shelf.W, Shelf.ROW = 300, 38
+local shelf
+local target -- { id, max, post, qty }: the row clicked, lit in the game's window
+local function T(x) return type(x) == "table" and x or nil end -- (the game's frames: only what's really there)
+
+local STAGES = { "Post", "Buy", "Mailbox", "Check back" }
+local function Stage(rows)
+    local post, buy, mail = 0, 0, 0
+    for _, x in ipairs(rows) do
+        if x.job == "mine" or x.job == "sell" then post = post + 1
+        elseif x.job == "buy" then buy = buy + 1
+        elseif x.job == "mail" then mail = mail + 1 end
+    end
+    return post > 0 and 1 or buy > 0 and 2 or mail > 0 and 3 or 4, post, buy, mail
+end
+Shelf.Stage = Stage
+
+local function AH() return AuctionHouseFrame end
+
+-- the game's own window: search the item there, as if typed
+function Shelf.Search(id)
+    local ah = AH()
+    local name = id and FT.Name(id)
+    if not (ah and name and T(ah.SearchBar)) then return false end
+    local ok = pcall(function()
+        if ah.SetDisplayMode and AuctionHouseFrameDisplayMode then ah:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end
+        local box = ah.SearchBar.SearchBox
+        if box and box.SetText then box:SetText(name) end
+        ah.SearchBar:StartSearch()
+    end)
+    if ok and FT.Scanner then FT.Scanner.otherAt = GetTime() end
+    return ok
+end
+
+-- light the listings: the item's row in the browse list, and in its price list every price Wolf would pay
+local lit = {}
+local function Glow(frame, color, text)
+    if not frame.wolfGlow then
+        frame.wolfGlow = frame:CreateTexture(nil, "OVERLAY")
+        frame.wolfGlow:SetAllPoints()
+        frame.wolfTag = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        frame.wolfTag:SetPoint("RIGHT", frame, "RIGHT", -110, 0)
+    end
+    local c = FT.UI.C[color] or FT.UI.C.accent
+    frame.wolfGlow:SetColorTexture(c[1], c[2], c[3], 0.22)
+    frame.wolfGlow:Show()
+    frame.wolfTag:SetText(text or "")
+    frame.wolfTag:SetTextColor(c[1], c[2], c[3])
+    frame.wolfTag:Show()
+    lit[#lit + 1] = frame
+end
+function Shelf.Unlight()
+    for _, f in ipairs(lit) do
+        if f.wolfGlow then f.wolfGlow:Hide() end
+        if f.wolfTag then f.wolfTag:Hide() end
+    end
+    lit = {}
+    if shelf and shelf.wire then shelf.wire:Hide() end
+end
+local function EachRow(list, fn)
+    local box = T(list) and T(list.ScrollBox)
+    if not (box and type(box.ForEachFrame) == "function") then return end
+    pcall(box.ForEachFrame, box, fn)
+end
+function Shelf.Light()
+    Shelf.Unlight()
+    local ah = AH()
+    if not (target and ah and ah:IsVisible()) then return end
+    local first
+    EachRow(T(ah.BrowseResultsFrame) and ah.BrowseResultsFrame.ItemList, function(f)
+        local d = T(f.rowData) or (type(f.GetElementData) == "function" and T(f:GetElementData()))
+        local key = d and T(d.itemKey)
+        if key and key.itemID == target.id then Glow(f, "accent", L["Wolf"]); first = first or f end
+    end)
+    local postTagged = false
+    EachRow(T(ah.CommoditiesBuyFrame) and ah.CommoditiesBuyFrame.ItemList, function(f)
+        local d = T(f.rowData) or (type(f.GetElementData) == "function" and T(f:GetElementData()))
+        local unit = d and tonumber(d.unitPrice)
+        if not unit then return end
+        if target.max and unit <= target.max then
+            Glow(f, "up", string.format(L["Wolf buys these %s"], FT.Num(d.quantity or 0)))
+            first = first or f
+        elseif target.post and not postTagged and unit >= target.post then
+            Glow(f, "muted", L["Wolf posts at"])
+            postTagged = true
+        end
+    end)
+    -- the line from the shelf's row to the game's
+    if first and shelf and shelf.wire and shelf.sel then
+        pcall(function()
+            shelf.wire:SetStartPoint("LEFT", shelf.sel, 0, 0)
+            shelf.wire:SetEndPoint("RIGHT", first, 0, 0)
+            shelf.wire:Show()
+        end)
+    end
+end
+
+local function RowSetupShelf(row)
+    row.icon = UI.Icon(row, 22)
+    row.icon:SetPoint("LEFT", 6, 0)
+    row.name = UI.Text(row, 12, "text")
+    row.name:SetPoint("TOPLEFT", 34, -4)
+    row.name:SetPoint("RIGHT", -64, 0)
+    row.line = UI.Text(row, 10, "dim")
+    row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+    row.line:SetPoint("RIGHT", -6, 0)
+    row.gain = UI.Text(row, 11, "up", "RIGHT")
+    row.gain:SetPoint("TOPRIGHT", -6, -5)
+    row.mark = UI.Tex(row, "ARTWORK", "accent", 1)
+    row.mark:SetWidth(3)
+    row.mark:SetPoint("TOPLEFT", 0, -3)
+    row.mark:SetPoint("BOTTOMLEFT", 0, 3)
+    row.hover = UI.Tex(row, "BACKGROUND", "accent", 0.07)
+    row.hover:SetAllPoints()
+    row.hover:Hide()
+    row.sep = UI.HLine(row, "line", 0.5)
+    row.sep:SetPoint("BOTTOMLEFT", 4, 0)
+    row.sep:SetPoint("BOTTOMRIGHT", -4, 0)
+end
+
+local function Build()
+    local f = CreateFrame("Frame", "WolfOfBootyBayShelf", UIParent)
+    f:SetSize(Shelf.W, 440)
+    f:SetFrameStrata("HIGH")
+    if UI.Classic() then UI.Skin(f, "popup", "bg0", 0.93) else UI.Fill(f, "bg0", 0.93) end
+    f:EnableMouse(true)
+    f:Hide()
+    -- the handle: folds the shelf to a strip and back
+    f.handle = UI.Button(f, "<", 14, 48, "default", function() Shelf.Fold(not FT.S.shelfFolded) end)
+    f.handle:SetPoint("LEFT", f, "LEFT", -12, 0)
+    f.head = UI.Text(f, 15, "accent")
+    f.head:SetPoint("TOPLEFT", 12, -10)
+    f.head:SetText(L["Wolf"])
+    f.age = UI.Text(f, 10, "dim")
+    f.age:SetPoint("LEFT", f.head, "RIGHT", 8, -1)
+    f.scan = UI.Button(f, L["Scan"], 10, 22, "accent", function() Shelf.Scan() end)
+    f.scan:FitText(20)
+    f.scan:SetPoint("TOPRIGHT", -10, -8)
+    f.scan:SetTip(L["Scan"], L["Reads the auction house once for deals, then searches each one it found to confirm it. Wolf doesn't scan by itself unless you turn that on in Settings."])
+    -- the loop: where this visit is
+    f.steps = UI.Text(f, 11, "muted")
+    f.steps:SetPoint("TOPLEFT", 12, -36)
+    f.steps:SetPoint("RIGHT", -10, 0)
+    f.today = UI.Text(f, 10, "dim")
+    f.today:SetPoint("TOPLEFT", 12, -52)
+    f.today:SetPoint("RIGHT", -10, 0)
+    -- the rows
+    local scroll, content = UI.ScrollArea(f)
+    scroll:SetPoint("TOPLEFT", 4, -68)
+    scroll:SetPoint("BOTTOMRIGHT", -4, 84)
+    f.scroll, f.content = scroll, content
+    f.rows = UI.Pool(content, function(parent)
+        local row = CreateFrame("Button", nil, parent)
+        row:SetHeight(Shelf.ROW)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        RowSetupShelf(row)
+        row:SetScript("OnEnter", function(self) self.hover:Show(); if self.x and self.x.id then UI.TipItem(self, self.x.id) end end)
+        row:SetScript("OnLeave", function(self) self.hover:Hide(); GameTooltip:Hide() end)
+        row:SetScript("OnClick", function(self, button) Shelf.Click(self, button) end)
+        return row
+    end)
+    f.heads = UI.Pool(content, function(parent)
+        local h = CreateFrame("Frame", nil, parent)
+        h:SetHeight(22)
+        h.title = UI.Text(h, 12, "accent")
+        h.title:SetPoint("BOTTOMLEFT", 6, 3)
+        h.count = UI.Text(h, 10, "dim")
+        h.count:SetPoint("LEFT", h.title, "RIGHT", 6, 0)
+        h.rule = UI.HLine(h, "accent", 0.5)
+        h.rule:SetPoint("BOTTOMLEFT", 4, 0)
+        h.rule:SetPoint("BOTTOMRIGHT", -4, 0)
+        return h
+    end)
+    -- Next: what it does, Skip, Next
+    f.hint = UI.Text(f, 10, "dim")
+    f.hint:SetPoint("BOTTOMLEFT", 12, 52)
+    f.hint:SetPoint("RIGHT", -10, 0)
+    if f.hint.SetWordWrap then f.hint:SetWordWrap(true) end
+    f.what = UI.Text(f, 12, "text")
+    f.what:SetPoint("BOTTOMLEFT", 12, 38)
+    f.what:SetPoint("RIGHT", -10, 0)
+    f.next = UI.Button(f, L["Next"], 120, 28, "primary", function() P.view = "flip"; P.Press(); Shelf.Refresh() end)
+    f.next:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.skip = UI.Button(f, L["Skip"], 64, 22, "default", function() P.view = "flip"; P.Skip(); Shelf.Refresh() end)
+    f.skip:SetPoint("RIGHT", f.next, "LEFT", -8, 0)
+    -- the line to the game's window
+    local ok, line = pcall(f.CreateLine, f, nil, "OVERLAY")
+    if ok and line then
+        f.wire = line
+        local c = UI.C.accent
+        pcall(line.SetColorTexture, line, c[1], c[2], c[3], 0.9)
+        pcall(line.SetThickness, line, 2)
+        line:Hide()
+    end
+    return f
+end
+
+function Shelf.Fold(folded)
+    FT.S.shelfFolded = folded and true or false
+    if not shelf then return end
+    shelf:SetWidth(folded and 4 or Shelf.W)
+    for _, k in ipairs({ "head", "age", "scan", "steps", "today", "scroll", "hint", "what", "next", "skip" }) do
+        if shelf[k] then shelf[k]:SetShown(not folded) end
+    end
+    shelf.handle.label:SetText(folded and ">" or "<")
+    if folded then Shelf.Unlight() else Shelf.Refresh() end
+end
+
+function Shelf.Scan()
+    local S = FT.Scanner
+    if not (S and S.ScanNow) then return end
+    if S.ScanNow() then
+        shelf.today:SetText(FT.C("accent", L["Scanning the auction house for deals..."]))
+    else
+        local why = FT.Flip and FT.Flip.Waiting and FT.Flip.Waiting()
+        shelf.today:SetText(FT.C("orange", why and string.format(L["Scan waits: %s."], why) or L["Scan waits: a scan or a purchase is under way."]))
+    end
+    Shelf.DrawScan()
+end
+function Shelf.DrawScan()
+    if not shelf then return end
+    local busy = FT.Scanner and FT.Scanner.mode ~= nil
+    shelf.scan:SetUsable(FT.ahOpen and not busy and true or false)
+    shelf.scan:SetLabel(busy and L["Scanning..."] or L["Scan"])
+    shelf.scan:FitText(20)
+    shelf.age:SetText(P.PriceAge())
+end
+
+function Shelf.Click(row, button)
+    local x = row.x
+    if not x then return end
+    if x.id and UI.ItemClick(x.id) then return end
+    if button == "RightButton" then if x.id then FT.PeekItem(x.id) end return end
+    if Actionable("flip", x) then P.pick.flip = Key("flip", x) end
+    shelf.sel = row
+    target = x.job == "buy" and { id = x.id, max = x.max, post = x.post, qty = x.qty } or { id = x.id, post = x.unit or x.post }
+    Shelf.Search(x.id)
+    Shelf.Refresh()
+    C_Timer.After(0.6, Shelf.Light)
+end
+
+local function RowText(x)
+    local M = function(v) return v and FT.Money(math.floor(v), "short") or "?" end
+    if x.job == "mine" then
+        return FT.C("orange", L["beaten"]) .. FT.C("dim", "  ·  ") .. (x.bait and L["a bait price under yours"] or L["repost at the lowest"]), ""
+    elseif x.job == "sell" then
+        return string.format(L["post at %s"], M(x.unit)) .. (x.flip and FT.C("dim", "  ·  " .. L["your flip"]) or ""), ""
+    elseif x.job == "mail" then
+        return L["in your mail"] .. FT.C("dim", "  ·  ") .. string.format(L["then post at %s"], M(x.post)), ""
+    end
+    if x.kind == "FLIP" and x.post then
+        return string.format(L["%s at %s"], FT.Num(x.buyQty or x.qty or 0), M(x.price or x.max)) .. FT.C("dim", " -> ") .. M(x.post),
+            "+" .. M(x.gain or 0)
+    end
+    return string.format(L["buy %s, up to %s each"], FT.Num(x.buyQty or x.qty or 0), M(x.max)), ""
+end
+
+function Shelf.Refresh()
+    if not (shelf and shelf:IsShown()) or FT.S.shelfFolded then return end
+    Shelf.DrawScan()
+    local rows = P.FlipRows()
+    P.rows.flip = rows
+    local stage, nPost, nBuy, nMail = Stage(rows)
+    local bits = {}
+    for i, s in ipairs(STAGES) do
+        bits[i] = (i == stage and FT.C("accent", i .. " " .. L[s]) or FT.C("dim", i .. " " .. L[s]))
+    end
+    shelf.steps:SetText(table.concat(bits, FT.C("dim", "  ·  ")))
+    if not (shelf.today:GetText() or ""):find(L["Scan"], 1, true) then shelf.today:SetText(P.FlipLine()) end
+    local cur = P.Current("flip")
+    local groups = { { "post", L["Post and repost"], nPost }, { "buy", L["Buy"], nBuy }, { "mail", L["Mailbox"], nMail } }
+    local y = 0
+    shelf.rows:Reset()
+    shelf.heads:Reset()
+    local selFound = false
+    for _, g in ipairs(groups) do
+        if g[3] > 0 then
+            local h = shelf.heads:Get()
+            h.title:SetText(g[2])
+            h.count:SetText(g[3])
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", shelf.content, "TOPLEFT", 0, -y)
+            h:SetPoint("RIGHT", shelf.content, "RIGHT", 0, 0)
+            h:Show()
+            y = y + 24
+            for _, x in ipairs(rows) do
+                local job = (x.job == "mine" or x.job == "sell") and "post" or x.job
+                if job == g[1] then
+                    local row = shelf.rows:Get()
+                    row.x = x
+                    row.icon:SetItem(x.id)
+                    UI.FitBits(row.name, FT.ItemText(x.id, 30) .. ((x.qty and x.job ~= "buy") and FT.C("dim", "  x" .. FT.Num(x.qty)) or ""))
+                    local line, gain = RowText(x)
+                    UI.FitBits(row.line, line)
+                    row.gain:SetText(gain)
+                    local isCur = cur ~= nil and Key("flip", cur) == Key("flip", x)
+                    row.mark:SetShown(isCur)
+                    if target and x.id == target.id then shelf.sel, selFound = row, true end
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", shelf.content, "TOPLEFT", 0, -y)
+                    row:SetPoint("RIGHT", shelf.content, "RIGHT", 0, 0)
+                    row:Show()
+                    y = y + Shelf.ROW
+                end
+            end
+        end
+    end
+    -- 4: nothing left this visit - when to come back
+    if stage == 4 then
+        local h = shelf.heads:Get()
+        h.title:SetText(L["Check back later"])
+        h.count:SetText("")
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", shelf.content, "TOPLEFT", 0, -y)
+        h:SetPoint("RIGHT", shelf.content, "RIGHT", 0, 0)
+        h:Show()
+        y = y + 24
+        local row = shelf.rows:Get()
+        row.x = nil
+        row.icon:SetItem(nil)
+        UI.FitBits(row.name, L["Nothing to do right now"])
+        UI.FitBits(row.line, L["Dips last 8 to 14 hours: press Scan now, or come back tonight."])
+        row.gain:SetText("")
+        row.mark:Hide()
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", shelf.content, "TOPLEFT", 0, -y)
+        row:SetPoint("RIGHT", shelf.content, "RIGHT", 0, 0)
+        row:Show()
+        y = y + Shelf.ROW
+    end
+    shelf.rows:HideRest()
+    shelf.heads:HideRest()
+    shelf.content:SetHeight(math.max(y, 10))
+    if not selFound then shelf.sel = nil; if shelf.wire then shelf.wire:Hide() end end
+    -- Next: what it will do
+    if ask then
+        shelf.what:SetText(FT.C("accent", L["Confirm: press Next again"]))
+        shelf.hint:SetText(L["The game asks for the server's price first: one more press buys it."])
+        shelf.next:SetLabel(L["Confirm"])
+    elseif cur then
+        local ok, w, d = pcall(RowWords, "flip", cur)
+        UI.FitBits(shelf.what, ok and w or (FT.ItemText(cur.id, 30) or ""))
+        shelf.hint:SetText(ok and d or L["Next does the marked row. A click on a row searches it in the auction house."])
+        shelf.next:SetLabel(L["Next"])
+    else
+        shelf.what:SetText(FT.C("dim", L["Nothing for Next right now"]))
+        shelf.hint:SetText("")
+        shelf.next:SetLabel(L["Next"])
+    end
+    shelf.next:SetUsable(cur ~= nil or ask ~= nil)
+end
+
+-- on the auction house's right edge, as tall as it, while it's open (full Wolf, unless turned off)
+function Shelf.Attach()
+    if FT.LITE or not FT.Flip or FT.S.shelf == false then return end
+    local ah = AH()
+    if not ah then return end
+    shelf = shelf or Build()
+    shelf:ClearAllPoints()
+    shelf:SetPoint("TOPLEFT", ah, "TOPRIGHT", 2, 0)
+    shelf:SetPoint("BOTTOMLEFT", ah, "BOTTOMRIGHT", 2, 0)
+    shelf:Show()
+    P.view = P.view or "flip"
+    Shelf.Fold(FT.S.shelfFolded)
+    Shelf.Refresh()
+end
+function Shelf.Detach()
+    target = nil
+    Shelf.Unlight()
+    if shelf then shelf:Hide() end
+end
+function Shelf.Frame() return shelf end
+
+do
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
+        "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do pcall(ev.RegisterEvent, ev, e) end
+    ev:SetScript("OnEvent", FT.Safe(function(_, e)
+        if e == "AUCTION_HOUSE_SHOW" then C_Timer.After(0, Shelf.Attach)
+        elseif e == "AUCTION_HOUSE_CLOSED" then Shelf.Detach()
+        elseif target then C_Timer.After(0.1, Shelf.Light) end
+    end))
+    -- Flip's own refreshes and Next's bar redraw the shelf too
+    local refresh, drawBar = P.Refresh, P.DrawBar
+    P.Refresh = function(...) refresh(...); if shelf and shelf:IsShown() then FT.Debounce("shelf", 0.1, Shelf.Refresh) end end
+    P.DrawBar = function(...) drawBar(...); if shelf and shelf:IsShown() then FT.Debounce("shelf", 0.1, Shelf.Refresh) end end
+    for _, e in ipairs({ "FT_FLIP_CHANGED", "FT_SCAN_DONE", "FT_SNIPE_READ", "FT_AH_BOUGHT", "FT_AH_POSTED" }) do
+        FT.On(e, function() if shelf and shelf:IsShown() then FT.Debounce("shelf", 0.2, Shelf.Refresh) end end)
+    end
+end

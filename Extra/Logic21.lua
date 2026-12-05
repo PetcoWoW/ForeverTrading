@@ -76,7 +76,9 @@ end
 ---------------------------------------------------------------------------
 F.GAP = 0.8              -- the cheapest at 80% of the real price or less: a candidate
 F.MIN_SELLS = 5          -- it sells at least five a day (no bets)
-F.SURE_SELLS = 20        -- twenty a day: Sure
+-- (Update 91, the lab) "Sure" was "sells twenty a day", and those deals did no better than the rest (Dec 1-3, 12
+-- houses: 61% in profit against 64%). Every deal is Likely until Wolf's record says otherwise
+F.SURE_SELLS = math.huge
 F.MAX_CANDIDATES = 6
 F.CONFIRM_FOR = 180      -- an exact search this recent confirms a deal
 

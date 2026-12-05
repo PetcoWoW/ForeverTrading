@@ -978,7 +978,7 @@ step("wolf flip", function()
   for _, r in ipairs(FT.Market.Rows()) do
     local pr = FT.Price(r.id)
     local rt = FT.Sales.Rate(r.id)
-    if pr and pr >= 5000 and rt and rt.perDay >= F.SURE_SELLS and (not FT.Tradeable or FT.Tradeable(r.id)) and not FT.VendorSkip(r.id, math.floor(pr * 0.5)) then
+    if pr and pr >= 5000 and rt and rt.perDay >= 20 and (not FT.Tradeable or FT.Tradeable(r.id)) and not FT.VendorSkip(r.id, math.floor(pr * 0.5)) then
       id, real, per = r.id, pr, rt.perDay break
     end
   end
@@ -998,7 +998,7 @@ step("wolf flip", function()
   FT.Hist.SetBook(id, { t = time(), levels = { { low, 3, 1 }, { real, 200, 12 } }, auctions = 13, qty = 203, sellers = 12, source = "live" })
   local d = F.Confirm(id, 10000000)
   assert(d and d.post == math.floor(real) and d.qty <= 3 and d.max >= low and d.max < real and d.gain >= F.MIN_GAIN, "confirmed: buy the cheap ones, post at the next seller")
-  assert(d.conf == 3, "it sells twenty a day: Sure")
+  assert(d.conf == 2, "(Update 91, the lab) Likely: Sure isn't earned by selling a lot")
   FT.Hist.SetBook(id, { t = time(), levels = { { real, 200, 12 } }, auctions = 12, qty = 200, sellers = 12, source = "live" })
   assert(F.Confirm(id, 10000000) == nil, "bought out by someone else: gone")
   FT.Hist.SetBook(id, { t = time(), levels = { { low, 3, 1 }, { real, 200, 12 } }, auctions = 13, qty = 203, sellers = 12, source = "live" })
@@ -1304,6 +1304,93 @@ step("guide view", function()
     assert(card and card.act:IsShown(), "a move's button")
   end
 end)
+-- (Update 91) the guide look everywhere: each Make gold section and Holdings as a guide drawn from its own list,
+-- with a Guide | List switch that's kept
+step("guide everywhere", function()
+  FT.Show("make"); mock.run(0.5)
+  local function check(name, list, wantBox)
+    assert(list and list.guide and list.guideSwitch, name .. ": a guide and its switch")
+    assert(list.guide:IsShown() and not list:IsShown(), name .. ": the guide by default")
+    local blocks = list.guide.blocks or {}
+    assert(#blocks > 0, name .. ": blocks")
+    if #(list.items or {}) > 0 then
+      local cards = 0
+      for _, b in ipairs(blocks) do if b.kind == "card" then cards = cards + 1; assert(b.title and b.title ~= "", name .. ": a card has a name") end end
+      assert(cards > 0, name .. ": cards from the list's rows")
+      if wantBox then assert(blocks[1].kind == "box", name .. ": the best move first") end
+    end
+  end
+  FT.ShowSub("make", "de"); mock.run(1); check("Enchanting", FT.EnchantView.Frame().list, true)
+  FT.ShowSub("make", "crates"); mock.run(1); check("Crates", FT.Tabs.signals.cratesView.list, true)
+  FT.ShowSub("make", "spots"); mock.run(1); check("Spots", FT.Tabs.signals.farmView.list, true)
+  FT.ShowSub("make", "dungeons"); mock.run(1); check("Dungeons", FT.Tabs.signals.farmView.list, true)
+  if not FT.LITE then FT.ShowSub("make", "levelmats"); mock.run(1); check("Invest", FT.Tabs.signals.matsView.list, true) end
+  -- List: the list again, and it's kept
+  local list = FT.EnchantView.Frame().list
+  FT.ShowSub("make", "de"); mock.run(0.5)
+  list.guideSwitch.buttons[2].onClick(); mock.run(0.2)
+  assert(list:IsShown() and not list.guide:IsShown() and FT.db.ui.guideView.de == "list", "List: the rows, kept")
+  list.guideSwitch.buttons[1].onClick(); mock.run(0.2)
+  assert(list.guide:IsShown() and FT.db.ui.guideView.de == "guide", "Guide again")
+  -- Wolf Beta: the guide keeps the taste (the list's first few and its line)
+  if FT.LITE then
+    local sp = FT.Tabs.signals.farmView.list
+    FT.ShowSub("make", "spots"); mock.run(1)
+    local cards = 0
+    for _, b in ipairs(sp.guide.blocks) do if b.kind == "card" then cards = cards + 1 end end
+    assert(cards <= 3, "Beta: a taste in the guide too")
+  end
+end)
+-- (Update 91) the Wolf shelf: on the auction house's right edge while it's open, in the loop's order; a click
+-- searches the row's item in the game's window and lights what Wolf would buy there (full Wolf)
+step("the shelf", function()
+  local Sh = FT.SnipePanel.Shelf
+  if FT.LITE then
+    mock.fire("AUCTION_HOUSE_SHOW"); mock.run(1)
+    assert(not (Sh.Frame() and Sh.Frame():IsShown()), "Beta: no shelf")
+    mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(0.5)
+    return
+  end
+  local realAH, searched = AuctionHouseFrame, nil
+  AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
+  AuctionHouseFrame:SetSize(800, 440); AuctionHouseFrame:SetPoint("CENTER"); AuctionHouseFrame.Tabs = {}
+  local box = CreateFrame("EditBox", nil, AuctionHouseFrame)
+  AuctionHouseFrame.SearchBar = { SearchBox = box, StartSearch = function() searched = box:GetText() end }
+  local deals = FT.Flip.deals
+  mock.fire("AUCTION_HOUSE_SHOW"); mock.run(2, 0.5)
+  local f = Sh.Frame()
+  assert(f and f:IsShown() and f:GetWidth() == Sh.W, "the shelf beside the auction house")
+  FT.Flip.deals = { { id = 2589, kind = "FLIP", qty = 20, max = 20, price = 18, post = 30, gain = 1500, perDay = 100, conf = 2 } }
+  Sh.Refresh()
+  local stage = Sh.Stage(FT.SnipePanel.rows.flip)
+  assert(stage <= 2, "a deal: Buy (or Post first)")
+  local row
+  for i = 1, f.rows.used do if f.rows.items[i].x and f.rows.items[i].x.id == 2589 then row = f.rows.items[i] end end
+  assert(row, "the deal on the shelf")
+  Sh.Click(row, "LeftButton"); mock.run(1)
+  assert(searched == FT.Name(2589), "a click searches it in the game's window")
+  local frames = {}
+  for i, u in ipairs({ 17, 20, 24, 30 }) do
+    local fr = CreateFrame("Button", nil, AuctionHouseFrame); fr:SetSize(400, 20); fr:SetPoint("TOPLEFT", 0, -20 * i)
+    fr.rowData = { unitPrice = u, quantity = 5 }
+    frames[i] = fr
+  end
+  AuctionHouseFrame.CommoditiesBuyFrame = { ItemList = { ScrollBox = { ForEachFrame = function(_, fn) for _, fr in ipairs(frames) do fn(fr) end end } } }
+  Sh.Light()
+  assert(frames[1].wolfGlow:IsShown() and frames[2].wolfGlow:IsShown() and not (frames[3].wolfGlow and frames[3].wolfGlow:IsShown()),
+    "what Wolf would buy is lit, what's over its price isn't")
+  assert(frames[4].wolfTag:GetText() == FT.L["Wolf posts at"], "where Wolf posts")
+  Sh.Fold(true); assert(not f.scroll:IsShown(), "folded"); Sh.Fold(false)
+  -- nothing to do: when to come back
+  FT.Flip.deals = {}
+  Sh.Refresh()
+  local s2 = Sh.Stage(FT.SnipePanel.rows.flip)
+  if s2 == 4 then assert(f.heads.items[1].title:GetText() == FT.L["Check back later"], "nothing to do: check back") end
+  mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1)
+  assert(not f:IsShown(), "gone with the auction house")
+  AuctionHouseFrame = realAH
+  FT.Flip.deals = deals
+end)
 -- (Update 78.1) an item not loaded yet: its kind says whether it's a stack, no "still loading"
 step("buy: not loaded yet", function()
   local real = C_Item.IsItemDataCachedByID
@@ -1446,7 +1533,8 @@ step("crew", function()
   mock.run(5) -- (what adding them queued goes first)
   local sent, texts = {}, {}
   local real = C_ChatInfo.SendAddonMessage
-  C_ChatInfo.SendAddonMessage = function(p, t, k, to) sent[#sent + 1] = GetTime(); texts[#texts + 1] = t .. "|" .. tostring(to) end
+  -- (Update 91) only the crew's own messages (the guild's price sharing can fall in the same seconds)
+  C_ChatInfo.SendAddonMessage = function(p, t, k, to) if p ~= "WOLFCREW" then return end sent[#sent + 1] = GetTime(); texts[#texts + 1] = t .. "|" .. tostring(to) end
   -- asking sends a hello only, nothing of yours
   CR.Ask("Sarge", true)
   mock.run(5)

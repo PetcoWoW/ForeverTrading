@@ -1,5 +1,24 @@
 # Wolf
 
+## Update 91 - One look everywhere, the Wolf shelf, calls that earned it
+
+- **One look everywhere.** Enchanting, Invest, Crates, Farm, Dungeons, Mass craft's lists and Holdings read like Level
+  it up: a "Best move right now" box, then a card for each thing, in sections by what to do with it (buy now, stock
+  up, sell, keep, not yet). The guide is drawn from each page's own list, so the two never disagree. **Guide | List**,
+  top right, brings the list back; your pick is kept per page.
+- **The Wolf shelf** (full Wolf). A list on the auction house's right edge, in the order the paper-trading lab found
+  makes gold: 1 post and repost what you hold, 2 buy the deals, 3 the mailbox, 4 come back later (dips last 8-14
+  hours). A click on a row searches it in the game's own window, lights the listings Wolf would buy ("Wolf buys
+  these") and where it posts, with a line between the two. Next and Skip are Flip's. The gold handle folds it away.
+- **Scan says what it does**: "Scanning..." while it reads, and why when it can't start.
+- **Calls that earned it** (the lab, tools/study/lab: 12 houses, Dec 1-3):
+  - The brain's small buys were right 49% of 33,679 times (-0.7% after the cut). They're a watch now, with the reason
+    and no button.
+  - Flip's "Sure" was "sells twenty a day" and did no better than the rest, so every deal is Likely until Wolf's
+    record says otherwise.
+- **The price robot keeps more for the lab** (the archive only, nothing in the addon): a strict sales count that leaves
+  out sellers taking theirs off, and the 500 busiest items' order book every hour.
+
 ## Update 90 - Guides in Wolf's skin
 
 - **Level it up reads like the guide** (wow-professions.com's Forever guides, inside Wolf): each rank its own section
