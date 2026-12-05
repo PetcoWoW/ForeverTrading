@@ -160,7 +160,8 @@ function T.Build(p)
     sub:SetJustifyV("TOP")
     T.group = UI.GroupBar(p, "raidpvp")
     T.group:SetPoint("TOPLEFT", 12, -8)
-    seg = UI.Segmented(p, { { "consumables", L["Consumables"] }, { "gear", L["Gear"] } }, function(v)
+    -- (Update 90, Jay) Raid night: your role's kit as a prep guide - what to buy, what to craft, what you have
+    seg = UI.Segmented(p, { { "consumables", L["Consumables"] }, { "gear", L["Gear"] }, { "night", L["Raid night"] } }, function(v)
         state.section = v
         T.Layout()
         T.Refresh()
@@ -343,6 +344,10 @@ function T.Build(p)
     matList:SetPoint("TOPLEFT", 1, -40)
     matList:SetPoint("BOTTOMRIGHT", -1, 4)
     -- (Update 75) the craft card, where the key materials are (closing it brings them back)
+    T.guide = UI.Guide(p)
+    T.guide:SetPoint("TOPLEFT", 8, -40 - SIGN_H)
+    T.guide:SetPoint("BOTTOMRIGHT", -8, 8)
+    T.guide:Hide()
     T.card = UI.CraftCard(p)
     T.card:SetPoint("TOPRIGHT", -8, -40 - SIGN_H)
     T.card:SetPoint("BOTTOMRIGHT", -8, 8)
@@ -378,6 +383,17 @@ end
 -- Consumables: the list and the key materials beside it; Gear, Onyxia's fire, the kit: the list, wide
 function T.Layout()
     if not box then return end
+    -- (Update 90) Raid night: the guide over the whole page
+    local night = state.section == "night"
+    if T.guide then T.guide:SetShown(night) end
+    box:SetShown(not night)
+    if night then
+        matBox:Hide()
+        if T.card then T.card:Hide() end
+        roleSeg:Show(); kitShop:Show(); raidDD:Show(); T.gearDD:Hide()
+        sub:SetPoint("RIGHT", roleSeg, "LEFT", -12, 0)
+        return
+    end
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", 8, -40 - SIGN_H)
     box:SetPoint("BOTTOMLEFT", 8, 8)
@@ -471,9 +487,79 @@ local function KitLine()
         .. FT.C(have == need and "up" or "dim", "  ·  " .. string.format(L["you have %d of %d"], have, need))
 end
 
+-- (Update 90) the raid night as a prep guide: what's missing to buy, what's cheaper to craft (and what that takes),
+-- what you have; each a card with how many the night takes, what you hold, what's missing and what it costs
+function T.NightBlocks()
+    local F = FT.Futures
+    local kit, total = F.Kit(state.role, state.raid)
+    local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "short") end
+    local buy, craft, have = {}, {}, {}
+    local buyCost, craftCost, n, ready = 0, 0, 0, 0
+    for _, x in ipairs(kit) do
+        n = n + 1
+        local held = FT.Port.Count(x.id)
+        local missing = math.max(0, (x.uses or 1) - held)
+        local each = x.craft or x.price
+        local line = string.format(L["the night takes %s"], FT.Num(x.uses or 1)) .. FT.C("dim", "  ·  ")
+            .. (missing == 0 and FT.C("up", string.format(L["have %s: all of it"], FT.Num(held)))
+                or ((held > 0 and (string.format(L["have %s,"], FT.Num(held)) .. " ") or "") .. FT.C("down", string.format(L["missing %s"], FT.Num(missing)))))
+        local card = { kind = "card", left = "x" .. FT.Num(x.uses or 1), item = x.id, title = FT.ItemText(x.id, 40),
+            lines = { line }, tip = x.c and x.c.raids and string.format(L["For: %s"], x.c.raids) or nil,
+            right = missing > 0 and each and money(each * missing) or (missing == 0 and FT.C("up", L["have it all"]) or FT.C("dim", L["no price yet"])) }
+        if missing == 0 then
+            ready = ready + 1
+            have[#have + 1] = card
+        elseif x.craft and x.recipe then
+            -- cheaper to craft: what the crafts take, against what you hold
+            local q = math.max(x.recipe.outputQty or 1, 1)
+            local crafts = math.ceil(missing / q)
+            local e = FT.Craft.Eval(x.recipe)
+            local mats = {}
+            for _, part in ipairs(e and e.parts or {}) do
+                local need = (part.qty or 1) * crafts
+                local hold = math.min(FT.Port.Count(part.itemID), need)
+                local vendor = part.source == "vendor" or part.source == "vendor~"
+                mats[#mats + 1] = FT.Num(need) .. " " .. FT.ItemText(part.itemID, 22) .. " "
+                    .. (hold >= need and FT.C("up", L["have them"]) or ((hold > 0 and (string.format(L["have %s,"], FT.Num(hold)) .. " ") or "")
+                        .. FT.C("down", string.format(L["missing %s"], FT.Num(need - hold)))))
+                    .. (vendor and FT.C("dim", " " .. L["vendor"]) or "")
+            end
+            card.lines[2] = FT.C("accent", string.format(L["craft %d (%s each, against %s to buy):"], crafts, money(x.craft), money(x.price)))
+                .. " " .. table.concat(mats, FT.C("dim", "  ·  "))
+            craftCost = craftCost + x.craft * missing
+            craft[#craft + 1] = card
+        else
+            if each then buyCost = buyCost + each * missing end
+            buy[#buy + 1] = card
+        end
+    end
+    local blocks = {}
+    if n == 0 then return blocks end
+    blocks[#blocks + 1] = { kind = "box", icon = "Interface\\Icons\\INV_Misc_Map_01",
+        title = FT.C("accent", L["Before raid night"]) .. "  " .. string.format(L["%s's kit for %s: %s"],
+            L[(state.role:gsub("^%l", string.upper))], ({ all = L["every raid"], hyjal = L["Hyjal and Barrow Deeps"], onyxia = L["Onyxia's Lair"] })[state.raid] or L["every raid"], money(total)),
+        lines = { string.format(L["You have %d of %d ready."], ready, n) .. " " .. L["The shopping list puts what's missing on your Buy list."] } }
+    local function Part(title, cards, cost)
+        if not cards[1] then return end
+        blocks[#blocks + 1] = { kind = "section", title = title, range = string.format(L["%d items"], #cards),
+            right = cost and cost > 0 and (FT.C("dim", L["to get"] .. " ") .. money(cost)) or "" }
+        for _, c in ipairs(cards) do blocks[#blocks + 1] = c end
+    end
+    Part(L["To buy"], buy, buyCost)
+    Part(L["To craft"], craft, craftCost)
+    Part(L["You have them"], have, nil)
+    return blocks
+end
+
 function T.Refresh()
     if not list then return end
     local F = FT.Futures
+    if state.section == "night" then
+        UI.FitBits(sub, KitLine() or Strip())
+        T.guide:SetBlocks(T.NightBlocks(), T.nightFor == state.role .. state.raid)
+        T.nightFor = state.role .. state.raid
+        return
+    end
     if state.section == "consumables" then
         UI.FitBits(sub, KitLine() or Strip())
         -- (85.4) every row a call: nothing to buy (nobody knows its recipe, none listed) comes off the list

@@ -796,6 +796,8 @@ local function BuildQueue(p, top)
     -- (Wolf Beta has no Wolf Pack: two)
     local views = { { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
     if not FT.LITE then views[3] = { "pack", L["Wolf Pack's"] } end
+    -- (Update 90, Jay) the plan: what's in Mass craft as a guide - buy, craft, sell
+    views[#views + 1] = { "plan", L["The plan"] }
     f.views = UI.Segmented(f, views, function(v)
         T.massView = v
         FT.db.ui = FT.db.ui or {}
@@ -1059,6 +1061,10 @@ local function BuildQueue(p, top)
 
     -- (Update 80.1) any recipe of any profession, by its name: type, pick, it's in production
     T.BuildRecipeFind(f)
+    f.guide = UI.Guide(f)
+    f.guide:SetPoint("TOPLEFT", 0, 0)
+    f.guide:SetPoint("BOTTOMRIGHT", 0, 40)
+    f.guide:Hide()
 
     UI.OnSize(f, function(self, w, h)
         local lw = math.floor((w - 8) * 0.55)
@@ -1201,6 +1207,73 @@ function T.BuildRecipeFind(f)
     T.findShow = Show
 end
 
+-- (Update 90) Mass craft as a guide: before you start (the batch in a line), then 1 Buy (what's missing, each with
+-- what you hold), 2 Craft (each recipe, how many, what what you hold already makes), 3 Sell (what it makes, at what,
+-- how long it takes to sell, what it leaves)
+function T.MassBlocks(rows, mats, tot)
+    local blocks = {}
+    local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "short") end
+    if not rows[1] then
+        blocks[#blocks + 1] = { kind = "box", title = FT.C("accent", L["Nothing in Mass craft yet"]),
+            lines = { L["Pick a recipe from My recipes, or type one in the box: the plan to buy, craft and sell it shows here."] } }
+        return blocks
+    end
+    blocks[#blocks + 1] = { kind = "box", icon = "Interface\\Icons\\INV_Misc_Note_01",
+        title = FT.C("accent", L["Before you start"]) .. "  " .. string.format(L["%d crafts: %s to buy, %s back when it sells"],
+            tot.crafts, money(tot.buy), money(tot.revenue)),
+        lines = { (tot.profit and tot.profit ~= 0 and (string.format(L["What it leaves: %s"], (tot.profit >= 0 and FT.C("up", money(tot.profit)) or FT.C("down", "-" .. money(-tot.profit)))) .. "  ")
+            or "") .. L["The shopping list puts what's missing on your Buy list."] } }
+    -- 1. Buy
+    local buy, held = {}, {}
+    for _, m in ipairs(mats) do
+        if (m.buy or 0) > 0 then buy[#buy + 1] = m else held[#held + 1] = m end
+    end
+    blocks[#blocks + 1] = { kind = "section", title = L["1. Buy"], range = string.format(L["%d materials"], #buy),
+        right = tot.buy > 0 and (FT.C("dim", L["to get"] .. " ") .. money(tot.buy)) or FT.C("up", L["you have everything for it"]) }
+    for _, m in ipairs(buy) do
+        local vendor = m.source == "vendor" or m.source == "vendor~"
+        blocks[#blocks + 1] = { kind = "card", left = "x" .. FT.Num(m.need), item = m.id, title = FT.ItemText(m.id, 40)
+            .. (vendor and FT.C("dim", "  ·  " .. L["vendor"]) or ""),
+            lines = { (m.have > 0 and (string.format(L["have %s,"], FT.Num(m.have)) .. " ") or "") .. FT.C("down", string.format(L["missing %s"], FT.Num(m.buy))) },
+            right = m.cost and money(m.cost) or FT.C("dim", L["no price yet"]) }
+    end
+    if held[1] then
+        local names = {}
+        for _, m in ipairs(held) do names[#names + 1] = FT.Num(m.need) .. " " .. FT.ItemText(m.id, 22) end
+        blocks[#blocks + 1] = { kind = "note", left = FT.C("up", L["have them"]), title = table.concat(names, FT.C("dim", "  ·  ")) }
+    end
+    -- 2. Craft
+    blocks[#blocks + 1] = { kind = "section", title = L["2. Craft"], range = string.format(L["%d crafts"], tot.crafts), right = "" }
+    for _, x in ipairs(rows) do
+        local can = x.canMake and (x.canMake >= x.crafts and FT.C("up", L["what you hold makes them all"])
+            or string.format(L["what you hold makes %s of them"], FT.Num(x.canMake))) or nil
+        blocks[#blocks + 1] = { kind = "card", left = "x" .. FT.Num(x.crafts), item = x.r.output,
+            title = (L[x.r.name] or x.r.name) .. FT.C("dim", "  ·  " .. (L[x.r.prof] or x.r.prof or "")),
+            lines = { string.format(L["makes %s"], FT.Num(x.makes)) .. (can and (FT.C("dim", "  ·  ") .. can) or "") },
+            tip = x.r.knownBy and FT.Craft.KnownByText and (L["Who makes it"] .. ": " .. FT.Craft.KnownByText(x.r)) or nil,
+            right = "" }
+    end
+    -- 3. Sell
+    blocks[#blocks + 1] = { kind = "section", title = L["3. Sell"], range = "",
+        right = tot.revenue > 0 and (FT.C("dim", L["brings"] .. " ") .. money(tot.revenue)) or "" }
+    for _, x in ipairs(rows) do
+        local each = x.net or (x.e and x.e.revenue)
+        local bits = { each and string.format(L["%s each after the cut"], money(each / math.max(x.r.outputQty or 1, 1))) or L["no price yet"] }
+        if x.perDay and x.perDay > 0 then
+            bits[#bits + 1] = string.format(L["about %s sell a day"], FT.Num(math.floor(x.perDay + 0.5)))
+            local days = math.ceil(x.makes / x.perDay)
+            bits[#bits + 1] = days <= 1 and L["sells within a day"] or string.format(L["about %d days to sell"], days)
+        end
+        if x.batch and x.batch < x.crafts then
+            bits[#bits + 1] = FT.C("down", string.format(L["the market takes about %d crafts in three days"], x.batch))
+        end
+        blocks[#blocks + 1] = { kind = "card", left = "x" .. FT.Num(x.makes), item = x.r.output, title = FT.ItemText(x.r.output, 40),
+            lines = { table.concat(bits, FT.C("dim", "  ·  ")) },
+            right = x.profit and (x.profit >= 0 and FT.C("up", "+" .. money(x.profit)) or FT.C("down", "-" .. money(-x.profit))) or "" }
+    end
+    return blocks
+end
+
 function T.QueueView() return queueView end
 function T.SetMassView(v) T.massView = v; if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.massView = v end; T.RefreshQueue() end
 
@@ -1240,6 +1313,14 @@ function T.RefreshQueue()
     local view = T.massView or (FT.db.ui and FT.db.ui.massView) or "queue"
     T.massView = view
     if f.views then f.views:SetValue(view) end
+    -- (Update 90) The plan: the guide in the lists' place
+    local plan = view == "plan"
+    f.guide:SetShown(plan)
+    f.left:SetShown(not plan)
+    f.right:SetShown(not plan)
+    f.card:SetShown(not plan)
+    if plan then f.guide:SetBlocks(T.MassBlocks(rows, mats, tot), T.massWas == "plan") end
+    T.massWas = view
     local shown = view == "mine" and Adds(yours) or (view == "pack" and Adds(packs)) or rows
     f.list:SetEmptyText((view == "mine" and L["None of your recipes pays today. Wolf learns them when you open your profession windows."])
         or (view == "pack" and ((FT.Crew and #FT.Crew.Members() > 0) and L["Nothing from your Wolf Pack pays today (or they haven't shared yet: both of you need Wolf 88)."]
@@ -1250,6 +1331,7 @@ function T.RefreshQueue()
     -- whole of Mass craft's shopping stays in the line under the list (to buy ...)
     f.mats:SetItems(sel and FT.Queue.MatsFor(sel) or mats, true)
     T.FillCard(f.card, sel)
+    if view == "plan" then f.card:Hide() end
     local parts = {}
     if #rows > 0 then
         parts[#parts + 1] = string.format(L["%d crafts"], tot.crafts)
@@ -1437,6 +1519,7 @@ local function PlanView(p, key, cols, update, onEnter, empty, rowHeight)
         onEnter = onEnter,
         isSelected = key == "learn" and function(x) return x.r and x.r.key == state.selected end or nil,
     })
+    f.onEnter = onEnter -- (Update 90: the guide view's cards show the same tooltips)
     f.list:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
     f.list:SetEmptyText(empty)
@@ -1454,6 +1537,89 @@ local function Net(c)
     -- a craft that pays for itself: a gain
     if c <= 0 then return FT.C("up", "+" .. FT.Money(-c, "short")) end
     return FT.C("down", "-" .. FT.Money(c, "short"))
+end
+
+-- (Update 90) Level it up's Steps as guide blocks (Extra/UI17.lua): a section a rank, its "before you start" box (the
+-- trainer still ahead, your side's; the vendor materials it takes), a card a step (what it takes - have, missing,
+-- make - the guide's tip and its alternative), the recipes to learn and the notes between
+local function MatText(m)
+    local name = FT.Num(m.need) .. " " .. FT.ItemText(m.id, 24)
+    if m.make and m.make > 0 then
+        local had = (m.have or 0) + (m.got or 0)
+        local bits = { name .. (had > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(had))) or "")
+            .. FT.C("accent", " " .. string.format(L["make %s"], FT.Num(m.make))) }
+        for _, pt in ipairs(m.parts or {}) do
+            bits[#bits + 1] = FT.C("dim", "(" .. L["for them"] .. ") ") .. MatText(pt)
+        end
+        return table.concat(bits, FT.C("dim", "  ·  "))
+    end
+    if m.made then return name .. FT.C("dim", " " .. L["made earlier in the route"]) end
+    if (m.buy or 0) == 0 then return name .. FT.C("up", " " .. L["have them"]) end
+    return name .. ((m.have or 0) > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(m.have))) or "")
+        .. FT.C("down", " " .. string.format(L["missing %s"], FT.Num(m.buy)))
+        .. ((m.via == "vendor" or m.via == "vendor~") and FT.C("dim", " " .. L["vendor"]) or "")
+end
+local RANK = { Apprentice = L["Apprentice"], Journeyman = L["Journeyman"], Expert = L["Expert"], Artisan = L["Artisan"] }
+local MAP = "Interface\\Icons\\INV_Misc_Map_01"
+function T.GuideBlocks(plan, check, route)
+    local blocks = {}
+    local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "short") end
+    local tipFn = route and route.onEnter
+    for _, sec in ipairs(FT.Level.Sections(plan, check)) do
+        blocks[#blocks + 1] = { kind = "section", title = RANK[sec.rank] or sec.rank,
+            range = string.format("%d-%d", sec.from, sec.to),
+            right = sec.cost > 0 and (FT.C("dim", L["to get"] .. " ") .. money(sec.cost)) or FT.C("up", L["you have everything for it"]) }
+        local lines = {}
+        if sec.train and sec.train.where ~= "" then lines[#lines + 1] = sec.train.where end
+        if sec.buy[1] then
+            local bits = {}
+            for _, b in ipairs(sec.buy) do
+                bits[#bits + 1] = FT.ItemText(b.id, 22) .. " " .. (b.buy > 0 and FT.C("down", string.format(L["missing %s"], FT.Num(b.buy)))
+                    or FT.C("up", string.format(L["have %s"], FT.Num(b.need))))
+            end
+            lines[#lines + 1] = FT.C("muted", L["Buy at a vendor for this part:"] .. " ") .. table.concat(bits, FT.C("dim", "  ·  "))
+        end
+        if sec.train or lines[1] then
+            blocks[#blocks + 1] = { kind = "box", icon = MAP,
+                title = sec.train and (FT.C("accent", L["Before you start"]) .. "  " .. (L[sec.train.what] or sec.train.what))
+                    or FT.C("accent", L["Before you start"]),
+                lines = lines }
+        end
+        for _, x in ipairs(sec.rows) do
+            if x.kind == "go" then
+                blocks[#blocks + 1] = { kind = "note", left = string.format(L["at %d"], x.skill), icon = MAP,
+                    title = (L[x.what] or x.what) .. (x.where ~= "" and (FT.C("dim", "  ·  ") .. x.where) or ""),
+                    onEnter = tipFn and function(f) tipFn(f, x) end }
+            elseif x.kind == "learn" then
+                local where = x.src and FT.Craft.LearnText({ src = x.src }) or nil
+                if not where or where:find(L["not in Wolf's sources yet"], 1, true) then where = x.how and (L[x.how] or x.how) or "" end
+                blocks[#blocks + 1] = { kind = "card", left = "", item = x.icon,
+                    title = FT.C("accent", L["Learn"]) .. "  " .. (L[x.name] or x.name), lines = { where },
+                    right = x.src and x.src.ah and money(x.src.ah.price) or "",
+                    onEnter = tipFn and function(f) tipFn(f, x) end }
+            elseif x.kind == "step" then
+                local r, st = x.row, x.row.st
+                local mats = {}
+                for _, m in ipairs(x.mats) do mats[#mats + 1] = MatText(m) end
+                local tip = FT.Level.Tip(plan.prof, st)
+                local alt = FT.Level.Instead(plan.prof, st)[1]
+                if alt then
+                    tip = (tip and (tip .. "  ") or "") .. string.format(L["Instead: %s x%d (%d-%d)."], L[alt.name] or alt.name, alt.crafts, alt.from, alt.to)
+                end
+                if r.better then
+                    tip = (tip and (tip .. "  ") or "") .. FT.C("up", string.format(L["Cheaper today: %s saves %s."],
+                        L[r.better.st.name] or r.better.st.name, money(r.better.saves)))
+                end
+                blocks[#blocks + 1] = { kind = "card", left = string.format("%d-%d", r.from, r.to or st.to),
+                    item = st.output and st.output > 0 and st.output or (st.mats[1] and st.mats[1].id),
+                    title = (L[st.name] or st.name) .. FT.C("dim", "  x" .. FT.Num(r.crafts)),
+                    lines = { table.concat(mats, FT.C("dim", "  ·  ")) }, tip = tip,
+                    right = x.cost > 0 and money(x.cost) or FT.C("up", L["have it all"]),
+                    onEnter = tipFn and function(f) tipFn(f, x) end }
+            end
+        end
+    end
+    return blocks
 end
 
 local function BuildPlans(p)
@@ -1686,6 +1852,12 @@ local function BuildPlans(p)
         end
         GameTooltip:Show()
     end, L["No route for this profession."], 46)
+    -- (Update 90, Jay: "recreating wow-professions into our own system with our own skin") Steps as the guide lays
+    -- them out: rank sections, what to do before each, a card a step; Everything stays the list
+    rf.guide = UI.Guide(rf)
+    rf.guide:SetPoint("TOPLEFT", 1, -1)
+    rf.guide:SetPoint("BOTTOMRIGHT", -1, 4)
+    rf.guide:Hide()
     rf.shop = UI.Button(p, L["Shopping list"], 10, 22, "default", function()
         FT.Shop.Click(rf.shop, L["Wolf: Level it up"], FT.Level and FT.Level.ShoppingAll(T.routePlan) or {})
     end)
@@ -1837,6 +2009,12 @@ function T.RefreshPlan()
                 end
             end
             route.list:SetItems(all and FT.Level.Everything(check) or rows, T.routeShowWas == all)
+            -- (Update 90) Steps: the guide view; Everything: the list
+            route.head:SetShown(all)
+            route.list:SetShown(all)
+            route.guide:SetShown(not all)
+            if not all then route.guide:SetBlocks(T.GuideBlocks(plan, check, route), T.routeGuideFor == prof) end
+            T.routeGuideFor = prof
             T.routeShowWas = all
             local skill = plan and plan.skill or 1
             local money = function(v) return FT.Money(math.floor((v or 0) + 0.5), "gold") end

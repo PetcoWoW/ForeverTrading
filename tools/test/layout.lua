@@ -79,6 +79,15 @@ M.SetJustifyH = function(self, j) self.__justify = j end
 M.SetWordWrap = function(self, v) self.__wrap = v and true or false end
 M.SetMaxLines = function(self, n) self.__maxLines = n end
 M.GetStringWidth = function(self) return M.TextWidth(self) end
+-- (Update 90) a wrapped text's height: its lines at its width (the guide view stacks blocks by it)
+M.GetStringHeight = function(self)
+    local bw = self.__w or 0
+    if bw <= 0 then local r = M.Rect(self); bw = r[2] - r[1] end
+    local tw = M.TextWidth(self)
+    local lines = (self.__wrap and bw > 0 and tw > bw + 1) and math.ceil(tw / bw) or 1
+    if self.__maxLines then lines = math.min(lines, self.__maxLines) end
+    return lines * M.LineHeight(self)
+end
 M.GetUnboundedStringWidth = function(self) return M.TextWidth(self) end
 
 -- what the game draws of a text: colour codes, links and textures out (a texture is about a letter's square)

@@ -1,5 +1,22 @@
 # Wolf
 
+## Update 90 - Guides in Wolf's skin
+
+- **Level it up reads like the guide** (wow-professions.com's Forever guides, inside Wolf): each rank its own section
+  with what's left to get in it; a "before you start" box with the trainer to go to - your side's, with what the other
+  trainers don't teach - and the vendor goods that part takes, held against what you have; then a card for every step:
+  what it takes (have, missing, make - every material, wrapped, nothing cut), what it costs, the guide's tip and its
+  alternative. Notes like "at 230: Qia, Winterspring" sit between the cards. Everything stays the list.
+- **Raid & PvP: Raid night.** Your role's kit for the raid you pick as a prep plan - to buy (what's missing and what it
+  costs), to craft (when crafting is cheaper: how many, and what they take, held against what you have), and what
+  you have already. The shopping list puts what's missing on your Buy list.
+- **Mass craft: The plan.** What's in Mass craft as a guide: 1 Buy (what's missing, vendor goods marked), 2 Craft (each
+  recipe, how many, what what you hold already makes), 3 Sell (what it sells for after the cut, how many sell a day,
+  how long it takes, and when the market takes less than you're making).
+- **Today: your next moves as cards.** Each move's why in full (it wraps, never cut), its first step, the gold and its
+  button.
+- Where to farm and Dungeons already lead with their answer card (since the farm windows' redesign), so they stay.
+
 ## Update 89.14 - Level it up says where to go
 
 - **The guide's "go here first" notes, right before the step they're for:** rank training (where, what level, what it

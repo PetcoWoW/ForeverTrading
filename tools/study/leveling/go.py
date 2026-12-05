@@ -79,7 +79,7 @@ GO = {
     (75, "Learn Journeyman First Aid from your trainer: needed past 75", "", "", ""),
     (150, "Buy Expert First Aid - Under Wraps (needs 125) and the Heavy Silk and Mageweave Bandage manuals; learn Silk Bandage from your trainer first",
         "", "Balai Lok'Wein (Dustwallow Marsh)", "Deneb Walker (Arathi Highlands)"),
-    (225, "Do the Triage quest (level 35) to train past 225; turn it in right after saving 15 patients. The doctor teaches the bandages after it",
+    (225, "Artisan First Aid is the Triage quest (level 35): turn it in right after saving 15 patients. The doctor teaches the bandages after it",
         "", "Doctor Gregory Victor (Hammerfall, Arathi Highlands)", "Doctor Gustaf VanHowzen (Theramore, Dustwallow Marsh)"),
 ],
 "cooking": [
@@ -91,5 +91,58 @@ GO = {
         "Hammon Karwn (Arathi Highlands), Helenia Olden (Dustwallow Marsh)"),
     (225, "Artisan Cooking is the quest Clamlette Surprise (level 35): 12 Giant Egg, 10 Zesty Clam Meat, 20 Alterac Swiss. Buy Spotted Yellowtail and Nightfin Soup from Gikkix before leaving",
         "Dirge Quikcleave (Gadgetzan, Tanaris); Gikkix (Steamwheedle Port, Tanaris)", "", ""),
+],
+}
+
+# The guides' own tips, on the step that starts at `from` (89.15, the guide view): (from, tip)
+TIPS = {
+"alchemy": [
+    (1, "Vials: Alchemy Supply and Trade Supply vendors."),
+    (166, "Not taught by Journeyman trainers: learn it from the Expert trainers."),
+    (250, "Stonescale Eel too dear? About 21 more Elixirs of Greater Intellect to 265, then Superior Mana Potions."),
+],
+"blacksmithing": [
+    (1, "Buy a Blacksmith Hammer when you learn it. Strong Flux and Coal: the supply vendor by the trainer."),
+    (75, "If you don't reach 84, start the Rough Bronze Leggings."),
+    (100, "Keep these for 185."),
+    (140, "Green Dye: Leatherworking Supply vendors."),
+    (245, "Below level 50: Thorium Boots or Helm plans from the auction house instead."),
+],
+"enchanting": [
+    (1, "Copper Rod and Mote of Magic from the Enchanting Supply vendor by your trainer, not the auction house."),
+    (165, "Yellow from 180."),
+    (250, "No Purple Lotus? Enchant Bracer - Greater Strength x23 instead."),
+    (275, "Illusion Dust dear? Enchant Shield - Greater Stamina x23 instead."),
+],
+"engineering": [
+    (1, "Buy a Blacksmith Hammer: most recipes need it."),
+    (105, "Weak Flux: the Engineering Supply vendor by your trainer."),
+    (125, "A few points short? Start the Standard Scopes; keep 10 tubes for them."),
+    (135, "Heavy Blasting Powder if Moss Agate is scarce or dear."),
+    (193, "Make the Gyromatic Micro-Adjustor first; skip the grenades if you're already at 195."),
+    (200, "At 200 (level 30): choose Gnomish or Goblin Engineering."),
+],
+"leatherworking": [
+    (1, "Threads, dyes and Salt: the Leatherworking Supply vendor by your trainer."),
+    (175, "It needs Iron Buckles: none on the auction house? Thick Armor Kits instead."),
+    (205, "At 225 and level 40 you can choose Dragonscale, Elemental or Tribal."),
+],
+"tailoring": [
+    (1, "Keep the bolts."),
+    (55, "Keep the bolts."),
+    (80, "If the bolts already took you past 80, make capes until 95."),
+    (100, "Keep the bolts: you can make all the silk bolts you need up to 185 now."),
+    (140, "Keep the bolts: you can make all the mageweave bolts you need up to 225 now."),
+    (185, "Yellow the whole way: make extras if you don't reach 200."),
+    (205, "Keep the bolts: you can make all the runecloth bolts you need up to 280 now."),
+    (215, "No need for bags? 10 Runecloth Belts instead (30 Bolt of Runecloth, 10 Rune Thread)."),
+    (280, "Pattern: a world drop or the auction house. Wizardweave Turban if you have its rare pattern."),
+],
+"firstaid": [
+    (210, "For Triage at 225, bring about 90 Mageweave Cloth and 70 Runecloth."),
+    (260, "Optional: stop at 275 for the Major Healing Potion branch."),
+],
+"cooking": [
+    (150, "Hot Spices from the Cooking Supply vendor by your trainer, not the auction house."),
 ],
 }

@@ -412,6 +412,81 @@ function Lv.Checklist(plan)
     return { rows = out, total = total, all = all, made = made }
 end
 
+-- (Update 90, Jay: "recreating wow-professions into our own system with our own skin") the checklist in the guide's
+-- shape: its rank sections (Apprentice from 1, then each rank's training note), each with the training still ahead
+-- (train), the vendor materials it takes (buy: { id, need, have, buy, unit, cost }), its rows (steps, recipes to
+-- learn, notes) and what's left to get in it (cost)
+function Lv.Sections(plan, check)
+    local route = plan and plan.prof and Lv.Route(plan.prof)
+    if not (route and check) then return {} end
+    local cuts = { { rank = "Apprentice", at = 1 } }
+    for _, g in ipairs(route.go or {}) do
+        if g[6] and g[6] ~= "" then cuts[#cuts + 1] = { rank = g[6], at = g[1] } end
+    end
+    table.sort(cuts, function(a, b) return a.at < b.at end)
+    local secs = {}
+    for i, c in ipairs(cuts) do
+        secs[i] = { rank = c.rank, from = c.at, to = cuts[i + 1] and cuts[i + 1].at or 300, rows = {}, buy = {}, by = {}, cost = 0 }
+    end
+    local function SecOf(at)
+        for i = #secs, 1, -1 do if at >= secs[i].from then return secs[i] end end
+        return secs[1]
+    end
+    local function Buy(sec, m)
+        if not (m.via == "vendor" or m.via == "vendor~") then return end
+        local b = sec.by[m.id]
+        if not b then
+            b = { id = m.id, need = 0, have = 0, buy = 0, cost = 0, unit = m.unit }
+            sec.by[m.id] = b
+            sec.buy[#sec.buy + 1] = b
+        end
+        b.need, b.have, b.buy = b.need + (m.need or 0), b.have + (m.have or 0), b.buy + (m.buy or 0)
+        b.cost = b.cost + (m.cost or 0)
+    end
+    for _, x in ipairs(check.rows or {}) do
+        if x.kind == "go" and x.rank then
+            SecOf(x.skill).train = x
+        else
+            local at = (x.kind == "step" and x.row.from) or (x.kind == "learn" and x.from) or x.skill or 1
+            local sec = SecOf(at)
+            sec.rows[#sec.rows + 1] = x
+            if x.kind == "step" then
+                sec.cost = sec.cost + (x.cost or 0)
+                for _, m in ipairs(x.mats) do
+                    if m.make == nil then Buy(sec, m) end
+                    for _, pt in ipairs(m.parts or {}) do Buy(sec, pt) end
+                end
+            end
+        end
+    end
+    local out = {}
+    for _, sec in ipairs(secs) do
+        if sec.rows[1] or sec.train then
+            table.sort(sec.buy, function(a, b) return a.buy > b.buy end)
+            out[#out + 1] = sec
+        end
+    end
+    return out
+end
+
+-- the guide's tip for a step (by where the step starts in the guide), and its own alternatives that cover it
+function Lv.Tip(prof, st)
+    local route = Lv.Route(prof)
+    for _, t in ipairs(route and route.tips or {}) do
+        if t[1] == st.from then return t[2] end
+    end
+    return nil
+end
+function Lv.Instead(prof, st)
+    local route = Lv.Route(prof)
+    local out = {}
+    for _, s in ipairs(route and route.alt or {}) do
+        local a = Step(s)
+        if s[8] == "wp" and a.from < st.to and a.to > st.from and a.name ~= st.name then out[#out + 1] = a end
+    end
+    return out
+end
+
 -- the guide's "go" notes still ahead on a plan (from your skill up to where it stops): { kind = "go", skill, what, where }
 function Lv.Go(plan)
     local out = {}
@@ -429,7 +504,7 @@ function Lv.Go(plan)
                 if g[4] ~= "" then where[#where + 1] = L["Horde"] .. ": " .. g[4] end
                 if g[5] ~= "" then where[#where + 1] = L["Alliance"] .. ": " .. g[5] end
             end
-            out[#out + 1] = { kind = "go", skill = at, what = g[2], where = table.concat(where, "; ") }
+            out[#out + 1] = { kind = "go", skill = at, what = g[2], where = table.concat(where, "; "), rank = g[6] ~= "" and g[6] or nil }
         end
     end
     table.sort(out, function(a, b) return a.skill < b.skill end)

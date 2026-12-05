@@ -1242,6 +1242,64 @@ step("shift-click links", function()
   _G.IsModifiedClick, _G.ChatEdit_InsertLink = realMod, realInsert
   GameTooltip:Hide()
 end)
+
+-- (Update 90, Jay: "recreating wow-professions into our own system with our own skin... run with this similar style for
+-- other tabs") the guide view: Level it up's Steps, Raid night, Mass craft's plan and Today's moves
+step("guide view", function()
+  if FT.LITE then return end
+  local function Kinds(g) local k = {} for _, b in ipairs(g.blocks) do k[b.kind] = (k[b.kind] or 0) + 1 end return k end
+  -- Level it up: a section a rank, the trainer box before Artisan, a card a step with every material
+  FT.Show("craft"); mock.run(0.5)
+  local C = FT.Tabs.craft
+  C.SetView("level"); C.SetProf("Tailoring"); C.RefreshPlan(); mock.run(0.5)
+  local g = C.routeView.guide
+  assert(g:IsShown() and not C.routeView.list:IsShown(), "Steps: the guide, not the list")
+  local k = Kinds(g)
+  assert((k.section or 0) >= 2 and (k.card or 0) >= 5, "sections and step cards")
+  local sawArtisan, sawVest
+  for _, b in ipairs(g.blocks) do
+    if b.kind == "section" and b.title == FT.L["Artisan"] then sawArtisan = true end
+    if b.kind == "card" and (b.title or ""):find("Crimson Silk Vest", 1, true) then
+      sawVest = true
+      assert(b.lines[1]:find("2321", 1, true) or b.lines[1]:find(FT.Name(2321) or "Fine Thread", 1, true), "the vest's thread is on its card")
+    end
+  end
+  assert(sawArtisan, "an Artisan section")
+  local f = g:Find(function(b) return b.kind == "card" end)
+  assert(f and f:IsShown() and f:GetHeight() >= 34, "a card drawn")
+  f:GetScript("OnEnter")(f); f:GetScript("OnLeave")(f)
+  -- Raid night: the kit as buy / craft / have
+  FT.Show("radar"); mock.run(0.5)
+  local R = FT.Tabs.radar
+  R.SetSection("night"); mock.run(0.5)
+  assert(R.guide:IsShown(), "Raid night: the guide")
+  local rk = Kinds(R.guide)
+  assert((rk.box or 0) == 1 and (rk.card or 0) >= 3, "Raid night: before raid night, and the kit's cards")
+  R.SetSection("consumables"); mock.run(0.2)
+  assert(not R.guide:IsShown(), "Consumables: the lists again")
+  -- Mass craft: the plan
+  local key
+  for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" and r.key:sub(1, 3) == "db:" then key = r.key break end end
+  FT.Queue.Clear(); FT.Queue.Set(key, 4); mock.run(0.5)
+  FT.ShowSub("make", "mass"); mock.run(0.5)
+  C.SetMassView("plan"); mock.run(0.5)
+  local mg = C.QueueView().guide
+  assert(mg:IsShown() and not C.QueueView().left:IsShown(), "The plan: the guide in the lists' place")
+  local secs = {}
+  for _, b in ipairs(mg.blocks) do if b.kind == "section" then secs[#secs + 1] = b.title end end
+  assert(secs[1] == FT.L["1. Buy"] and secs[2] == FT.L["2. Craft"] and secs[3] == FT.L["3. Sell"], "buy, craft, sell")
+  C.SetMassView("queue"); mock.run(0.2)
+  assert(not mg:IsShown() and C.QueueView().left:IsShown(), "back to the lists")
+  FT.Queue.Clear()
+  -- Today: the moves as cards, each with its button
+  FT.Show("today"); mock.run(1)
+  local box = FT.Tabs.desk.box
+  if #(FT.Tabs.desk.list or {}) > 0 then
+    assert(box.guide:IsShown() and not box.list:IsShown(), "Today: the moves as cards")
+    local card = box.guide:Find(function(b) return b.kind == "card" and b.act end)
+    assert(card and card.act:IsShown(), "a move's button")
+  end
+end)
 -- (Update 78.1) an item not loaded yet: its kind says whether it's a stack, no "still loading"
 step("buy: not loaded yet", function()
   local real = C_Item.IsItemDataCachedByID

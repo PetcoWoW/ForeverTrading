@@ -209,6 +209,11 @@ function T.BuildBook(parent)
     box.list:SetPoint("TOPLEFT", 4, -36)
     box.list:SetPoint("BOTTOMRIGHT", -4, 4)
     box.list:SetEmptyText(L["Wolf needs prices and your professions: open the auction house once, and each profession window once."])
+    -- (Update 90, Jay) the moves as guide cards: each one's why in full (it wraps, never cut), its first step, the
+    -- gold, and its button; the list stays behind it for an empty day's message
+    box.guide = UI.Guide(box)
+    box.guide:SetPoint("TOPLEFT", 4, -36)
+    box.guide:SetPoint("BOTTOMRIGHT", -4, 4)
     built = true
     return box
 end
@@ -221,6 +226,29 @@ function T.FillBook(box)
     if not ok then FT.Error(list) list, me = {}, FT.Desk.Me() end
     box.title:SetText(L["Your next moves"])
     box.list:SetItems(list)
+    -- (Update 90) the cards: the list only when there's nothing to show (its message)
+    local blocks = {}
+    for _, x in ipairs(list or {}) do
+        local g = GROUP[x.group] or { "", "accent" }
+        local why = x.why or ""
+        if x.group == "pick" or x.top then why = FT.C("accent", "\"" .. FT.Desk.Voice(x) .. "\"") .. FT.C("dim", "  ·  ") .. why end
+        local gold, sub = GoldText(x)
+        local conf = FT.Book and FT.Book.ConfText(x) or ""
+        local under = (conf ~= "" and sub ~= "") and (conf .. FT.C("dim", " · ") .. sub) or (conf ~= "" and conf or sub)
+        blocks[#blocks + 1] = { kind = "card", item = x.id, icon = not x.id and T.IconFor(x) or nil,
+            left = FT.C(g[2], L[g[1]]),
+            title = FT.C(KIND_COLOR[x.kind] or "muted", L[KIND_WORD[x.kind] or x.kind]) .. "  " .. (x.title or ""),
+            lines = { why .. ((under and under ~= "") and (FT.C("dim", "  ·  ") .. FT.C("dim", under)) or "") },
+            tip = x.how and x.how[1] and (L["First"] .. ": " .. x.how[1]) or nil,
+            right = gold,
+            act = { T.ActWord(x), function() T.Act(x) end },
+            onClick = function() if FT.DeskCard then FT.DeskCard.Show(x) else T.Go(x) end end,
+            onEnter = function(f) local fn = box.list.opts and box.list.opts.onEnter; if fn then fn(f, x) end end }
+    end
+    box.guide:SetBlocks(blocks, T.bookWas == #blocks)
+    T.bookWas = #blocks
+    box.guide:SetShown(#blocks > 0)
+    box.list:SetShown(#blocks == 0)
     T.list, T.me = list, me
     if FT.DeskScore then pcall(FT.DeskScore.Note, { steps = list }) end
 end
