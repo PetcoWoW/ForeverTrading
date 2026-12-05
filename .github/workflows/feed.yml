@@ -322,7 +322,9 @@ jobs:
           HF=$(sed -n 's/^local HOTFIX = \([0-9]*\)$/\1/p' dist/lite/WolfOfBootyBay/Core.lua)
           LV=${LV:-$VERSION}
           MINOR=$(echo "$LV" | cut -d. -f2 | sed 's/^0*//')
-          LNAME="Update ${MINOR:-0}$([ "${HF:-0}" != "0" ] && echo ".$HF")"
+          # (Update 90) no hotfix: plain "Update 90" (the old one-liner failed the step under bash -e when HOTFIX was 0)
+          LNAME="Update ${MINOR:-0}"
+          if [ "${HF:-0}" != "0" ]; then LNAME="$LNAME.$HF"; fi
           ( cd dist/lite && zip -qr "../WolfOfBootyBay-Lite-$LV.zip" WolfOfBootyBay )
           cp tools/curseforge/lite-changelog.md /tmp/cf-changelog.md
           node -e '
