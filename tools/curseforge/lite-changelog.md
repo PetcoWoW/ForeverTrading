@@ -1,10 +1,8 @@
 **Wolf Beta - Update 91**
 
-- **One look everywhere:** Enchanting, Crates, Farm, Dungeons, Mass craft and Holdings read like Level it up - the best
-  move on top, then a card for each thing by what to do with it. **Guide | List**, top right, brings the list back.
-- **Scan says what it does** while it reads, and why when it can't start.
-- **Honest calls:** buy calls too weak to trust (right about half the time when Wolf tested them on past prices) are
-  a watch now, with the reason and no button.
+- **One look everywhere:** Enchanting, Crates, Farm, Dungeons, Mass craft and Holdings read like Level it up: the best
+  move on top, then a card for each thing by what to do with it. **Guide | List**, top right, brings the list back
+  (kept per page).
 
 **Wolf Beta - Update 90**
 
