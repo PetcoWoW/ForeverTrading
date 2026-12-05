@@ -1,4 +1,4 @@
-# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 12
+# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 13
 127	Trapper's Shirt	class 4.0
 813	Broken Cog	class 15.0
 5361	Fishbone Toothpick	class 15.0
@@ -7,6 +7,7 @@
 6127	Trapper's Boots	class 4.1
 6455	Old Wagonwheel	class 15.0
 6651	Broken Wine Bottle	class 2.4
+13343	Pet Stone	class 15.2
 20030	Pet Rock	class 15.0
 280400	Worn Bludgeon	class 2.4
 286290	Lady Katrana Prestor's Gold Coin	class 15.0
