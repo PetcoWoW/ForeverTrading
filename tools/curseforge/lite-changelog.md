@@ -1,3 +1,8 @@
+**Wolf Beta - Update 95.7**
+
+- **An invite to the full Wolf every day**: it was weekly - now every day, a Wolf Beta player is picked at random.
+  If it's you, the Closed beta tab says so and the minimap button glows.
+
 **Wolf Beta - Update 95.6**
 
 - **Copy an item's name** (a CurseForge request): click the name at the top of an item in the Market - it's

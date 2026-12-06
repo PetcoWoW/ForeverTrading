@@ -1,5 +1,11 @@
 # Wolf
 
+## Update 95.7 - A Wolf Beta invite every day
+
+- **Wolf Beta's invite to the full Wolf is drawn every day now** (it was weekly): each Wolf Beta account rolls once a
+  day, 1 in 200 - about one player a day across Wolf Beta. Picked, the Closed beta tab says so and the minimap
+  button glows, as before.
+
 ## Update 95.6 - Copy an item's name, search it at the auction house
 
 - **Copy an item's name** (a CurseForge request): click the name at the top of an item in the Market - it turns

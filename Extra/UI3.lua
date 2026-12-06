@@ -28,8 +28,11 @@ end
 -- this file: it's never shown to anyone the roll didn't pick.
 ---------------------------------------------------------------------------
 -- (85.6, Jay: "I don't mind people getting in") 1 in 40: about five a week where 1 in 200 made one
-local ODDS = 40
-local WEEK = 7 * 86400
+-- (95.7, Jay: "it is Christmas time. Feeling a little generous... let it happen every single day... a random winner
+-- once a day") a roll a day, 1 in 200: about one a day across Wolf Beta's ~200 players a week (some days none, some
+-- two - with no server, no Wolf knows who else rolled)
+local ODDS = 200
+local DAY = 86400
 local LINK = { 111,119,127,117,128,65,50,58,108,118,123,107,128,103,59,106,114,120,52,93,108,119,110,116,100,118,90,58,75,124,121,104,129,106,127,91,117,108,105,118,117,106,58,119,114,115,104,108,120,114,122,50,111,116,132,117,111,122,102,113,54,102,122,114,125,104,113,116,116,123,54,90,122,113,115,87,117,116,104,114,122,86,112,121,130,119,49,112,125,114 }
 local KEY = { 7, 3, 11, 5, 13 }
 T.ODDS = ODDS
@@ -39,17 +42,17 @@ function T.Link()
     return table.concat(out)
 end
 
--- this account's draw: one roll a week (the account's, not a character's: alts and relogs don't roll again); once
+-- this account's draw: one roll a day (the account's, not a character's: alts and relogs don't roll again); once
 -- picked, it stays picked so the link is still there later
 function T.Picked()
     if not (FT.LITE and FT.db) then return false end
     local inv = FT.db.invite
     if type(inv) ~= "table" then inv = {}; FT.db.invite = inv end
     if inv.picked then return true end
-    local week = math.floor((time() or 0) / WEEK)
-    if inv.week ~= week then
-        inv.week = week
-        if math.random(ODDS) == 1 then inv.picked = week end
+    local day = math.floor((time() or 0) / DAY)
+    if inv.day ~= day then
+        inv.day, inv.week = day, nil
+        if math.random(ODDS) == 1 then inv.picked = day end
     end
     return inv.picked ~= nil
 end
@@ -111,7 +114,7 @@ function T.Build(p)
         FT.db.invite.seen = true
         if FT.UpdateMinimapDot then FT.UpdateMinimapDot() end
     else
-        closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Every week, Wolf Beta players are picked at random for the full Wolf: if it's you, it shows up right here (the minimap button glows)."])
+        closed:SetText(FT.C("accent", L["Want the closed beta?"]) .. " " .. L["Every day, a Wolf Beta player is picked at random for the full Wolf: if it's you, it shows up right here (the minimap button glows)."])
     end
     local btn = UI.Button(col, picked and L["Get the full Wolf"] or L["CurseForge page"], 10, 26, "primary", function()
         if picked then
