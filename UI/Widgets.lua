@@ -812,11 +812,32 @@ function UI.TipItem(owner, itemID, anchor)
     GameTooltip:Show()
 end
 
+-- (95.6, a CurseForge request: "copy an item name that we are looking at in the market for easy copy paste into the
+-- auction house") the item's name in the auction house's own search box, searched as if you typed it; false when the
+-- auction house isn't open (Wolf Beta and Wolf alike: the shelf searches through this too)
+function FT.AHSearchName(itemID)
+    local ah = AuctionHouseFrame
+    local name = itemID and FT.Name(itemID)
+    if not (FT.ahOpen and ah and name and type(ah.SearchBar) == "table") then return false end
+    local ok = pcall(function()
+        if ah.SetDisplayMode and AuctionHouseFrameDisplayMode then ah:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end
+        local box = ah.SearchBar.SearchBox
+        if box and box.SetText then box:SetText(name) end
+        if ah.SearchBar.StartSearch then ah.SearchBar:StartSearch() end
+    end)
+    if ok and FT.Scanner then FT.Scanner.otherAt = GetTime() end
+    return ok
+end
+
 -- (89.10, Jay: "every item should be something I can shift-click and link into any chat - the tooltip shows, but I
 -- can't link the thing") whatever Wolf frame shows an item's tooltip, a shift-click on it links the item in the chat
 -- you're typing in, before the frame's own click (which only some lists passed on)
 function UI.LinkInChat(itemID)
     if not itemID then return false end
+    -- (95.6) at the auction house, not typing in a chat: the name goes in its search box, searched (as a shift-click
+    -- on an item in your bags does)
+    local typing = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if not typing and FT.ahOpen and FT.AHSearchName(itemID) then return true end
     local _, _, _, _, link = FT.Item(itemID)
     if not link and GetItemInfo then link = select(2, GetItemInfo(itemID)) end
     if not link then

@@ -1,3 +1,10 @@
+**Wolf Beta - Update 95.6**
+
+- **Copy an item's name** (a CurseForge request): click the name at the top of an item in the Market - it's
+  selected in a box; Ctrl+C copies it.
+- **Search the AH**: at the auction house, the item's page searches it there in one click.
+- **Shift-click any item in Wolf at the auction house**: its name goes in the auction house's search.
+
 **Wolf Beta - Update 95.5**
 
 - **Wolf's lines are back on item tooltips, everywhere**: since Update 89.8 most items (herbs, ore, cloth,

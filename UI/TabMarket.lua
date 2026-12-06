@@ -1466,6 +1466,59 @@ local function BuildItemView(parent)
     v.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     v.name = UI.Text(v, 16, "text")
     v.name:SetPoint("TOPLEFT", v.icon, "TOPRIGHT", 10, -1)
+    -- (95.6, a CurseForge request: "the ability to copy an item name that we are looking at in the market for easy
+    -- copy paste into the auction house") a click on the name: the name in a box, selected - Ctrl+C copies it (the
+    -- game lets no addon write the clipboard itself); Esc, Enter or a click away puts the name back. Shift-click: in
+    -- the chat you're typing in, or at the auction house its search
+    v.nameHit = CreateFrame("Button", nil, v)
+    v.nameHit:SetPoint("TOPLEFT", v.name, "TOPLEFT", -2, 2)
+    v.nameHit:SetPoint("BOTTOMRIGHT", v.name, "BOTTOMRIGHT", 2, -2)
+    v.copy = CreateFrame("EditBox", nil, v)
+    v.copy:SetAutoFocus(false)
+    v.copy:SetFont(UI.FONT, UI.Size(14), "")
+    v.copy:SetTextColor(UI.RGB("text"))
+    v.copy:SetTextInsets(6, 6, 0, 0)
+    UI.Fill(v.copy, "bg2")
+    UI.Border(v.copy, "accent", 0.9)
+    v.copy:SetPoint("LEFT", v.name, "LEFT", -6, 0)
+    v.copy:SetSize(260, UI.ControlH(24))
+    v.copy:Hide()
+    local function CopyDone(self)
+        self:Hide()
+        v.name:Show()
+    end
+    v.copy:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    v.copy:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    v.copy:SetScript("OnEditFocusLost", CopyDone)
+    -- (it stays the name: what's typed into it is put back, selected)
+    v.copy:SetScript("OnTextChanged", function(self, user)
+        if user and self.name and self:GetText() ~= self.name then self:SetText(self.name); self:HighlightText() end
+    end)
+    function T.CopyName()
+        local name = state.selected and FT.Name(state.selected)
+        if not name then return false end
+        v.copy.name = name
+        v.copy:SetText(name)
+        v.copy:SetWidth(math.min(math.max(140, v.name:GetStringWidth() + 24), math.max(140, v.name:GetWidth() + 12)))
+        v.name:Hide()
+        v.copy:Show()
+        v.copy:SetFocus()
+        v.copy:HighlightText()
+        return true
+    end
+    v.nameHit:SetScript("OnClick", function(self, button)
+        if not state.selected then return end
+        if IsModifiedClick and IsModifiedClick("CHATLINK") and UI.LinkInChat(state.selected) then return end
+        T.CopyName()
+    end)
+    v.nameHit:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(L["Copy the name"], 1, 1, 1)
+        GameTooltip:AddLine(L["Click: the name, selected - press Ctrl+C to copy it, then paste it anywhere (Ctrl+V)."], 0.85, 0.87, 0.9, true)
+        GameTooltip:AddLine(FT.ahOpen and L["Shift-click: search it at the auction house."] or L["Shift-click: link it in chat."], 0.6, 0.64, 0.7, true)
+        GameTooltip:Show()
+    end)
+    v.nameHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     v.sub = UI.Text(v, 11, "dim")
     v.sub:SetPoint("TOPLEFT", v.name, "BOTTOMLEFT", 0, -5)
     -- (Update 82.2, a CurseForge request) what you paid: a click on the line sets it (shown when you hold some)
@@ -1505,6 +1558,14 @@ local function BuildItemView(parent)
         FT.Market.ToggleWatch(state.selected)
     end)
     v.watch:SetPoint("RIGHT", v.wowhead, "LEFT", -6, 0)
+    -- (95.6) at the auction house: this item in its search, one click (no copying at all)
+    v.ahSearch = UI.Button(v, L["Search the AH"], 10, 24, "primary", function()
+        if state.selected and not FT.AHSearchName(state.selected) then FT.Tell(L["Open the auction house first."]) end
+    end)
+    v.ahSearch:FitText(22)
+    v.ahSearch:SetPoint("RIGHT", v.watch, "LEFT", -6, 0)
+    v.ahSearch:SetTip(L["Search the AH"], L["Puts this item's name in the auction house's search and searches it, as if you typed it."])
+    v.ahSearch:Hide()
     -- (Update 75) Sell math (the calculator page) and Paid went: what buying or selling an amount comes to is a
     -- box here - type 5000 and the price section says what 5,000 cost and what selling them brings
     v.howMany = UI.Input(v, 118, 24, L["How many?"], function(text)
@@ -1513,6 +1574,16 @@ local function BuildItemView(parent)
         FT.Debounce("howMany", 0.2, function() if state.selected and T.ShowItem then T.ShowItem(state.selected) end end)
     end)
     v.howMany:SetPoint("RIGHT", v.watch, "LEFT", -6, 0)
+    -- (95.6) Search the AH shows at the auction house only; How many? sits beside whichever is there
+    function T.DrawAHSearch()
+        if not v.ahSearch then return end
+        v.ahSearch:SetShown(FT.ahOpen and true or false)
+        v.howMany:ClearAllPoints()
+        v.howMany:SetPoint("RIGHT", FT.ahOpen and v.ahSearch or v.watch, "LEFT", -6, 0)
+    end
+    -- (a moment after: Wolf marks the auction house open in its own handler)
+    FT.On("AUCTION_HOUSE_SHOW", function() C_Timer.After(0, T.DrawAHSearch) end)
+    FT.On("AUCTION_HOUSE_CLOSED", function() C_Timer.After(0, T.DrawAHSearch) end)
     UI.ClearButton(v.howMany, function()
         state.howMany = nil
         if state.selected and T.ShowItem then T.ShowItem(state.selected) end
@@ -1646,6 +1717,8 @@ function T.ShowItem(id, keepView)
     local _, _, icon = FT.Item(id)
     v.icon:SetIcon(icon)
     v.name:SetText(FT.ItemText(id, 40))
+    if v.copy and v.copy:IsShown() then v.copy:ClearFocus() end
+    if T.DrawAHSearch then T.DrawAHSearch() end
     local cls, sub = FT.ItemClass(id)
     local parts = {}
     if cls then

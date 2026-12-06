@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 95.6 - Copy an item's name, search it at the auction house
+
+- **Copy an item's name** (a CurseForge request): click the name at the top of an item in the Market - it turns
+  into a box with the name selected; Ctrl+C copies it, Ctrl+V pastes it anywhere (the game lets no addon write the
+  clipboard itself). Esc, Enter or a click away puts it back.
+- **Search the AH**: at the auction house, the item's page has a button that puts its name in the auction house's
+  search and searches it - no copying at all.
+- **Shift-click any item in Wolf at the auction house**: its name goes in the auction house's search, searched (as
+  a shift-click on an item in your bags does). Typing in a chat, shift-click still links it there.
+
 ## Update 95.5 - A sniper that works, light at the auction house, your listings stay, the tags back
 
 - **The sniper, rebuilt on the wheel that works.** Before building, Wolf read the code of the snipers that work on

@@ -1827,19 +1827,7 @@ Shelf.Stage = Stage
 local function AH() return AuctionHouseFrame end
 
 -- the game's own window: search the item there, as if typed
-function Shelf.Search(id)
-    local ah = AH()
-    local name = id and FT.Name(id)
-    if not (ah and name and T(ah.SearchBar)) then return false end
-    local ok = pcall(function()
-        if ah.SetDisplayMode and AuctionHouseFrameDisplayMode then ah:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end
-        local box = ah.SearchBar.SearchBox
-        if box and box.SetText then box:SetText(name) end
-        ah.SearchBar:StartSearch()
-    end)
-    if ok and FT.Scanner then FT.Scanner.otherAt = GetTime() end
-    return ok
-end
+function Shelf.Search(id) return FT.AHSearchName(id) end
 
 -- light the listings: the item's row in the browse list, and in its price list every price Wolf would pay
 local lit = {}

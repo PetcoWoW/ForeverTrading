@@ -2704,6 +2704,41 @@ step("item tooltips", function()
   GameTooltip:Hide()
 end)
 
+-- (95.6, a CurseForge request: "the ability to copy an item name that we are looking at in the market for easy copy
+-- paste into the auction house") the Market's name: a click selects it in a box (Ctrl+C); at the auction house, Search
+-- the AH and a shift-click put it in the auction house's search
+step("copy an item's name", function()
+  local T = FT.Tabs.market
+  local id
+  for _, r in ipairs(FT.Market.Rows()) do if FT.Name(r.id) then id = r.id break end end
+  FT.Show("market"); mock.run(0.3)
+  T.Select(id); mock.run(0.5)
+  local v = T.ItemView and T.ItemView() or T.itemView
+  assert(T.CopyName(), "a click on the name")
+  -- (the box is the view's: found through its name box)
+  local name = FT.Name(id)
+  local copy
+  for _, f in ipairs(mock.frames) do if f.name == name and f.GetText and f:GetText() == name and f.HighlightText then copy = f end end
+  assert(copy and copy:IsShown(), "the name in a box, to copy")
+  copy:GetScript("OnTextChanged")(copy, true)
+  assert(copy:GetText() == name, "it stays the name")
+  copy:GetScript("OnEditFocusLost")(copy)
+  assert(not copy:IsShown(), "a click away: the name again")
+  -- at the auction house: its search box gets the name, and searches
+  local realAH, ah0 = AuctionHouseFrame, FT.ahOpen
+  local searched
+  AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
+  AuctionHouseFrame.SearchBar = { SearchBox = CreateFrame("EditBox", nil, UIParent), StartSearch = function() searched = true end }
+  FT.ahOpen = true
+  assert(FT.AHSearchName(id) and searched and AuctionHouseFrame.SearchBar.SearchBox:GetText() == name, "Search the AH")
+  searched = false
+  AuctionHouseFrame.SearchBar.SearchBox:SetText("")
+  assert(FT.UI.LinkInChat(id) and searched and AuctionHouseFrame.SearchBar.SearchBox:GetText() == name, "shift-click at the auction house: its search")
+  FT.ahOpen = false
+  assert(not FT.AHSearchName(id), "the auction house closed: nothing to search")
+  AuctionHouseFrame, FT.ahOpen = realAH, ah0
+end)
+
 -- (Update 85) a buy's size is the market's: a character with little gold still sees the buy ("buy what you can afford")
 step("buy size", function()
   local was = mock.money
