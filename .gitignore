@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak
+*.tmp
+.release/
+tools/feed/cache/
+dist/
+__pycache__/

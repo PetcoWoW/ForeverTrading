@@ -1,0 +1,38 @@
+names: Blackwater / Alliance / Alliance; factions: Neutral / Alliance
+sender Blackwater Auction House: neutral
+sender Черновод: neutral
+sender Alliance Auction House: faction
+sender : nil
+sender 5: nil
+neutral now: false
+online: true
+an Alliance auctioneer: at faction, here true, online true
+why: talk to one
+online: false
+closed: here false, at nil; why: talk to one
+print: Blackwater, the neutral auction house, isn't tracked: Wolf stays offline here and follows your faction's.
+online: false
+a goblin auctioneer: at neutral, here true, online false
+why: You stand at Blackwater, which isn't tracked: Wolf follows your faction's auction house.
+was neutral: true false false
+online: false
+after: visits 1, was neutral true false
+online: false
+the goblin again (said once): at neutral, here true, online false
+online: false
+online: false
+that auctioneer again (remembered): at neutral, here true, online false
+online: false
+online: false
+another auctioneer there (by its place): at neutral, here true, online false
+online: false
+online: true
+nobody to tell by: at faction, here true, online true
+online: false
+print: Wolf follows your faction's auction house. Blackwater, the neutral one, isn't tracked: its prices come too late to act on.
+set: true
+inside: neutral Doomhowl-Neutral open false
+with: 5 x; after faction Doomhowl-Alliance
+an error said
+with an error: nil
+with the same: 7

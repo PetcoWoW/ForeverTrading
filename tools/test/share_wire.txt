@@ -1,0 +1,85 @@
+-- asked on the guild
+send WOLFBBD GUILD: O | 1 | <house> | @601.25 | 46
+send WOLFBBD GUILD: C | 1 | <house> | @603 | 46 | 3
+send WOLFBBD GUILD: Z | 1 | #0P",NTXn%P"2"vW%P"7-VXY$Y";:yVYu"<?SXd$Y"A$zVdu"B*mXn$Y"FDiVnu"GKtW$Y"L=tUu"MFiXY$Y#$>mVYu#%HzXd$Y#*GSVdu#,$yXn#c#/JUTdu#1)VVnu#26fW#c#62]Tnu#7@vUu#9!oXY#c#="QSu#>2TVYu#?BfXd#c#CGcTYu#E+OVdu#F<yXn#c#JFbTdu#L+gVnu#M>zW#c$#L~Tnu$%3lUu$&HiXY
+send WOLFBBD2 GUILD: Z | 2 | "Ey@%kXY%PD(nXd$YG9tVduH3_Xn$YKJiVnuLElW$Y""4zUu"#1gXY$Y"'&yVYu"(%OXd#c"+!VTYu"+NfVd$Y"/NvTdu"1!oVn$Y"5(TTnu"6*fU$Y":7OS%P"?MgTY%P"E=lTd%P"K5_Tn%P##4nS%P#);kTY'd#3DTPYu#5$QRd$Y#:0vPdu#;@]Rn$Y#A%VPnu#B6UQ$Y#H!SOu#I3kRY$Y$!$mPYu$"8nRd$Y$(/tPd
+send WOLFBBD3 GUILD: Z | 3 | "5u17cXY$Y4*TVYu4JQXd$Y7BvVdu86]Xn$Y;5VVnu<*UW#c>8yTnu?/SU$YB8zSuC0mVY$YF@iTY%PK!tTd%P"!8mTn%P"&)SS$Y"*"UQ$Y"-NQOu".N]RY$Y"3$]PYu"4&QRd$Y"80UPdu"93cRn$Y"=CkPnu">HbQ$Y"C0nOu"D6~RY$Y"I%_PYu"J-WRd$Y#!!lPdu#"*~Rn$Y#'%gPnu#(0bQ$Y#-1OOu#.=cRY
+send WOLFBBD GUILD: Z | 4 | "$z$NnUu%8~XY#c''tSu'A_VYu(-WXd#c)NiTYu*;lVdu+(~Xnu+DnOu,2mRYu,NzTdu-=gVnu.,bWu.IkPYu/9SRdu0(yTnu0GOU"l2(UPdu2GVRnu38fS#c5<]Pnu6.vQu7!oTY#c9*QOu9LTRYu:@fTd#c<McPYu=CORd$Y@JbPduAAgRn$YDN~PnuEGlQ$YI-WOuJ'_RY$YM@~PYuN<nRd$Y"$.bPdu"%+kRn$Y")#cPn
+send WOLFBBD2 GUILD: Z | 5 | M]6yRYuMSTdu"5kVnu"LbWu#5gPYu#LzRdu$6mTn#c&#lPdu&<iRn$Y(G_Pnu)3tQ
+send WOLFBBD GUILD: E | 5 | 46
+-- asked on the group, the old format
+send WOLFBBD PARTY: O | 1 | <house> | @616.25 | 46
+send WOLFBBD PARTY: B | 1 | <house> | @618 | 46 | 1
+send WOLFBBD PARTY: D | 1 | 5sp,6ivr,4,a;5nk,6740,4;5if,5vlz,4,u;5da,5kdo,4,k;585,59f3,4,a;530,4yq8,4;5ro,6gi8,3;4xv,4ob3,4,u;5mj,64sf,3,u;4sq,4e5o,4,k;5he,5tcc,3,k;5c9,5i5z,3,a;4nl,449z,4,a;574,579c,3;4ig,3uo0,4;51z,4wmf,3,u;4db,3lbr,4,u;4wu,4m98,3,k;486,3c98,4,k
+send WOLFBBD PARTY: D | 2 | 4rp,4c5r,3,a;5qn,6e53,2,u;431,33gf,4,a;4mk,42c0,3;5li,62h8,2,k;5gd,5r33,2,a;3xw,2uxc,4;4hf,3srz,3,u;5b8,5fyo,2;4ca,3jho,3,k;3sr,2mnz,4,u;563,553z,2,u;475,3ah3,3,a;50y,4uj0,2,k;3nm,2eoc,4,k;420,31q8,3;4vt,4k7r,2,a;3ih,26yf,4,a;4qo,4a68,2
+send WOLFBBD PARTY: D | 3 | 3wv,2t93,3,u;4lj,40ef,2,u;3dc,1zi8,4;3rq,2l1o,3,k;4ge,3qwc,2,k;387,1sbr,4,u;3ml,2d3z,3,a;4b9,3hnz,2,a;5tq,6l9o,,k;464,38pc,2;3hg,25g0,3;332,1lf0,4,k;5pm,6bsc,1,k;5ol,69fz,,a;5kh,606f,1,a;40z,300f,2,u;5jg,5xw0,;3cb,1y1r,3,u;5fc,5ou8,1
+send WOLFBBD PARTY: D | 4 | 2xx,1erz,4,a;5eb,5mlr,,u;3vu,2rl8,2,k;5a7,5drr,1,u;596,5bl8,,k;376,1qx8,3,k;552,52z0,1,k;3qp,2jfr,2,a;541,50uf,,a;2ss,18eo,4;4zx,4sfz,1,a;4yw,4qdc,;321,1k2f,3,a;3lk,2bk0,2;4us,4i6o,1;4tr,4g5z,,u;2nn,12b3,4,u;4pn,4873,1,u;3gf,23xz,2,u
+send WOLFBBD PARTY: D | 5 | 4om,468c,,k;2ww,1dhc,3;4ki,3yh8,1,k;4jh,3wkf,,a;3ba,1wlo,2,k;4fd,3p13,1,a;4ec,3n68,;2ii,wh8,4,k;2rr,175z,3,u;4a8,3fuo,1;365,1pj3,2,a;497,3e1r,,u;453,36xz,1,u;442,3570,,k;2mm,114c,3,k;310,1iq8,2;2dd,qx3,4,a;3zy,2yb0,1,k;3yx,2wlz,,a
+send WOLFBBD PARTY: D | 6 | 3ut,2pxr,1,a;2vv,1c73,2,u;3ts,2oao,;2hh,vcf,3,a;3po,2hu8,1;3on,2g93,,u;288,lmo,4;2qq,15xo,2,k;3kj,2a0f,1,u;3ji,28h8,,k;2cc,pu8,3;3fe,22gc,1,k;3ed,20z3,,a;2ll,zxz,2,a;3a9,1v5z,1,a;233,glz,4,u;398,1tqo,;277,klr,3,u;2gg,u80,2;354,1o5c,1
+send WOLFBBD PARTY: D | 7 | 343,1mrz,,u;2zz,1hef,1,u;2yy,1g30,,k;2bb,orr,2,u;1xy,bv0,4,k;2uu,1ax8,1,k;222,fn0,3,k;2tt,19nr,,a;2pp,14pr,1,a;2oo,13i8,;266,jl8,2,k;2kk,ys0,1;2jj,xmf,,u;1wx,axz,3,a;1st,7dr,4,a;211,eof,2,a;2ff,t3z,1,u;2ee,s0c,,k;2aa,npo,1,k;299,mnz,,a
+send WOLFBBD PARTY: D | 8 | 1vw,a1c,2;1rs,6io,3;255,il3,1,a;244,hlc,;200,dq8,1;1yz,csf,,u;1no,368,4;1qr,5nz,2,u;1uv,953,1,u;1tu,898,,k;1mn,2d3,3,u;1pq,4to,1,k;1op,3zr,,a;1lm,1kc,2,k;1kl,rz,1,a
+send WOLFBBD PARTY: E | 8 | 46
+-- nothing to give
+send WOLFBBD GUILD: N | 1 | <house> | Alice-Doomhowl | busy | @659.25
+send WOLFBBD WHISPER Dan: N | 1 | <house> | Dan-Doomhowl | same | @659.25
+send WOLFBBD WHISPER Dan: N | 1 | <house> | Dan-Doomhowl | off | @662.25
+-- receiving compact
+mark scan: peer
+log scan: 150 items, worth 38555750, peer
+print: Received 150 prices from Bob (their scan: 1m ago).
+compact: took 150, sum 137256520, first 4923,122687,4,1860
+-- receiving the old format
+mark scan: peer
+log scan: 150 items, worth 38555750, peer
+print: Received 150 prices from Eve (their scan: 1m ago).
+old format: took 150, sum 137256520, first 7513,304407,4,660
+-- a compact transfer garbled on the way
+print: The exchange: the compact data came changed on the way. From now on the old format is asked for - press Exchange again.
+old format asked for now: true
+-- we ask
+tell: Asking Wolf users in your guild and group for fresher prices...
+send WOLFBBD GUILD: Q | 1 | <house> | @7602 | m | 3
+send WOLFBBD GUILD: P | 1 | Fay-Doomhowl | @33 | 3 | 2
+send WOLFBBD PARTY: Q | 1 | <house> | @7618 | m | 3
+print: Nobody in your guild or group has fresher prices right now.
+print:   Fay: offered its prices but didn't begin sending: try again in a few minutes
+print:   Gus: their scan (15m ago) isn't fresher than your prices
+print:   Hal: hasn't scanned the whole auction house yet
+status after: nil
+-- we ask by whisper
+tell: Asking Wolf users in your guild and group for fresher prices...
+send WOLFBBD GUILD: Q | 1 | <house> | @8023 | m | 3
+send WOLFBBD PARTY: Q | 1 | <house> | @8027 | m | 3
+send WOLFBBD WHISPER Ivy Stone: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Jo: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Kim: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Kim: P | 1 | Kim-Doomhowl | @23 | 3 | 2
+tell: Receiving prices from Kim (their scan: just now)...
+mark scan: peer
+log scan: 150 items, worth 38555750, peer
+print: Received 150 prices from Kim (their scan: just now).
+by whisper: took 150, sum 137251270, first 4923,122687,4,1825
+-- sending through a fight
+send WOLFBBD WHISPER Mo: O | 1 | <house> | @1504.25 | 46
+send WOLFBBD WHISPER Mo: C | 1 | <house> | @1506 | 46 | 2
+send WOLFBBD WHISPER Mo: Z | 1 | #0P",NTXn%P"2"vW%P"7-VXY$Y";:yVYu"<?SXd$Y"A$zVdu"B*mXn$Y"FDiVnu"GKtW$Y"L=tUu"MFiXY$Y#$>mVYu#%HzXd$Y#*GSVdu#,$yXn#c#/JUTdu#1)VVnu#26fW#c#62]Tnu#7@vUu#9!oXY#c#="QSu#>2TVYu#?BfXd#c#CGcTYu#E+OVdu#F<yXn#c#JFbTdu#L+gVnu#M>zW#c$#L~Tnu$%3lUu$&HiXY
+send WOLFBBD2 WHISPER Mo: Z | 2 | "Ey@%kXY%PD(nXd$YG9tVduH3_Xn$YKJiVnuLElW$Y""4zUu"#1gXY$Y"'&yVYu"(%OXd#c"+!VTYu"+NfVd$Y"/NvTdu"1!oVn$Y"5(TTnu"6*fU$Y":7OS%P"?MgTY%P"E=lTd%P"K5_Tn%P##4nS%P#);kTY'd#3DTPYu#5$QRd$Y#:0vPdu#;@]Rn$Y#A%VPnu#B6UQ$Y#H!SOu#I3kRY$Y$!$mPYu$"8nRd$Y$(/tPd
+send WOLFBBD WHISPER Mo: K
+send WOLFBBD WHISPER Mo: K
+send WOLFBBD WHISPER Mo: K
+send WOLFBBD WHISPER Mo: Z | 3 | "5u17cXY$Y4*TVYu4JQXd$Y7BvVdu86]Xn$Y;5VVnu<*UW#c>8yTnu?/SU$YB8zSuC0mVY$YF@iTY%PK!tTd%P"!8mTn%P"&)SS$Y"*"UQ$Y"-NQOu".N]RY$Y"3$]PYu"4&QRd$Y"80UPdu"93cRn$Y"=CkPnu">HbQ$Y"C0nOu"D6~RY$Y"I%_PYu"J-WRd$Y#!!lPdu#"*~Rn$Y#'%gPnu#(0bQ$Y#-1OOu#.=cRY
+send WOLFBBD2 WHISPER Mo: Z | 4 | "$z$NnUu%8~XY#c''tSu'A_VYu(-WXd#c)NiTYu*;lVdu+(~Xnu+DnOu,2mRYu,NzTdu-=gVnu.,bWu.IkPYu/9SRdu0(yTnu0GOU"l2(UPdu2GVRnu38fS#c5<]Pnu6.vQu7!oTY#c9*QOu9LTRYu:@fTd#c<McPYu=CORd$Y@JbPduAAgRn$YDN~PnuEGlQ$YI-WOuJ'_RY$YM@~PYuN<nRd$Y"$.bPdu"%+kRn$Y")#cPn
+send WOLFBBD WHISPER Mo: Z | 5 | M]6yRYuMSTdu"5kVnu"LbWu#5gPYu#LzRdu$6mTn#c&#lPdu&<iRn$Y(G_Pnu)3tQ
+send WOLFBBD WHISPER Mo: E | 5 | 46
+-- a transfer that goes quiet
+print: Received 33 prices from Ned (their scan: 2m ago).
+quiet: took 33, sum 40740388, first 3813,65807,4,660.25
+-- stop, test
+print: Exchange stopped.
+print: Exchange test: which ways the game carries Wolf's hidden messages (the realm restricts addon messages: unknown)...
+send WOLFBBD GUILD: T | 1 | 100000 | !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{}~
+send WOLFBBD PARTY: T | 1 | 100000 | !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{}~
+send WOLFBBD WHISPER Jay: T | 1 | 100000 | !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{}~
+print:   guild: sent, but it didn't come back: this way seems not to work here
+print:   group: sent, but it didn't come back: this way seems not to work here
+print:   whisper (Jay): sent, but it didn't come back: this way seems not to work here

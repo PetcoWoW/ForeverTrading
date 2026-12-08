@@ -1,0 +1,20 @@
+Wolf
+Copyright (c) 2026 PetcoWoW. All rights reserved.
+
+Wolf (the addon in this repository, its code, words, pictures and its own data) is not free software. You may:
+
+  - download Wolf from its official pages (CurseForge, this repository's releases, the Wolf prices companion) and
+    use it in World of Warcraft for yourself;
+  - read its source code here.
+
+You may not, without written permission from PetcoWoW: copy Wolf's code or data, in whole or in part, into other
+software; publish, share or sell Wolf or a changed version of it; or offer it for download anywhere else.
+
+Wolf Data (the WolfData folder) is a separate addon under its own licence, the GNU General Public License v3 or
+later (WolfData/LICENSE, WolfData/NOTICE). The font in media/ is under the SIL Open Font License 1.1.
+
+Versions of Wolf released before this licence keep the licence they were released under (the GNU GPL v3 from
+v0.50 to v0.107, the Apache License 2.0 before that).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE AUTHOR BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

@@ -1,0 +1,43 @@
+Auction successful: Item 2589: sold Item 2589
+Auction won: Item 4306: won Item 4306
+Auction expired: X: expired X
+Auction cancelled: Y: cancelled Y
+Hello: nil nil
+7: nil nil
+-- the mailbox opens
+ended: 2589 xnil
+ended: 2592 x1
+|c[debug]|r journal: 3 letters of the auction house written
+events after the first read: 3
+ended: 14047 xnil
+ended: 7078 xnil
+ended: 8831 xnil
+|c[debug]|r journal: 3 letters of the auction house written
+ended: 2589 xnil
+|c[debug]|r journal: 1 letters of the auction house written
+events after a few seconds: 7
+opened again: 7
+cut learned: 0.05 at now-8638
+-- posted
+now-172800 B 2589 x40 v3000 f0
+now-43200 B 4306 x5 v900 f0
+now-25919 C 7078 x1 v0 f0
+now-17279 X 14047 x1 v0 f0
+now-8640 S 2589 x20 v5000 f250
+now-8640 S 2592 x1 v500 f25
+now-8639 S 8831 x1 v3000 f0
+now-8638 S 2589 x20 v5000 f250
+now--11 D 2589 x20 v600 f0
+saved: now-172800,B,1zx,14,2bc,0;now-43200,B,3bm,5,p0,0;now-25919,C,5gm,1,0,0;now-17279,X,au7,1,0,0;now-8640,S,1zx,k,3uw,6y;now-8640,S,200,1,dw,p;now-8639,S,6tb,1,2bc,0;now-8638,S,1zx,k,3uw,6y;now--11,D,1zx,k,go,0;
+-- what it brought
+totals: back=0 bought=45 cancelled=1 cost=3000 cut=525 deposits=600 expired=1 income=12975 lost=600 result=9375 sold=42 spent=3900
+  avgBuy=75 avgSell=237.5 bought=40 cancelled=0 cost=3000 deposits=600 expired=0 id=2589 income=9500 result=5900 sold=40 spent=3000
+  avgSell=475 bought=0 cancelled=0 cost=0 deposits=0 expired=0 id=2592 income=475 result=475 sold=1 spent=0
+  avgBuy=180 bought=5 cancelled=0 cost=0 deposits=0 expired=0 id=4306 income=0 result=0 sold=0 spent=900
+  bought=0 cancelled=1 cost=0 deposits=0 expired=0 id=7078 income=0 result=0 sold=0 spent=0
+  avgSell=3000 bought=0 cancelled=0 cost=0 deposits=0 expired=0 id=8831 income=3000 result=3000 sold=1 spent=0
+  bought=0 cancelled=0 cost=0 deposits=0 expired=1 id=14047 income=0 result=0 sold=0 spent=0
+totals: back=0 bought=0 cancelled=0 cost=0 cut=0 deposits=600 expired=0 income=0 lost=600 result=-600 sold=0 spent=0
+  bought=0 cancelled=0 cost=0 deposits=600 expired=0 id=2589 income=0 result=-600 sold=0 spent=0
+empty: false
+how many: 3 12 4 1 1

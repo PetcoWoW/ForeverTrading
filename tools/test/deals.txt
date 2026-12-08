@@ -1,0 +1,16 @@
+deals ready
+all of them: 5 deals
+  9007 RESELL: 300.00 each to 1499.00, 2 of them for 600.00, profit 2248.10 (1124.05 each), worst 0.00, cap 12, cheap 2
+  9004 RESELL: 500.00 each to 749.00, 6 of them for 3200.00, profit 1069.30 (211.55 each), worst 920.00, cap 6, cheap 9
+  9006 RESELL: 400.00 each to 900.00, 1 of them for 400.00, profit 455.00 (455.00 each), worst 115.00, no book, cap 5
+  9001 VENDOR: 50.00 each to 80.00, 4 of them for 210.00, profit 110.00 (30.00 each), worst 0.00
+  9002 VENDOR: 70.00 each to 90.00, 1 of them for 70.00, profit 20.00 (20.00 each), worst 0.00, no book
+  looked at: items 11, history 7, small 1, errors 1, an error said
+deals ready
+deals ready
+two again: 4 deals
+  9007 RESELL: 300.00 each to 1499.00, 2 of them for 600.00, profit 2248.10 (1124.05 each), worst 0.00, cap 12, cheap 2
+  9004 RESELL: 500.00 each to 749.00, 6 of them for 3200.00, profit 1069.30 (211.55 each), worst 920.00, cap 6, cheap 9
+  9006 RESELL: 400.00 each to 900.00, 1 of them for 400.00, profit 455.00 (455.00 each), worst 115.00, no book, cap 5
+  9002 VENDOR: 40.00 each to 90.00, 1 of them for 40.00, profit 50.00 (50.00 each), worst 0.00, no book
+  looked at: items 11, history 7, small 1, errors 1, an error said

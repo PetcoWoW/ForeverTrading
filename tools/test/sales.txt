@@ -1,0 +1,27 @@
+-- keys and time left
+Al,Bob+2 | Zed | +2 | A,B
+99 43200 nil nil nil
+9301 kept: today-0,s,2a8,2s0,5,0,a;
+  rate 7: 28 a day, sold 28, avg 105.714, 1h, relisted 5, expired 0, added 10, short
+  rate 1: 28 a day, sold 28, avg 105.714, 1h, relisted 5, expired 0, added 10, short
+  in the other house: nil
+9302 kept: today-0,1,go,xc,0,1,0;
+  rate 7: nil
+  rate 1: nil
+  in the other house: nil
+9303 kept: today-0,3,u,p0,0,0,0;
+  rate 7: nil
+  rate 1: nil
+  in the other house: nil
+9304 kept: today-0,0,0,334,0,0,0;
+  rate 7: 0 a day, sold 0, avg nil, 1.11111h, relisted 0, expired 0, added 0, short
+  rate 1: 0 a day, sold 0, avg nil, 1.11111h, relisted 0, expired 0, added 0, short
+  in the other house: nil
+-- words
+0.2 a day / sells 0.2 a day
+9.9 a day / sells 9.9 a day
+10.0 a day / sells 10.0 a day
+1,234 a day / sells 1,234 a day
+sold 5 in the last 7h / sold 5 in the last 7h
+sold 1 in the last 1h / sold 1 in the last 1h
+nil: nil / nil

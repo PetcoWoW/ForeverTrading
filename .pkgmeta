@@ -1,0 +1,21 @@
+package-as: WolfOfBootyBay
+
+enable-nolib-creation: no
+
+# the release notes on CurseForge and GitHub come from CHANGELOG.md (written for players)
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# the release holds the addon only: its .toc and .lua files
+ignore:
+  - .github
+  - .gitattributes
+  - .gitignore
+  - .pkgmeta
+  - README.md
+  - CHANGELOG.md
+
+# (the standalone Wolf) Wolf Data ships beside Wolf as its own addon folder
+move-folders:
+  WolfOfBootyBay/WolfData: WolfData

@@ -1,0 +1,23 @@
+Wolf Data
+Copyright 2026 PetcoWoW
+
+Wolf Data is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version (see LICENSE). It is a separate addon from Wolf: it holds data tables only, which Wolf reads when
+both are installed.
+
+Where items come from (Sources.lua) and what dungeons drop (Dungeons.lua) are built by Wolf's tools/sources/build.py
+from ForeverDB (https://github.com/foreverfraddons/forever-db, GNU GPL v3), which merges, with their own licences:
+  - QuestieDB (https://github.com/Questie/QuestieDB), GNU GPL v3
+  - VMaNGOS (https://github.com/vmangos/core), GNU GPL v2 or later
+  - cMaNGOS classic-db (https://github.com/cmangos/classic-db), GNU GPL v3
+  - AllTheThings (https://github.com/ATTWoWAddon/AllTheThings), MIT
+  - pfQuest (https://github.com/shagu/pfQuest), MIT, copyright (c) 2017-2021 Eric Mauser (Shagu)
+  - Drop Tables contributors, https://github.com/valcheffnet/DropTables, data under CC BY-SA 4.0
+    (https://creativecommons.org/licenses/by-sa/4.0/): the drop and skinning counts in Sources.lua and
+    Dungeons.lua are shared under the same licence.
+  - the WoW Forever client tables (Blizzard Entertainment's game data, exported by wago.tools)
+The farm spots (Spots.lua) are Wolf's farm study (tools/study/spots.py), with drop rates from cMaNGOS classic-db.
+Wolf's own Forever notes (tools/sources/hand.json) name the guides and wikis they were checked against.
+
+World of Warcraft is a trademark of Blizzard Entertainment. Not affiliated with or endorsed by Blizzard.

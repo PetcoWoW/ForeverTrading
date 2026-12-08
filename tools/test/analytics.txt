@@ -1,0 +1,42 @@
+-- indicators
+SMA 5: {5=11.4 6=12.2 7=12.6 8=13.2 9=14.2 10=14.6 11=14.6 12=15.2 13=15.8 14=16 15=16.8 16=18 17=18.6 18=19.2} partial: {10 10.5 11 11 11.4 12.2 12.6 13.2 14.2 14.6 14.6 15.2 15.8 16 16.8 18 18.6 19.2}
+EMA 5: {5=11.61728395 6=12.41152263 7=12.60768176 8=13.40512117 9=14.27008078 10=14.51338719 11=14.34225812 12=14.89483875 13=15.9298925 14=16.286595 15=17.19106333 16=18.12737556 17=18.41825037 18=19.27883358} EMA 30: {18=14.38208041}
+RSI: 74.04736792 / 76.06861929 / 50 / 100 / nil
+mean: 15.22222222 / 12.5 / 15.22222222 / nil
+volatility: 0.08915064623 / nil / 0
+-- 11001
+stats: {auctions=14 auctionsNow=14 avg=1020 avgBefore=1011.071429 avgLong=1013.714286 avgN=7 avgWeek=1014 bait=true behavior={made=up} bookT=now-300 ch1=-0.2 ch30=-0.2023928215 ch7=-0.2307692308 crowd=true days=13 dev=-0.2156862745 dropped=true dumping=true fair=1015 falling=true flood=true hi30=1092 hi7=1077.3 id=11001 listAt=899 listed=60 lo30=936.7 lo7=943.35 prev={n=7 p=950 q=20 sl=4 t=now-10800} price=800 pumped=false rising=false rsi=24.65582195 sale=800 sales={hours=48 perDay=10} sellers=12 sellersNow=12 sinceN=7 sinceP=-0.1578947368 sinceQ=40 sinceS=8 sinking=false slow=false source=full span=31 spike=false t=now-300 trend={above=-0.2105583776 band=0.08 climbing=false expect=1013.374488 n=30 perWeek=0.0002181557219 r2=0.0003207367503} typicalN=7.00978381 typicalQ=20.02844907 typicalS=3.491787434 vol=0.04201747487}
+fair now: {1015 20.02844907 7.00978381 3.491787434}
+liquidity: high
+risks: Crashing: -21.2% vs its normal price / -15.8% since the check 3h ago / Flooded: 60 listed, normally 20 / More sellers: 12, normally 3 / Price falling: -23.1% in 7 days
+notes: -15.8% since the check 3h ago / flooded: 60 listed (normally 20) / 12 sellers (normally 3)
+day by day: {{pct=0 t=now-820800 value=0} {pct=0.003173707596 t=now-734400 value=3.214285714} {pct=0.02861179795 t=now-648000 value=28.92857143} {pct=-0.02112378538 t=now-561600 value=-21.42857143} {pct=-0.0179590112 t=now-475200 value=-18.21428571} {pct=0.007407407407 t=now-388800 value=7.5} {pct=0.01058425064 t=now-302400 value=10.71428571} {pct=0.01376243913 t=now-216000 value=13.92857143} {pct=-0.01373723142 t=now-129600 value=-13.92857143}}
+-- 11002
+stats: {avg=1110 avgBefore=819.6428571 avgLong=1008.142857 avgN=7 avgWeek=1112 behavior={made=up} ch1=0.6488046167 ch30=2.883495146 ch7=0.968503937 crowd=false days=13 dev=0.8018018018 dropped=false dumping=false fair=1177 falling=false flood=false hi30=1273.65 hi7=1273.65 id=11002 listAt=1177 listed=8 lo30=503.5 lo7=993.7 prev={p=1300 q=12 t=now-7200} price=2000 pumped=true rising=true rsi=100 sale=1177 sales={hours=72 perDay=4} sinceP=0.5384615385 sinceQ=-4 sinking=false slow=false source=full span=31 spike=true t=now-300 trend={above=0.6006090429 band=0.08 climbing=true expect=1249.524366 n=30 perWeek=0.2299856073 r2=0.9999973175} typicalQ=10 vol=0.1110843291}
+fair now: {1177 10}
+liquidity: high
+risks: 
+notes: 
+day by day: {{pct=0.2400147929 t=now-820800 value=185.4285714} {pct=0.2390270173 t=now-734400 value=190.2142857} {pct=0.2395642702 t=now-648000 value=196.3571429} {pct=0.2389170897 t=now-561600 value=201.7142857} {pct=0.2396911451 t=now-475200 value=208.4285714} {pct=0.2392344498 t=now-388800 value=214.2857143} {pct=0.2389284608 t=now-302400 value=220.4285714} {pct=0.2397203638 t=now-216000 value=227.7857143} {pct=0.2392906663 t=now-129600 value=234.2142857}}
+-- 11003
+stats: {avg=878 avgBefore=1218.5 avgLong=984.3571429 avgN=7 avgWeek=879.7142857 behavior={made=up} ch1=-0.03117206983 ch30=-0.5994845361 ch7=-0.1923076923 crowd=false days=13 dev=-0.1150341686 dropped=false dumping=false fair=802 falling=false flood=true hi30=1975.05 hi7=979.65 id=11003 listAt=777 listed=40 lo30=761.9 lo7=761.9 prev={p=900 q=30 t=now-144000} price=777 pumped=false rising=false rsi=0 sale=777 sales={hours=10 perDay=0.5} sinceP=-0.1366666667 sinceQ=10 sinking=true slow=false source=full span=31 spike=false t=now-300 trend={above=-0.0004689583527 band=0.08 climbing=false expect=777.3645516 n=30 perWeek=-0.1921112252 r2=0.9999991292} typicalN=6.533333333 typicalQ=21.73333333 vol=0.0003967699589}
+fair now: {802 21.73333333 6.533333333}
+liquidity: high
+risks: Flooded: 40 listed, normally 22 / Price falling: -19.2% in 7 days
+notes: flooded: 40 listed (normally 22)
+day by day: {{pct=-0.2100821797 t=now-820800 value=-272.0714286} {pct=-0.2103258088 t=now-734400 value=-264.2142857} {pct=-0.2105047189 t=now-648000 value=-256.5} {pct=-0.2106121956 t=now-561600 value=-248.9285714} {pct=-0.2105919003 t=now-475200 value=-241.4285714} {pct=-0.2104316547 t=now-388800 value=-234} {pct=-0.2100662252 t=now-302400 value=-226.5714286} {pct=-0.2104867891 t=now-216000 value=-220.2142857} {pct=-0.2096853664 t=now-129600 value=-212.7857143}}
+-- 11004
+stats: {avg=300 avgN=2 avgWeek=300 behavior={made=up} ch1=0.03448275862 ch30=-0.03225806452 ch7=-0.03225806452 crowd=false days=2 dev=0 dropped=false dumping=false fair=290 falling=false flood=false hi30=325.5 hi7=325.5 id=11004 listAt=300 listed=12 lo30=275.5 lo7=275.5 price=300 pumped=false rising=false rsi=33.33333333 sale=300 sinking=false slow=false source=full span=3 spike=false t=now-300 typicalN=6.666666667 typicalQ=21.66666667 vol=0.04949944383}
+fair now: {290 21.66666667 6.666666667}
+liquidity: high
+risks: 
+notes: 
+day by day: {{pct=-0.06451612903 t=now-129600 value=-20}}
+-- 11005
+stats: {avg=55 avgLong=55 avgN=3 avgWeek=55 behavior={made=up} crowd=false days=3 dropped=false dumping=false fair=55 falling=false flood=false hi30=63 hi7=63 id=11005 lo30=47.5 lo7=47.5 pumped=false rising=false rsi=66.66666667 sinking=false slow=false span=4 spike=false typicalN=7.428571429 typicalQ=22.42857143 vol=0.1416666667}
+fair now: {55 22.42857143 7.428571429}
+liquidity: unknown
+risks: 
+notes: 
+day by day: {}
+liquidity of nothing: unknown, of no days: unknown

@@ -1,0 +1,40 @@
+-- comparing
+1.2.10 over 1.2.9: true
+v1.3 over 1.2.99: true
+1.2 over 1.2.0: false
+dev over 1.0: false
+2.0.0 over dev: false
+nil over 1.0: false
+1.10.0 over 1.9.5: true
+0.99.3 over 1.0.0: false
+v2.5.1-beta over 2.5.0: true
+-- saying ours
+sent WOLFBBV "V	<mine>" to RAID nil
+(a minute on)
+(the fight over)
+sent WOLFBBV "V	<mine>" to PARTY nil
+(no group: nothing)
+(turned off: nothing)
+(a dev build: nothing)
+-- heard
+from Al-Realm: V	<newer>
+from Al-Realm: 42
+from Al-Realm: V	<newer>
+met Al-Realm
+heard of <newer>
+from Bob-Some-Realm: V	0.1.5
+met Bob-Some-Realm
+sent WOLFBBV "V	<mine>" to WHISPER Bob
+from Bob-Some-Realm: V	0.1.5
+met Bob-Some-Realm
+from Cy: V	0.1.5
+met Cy
+sent WOLFBBV "V	<mine>" to WHISPER Cy
+from Di: V	<mine>
+met Di
+from Ed: X	hello
+from Fa: V	
+met Fa
+from nil: V	0.1.5
+from Gi: V	<newer>
+met Gi

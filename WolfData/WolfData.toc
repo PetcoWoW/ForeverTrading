@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cfff0b90bWolf|r Data
+## Notes: Where items come from, what dungeons drop and the farm spots, for Wolf: built from open game databases (GNU GPL v3; drop counts CC BY-SA 4.0).
+## Version: 0.108
+## Author: PetcoWoW
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\WolfOfBootyBay\media\logo
+## Category: Auction/Economy
+
+Sources.lua
+Dungeons.lua
+Spots.lua
