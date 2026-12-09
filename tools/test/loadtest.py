@@ -9564,7 +9564,9 @@ step("item card", function()
   assert(IC.Shown() and FT.currentTab == "today", "a click outside Market: its card, on the same tab")
   local f = IC.Frame()
   -- the mock-up's sizes and places
-  assert(f:GetWidth() == IC.W and f:GetHeight() == IC.H and IC.W == 400 and IC.H == 652, "the card: 400 x 652 (87: the Desk's line and the links)")
+  -- (the cleanup: 25 taller for each step of text size)
+  local tsz = tonumber(FT.S.textSize) or 0
+  assert(f:GetWidth() == IC.W and f:GetHeight() == IC.H + 25 * tsz and IC.W == 400 and IC.H == 652, "the card: 400 x 652 (87: the Desk's line and the links)")
   assert(f:GetParent() == UIParent, "its own window, not docked into the page")
   assert(IC.Dim() and IC.Dim():IsShown(), "Wolf dimmed behind it")
   local found = false
