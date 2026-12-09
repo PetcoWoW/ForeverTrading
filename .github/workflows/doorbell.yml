@@ -46,7 +46,7 @@ jobs:
           FEED_HOUSES: ${{ vars.FEED_HOUSES || '110,114' }}
         run: |
           # (the same fingerprint of Wolf's own files the robot writes into the release)
-          export WOLF_COMMIT=$(git ls-tree -r HEAD | grep -vP '\t(tools/|companion/|\.github/|Data/Feed\.lua$|\.git|\.pkgmeta$|.*\.md$)' | sha256sum | cut -c1-12)
+          export WOLF_COMMIT=$(git ls-tree -r HEAD | grep -vP '\t(tools/|companion/|WolfDen/|\.github/|Data/Feed\.lua$|\.git|\.pkgmeta$|.*\.md$)' | sha256sum | cut -c1-12)
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.only_new }}" != "true" ]; then
             echo "ring=true" >> "$GITHUB_OUTPUT"; echo "ring: started by hand"; exit 0
           fi
