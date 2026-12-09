@@ -8062,17 +8062,7 @@ step("auctionator daily", function()
   local n = 0; for _ in pairs(d or {}) do n = n + 1 end
   print("auctionator days for 2770:", n)
 end)
--- Snipe: the lists after a scan, the panel beside the auction house (no tab library in the fake game), Re-check
-step("snipe", function()
-  FT.Snipe.Build()
-end)
 mock.run(30)
-step("snipe panel", function()
-  local now = FT.Snipe.Now()
-  local by = {}
-  for _, x in ipairs(now) do by[x.conf] = (by[x.conf] or 0) + 1 end
-  print("snipe now:", #now, "safe", by.safe or 0, "good", by.good or 0, "gamble", by.gamble or 0)
-end)
 -- (Update 71, 78) the auction house tab: Buy (each with how many and the most to pay), Sell (your bags, each called)
 step("ah tab: yours", function()
   local P = FT.SnipePanel

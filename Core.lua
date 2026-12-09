@@ -374,7 +374,6 @@ end
 local function RealmID(guid)
     return type(guid) == "string" and tonumber(guid:match("^Player%-(%d+)%-")) or nil
 end
-FT.RealmID = RealmID
 
 -- the realm's name (nil: none yet). (Update 71.1) Only GetRealmName(), and the name it gave before on this server:
 -- the other ways of asking gave a character's own name at some log-ins on Forever ("Petco", "Greenfield"), and

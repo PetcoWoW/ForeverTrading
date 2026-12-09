@@ -450,7 +450,7 @@ function An.LearnKinds(force)
             if a.ok ~= b.ok then return a.ok > b.ok end
             return a.ok / a.n > b.ok / b.n
         end)
-        for i = #often, (FT.Snipe and FT.Snipe.MAX_OFTEN or 40) + 1, -1 do often[i] = nil end
+        for i = #often, 40 + 1, -1 do often[i] = nil end
         FT.db.learned[key] = { day = FT.Day(), v = LEARN_V, kinds = kinds, week = week, often = often }
         pcall(An.SeedScore, kinds)
         wipe(cache)

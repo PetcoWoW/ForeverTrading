@@ -599,7 +599,6 @@ local function FitNav()
     -- the narrower box moves the arrows on the next frame: fit to where they'll be
     nav:Fit(room + math.min(over, SEARCH_W - SEARCH_MIN))
 end
-FT.FitNav = FitNav
 local function FitSoon()
     C_Timer.After(0, FitNav)
     C_Timer.After(0.3, FitNav)

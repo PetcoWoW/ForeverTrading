@@ -402,7 +402,6 @@ local function RecipeID(name)
     end
     return nil
 end
-FT.MakeRecipeID = RecipeID
 -- how many the bags make of a modern recipe (its schematic: each slot's first reagent)
 local function CanMake(T, id)
     local s, slots = Schematic(T, id)
@@ -449,7 +448,6 @@ local function Find(name)
     end
     return nil
 end
-FT.MakeFind = Find
 
 -- r: { name, prof, id }; n: how many. "made" (started), "picked" (in the window, not started: no materials, or the
 -- game refused), "closed" (its window isn't open: chosen as soon as it is), "fight"

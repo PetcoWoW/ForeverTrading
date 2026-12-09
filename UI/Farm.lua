@@ -458,7 +458,6 @@ function FT.ShowFarm(itemID)
     d:Show()
     d:Raise()
 end
-FT.FarmModel = Model
 
 FT.On("FT_FARM_LOGGED", function()
     if win and win:IsShown() and win.itemID then FT.Debounce("farmWin", 1, function() FT.ShowFarm(win.itemID) end) end
