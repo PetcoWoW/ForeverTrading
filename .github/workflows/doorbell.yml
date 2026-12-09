@@ -1,10 +1,11 @@
 # The price feed's doorbell. Wolf's price robot lives in a private repository (PetcoWoW/WolfRobot, since Dec 8, 2026):
 # its builds count against GitHub's monthly minutes for private repositories, so this public check (free) wakes it
 # only when there's something to build - Blizzard refreshed a house, or Wolf itself changed (tools/doorbell/ring.mjs).
-# The outside timer calls this workflow every 15 minutes, as it did the robot (inputs.only_new = "true").
+# The outside timer calls this workflow (doorbell.yml) every 15 minutes with inputs.only_new = "true"; GitHub's own
+# schedule below is a second, less reliable clock.
 # Needs: the secrets BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET, and ROBOT_DISPATCH_TOKEN (a fine-grained token:
 # PetcoWoW/WolfRobot only, Actions: Read and write).
-name: Price feed doorbell
+name: Price feed
 
 on:
   schedule:
