@@ -258,6 +258,55 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109, full Wolf) enchanting customers: someone asks for an enchant you know - a line, what to charge, a whisper
+step("enchanting customers", function()
+  if FT.LITE then assert(FT.Customers.Heard("LF enchanter crusader", "Buyer") == nil, "Wolf Beta: quiet") return end
+  local CU = FT.Customers
+  local mine = FT.db.recipes[FT.charKey] or {}
+  FT.db.recipes[FT.charKey] = mine
+  local was = mine.Enchanting
+  mine.Enchanting = { scanned = time() + 1, name = "Enchanting", list = {
+    { name = "Enchant Boots - Minor Agility" }, { name = "Enchant Boots - Agility" }, { name = "Enchant Weapon - Crusader" }, { name = "Enchant Boots - Minor Speed" } } }
+  assert(#CU.Known() == 4, "your enchants, read: " .. #CU.Known())
+  local r = CU.Read("LF enchanter for crusader pst")
+  assert(r and r.enchant and r.enchant.name == "Enchant Weapon - Crusader", "crusader asked for")
+  r = CU.Read("anyone do minor agi boots?")
+  assert(r and r.enchant and r.enchant.name == "Enchant Boots - Minor Agility", "minor agi boots: " .. tostring(r and r.enchant and r.enchant.name))
+  r = CU.Read("WTB +agi to boots")
+  assert(r and r.enchant and r.enchant.name:find("Agility"), "agi boots, the tier unsaid: one of the agility ones")
+  r = CU.Read("LF enchanter")
+  assert(r and r.enchant == nil, "an enchanter, any")
+  assert(CU.Read("WTS enchants, crusader and more, pst") == nil, "a seller's ad: not a customer")
+  assert(CU.Read("LFW enchanter here, can enchant crusader") == nil, "an enchanter's ad: not a customer")
+  assert(CU.Read("selling linen cloth") == nil, "nothing to do with it")
+  assert(CU.Read("what's the point of int?") == nil, "a word inside another isn't an enchant")
+  -- heard: one line with the charge and a Whisper link; the same person again soon: quiet
+  local said = {}
+  local realTell = FT.Tell
+  FT.Tell = function(m) said[#said + 1] = m end
+  local c = CU.Heard("LF enchanter crusader?", "Buyer-Realm")
+  assert(c and c.who == "Buyer" and #said == 1 and said[1]:find("Crusader", 1, true) and said[1]:find("Haddon:WolfOfBootyBay:cust:", 1, true), "the line: " .. tostring(said[1]))
+  assert(CU.Heard("hello? crusader anyone", "Buyer-Realm") == nil and #said == 1, "the same person again soon: quiet")
+  assert(CU.Heard("LF enchanter crusader?", UnitName("player")) == nil, "yourself: quiet")
+  FT.S.enchantCustomers = false
+  assert(CU.Heard("LF enchanter crusader?", "Other") == nil, "switched off: quiet")
+  FT.S.enchantCustomers = nil
+  FT.Tell = realTell
+  -- what to charge: the mats, and a tip of about a tenth (50s at least)
+  local ch = CU.Charge(11394)
+  if ch and ch.mats > 0 then
+    assert(ch.tip >= 5000 and ch.whole == ch.mats + ch.tip, "a tip and the whole")
+    assert(CU.ChargeLine(11394):find("tip", 1, true), "the charge line")
+  end
+  -- the whisper: written, not sent
+  local opened
+  local realOpen = ChatFrame_OpenChat
+  ChatFrame_OpenChat = function(t) opened = t end
+  SetItemRef("addon:WolfOfBootyBay:cust:" .. c.n)
+  assert(opened and opened:find("^/w Buyer ") and opened:find("Crusader", 1, true) and not opened:find("|T", 1, true), "the whisper, ready: " .. tostring(opened))
+  ChatFrame_OpenChat = realOpen
+  mine.Enchanting = was
+end)
 -- (Update 109) "does it sell at that price?": the robot's sales by price band, and the proof under a sell price
 step("sells at that price", function()
   local F = FT.Feed

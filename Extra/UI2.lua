@@ -566,10 +566,186 @@ function FT.ShowRecipe(x)
                 (e.profit >= 0 and FT.C("up", "+" .. FT.Money(math.floor(e.profit), "short")) or FT.C("orange", "-" .. FT.Money(math.floor(-e.profit), "short"))))
         end
     end
+    -- (Update 109, full Wolf) an enchant: what to charge someone for it
+    if x.enchant and not FT.LITE and FT.Customers then
+        local line = FT.Customers.ChargeLine(x.rid)
+        if line then makes = L["What to charge"] .. ":  " .. line end
+    end
     d.makes:ClearAllPoints()
     d.makes:SetPoint("TOPLEFT", d.cheap, "BOTTOMLEFT", 0, -8)
     d.makes:SetText(makes)
     d:SetHeight(math.max(260, 210 + y + 18 * #tips + (makes ~= "" and 20 or 0) + (eff and 20 or 0)))
     d:Show()
     d:Raise()
+end
+
+---------------------------------------------------------------------------
+-- (Update 109, full Wolf) Enchanting customers: someone in trade, general, say or a whisper asks for an enchant you
+-- know ("LF enchanter crusader", "anyone +7 agi boots?"): one line from Wolf with what to charge and [Whisper], which
+-- opens a whisper with the offer written (you press Enter). Your own ads, sellers' ads and the same person again
+-- within 5 minutes stay quiet. Settings > General "Tell me about enchanting customers"; /wolf customers: the last ones.
+---------------------------------------------------------------------------
+local CU = { list = {} }
+FT.Customers = CU
+local CU_AGAIN = 5 * 60
+local CU_KEEP = 15
+-- words a customer uses for an enchant's words
+local ABBR = {
+    agility = { "agi", "agil", "agility" }, intellect = { "int", "intel", "intellect" }, stamina = { "stam", "sta", "stamina" },
+    strength = { "str", "strength" }, spirit = { "spi", "spirit" }, health = { "hp", "health" }, mana = { "mana", "mp" },
+    defense = { "def", "defense" }, lifestealing = { "lifesteal", "lifestealing" }, weapon = { "weapon", "wep", "wpn" },
+    bracer = { "bracer", "bracers", "wrist", "wrists" }, boots = { "boots", "boot", "feet" }, gloves = { "gloves", "glove", "hands" },
+    cloak = { "cloak", "back", "cape" }, chest = { "chest" }, shield = { "shield" },
+}
+-- tier words: they pick between known enchants, they don't make one
+local TIER = { minor = true, inferior = true, lesser = true, greater = true, superior = true, major = true, enchant = true, ["-"] = true }
+local ASK = { "lf ", "lfm", "looking for", "wtb", "need", "anyone", "any1", "anybody", "who can", "can someone", "can any", "pst", "/w me", "w me", "plz", "please", "?" }
+local SELLER = { "wts", "lfw", "selling", "my enchants", "offering", "free enchants", "can enchant", "i enchant", "enchanting services", "enchanter here" }
+
+local function Has(text, w)
+    -- a whole word (or a phrase), so "int" isn't found in "point"
+    local s = 1
+    while true do
+        local a, b = text:find(w, s, true)
+        if not a then return false end
+        local before, after = text:sub(a - 1, a - 1), text:sub(b + 1, b + 1)
+        if not before:match("[%a]") and not after:match("[%a]") then return true end
+        s = a + 1
+    end
+end
+local function AnyOf(text, list) for _, w in ipairs(list) do if text:find(w, 1, true) then return true end end end
+
+-- the enchants this character knows, each with the words that name it: { name, rid, slot words, effect words }
+local knownCache, knownAt
+function CU.Known()
+    local mine = FT.db and FT.db.recipes and FT.charKey and FT.db.recipes[FT.charKey]
+    local e = mine and (mine[FT.ProfKey("Enchanting")] or mine.Enchanting)
+    local list = e and e.list
+    if not list then return {} end
+    if knownCache and knownAt == e.scanned then return knownCache end
+    local byName = {}
+    for rid, d in pairs(FT.ENCHANT_DB or {}) do if type(d[1]) == "string" then byName[FT.Fold(d[1])] = rid end end
+    local out = {}
+    for _, r in ipairs(list) do
+        local name = type(r) == "table" and r.name
+        local slot, effect = (name and FT.Fold(name) or ""):match("^enchant%s+(.-)%s+%-%s+(.+)$")
+        if slot and effect then
+            local x = { name = name, rid = byName[FT.Fold(name)], slot = {}, words = {}, tier = {} }
+            for w in slot:gmatch("[%w]+") do x.slot[#x.slot + 1] = ABBR[w] or { w } end
+            for w in effect:gmatch("[%w%+]+") do
+                if TIER[w] then x.tier[#x.tier + 1] = w else x.words[#x.words + 1] = ABBR[w] or { w } end
+            end
+            if #x.words > 0 then out[#out + 1] = x end
+        end
+    end
+    knownCache, knownAt = out, e.scanned
+    return out
+end
+
+-- a message, read: nil (not a customer), or { enchant = the known one asked for (nil: "LF enchanter", any) }
+function CU.Read(msg)
+    local t = " " .. FT.Fold(msg or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|h", " ") .. " "
+    if AnyOf(t, SELLER) then return nil end
+    local best, bestScore
+    for _, x in ipairs(CU.Known()) do
+        local all = true
+        for _, ws in ipairs(x.words) do
+            local one = false
+            for _, w in ipairs(ws) do if Has(t, w) then one = true break end end
+            if not one then all = false break end
+        end
+        if all then
+            local score = #x.words
+            for _, ws in ipairs(x.slot) do for _, w in ipairs(ws) do if Has(t, w) then score = score + 2 break end end end
+            for _, w in ipairs(x.tier) do if Has(t, w) then score = score + 1 end end
+            if not bestScore or score > bestScore then best, bestScore = x, score end
+        end
+    end
+    local asking = AnyOf(t, ASK)
+    -- an enchant's one word alone ("crusader") is enough with a question; "enchanter" with one too
+    if best and (asking or t:find("ench", 1, true)) then return { enchant = best } end
+    if asking and (t:find("enchanter", 1, true) or t:find(" ench ", 1, true) or t:find("enchant", 1, true)) then return {} end
+    return nil
+end
+
+-- what to charge: the materials at today's prices, and a tip - about a tenth of them, 50s at least, 25g at most
+-- (rounded to 50s under 10g, to the gold above)
+function CU.Charge(rid)
+    local d = rid and FT.ENCHANT_DB and FT.ENCHANT_DB[rid]
+    if not d then return nil end
+    local mats, known = 0, true
+    for k = 2, #d - 1, 2 do
+        local id, n = d[k], d[k + 1]
+        local p = id and FT.Price(id)
+        if p then mats = mats + p * n else known = false end
+    end
+    local tip = math.max(5000, math.min(250000, mats * 0.1))
+    tip = tip < 100000 and math.floor(tip / 5000 + 0.5) * 5000 or math.floor(tip / 10000 + 0.5) * 10000
+    return { mats = mats, tip = tip, whole = mats + tip, complete = known }
+end
+function CU.ChargeLine(rid)
+    local c = CU.Charge(rid)
+    if not c or c.mats <= 0 then return nil end
+    return string.format(L["Your mats: a %s tip  ·  mine: %s"], FT.Money(c.tip, "short"), FT.Money(math.floor(c.whole), "short")), c
+end
+
+local function Whisper(who, x)
+    if not who then return end
+    local text = ""
+    if x and x.name then
+        local c = CU.Charge(x.rid)
+        local short = x.name:gsub("^Enchant%s+", "")
+        text = c and string.format(L["I can do %s: bring the mats and a %s tip, or %s with my mats."], short, FT.Money(c.tip, "short"), FT.Money(math.floor(c.whole), "short"))
+            or string.format(L["I can do %s."], short)
+    else
+        text = L["I'm an enchanter: what do you need?"]
+    end
+    -- (chat money is plain text: no icons in a whisper)
+    text = text:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. who .. " " .. text) end
+end
+CU.Whisper = Whisper
+if FT.ChatAction then FT.ChatAction("cust", function(arg) local c = CU.list[tonumber(arg or "")] ; if c then Whisper(c.who, c.enchant) end end) end
+
+function CU.Heard(msg, sender)
+    if FT.LITE or (FT.S and FT.S.enchantCustomers == false) then return end
+    if not (msg and sender) then return end
+    local who = Ambiguate and Ambiguate(sender, "short") or sender:match("^[^-]+") or sender
+    if who == (UnitName and UnitName("player")) then return end
+    if #CU.Known() == 0 then return end
+    local r = CU.Read(msg)
+    if not r then return end
+    local now = time()
+    CU.seen = CU.seen or {}
+    if CU.seen[who] and now - CU.seen[who] < CU_AGAIN then return end
+    CU.seen[who] = now
+    CU.n = (CU.n or 0) + 1
+    local c = { who = who, msg = msg, t = now, enchant = r.enchant, n = CU.n }
+    CU.list[CU.n] = c
+    CU.list[CU.n - CU_KEEP] = nil
+    local what = r.enchant and r.enchant.name:gsub("^Enchant%s+", "") or L["an enchanter"]
+    local charge = r.enchant and CU.ChargeLine(r.enchant.rid)
+    local link = FT.ChatLink and FT.ChatLink("cust", L["Whisper"], "", CU.n) or ""
+    FT.Tell(string.format(L["Customer: %s wants %s"], who, what) .. (charge and FT.C("dim", "  ·  ") .. charge or "") .. "  " .. link)
+    return c
+end
+
+-- the chat a customer asks in: channels (trade, general, looking for group), say, yell, a whisper to you
+for _, ev in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER" }) do
+    FT.On(ev, function(msg, sender) CU.Heard(msg, sender) end)
+end
+
+-- /wolf customers: the last ones
+function CU.Report()
+    local any = false
+    for i = (CU.n or 0), math.max(1, (CU.n or 0) - CU_KEEP + 1), -1 do
+        local c = CU.list[i]
+        if c then
+            any = true
+            local ago = math.floor((time() - c.t) / 60)
+            FT.Tell(string.format("%s  %s  %s", FT.C("dim", ago < 1 and L["now"] or string.format(L["%d min ago"], ago)), c.who,
+                c.enchant and c.enchant.name:gsub("^Enchant%s+", "") or L["an enchanter"]) .. "  " .. (FT.ChatLink and FT.ChatLink("cust", L["Whisper"], "", c.n) or ""))
+        end
+    end
+    if not any then FT.Tell(#CU.Known() > 0 and L["No enchanting customers heard yet this session."] or L["Open your enchanting window once so Wolf knows your enchants."]) end
 end

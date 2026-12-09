@@ -78,6 +78,9 @@ local SETTINGS = {
         tip = "Wolf opens its tools a step at a time: selling smart first, then a first flip, then investing, then the Book. Each step opens once the one before has paid off. Off: everything now.",
         after = function() FT.Fire("FT_LADDER_CHANGED") end },
     -- (Update 109) the quest window's "Wolf's pick" on the reward worth the most gold
+    -- (Update 109, full Wolf) someone asking for an enchant you know: a line with what to charge and [Whisper]
+    enchantCustomers = { "check", "Tell me about enchanting customers", when = function() return not FT.LITE end,
+        tip = "Someone in trade, general or a whisper asks for an enchant you know: one line from Wolf with what to charge, and a Whisper link with the offer written for you. /wolf customers lists the last ones." },
     questPick = { "check", "Mark the quest reward worth the most gold", tip = "When a quest offers a choice, the one worth the most gold (the auction house after its cut, or a vendor) gets a small gold mark." },
     -- (Update 109, the Trust update) the gold floor: no buy Wolf suggests ever takes your gold under it
     goldFloor = { "money", "Keep at least this much gold", tip = "No buy Wolf suggests ever takes your gold under this: the Buy list, flips, Today's moves. 0: no floor." },
@@ -424,7 +427,7 @@ local SECTIONS = {
         GoalRow, "mandate", "goldFloor", "dockAH", "meme", "tooltip", "ticker", "tickerMove", "showAdvanced" } },
     { "General", "left", rows = { "look", "autoLearn", "festive", "words", "font", "textSize", "windowSize", "scale", "ticker",
         "tickerMove", "minimap", "ahButton", "replaceAH",
-        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "versionCheck" } },
+        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "enchantCustomers", "versionCheck" } },
     { "Scanning", "left", rows = { "autoScan", "undercut", "deepFull", "scanPages" } },
     { "Sources", "left", rows = { "useFeed", "scanWithAuctionator", "useAuctionator" } },
     { "Prices", "left", rows = { "cheapestWay" } },

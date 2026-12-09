@@ -1439,6 +1439,8 @@ Command("share exchange", function(rest)
     FT.Share.Ask(true)
 end)
 Command("perf", function() FT.PerfReport() end)
+-- (Update 109) the enchanting customers heard lately
+Command("customers customer", function() if FT.Customers then FT.Customers.Report() end end)
 Command("usage", function()
     if FT.Net and FT.Net.UsageReport then FT.Net.UsageReport() end
 end)
