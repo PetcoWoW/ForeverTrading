@@ -75,6 +75,7 @@ if (odd.length) { console.log('== SUSPICIOUS (lowercase globals: a local used be
 
 if (early.length) { console.log('== USED BEFORE DECLARED (a global read of a name the same file makes local): ' + early.join('  ')); process.exitCode = 1; }
 // a global written that isn't the saved data or a slash command: a local lost its declaration (menu, menuBlock)
-const ALLOWED_WRITE = /^(WolfOfBootyBayDB|SLASH_\w+|BINDING_\w+)$/;
+// (Update 109) WolfAPI for other addons, the narrow Auctionator stand-in, and the key bindings' functions
+const ALLOWED_WRITE = /^(WolfOfBootyBayDB|SLASH_\w+|BINDING_\w+|WolfAPI|Auctionator|WolfOfBootyBay_\w+)$/;
 const badWrites = gWrites.filter(w => !ALLOWED_WRITE.test(w.split(' ').pop()));
 if (badWrites.length) { console.log('== UNEXPECTED GLOBAL WRITES: ' + badWrites.join('  ')); process.exitCode = 1; }

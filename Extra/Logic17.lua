@@ -24,6 +24,8 @@ local CRAFT = { Alchemy = true, Blacksmithing = true, Enchanting = true, Enginee
 ---------------------------------------------------------------------------
 function D.Me()
     local me = { level = (UnitLevel and UnitLevel("player")) or 60, gold = (GetMoney and GetMoney()) or 0 }
+    -- (the cleanup) what a suggested buy may use: the gold above your floor (Update 109's rule; these plans missed it)
+    me.spend = FT.Spendable()
     local _, classFile = UnitClass and UnitClass("player")
     me.class = UnitClass and (UnitClass("player")) or nil
     me.classFile = classFile
@@ -150,11 +152,11 @@ local INVEST = { DIP = true, WATCH = true, STOCK = true, LEVEL = true, AHEAD = t
 local function BuyStep(me)
     local P = FT.SnipePanel
     -- (20g or more: under that, your gold is your working money, not a fund)
-    if not (P and P.BuyNext) or me.gold < 200000 then return nil end
+    if not (P and P.BuyNext) or me.spend < 200000 then return nil end
     local n, cost, ids = 0, 0, {}
     for _, x in ipairs(P.BuyNext() or {}) do
         if INVEST[x.kind] and x.qty and x.qty > 0 and x.price and x.price > 0 and n < 3 then
-            local qty = math.min(x.qty, math.floor((me.gold * 0.5 - cost) / x.price))
+            local qty = math.min(x.qty, math.floor((me.spend * 0.5 - cost) / x.price))
             if qty >= 1 then
                 n, cost = n + 1, cost + x.price * qty
                 ids[#ids + 1] = x.id
@@ -174,7 +176,7 @@ local function RareSteps(out, me)
     local n = 0
     for _, x in ipairs(FT.Rare and FT.Rare.List() or {}) do
         if n >= 2 then break end
-        if x.price <= me.gold * 0.5 and x.profit >= MIN_STEP * 5 then
+        if x.price <= me.spend * 0.5 and x.profit >= MIN_STEP * 5 then
             n = n + 1
             out[#out + 1] = { kind = "RARE", mins = 5, gold = x.profit, cost = x.price, id = x.id, later = true,
                 title = string.format(L["Rare find: %s at %s"], FT.ItemText(x.id), FT.Money(x.price, "short")),
@@ -214,7 +216,7 @@ local function CraftSteps(out, me)
     end
     if de then
         local n = math.max(1, math.floor(math.min(de.perDayCrafts or 5, 120)))
-        n = math.min(n, math.floor(me.gold * 0.5 / math.max(de.eval.cost, 1)))
+        n = math.min(n, math.floor(me.spend * 0.5 / math.max(de.eval.cost, 1)))
         if n >= 5 then
             out[#out + 1] = { kind = "DE", mins = math.ceil(n / CRAFTS_A_MIN) + 5, gold = de.profit * n, id = de.id, recipe = de.recipe,
                 title = string.format(L["Make %d %s and disenchant them"], n, FT.ItemText(de.id)),
@@ -227,7 +229,7 @@ local function CraftSteps(out, me)
     if sell then
         local q = math.max(sell.recipe and sell.recipe.outputQty or 1, 1)
         local n = math.max(1, math.floor(math.min((sell.perDay or 1) * 0.3 / q, 20)))
-        n = math.min(n, math.floor(me.gold * 0.5 / math.max(sell.eval.cost, 1)))
+        n = math.min(n, math.floor(me.spend * 0.5 / math.max(sell.eval.cost, 1)))
         if n >= 1 then
             out[#out + 1] = { kind = "CRAFT", mins = 10 + n, gold = sell.profit * n, id = sell.id, recipe = sell.recipe,
                 title = string.format(L["Make %d %s and sell them"], n * q, FT.ItemText(sell.id)),
@@ -298,7 +300,7 @@ local function Upgrade(me, open, blocked)
                 local recipe = (top.src.ah and not top.src.trainer and not top.src.vendor and top.src.ah.price) or 0
                 local all = cost and (cost + recipe)
                 local days = all and all / top.daily
-                if cost and cost > 0 and days <= LEVEL_PAYBACK and all <= me.gold * LEVEL_SPEND
+                if cost and cost > 0 and days <= LEVEL_PAYBACK and all <= me.spend * LEVEL_SPEND
                     and (not bestLevel or days < bestLevel.days) then
                     bestLevel = { kind = "LEVEL", prof = prof, gold = 0, cost = all, days = days,
                         title = string.format(L["Level your %s: %d to 300"], L[prof], skill),
@@ -470,7 +472,7 @@ function F.craft(me, mins)
     for _, c in ipairs(list) do
         if c.known and c.prof and me.profs[c.prof] and c.eval and c.eval.cost and c.eval.cost > 0 then
             if c.mode == "de" and de < 3 and ench >= (c.deSkill or 1) then
-                local n = math.min(math.floor(math.min(c.perDayCrafts or 5, mins * CRAFTS_A_MIN)), math.floor(me.gold * 0.5 / c.eval.cost))
+                local n = math.min(math.floor(math.min(c.perDayCrafts or 5, mins * CRAFTS_A_MIN)), math.floor(me.spend * 0.5 / c.eval.cost))
                 if n >= 5 then
                     de = de + 1
                     out[#out + 1] = { kind = "DE", mins = math.ceil(n / CRAFTS_A_MIN) + 5, gold = c.profit * n, id = c.id, recipe = c.recipe,
@@ -481,7 +483,7 @@ function F.craft(me, mins)
                 end
             elseif c.mode == "sell" and sell < 3 and (c.perDay or 0) >= 1 then
                 local q = math.max(c.recipe and c.recipe.outputQty or 1, 1)
-                local n = math.min(math.max(1, math.floor(math.min(c.perDay * 0.3 / q, 20))), math.floor(me.gold * 0.5 / c.eval.cost))
+                local n = math.min(math.max(1, math.floor(math.min(c.perDay * 0.3 / q, 20))), math.floor(me.spend * 0.5 / c.eval.cost))
                 if n >= 1 then
                     sell = sell + 1
                     out[#out + 1] = { kind = "CRAFT", mins = 10 + n, gold = c.profit * n, id = c.id, recipe = c.recipe,
@@ -510,8 +512,8 @@ function F.flip(me, mins)
     local out = {}
     local resell, vendor = {}, {}
     for _, d in ipairs(FT.Deals and FT.Deals.List() or {}) do
-        if d.kind == "RESELL" and (d.profit or 0) >= MIN_STEP and (d.cost or 0) <= me.gold * 0.6 then resell[#resell + 1] = d end
-        if d.kind == "VENDOR" and (d.profit or 0) >= MIN_STEP / 4 and (d.unit or 0) * (d.qty or 1) <= me.gold * 0.6 then vendor[#vendor + 1] = d end
+        if d.kind == "RESELL" and (d.profit or 0) >= MIN_STEP and (d.cost or 0) <= me.spend * 0.6 then resell[#resell + 1] = d end
+        if d.kind == "VENDOR" and (d.profit or 0) >= MIN_STEP / 4 and (d.unit or 0) * (d.qty or 1) <= me.spend * 0.6 then vendor[#vendor + 1] = d end
     end
     table.sort(resell, function(a, b) return a.profit > b.profit end)
     table.sort(vendor, function(a, b) return a.profit > b.profit end)
@@ -539,11 +541,11 @@ end
 function F.invest(me, mins)
     local out = {}
     local P = FT.SnipePanel
-    if not (P and P.BuyNext) or me.gold < 200000 then return out end
+    if not (P and P.BuyNext) or me.spend < 200000 then return out end
     local spent = 0
     for _, x in ipairs(P.BuyNext() or {}) do
         if INVEST[x.kind] and x.qty and x.qty > 0 and x.price and x.price > 0 and #out < 5 then
-            local qty = math.min(x.qty, math.floor((me.gold * 0.5 - spent) / x.price))
+            local qty = math.min(x.qty, math.floor((me.spend * 0.5 - spent) / x.price))
             if qty >= 1 then
                 spent = spent + qty * x.price
                 out[#out + 1] = { kind = "BUY", mins = 3, gold = 0, cost = qty * x.price, id = x.id, later = true,
@@ -720,7 +722,7 @@ function D.List()
         if not st.cash then Add(st, "flip") break end
     end
     -- 4. positions, only with gold to spare (50g+)
-    if me.gold >= 500000 then
+    if me.spend >= 500000 then
         local b = BuyStep(me)
         if b then Add(b, "invest") end
     end

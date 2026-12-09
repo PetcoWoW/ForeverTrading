@@ -275,9 +275,10 @@ local function DipLines(out, me)
     -- (Update 96) the drawdown guard: no new buys while what you own is far under its peak (the Book: go on anyway)
     if FT.Fund and FT.Fund.Paused and FT.Fund.Paused() then return end
     local P = FT.SnipePanel
-    if P and P.BuyNext and (FT.Port.Gold() or 0) >= 200000 then
+    -- (the cleanup: above your gold floor, as every other buy since Update 109)
+    local gold = math.max(0, (FT.Port.Gold() or 0) - FT.Floor())
+    if P and P.BuyNext and gold >= 200000 then
         local n, spent = 0, 0
-        local gold = FT.Port.Gold()
         for _, x in ipairs(P.BuyNext() or {}) do
             if n >= 2 then break end
             local conf = INVEST_CONF[x.kind]
@@ -300,7 +301,7 @@ local function DipLines(out, me)
     end
     local best
     for _, d in ipairs(FT.Deals and FT.Deals.List() or {}) do
-        if d.kind == "RESELL" and (d.profit or 0) >= MIN_LINE and (d.cost or 0) <= me.gold * Share() and (not best or d.profit > best.profit) then best = d end
+        if d.kind == "RESELL" and (d.profit or 0) >= MIN_LINE and (d.cost or 0) <= math.max(0, me.gold - FT.Floor()) * Share() and (not best or d.profit > best.profit) then best = d end
     end
     if best then
         local perDay = best.sales and best.sales.perDay or 0
@@ -370,7 +371,7 @@ local function RareLines(out, me)
     local n = 0
     for _, x in ipairs(FT.Rare and FT.Rare.List() or {}) do
         if n >= 1 then break end
-        if x.price <= me.gold * Share() and x.profit >= MIN_LINE then
+        if x.price <= math.max(0, me.gold - FT.Floor()) * Share() and x.profit >= MIN_LINE then
             n = n + 1
             out[#out + 1] = { kind = "RARE", group = "rare", gold = x.profit, cost = x.price, id = x.id, later = true, conf = 2,
                 title = string.format(L["Rare find: %s at %s"], FT.ItemText(x.id), Money(x.price)),

@@ -78,6 +78,7 @@ mock.run(200, 0.25)
 mem2 = lua.eval('function() collectgarbage("collect") return collectgarbage("count") end')()
 print("memory: after login %d KB more (prices read, lists made; the test's own data included)" % (mem2 - mem1))
 FT = ns
+if os.environ.get('WOLF_STEPTIME'): lua.execute('WOLF_STEPTIME = true')
 if os.environ.get('WOLF_ONLY'):
     lua.execute('WOLF_ONLY = {}')
     for n in os.environ['WOLF_ONLY'].split(','):
@@ -100,6 +101,8 @@ local function step(name, fn)
   local t0, m0 = os.clock(), mock.now
   mock.call("step " .. name, fn)
   STEP_TIMES[#STEP_TIMES + 1] = { name, os.clock() - t0, mock.now - m0 }
+  -- (said as it goes: a run cut short still tells where its time went)
+  if WOLF_STEPTIME then print(string.format("STEPTIME %.2f %s", os.clock() - t0, name)) end
 end
 -- (Update 77) the old rule engine's own tests: it stays as the fallback (Lite, the brain off), so they run with the
 -- brain switched off

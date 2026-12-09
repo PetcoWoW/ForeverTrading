@@ -137,7 +137,8 @@ function BT.Buys(n)
         local b = BT.For(id)
         if b and b.buy then
             -- small and spread out: at most a twentieth of your gold on any one bet
-            local gold = FT.Port and FT.Port.Gold and FT.Port.Gold() or 0
+            -- (the cleanup: the gold floor, which every other buy keeps since Update 109)
+            local gold = math.max(0, (FT.Port and FT.Port.Gold and FT.Port.Gold() or 0) - FT.Floor())
             local want = math.min(b.cap - Held(id), math.floor(gold * GOLD_SHARE / math.max(1, b.act)))
             if want > 0 then out[#out + 1] = { id = id, bet = b, want = want } end
         end
