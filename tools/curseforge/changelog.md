@@ -1,3 +1,8 @@
+**Wolf - Update 118: Invest is back**
+
+- Make gold > Invest again: Levelers, Futures and Hold. Items only, each with Wolf's call at today's price.
+- No crafts or "Loading..." lines in it, no "buy under" prices.
+
 **Wolf - Update 117: one brain**
 
 - Today and Make gold are one list, every move scored by the whole brain (outlook, the item's call, Wolf's record on

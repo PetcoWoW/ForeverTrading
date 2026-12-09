@@ -8359,7 +8359,7 @@ step("v0.43", function()
     FT.ShowSub("make", e[1])
     -- (Update 75: Farm keeps its Show - spots or mob drops)
     if e.farm then local m = FT.Tabs.signals.FarmMode(); assert(m == e.farm or (e.farm == "spots" and m == "drops"), e[1] .. ": its farm mode") end
-    if e.flip then assert(FT.Tabs.signals.flipMode == ((e.flip == "level" or e.flip == "hold") and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
+    if e.flip then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
   FT.SelectTab("craft")
@@ -8786,8 +8786,8 @@ step("v0.51", function()
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
   -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
-  -- (Update 115) Best right now (levelmats) and Hold first; Enchanting and Dungeons off the bar, reachable by link
-  assert(table.concat(keys, ",") == "levelmats,hold,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 118) Invest (levelmats) first; Enchanting and Dungeons off the bar, reachable by link
+  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -8981,13 +8981,21 @@ step("v0.51", function()
       CR.ReadyCooldowns, O.For, O.Tide = keepReady, keepFor, keepTide
       local kit = FT.Futures.Kit("all", "all")
       assert(#kit == 0, "Everyone: no kit, the whole list")
-      -- (Update 116) the Hold section shows the holds alone, and stays on Hold
-      FT.ShowSub("make", "hold")
-      assert(FT.Tabs.signals.bestFilter == "HOLD", "Hold: its filter holds (" .. tostring(FT.Tabs.signals.bestFilter) .. ")")
-      -- (Update 117) and what you hold that's still climbing (KEEP)
-      for _, x in ipairs(FT.Tabs.signals.matsView.list.items or {}) do assert(not x.best or x.best.kind == "HOLD" or x.best.kind == "KEEP", "Hold: holds only, not " .. tostring(x.best and x.best.kind)) end
+      -- (Update 118) Invest again: Levelers, Futures and Hold; Hold is items only (the brain's holds and keeps, then the
+      -- vendor floor), never a craft or a line without an item
       FT.ShowSub("make", "levelmats")
-      assert(FT.Tabs.signals.bestFilter == nil, "Best right now: everything")
+      local S = FT.Tabs.signals
+      for _, lane in ipairs({ "level", "futures", "hold" }) do
+        S.investLane = lane; S.RefreshMats()
+        for _, x in ipairs(S.matsView.list.items or {}) do
+          if not x.divider then
+            assert(x.id, "Invest " .. lane .. ": every row an item")
+            assert(not x.best or x.best.kind == "HOLD" or x.best.kind == "KEEP", "Invest " .. lane .. ": no " .. tostring(x.best and x.best.kind))
+            assert(not tostring(x.reason or ""):find("buy under", 1, true), "Invest " .. lane .. ": no buy-under price")
+          end
+        end
+      end
+      S.investLane = "level"
       -- crafts: two of this character's at most, the rest one line
       local keepCrafts = FT.Cases.Crafts
       local me = FT.Tabs.today.MyName()

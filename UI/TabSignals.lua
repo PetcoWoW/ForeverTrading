@@ -401,12 +401,12 @@ local function LevelMatRows()
                 local who = #names > 0 and table.concat(names, ", ", 1, math.min(2, #names)) .. (#names > 2 and " +" .. (#names - 2) or "")
                     or L["raid crafting"]
                 -- (Update 84) a row that isn't a buy says the price to buy under, so every row says something to do
-                local under = b.entry or (mk.normal and mk.normal * 0.9)
                 -- (Update 85) the brain's buy the buy rules held back says why (it was always "too small")
+                -- (Update 118, Jay: a price to buy under that never comes is useless) no buy-under prices: the call
+                -- and why, at today's price
                 local line = (verdict == "BUY" and b.say) or (verdict == "STOCK" and (b.none .. "  ·  " .. (b.plain or "")))
                     or (verdict ~= b.verdict and (kindWhy or L["Not now"]))
-                    or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  " .. (b.plain or "")))
-                    or b.say
+                    or b.plain or b.say
                 local perDay = mk.perDay or 0
                 out[#out + 1] = {
                     id = id, fit = true,
@@ -447,8 +447,7 @@ local function FutureRows()
         seen[id] = true
         local perDay = s.sales and s.sales.perDay or 0
         out[#out + 1] = { id = id, fit = true,
-            reason = (buy and FT.C("up", L["Buy a few"] .. (under and (" " .. L["under"] .. " " .. FT.Money(math.floor(under), "short")) or "")) .. "  ·  "
-                or (under and (string.format(L["buy under %s"], FT.Money(math.floor(under), "short")) .. "  ·  ") or "")) .. why
+            reason = (buy and (FT.C("up", L["Buy a few"]) .. "  ·  ") or "") .. why
                 .. FT.C("dim", "  ·  " .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
             value = FT.C(buy and "up" or "text", FT.Money(s.price, "short")),
             -- (85.4) not a buy: OVERPRICED when it's over its usual (with the price to buy under), else no call (off)
@@ -573,10 +572,30 @@ local function CaseRows()
 end
 T.CaseRows = CaseRows
 
+-- (Update 118) Invest's Hold lane: what the brain expects to rise past the cut (and enchanting's materials) and what you
+-- own that's still climbing (keep it), then what sells near its vendor floor; items only, each one a real item
+local function HoldLaneRows()
+    local out, seen = {}, {}
+    local match = FT.NameMatcher(T.search)
+    for _, r in ipairs(BestRows("HOLD")) do
+        if r.id and not (r.best and r.best.pointer) and not seen[r.id] and (not match or match(r.id)) then
+            seen[r.id] = true
+            r.rank = 0
+            out[#out + 1] = r
+        end
+    end
+    for _, r in ipairs(HoldRows()) do
+        if not seen[r.id] then seen[r.id] = true; r.rank = (r.rank or 1) + 1; out[#out + 1] = r end
+    end
+    return out
+end
+T.HoldLaneRows = HoldLaneRows
+
 local function MatRows()
     if matsShow == "level" then
         if T.levelProf then return LevelMatRows() end
-        return BestRows(T.bestFilter)
+        if T.investLane == "hold" then return HoldLaneRows() end
+        return T.investLane == "futures" and FutureRows() or LevelMatRows()
     end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
@@ -631,10 +650,9 @@ end
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
     if v == "level" or v == "deals" then v = "mats" end -- (Update 84: Deals went; Invest takes its place)
-    -- (Update 115) Best right now (all of it) or Hold (the holds alone): the same list
-    T.bestFilter = v == "hold" and "HOLD" or nil
-    local key = v == "hold" and "hold" or nil
-    if v == "hold" then v = "mats" end
+    -- (Update 118) an old Hold link: Invest's Hold lane
+    if v == "hold" then v = "mats"; T.investLane = "hold" end
+    local key = nil
     matsShow = "level"
     T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v
@@ -650,36 +668,19 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    -- (Update 112) the cases: the market's phase on top, what Wolf watches beside it, the lab's record under
-    local watching = FT.Cases and FT.Cases.Watching() or {}
-    f.list:SetEmptyText(FT.Craft and FT.Craft.ProfitCrafts and not FT.Craft.ProfitCrafts() and L["Working out what's worth crafting..."]
-        or (T.bestFilter == "HOLD" and L["Nothing worth holding right now: nothing has a reason to rise that beats the auction house's cut. Best right now has what pays today."])
-        or L["Nothing yet: open the auction house (flips), a profession window (crafts and cooldowns) or your bags, and the list fills."])
-    -- (Update 115) this week's market, in plain English, on top
-    local mood = FT.Best and FT.Best.MoodShort() or ""
-    UI.FitBits(f.hint, mood ~= "" and (FT.C("accent", L["This week:"]) .. "  " .. mood) or "")
-    -- the whole read on hover
-    f.hintTip = FT.Best and FT.Best.Mood() or nil
-    if not f.hintHover then
-        f.hintHover = CreateFrame("Frame", nil, f)
-        f.hintHover:SetAllPoints(f.hint)
-        f.hintHover:EnableMouse(true)
-        f.hintHover:SetScript("OnEnter", function(self)
-            if not f.hintTip or f.hintTip == "" then return end
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine(L["This week's market"], 1, 0.82, 0)
-            UI.TipWords(f.hintTip, true)
-            GameTooltip:Show()
-        end)
-        f.hintHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    if T.levelProf then
-        rows = FT.TagOrder(rows)
-    end
+    -- (Update 118, Jay: "change that back to the invest tab") Invest's lanes again: no market essay, no crafts, items only
+    f.list:SetEmptyText(T.investLane == "hold" and L["Nothing worth holding right now."]
+        or T.investLane == "futures" and L["Nothing to hold for later right now: no recipe waiting to be found, nothing coming that moves a price."]
+        or L["No prices for leveling materials yet: they come with the next price update."])
+    if f.lane then f.lane:SetValue(T.investLane or "level") end
+    f.hint:SetText(T.investLane == "hold" and L["Worth holding: what should rise past the cut, and what you own that's still climbing."]
+        or T.investLane == "futures" and L["Worth holding for later: what a recipe nobody has found yet needs, and what's coming."]
+        or L["What levelers burn, each with Wolf's call: buys first."])
+    -- (Update 85, Jay) BUY first, then the rest; the count is the rows that show BUY
+    local now = FT.BuyCount(rows)
+    if T.investLane ~= "hold" or T.levelProf then rows = FT.TagOrder(rows) end
     f.list:SetItems(rows, true)
-    -- (Update 117) no paper-lab record on the page: players see what real prices say
-    f.count:SetText((#watching > 0 and FT.C("dim", string.format(L["Watching %d for the dump"], #watching)) or "")
-        .. (FT.Live and FT.Live.Line() and FT.C("dim", "  ·  " .. FT.Live.Line()) or ""))
+    f.count:SetText(now > 0 and FT.C("up", string.format(L["%d to buy now"], now)) or "")
     -- (Update 77) the old line counting why each material wasn't a dip went with the dip-only list
     local line
     -- (Update 76) one route's materials (from Level it up)
@@ -706,7 +707,7 @@ function T.SetView(view)
     if T.viewSeg then T.viewSeg:SetValue(view) end
     -- (Update 116, Jay: "best right now and hold have the exact same information") Hold keeps its own button: setting the
     -- bar back to Best right now ran Best's click and undid the filter
-    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and (T.bestFilter == "HOLD" and "hold" or "levelmats")) or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if dealsView then
@@ -1674,10 +1675,18 @@ function T.Build(p)
         f.hint:ClearAllPoints()
         f.hint:SetPoint("TOPLEFT", 190, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
-        f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
-        -- (Update 112) no lanes: Invest is the cases (Levelers, Futures and Hold lost money in the lab on honest prices)
+        f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first."])
+        -- (Update 84, back in 118) Invest's three lanes: what levelers burn now, what's worth holding for later, Hold
+        f.lane = UI.Segmented(f, { { "level", L["Levelers"], tip = L["What the leveling routes use up now: the materials people buy to level their professions, each with Wolf's call."] },
+            { "futures", L["Futures"], tip = L["Worth holding for later: what a recipe nobody has found yet will need, and what's coming that moves a price."] },
+            { "hold", L["Hold"], tip = L["What the brain expects to rise past the auction house's cut, what you own that's still climbing (keep it), and items selling near their vendor floor."] } }, function(v)
+            T.investLane = v
+            T.RefreshMats()
+        end, 22)
+        f.lane:SetPoint("TOPLEFT", 0, -2)
+        f.lane:SetValue(T.investLane or "level")
         f.hint:ClearAllPoints()
-        f.hint:SetPoint("TOPLEFT", 2, -6)
+        f.hint:SetPoint("LEFT", f.lane, "RIGHT", 12, 0)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
         f.box:ClearAllPoints()
         f.box:SetPoint("TOPLEFT", 0, -28)

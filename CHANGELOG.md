@@ -1,5 +1,14 @@
 # Wolf
 
+## Update 118 - Invest is back
+
+- **Make gold > Invest** again, with its three lanes: **Levelers** (what the leveling routes burn, each with Wolf's
+  call, buys first), **Futures** (what a recipe nobody has found yet will need, and what's coming) and **Hold** (what
+  the brain expects to rise past the cut and what you own that's still climbing, then items near their vendor floor).
+- Items only: no crafts, no market essay on top, no "Loading..." lines.
+- No "buy under" prices: a row says its call at today's price.
+- Best right now's list stays on Today.
+
 ## Update 117 - One brain
 
 - **Every suggestion scored by the whole brain**: Today's cards and Make gold's Best right now are one list now,

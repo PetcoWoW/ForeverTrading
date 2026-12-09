@@ -31,8 +31,9 @@ FT.GROUPS = {
     -- (Update 115, Jay: "When they click make gold, they want to make gold") Best right now first: every way to make
     -- gold Wolf sees, ranked; Hold: what's worth buying to hold. Enchanting's materials are in Hold now (Jay: "Enchanting
     -- should just fall under invest if there is anything worth"); its page is off the bar (old links still open it)
-    make = { { "levelmats", "Best right now", "signals", "make", flip = "level", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
-        { "hold", "Hold", "signals", "make", flip = "hold", show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
+    -- (Update 118, Jay: "just change that back to the invest tab") Invest again, with its Levelers, Futures and Hold
+    -- lanes; Best right now's list stays on Today
+    make = { { "levelmats", "Invest", "signals", "make", flip = "level", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
         { "de", "Enchanting", "signals", "make", flip = "de", nobar = true },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
         { "crates", "Crates", "signals", "make", flip = "crates", show = function() return not FT.Ladder or FT.Ladder.Open("crates") end },
