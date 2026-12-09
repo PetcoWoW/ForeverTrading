@@ -535,7 +535,7 @@ local function BestRows(filter)
             .. (x.days and x.days > 0 and FT.C("dim", "  ·  " .. string.format(x.days == 1 and L["%d day"] or L["%d days"], x.days)) or "")
         out[#out + 1] = { id = x.id, fit = true, best = x,
             reason = table.concat(bits, "  ") .. FT.C("dim", "  ·  ") .. meta,
-            value = x.pointer and FT.C("accent", L["at the AH"]) or FT.C("up", "+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short")),
+            value = x.pointer and FT.C("accent", x.kind == "FLIP" and L["at the AH"] or L["Craft tab"]) or FT.C("up", "+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short")),
             signal = BEST_SIGNAL[x.kind] or "BUY", strength = x.sure == "sure" and 3 or x.sure == "likely" and 2 or 1, rank = 0,
             why = { x.why or "" }, click = x.click }
     end
@@ -645,14 +645,28 @@ function T.RefreshMats()
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
     -- (Update 112) the cases: the market's phase on top, what Wolf watches beside it, the lab's record under
-    local ph = FT.Cal and FT.Cal.Phase()
     local watching = FT.Cases and FT.Cases.Watching() or {}
     f.list:SetEmptyText(FT.Craft and FT.Craft.ProfitCrafts and not FT.Craft.ProfitCrafts() and L["Working out what's worth crafting..."]
         or (T.bestFilter == "HOLD" and L["Nothing worth holding right now: nothing has a reason to rise that beats the auction house's cut. Best right now has what pays today."])
         or L["Nothing yet: open the auction house (flips), a profession window (crafts and cooldowns) or your bags, and the list fills."])
     -- (Update 115) this week's market, in plain English, on top
-    local mood = FT.Best and FT.Best.Mood() or ""
-    f.hint:SetText(mood ~= "" and (FT.C("accent", L["This week's market:"]) .. " " .. mood) or (ph and (FT.C("accent", ph.name) .. "  " .. ph.text) or ""))
+    local mood = FT.Best and FT.Best.MoodShort() or ""
+    UI.FitBits(f.hint, mood ~= "" and (FT.C("accent", L["This week:"]) .. "  " .. mood) or "")
+    -- the whole read on hover
+    f.hintTip = FT.Best and FT.Best.Mood() or nil
+    if not f.hintHover then
+        f.hintHover = CreateFrame("Frame", nil, f)
+        f.hintHover:SetAllPoints(f.hint)
+        f.hintHover:EnableMouse(true)
+        f.hintHover:SetScript("OnEnter", function(self)
+            if not f.hintTip or f.hintTip == "" then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(L["This week's market"], 1, 0.82, 0)
+            UI.TipWords(f.hintTip, true)
+            GameTooltip:Show()
+        end)
+        f.hintHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     if T.levelProf then
         rows = FT.TagOrder(rows)
     end
@@ -685,7 +699,9 @@ function T.SetView(view)
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
     if T.viewSeg then T.viewSeg:SetValue(view) end
-    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
+    -- (Update 116, Jay: "best right now and hold have the exact same information") Hold keeps its own button: setting the
+    -- bar back to Best right now ran Best's click and undid the filter
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and (T.bestFilter == "HOLD" and "hold" or "levelmats")) or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if dealsView then

@@ -1243,52 +1243,61 @@ end
 
 -- the days coming up: three day cells, and the next event with what it pulls on
 local function ComingTile(parent)
+    -- (Update 116, Jay: "These 2 tabs need to be reworked") four days (three when narrow): each day's own event, a
+    -- week-long one said once under them, the next big thing in plain words; the calendar link in the title line
     local t = Tile(parent, L["Coming up"], ICONS.cal)
     t.big:Hide()
     t.sub:Hide()
+    t.go:ClearAllPoints()
+    t.go:SetPoint("TOPRIGHT", -10, -10)
+    t.go:SetJustifyH("RIGHT")
     t.days = {}
-    for i = 1, 3 do
+    for i = 1, 4 do
         local d = CreateFrame("Frame", nil, t)
         d.edge = UI.Border(d, i == 1 and "accent" or "line")
         UI.Fill(d, "bg0")
         d.wday = UI.Text(d, 10, "dim", "CENTER")
-        d.wday:SetPoint("TOP", 0, -4)
-        d.num = UI.Text(d, 15, "text", "CENTER")
+        d.wday:SetPoint("TOP", 0, -3)
+        d.num = UI.Text(d, 14, "text", "CENTER")
         d.num:SetPoint("TOP", d.wday, "BOTTOM", 0, -1)
-        d.what = UI.Text(d, 9, "muted", "CENTER")
+        d.what = UI.Text(d, 10, "accent", "CENTER")
         d.what:SetPoint("TOP", d.num, "BOTTOM", 0, -1)
-        d.what:SetPoint("LEFT", 2, 0)
-        d.what:SetPoint("RIGHT", -2, 0)
+        d.what:SetPoint("LEFT", 3, 0)
+        d.what:SetPoint("RIGHT", -3, 0)
         if d.what.SetWordWrap then d.what:SetWordWrap(false) end
         t.days[i] = d
     end
     t.line = UI.Text(t, 12, "text")
-    t.line:SetPoint("LEFT", 12, 0)
-    t.line:SetPoint("RIGHT", -10, 0)
     if t.line.SetWordWrap then t.line:SetWordWrap(false) end
     t.note = UI.Text(t, 11, "muted")
-    t.note:SetPoint("TOPLEFT", t.line, "BOTTOMLEFT", 0, -4)
-    t.note:SetPoint("RIGHT", -10, 0)
-    t.note:SetJustifyV("TOP")
-    if t.note.SetWordWrap then t.note:SetWordWrap(true) end
-    if t.note.SetMaxLines then t.note:SetMaxLines(3) end
+    if t.note.SetWordWrap then t.note:SetWordWrap(false) end
     UI.OnSize(t, function(self, w)
-        local dw = math.floor((w - 24 - 2 * 5) / 3)
+        local n = w >= 380 and 4 or 3
+        self.nDays = n
+        local dw = math.floor((w - 24 - (n - 1) * 5) / n)
         for i, d in ipairs(self.days) do
             d:ClearAllPoints()
-            d:SetPoint("TOPLEFT", self.ticon, "BOTTOMLEFT", (i - 1) * (dw + 5), -8)
-            d:SetSize(dw, UI.RowH(46))
+            if i <= n then
+                d:SetPoint("TOPLEFT", self.ticon, "BOTTOMLEFT", (i - 1) * (dw + 5), -7)
+                d:SetSize(i == n and (w - 24 - (n - 1) * (dw + 5)) or dw, UI.RowH(44))
+                d:Show()
+            else
+                d:Hide()
+            end
         end
         self.line:ClearAllPoints()
-        self.line:SetPoint("TOPLEFT", self.days[1], "BOTTOMLEFT", 0, -8)
+        self.line:SetPoint("TOPLEFT", self.days[1], "BOTTOMLEFT", 0, -7)
         self.line:SetPoint("RIGHT", -10, 0)
+        self.note:ClearAllPoints()
+        self.note:SetPoint("TOPLEFT", self.line, "BOTTOMLEFT", 0, -3)
+        self.note:SetPoint("RIGHT", -10, 0)
     end)
-    t.click = function() FT.ShowSub("make", "levelmats") end
+    t.click = function() FT.SelectTab("today"); T.ToggleCalendar(true) end
     return t
 end
 
 function T.BuildSimple(p, own)
-    local rowsH = { UI.RowH(118), UI.RowH(178) }
+    local rowsH = { UI.RowH(124), UI.RowH(178) }
     -- top: your money, two columns wide (the strip, as it was), then two tiles
     local row1 = CreateFrame("Frame", nil, p)
     row1:SetPoint("TOPLEFT", PAD, -PAD)
@@ -1527,39 +1536,71 @@ function FillAuctions()
     return t.has
 end
 
+-- a time of day, plainly: "3 pm", "11:30 am"
+local function Clock(t)
+    local h, m = tonumber(date("%H", t)), tonumber(date("%M", t))
+    local ap = h >= 12 and L["pm"] or L["am"]
+    h = h % 12; if h == 0 then h = 12 end
+    return m == 0 and string.format("%d %s", h, ap) or string.format("%d:%02d %s", h, m, ap)
+end
+T.Clock = Clock
+
 local function FillComing2()
     local t = T.coming2
     local now = time()
+    local today = DayStart(now)
     local events = FT.Ahead and FT.Ahead.Events(10) or {}
     local resets = FT.Cal and FT.Cal.Events(8) or {}
+    local n = t.nDays or 4
+    -- one-day things on their day (the raids' opening, a reset, a holiday's first day); what runs all week, once
+    local oneDay, long = {}, nil
+    for _, e in ipairs(events) do
+        local span = (e.ends or e.t) - e.t
+        if span <= 36 * 3600 or e.kind == "raid" then oneDay[#oneDay + 1] = { t = e.t, text = e.short or e.name, name = e.name, kind = e.kind }
+        else
+            if e.t >= today then oneDay[#oneDay + 1] = { t = e.t, text = string.format(L["%s starts"], e.short or e.name), name = e.name } end
+            if e.t < today + n * 86400 and (e.ends or e.t) > now and not long then long = e end
+        end
+    end
+    for _, e in ipairs(resets) do
+        local dup = false
+        for _, o in ipairs(oneDay) do if math.abs(o.t - e.t) < 3600 then dup = true end end
+        if not dup then oneDay[#oneDay + 1] = { t = e.t, text = e.kind == "reset" and L["Reset"] or e.text, name = e.text, kind = e.kind } end
+    end
+    table.sort(oneDay, function(a, b) return a.t < b.t end)
     for i, d in ipairs(t.days) do
-        local day = DayStart(now) + (i - 1) * 86400
+        local day = today + (i - 1) * 86400
         d.wday:SetText(i == 1 and L["Today"] or date("%a", day))
-        d.num:SetText(date("%d", day):gsub("^0", ""))
+        d.num:SetText((date("%d", day):gsub("^0", "")))
         local what
-        for _, e in ipairs(events) do if e.t < day + 86400 and (e.ends or e.t) >= day then what = e.short or e.name break end end
-        if not what then for _, e in ipairs(resets) do if e.t >= day and e.t < day + 86400 then what = e.text break end end end
+        for _, e in ipairs(oneDay) do if e.t >= day and e.t < day + 86400 then what = e.text break end end
         UI.FitBits(d.what, what or "")
     end
-    local nextEv
-    for _, e in ipairs(events) do if e.t >= now then nextEv = e break end end
-    local ph = FT.Cal and FT.Cal.Phase()
-    if nextEv then
-        UI.FitBits(t.line, string.format(L["%s, %s"], nextEv.name or nextEv.short or "?", date("%a %b %d", nextEv.t)))
-    elseif resets[1] then
-        UI.FitBits(t.line, string.format(L["%s, %s"], resets[1].text, date("%a %H:%M", resets[1].t)))
+    -- the next one-day thing, in plain words: "Raids open today, 3 pm"
+    local nxt
+    for _, e in ipairs(oneDay) do if e.t >= now - 3600 then nxt = e break end end
+    if nxt then
+        local dayWord = nxt.t < today + 86400 and L["today"] or nxt.t < today + 2 * 86400 and L["tomorrow"] or date("%A", nxt.t)
+        UI.FitBits(t.line, string.format(L["%s %s, %s"], nxt.name or nxt.text, dayWord, Clock(nxt.t)))
     else
         t.line:SetText("")
     end
-    t.note:SetText(ph and ph.text or "")
-    local tips = {}
-    for i, e in ipairs(events) do
-        if i > 5 then break end
-        tips[#tips + 1] = date("%a %b %d", e.t) .. "  " .. (e.name or e.short or "?")
+    -- under it: what runs all week, else the market's phase
+    local ph = FT.Cal and FT.Cal.Phase()
+    if long then
+        UI.FitBits(t.note, string.format(L["%s until %s"], long.name or long.short, date("%a", long.ends)) .. (ph and FT.C("dim", "  ·  " .. ph.name) or ""))
+    else
+        UI.FitBits(t.note, ph and ph.text or "")
     end
+    local tips = {}
+    for i, e in ipairs(oneDay) do
+        if i > 6 then break end
+        tips[#tips + 1] = date("%a %b %d", e.t) .. "  " .. Clock(e.t) .. "  " .. (e.name or e.text)
+    end
+    if long then tips[#tips + 1] = string.format(L["%s until %s"], long.name or long.short, date("%a %b %d", long.ends)) end
+    if ph and ph.text then tips[#tips + 1] = " "; tips[#tips + 1] = FT.C("accent", ph.name) .. "  " .. ph.text end
     t.tip = #tips > 0 and table.concat(tips, "\n") or nil
-    t.go:SetText(L["What each day pulls on"] .. " >")
-    t.click = function() FT.SelectTab("today"); T.ToggleCalendar(true) end
+    t.go:SetText(L["Calendar"] .. " >")
 end
 
 -- (Update 113) the news: this week's Intel that moves prices (rule changes, what's coming, discoveries, recipes
@@ -1606,19 +1647,55 @@ function T.Headline(e)
     return h
 end
 
--- (Update 114, Jay: "you have to click on it for it to change. And it's way too much text") three headlines, each with
--- the item it moved most since; the whole story on hover
+-- (Update 116, Jay: "These 2 tabs need to be reworked") a story is two lines: its headline (and where it's from, how
+-- long ago) over the items it moved most since, full names, each with its move
+local function StoryRow(t, i)
+    t.stories = t.stories or {}
+    local r = t.stories[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, t)
+    r:SetHeight(UI.RowH(40))
+    r.icon = UI.Icon(r, 26)
+    r.icon:SetPoint("TOPLEFT", 0, -2)
+    r.when = UI.Text(r, 11, "dim", "RIGHT")
+    r.when:SetPoint("TOPRIGHT", 0, -2)
+    r.head = UI.Text(r, 13, "text")
+    r.head:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0)
+    r.head:SetPoint("RIGHT", r.when, "LEFT", -10, 0)
+    if r.head.SetWordWrap then r.head:SetWordWrap(false) end
+    r.moves = UI.Text(r, 11, "muted")
+    r.moves:SetPoint("TOPLEFT", r.head, "BOTTOMLEFT", 0, -4)
+    r.moves:SetPoint("RIGHT", 0, 0)
+    if r.moves.SetWordWrap then r.moves:SetWordWrap(false) end
+    r:SetScript("OnEnter", function(self)
+        local e = self.e
+        if not e then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(T.Headline(e), 1, 0.82, 0)
+        UI.TipWords(e.text or "", true)
+        if e.url then GameTooltip:AddLine(" "); GameTooltip:AddLine(e.url .. "  (" .. L["click: copy it"] .. ")", 0.6, 0.6, 0.6, true) end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self)
+        local e = self.e
+        if e and e.url and FT.ShowLink then FT.ShowLink(T.Headline(e), e.text or "", e.url) end
+    end)
+    t.stories[i] = r
+    return r
+end
+
 local function FillNews()
     local t = T.newsTile
     local rows = T.NewsRows(7)
     local I = FT.Intel
     t.moves:SetText("")
+    FillRows(t, {}, 3)
+    for _, r in ipairs(t.stories or {}) do r:Hide() end
     if not rows[1] then
         t.big:SetText(FT.C("dim", L["A quiet week"]))
-        t.sub:SetText("")
         t.note:SetText(L["No hotfix, datamine or discovery this week that moves prices. When there is one, it's here first."])
         t.note:Show()
-        FillRows(t, {}, 3)
         t.go:SetText("")
         t.tip, t.click = nil, nil
         return
@@ -1626,39 +1703,52 @@ local function FillNews()
     t.note:Hide()
     t.big:SetText("")
     t.sub:SetText("")
-    local list, tips = {}, {}
-    for n = 1, math.min(3, #rows) do
+    local shown = math.min(3, #rows)
+    for n = 1, shown do
         local x = rows[n]
         local e = x.e
         local src = I.Source(e.src)
         local ago = FT.Day() - x.seen
         local when = ago == 0 and L["today"] or ago == 1 and L["yesterday"] or string.format(L["%d days ago"], ago)
-        -- the item it moved most (with the same day's recipe-change materials: a new use first)
-        local ids, seen, best = {}, {}, nil
+        -- what it moved most since (with the same day's recipe-change materials when it's a rule change)
+        local ids, seen, moved = {}, {}, {}
         for _, id in ipairs(e.items or {}) do ids[#ids + 1] = id end
-        for _, f in ipairs(I.Entries()) do
-            if f.shift and I.DayOf(f.seen) == x.seen and e.kind == "rule" then for _, id in ipairs(f.items or {}) do ids[#ids + 1] = id end end
+        if e.kind == "rule" then
+            for _, f in ipairs(I.Entries()) do
+                if f.shift and I.DayOf(f.seen) == x.seen then for _, id in ipairs(f.items or {}) do ids[#ids + 1] = id end end
+            end
         end
         for _, id in ipairs(ids) do
             if not seen[id] then
                 seen[id] = true
                 local ch = T.SinceDay(id, x.seen)
-                if ch and math.abs(ch) >= 0.01 and (not best or math.abs(ch) > math.abs(best.ch)) then best = { id = id, ch = ch } end
+                if ch and math.abs(ch) >= 0.01 then moved[#moved + 1] = { id = id, ch = ch } end
             end
         end
-        list[#list + 1] = { id = best and best.id or (e.items and e.items[1]),
-            name = T.Headline(e) .. FT.C("dim", "  ·  " .. ((src and src.name) or "") .. ", " .. when),
-            right = best and (FT.ItemText(best.id, 16) .. " " .. FT.C(best.ch < 0 and "down" or "up",
-                string.format("%+d%%", math.floor(best.ch * 100 + (best.ch < 0 and -0.5 or 0.5))))) or "" }
-        tips[#tips + 1] = FT.C("accent", T.Headline(e)) .. "\n" .. (e.text or "")
+        table.sort(moved, function(a, b) return math.abs(a.ch) > math.abs(b.ch) end)
+        local bits = {}
+        for k = 1, math.min(3, #moved) do
+            local m = moved[k]
+            bits[#bits + 1] = (FT.Name(m.id) or ("#" .. m.id)) .. " " .. FT.C(m.ch < 0 and "down" or "up",
+                string.format("%+d%%", math.floor(m.ch * 100 + (m.ch < 0 and -0.5 or 0.5))))
+        end
+        local r = StoryRow(t, n)
+        r.e = e
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", t.ticon, "BOTTOMLEFT", 0, -8 - (n - 1) * (UI.RowH(40) + 6))
+        r:SetPoint("RIGHT", t, "RIGHT", -12, 0)
+        local icon = (moved[1] and moved[1].id) or (e.items and e.items[1])
+        if icon then r.icon:SetItem(icon) end
+        r.icon:SetShown(icon ~= nil)
+        UI.FitBits(r.head, T.Headline(e))
+        r.when:SetText(((src and src.name) or "") .. ", " .. when)
+        UI.FitBits(r.moves, #bits > 0 and (L["Since:"] .. " " .. table.concat(bits, FT.C("dim", "   ·   ")))
+            or FT.C("dim", (e.items and #e.items > 0) and string.format(L["Touches %d items: no moves yet"], #e.items) or L["Nothing on the market to show yet"]))
+        r:Show()
     end
-    FillRows(t, list, 3)
-    t.tip = table.concat(tips, "\n\n")
-    t.go:SetText(#rows > 3 and string.format(L["%d more this week: hover"], #rows - 3) or "")
-    local top = rows[1].e
-    t.click = function()
-        if top.url and FT.ShowLink then FT.ShowLink(T.Headline(top), top.text or "", top.url) end
-    end
+    t.tip = nil
+    t.go:SetText(#rows > shown and string.format(L["%d more this week: hover a story for all of it"], #rows - shown) or "")
+    t.click = nil
 end
 T.FillNews = FillNews
 

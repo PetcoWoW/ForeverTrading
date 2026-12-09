@@ -693,12 +693,24 @@ function Best.Rows(filter)
             title = string.format(L["%s on %s"], L[x.name] or x.name, x.who),
             why = string.format(L["Your cooldown is ready: make it and sell it for about %s more than its materials."], Money(x.profit)) })
     end
-    -- crafts: this character's, then the others' (named)
+    -- crafts: this character's best two (Jay: "there's a lot of craft suggestions... why are we leaning towards
+    -- craft"); the rest, and other characters', are one line pointing to the Craft tab
+    local mineN, more, moreGold = 0, 0, 0
     for _, c in ipairs(Cases.Crafts() or {}) do
         local mine = not me or (c.recipe and c.recipe.knownBy and c.recipe.knownBy[me])
-        Add({ kind = "CRAFT", id = c.id, gold = c.gold * (mine and 1 or 0.8), shown = c.gold, rule = "craft", mins = 2 + c.make / 10, case = c,
-            title = string.format(mine and L["Make %d %s"] or L["Make %d %s on %s"], c.make, FT.ItemText(c.id, 24), c.who),
-            why = c.why })
+        if mine and mineN < 2 then
+            mineN = mineN + 1
+            Add({ kind = "CRAFT", id = c.id, gold = c.gold, rule = "craft", mins = 2 + c.make / 10, case = c,
+                title = string.format(L["Make %d %s"], c.make, FT.ItemText(c.id, 24)), why = c.why })
+        else
+            more, moreGold = more + 1, moreGold + c.gold
+        end
+    end
+    if more > 0 and (not filter or filter == "CRAFT") then
+        Add({ kind = "CRAFT", gold = moreGold * 0.3, shown = moreGold, rule = "craft", mins = 10, pointer = true,
+            title = string.format(more == 1 and L["%d more craft that pays, on your characters"] or L["%d more crafts that pay, on your characters"], more),
+            why = L["The Craft tab has them all, by character."],
+            click = function() FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end end })
     end
     -- selling raid stock in its week
     for _, c in ipairs(Cases.Sells() or {}) do
@@ -737,19 +749,28 @@ function Best.Rows(filter)
     end
     -- holds
     for _, h in ipairs(Best.Holds(budget)) do Add(h) end
+    -- the doable ones first, by gold; the pointers (to the auction house, to the Craft tab) after them
     table.sort(out, function(a, b)
-        if a.pointer ~= b.pointer then return not a.pointer end
+        if (a.pointer or false) ~= (b.pointer or false) then return not a.pointer end
         return a.score > b.score
     end)
-    -- the pointer row sits after the first three
-    for i, x in ipairs(out) do
-        if x.pointer and i < #out and i ~= math.min(4, #out) then
-            table.remove(out, i)
-            table.insert(out, math.min(4, #out + 1), x)
-            break
-        end
-    end
     return out
+end
+
+-- (Update 116, Jay: "this week's market up top... completely cut off... too much text") one short line: the phase,
+-- the market's week, what pays; the whole read on hover (Best.Mood)
+function Best.MoodShort()
+    local bits = {}
+    local ph = Cal.Phase()
+    if ph and ph.name then bits[#bits + 1] = ph.name end
+    local t = FT.Outlook and FT.Outlook.Tide and FT.Outlook.Tide()
+    if t then bits[#bits + 1] = math.abs(t) >= 0.03 and string.format(L["prices %+d%% this week"], math.floor(t * 100 + (t < 0 and -0.5 or 0.5))) or L["prices steady"] end
+    local craft, flip = Cases.Record("craft"), Cases.Record("flip")
+    local good = {}
+    if craft and (craft.per1000 or 0) > 0 then good[#good + 1] = L["crafting"] end
+    if flip and (flip.per1000 or 0) > 0 then good[#good + 1] = L["flipping"] end
+    if #good > 0 then bits[#bits + 1] = string.format(L["paying best: %s"], table.concat(good, L[" and "])) end
+    return table.concat(bits, "  ·  ")
 end
 
 -- the market this week, in plain English: where it is, what pays, what doesn't (the lab's record says which)

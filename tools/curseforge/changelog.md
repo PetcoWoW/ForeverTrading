@@ -1,3 +1,9 @@
+**Wolf - Update 116: Coming up and the news, redone; Hold fixed**
+
+- Coming up: each day's own event, week-long ones said once, the next big thing in plain words.
+- News: headline and source, then the items each story moved, full names.
+- Hold shows the holds; Best right now keeps crafts to two (the rest one line); the market's line is one line.
+
 **Wolf - Update 115: Make gold, made to make gold**
 
 - **Best right now**: one ranked list of every way to make gold this minute - cooldowns, crafts, raid sales, your

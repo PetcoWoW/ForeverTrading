@@ -3848,7 +3848,8 @@ step("tag order", function()
   if S.matsView and S.matsView.list then
     local last, waits = 0, 0
     for _, x in ipairs(S.matsView.list.items) do
-      if not x.divider then
+      -- (Update 115) Best right now is ranked by the gold it should bring, not by tag: its rows aren't checked here
+      if not x.divider and not x.best then
         local r = FT.TagRank(x.signal, x.label, x.id)
         assert(r >= last, "Levelers out of tag order at " .. tostring(x.id))
         last = r
@@ -8978,6 +8979,27 @@ step("v0.51", function()
       CR.ReadyCooldowns, O.For, O.Tide = keepReady, keepFor, keepTide
       local kit = FT.Futures.Kit("all", "all")
       assert(#kit == 0, "Everyone: no kit, the whole list")
+      -- (Update 116) the Hold section shows the holds alone, and stays on Hold
+      FT.ShowSub("make", "hold")
+      assert(FT.Tabs.signals.bestFilter == "HOLD", "Hold: its filter holds (" .. tostring(FT.Tabs.signals.bestFilter) .. ")")
+      for _, x in ipairs(FT.Tabs.signals.matsView.list.items or {}) do assert(not x.best or x.best.kind == "HOLD", "Hold: holds only, not " .. tostring(x.best and x.best.kind)) end
+      FT.ShowSub("make", "levelmats")
+      assert(FT.Tabs.signals.bestFilter == nil, "Best right now: everything")
+      -- crafts: two of this character's at most, the rest one line
+      local keepCrafts = FT.Cases.Crafts
+      local me = FT.Tabs.today.MyName()
+      FT.Cases.Crafts = function()
+        local l = {}
+        for k = 1, 6 do l[k] = { kind = "CRAFT", id = 13444 + k, recipe = { knownBy = { [me or "?"] = true } }, make = 2, cost = 100, gold = 10000 * k, who = me, why = "x" } end
+        return l
+      end
+      local crafts, pointer = 0, 0
+      for _, x in ipairs(FT.Best.Rows()) do
+        if x.kind == "CRAFT" then if x.pointer then pointer = pointer + 1 else crafts = crafts + 1 end end
+      end
+      assert(crafts == 2 and pointer == 1, "Best right now: two crafts and one line for the rest (" .. crafts .. ", " .. pointer .. ")")
+      FT.Cases.Crafts = keepCrafts
+      assert(#FT.Best.MoodShort() < 120, "the market's line is short")
     end
     -- (Update 113) Blizzard's Dec 9 crafting cost cuts, before the API carries them: the built-in recipes read the new
     -- amounts, a second pass changes nothing, saved recipes from before are fixed, and the materials lean as they should
@@ -9010,8 +9032,9 @@ step("v0.51", function()
         text = "A test story.", items = { 13926 }, seen = date("%Y-%m-%d", time()), scope = "all", url = "https://www.wowhead.com/x" } } }
       FT.Intel.Changed()
       TT.FillNews()
-      assert(TT.newsTile.rows[1] and TT.newsTile.rows[1]:IsShown() and TT.newsTile.rows[1].name:GetText():find("A test story", 1, true),
-        "the news tile lists this week's story as a headline")
+      local st = TT.newsTile.stories and TT.newsTile.stories[1]
+      assert(st and st:IsShown() and st.head:GetText():find("A test story", 1, true), "the news tile lists this week's story as a headline")
+      assert(st.when:GetText():find("Wowhead", 1, true) and st.moves:GetText() ~= "", "its source on the first line, what it moved under it")
       assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
       FT.FEED.intel = { v = 1, entries = {} }
       FT.Intel.Changed()
@@ -9019,6 +9042,22 @@ step("v0.51", function()
       assert(TT.newsTile.note:GetText():find("No hotfix"), "a quiet week says so")
       FT.FEED.intel = keepIntel
       FT.Intel.Changed()
+      -- (Update 116) Coming up: a week-long event (the Faire) is said once, not on every day; a one-day event (the raids
+      -- opening) is on its own day, and the next one is said plainly
+      local keepEv = FT.SRC_EVENTS
+      local d0 = date("*t", time()); d0.hour, d0.min, d0.sec = 0, 0, 0
+      local midnight = time(d0)
+      FT.SRC_EVENTS = { { midnight - 86400, 7 * 24, "faire", "Darkmoon Faire", "Elwynn" }, { midnight + 86400 + 15 * 3600, 4, "holiday", "Test Day", "" } }
+      TT.coming2.nDays = 4
+      TT.FillSimple()
+      local whats = {}
+      for i = 1, 4 do whats[i] = TT.coming2.days[i].what:GetText() or "" end
+      local faires = 0
+      for _, w in ipairs(whats) do if w:find("Faire", 1, true) then faires = faires + 1 end end
+      assert(faires == 0, "the Faire is not on every day: " .. table.concat(whats, " | "))
+      assert(TT.coming2.note:GetText():find("Darkmoon Faire", 1, true), "the week-long event said once, under the days")
+      FT.SRC_EVENTS = keepEv
+      TT.FillSimple()
     end
     for _, x in ipairs(F.Consumables("onyxia")) do assert(not (x.c.raids or ""):lower():find("hyjal", 1, true), "Onyxia: no Natural flasks") end
     local hy = 0

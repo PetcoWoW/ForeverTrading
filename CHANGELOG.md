@@ -1,5 +1,17 @@
 # Wolf
 
+## Update 116 - Coming up and the news, redone; Hold fixed
+
+- **Coming up**: four days (three when narrow), each with its own event - the raids opening, a reset, a holiday's
+  first day - and what runs all week said once under them ("Darkmoon Faire until Sun"), not on every day. The next
+  big thing in plain words: "Raids open today, 3 pm". The calendar link sits in the title line; nothing overlaps.
+- **News that moves prices**: each story is two lines - its headline with where it's from and when, then the items
+  it moved most since, full names and their moves. Hover a story for all of it; click it for its source's link.
+- **Hold shows the holds**: it was showing Best right now's list (the section button reset itself).
+- **Best right now**: two of this character's crafts at most; the rest, and other characters', one line to the Craft
+  tab. Crafting won most often in Wolf's lab, so it was crowding out everything else.
+- **This week**: one short line (the phase, the market's week, what's paying); the whole read on hover.
+
 ## Update 115 - Make gold, made to make gold
 
 - **Best right now**: Make gold opens on one list of every way to make gold Wolf sees this minute, ranked by what it
