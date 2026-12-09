@@ -125,6 +125,9 @@ namespace WolfPrices
                 return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
         }
 
+        // the Wolf (its commit) whose zip was opened for Wolf Data alone this run of the companion
+        static string dataTriedFor;
+
         // one look, after the price check (info: the robot's latest.json)
         public static UpdateState Run(Found f, string info, Settings s, bool gameRunning)
         {
@@ -141,7 +144,11 @@ namespace WolfPrices
                 var version = Prices.JsonString(info, "addonVersion");
                 if (string.IsNullOrEmpty(commit) || string.IsNullOrEmpty(zipUrl) || sha.Length != 64 || string.IsNullOrEmpty(version)) return last;
                 var have = TocField(Toc(f), "X-Commit");
-                if (string.Equals(have, commit, StringComparison.OrdinalIgnoreCase)) return last;
+                var wolfCurrent = string.Equals(have, commit, StringComparison.OrdinalIgnoreCase);
+                // (1.4.1) Wolf current but Wolf Data not there - Wolf came by an older companion, which put in Wolf's
+                // folder only: the zip again, for Wolf Data alone (once a Wolf: a zip without it isn't asked twice)
+                var dataToc = Path.GetFullPath(Path.Combine(f.Addon, "..", "WolfData", "WolfData.toc"));
+                if (wolfCurrent && (File.Exists(dataToc) || dataTriedFor == commit)) return last;
 
                 var work = Path.Combine(Path.GetTempPath(), "WolfPrices-update");
                 if (Directory.Exists(work)) Directory.Delete(work, true);
@@ -156,6 +163,19 @@ namespace WolfPrices
                 if (!File.Exists(newToc) || !File.Exists(Path.Combine(src, "Core.lua")) || !string.Equals(TocField(newToc, "X-Commit"), commit, StringComparison.OrdinalIgnoreCase))
                     throw new Exception("the download didn't look like Wolf (kept the one there)");
 
+                var data = Path.Combine(unpacked, "WolfData");
+                if (wolfCurrent)
+                {
+                    dataTriedFor = commit;
+                    if (Directory.Exists(data))
+                    {
+                        Beside(f, data, "WolfData");
+                        Log.Write("put in Wolf Data beside Wolf (a game restart loads it)");
+                    }
+                    try { Directory.Delete(work, true); } catch { }
+                    return last;
+                }
+
                 // a changed TOC (a new file) only loads at the game's launch: wait for it to be closed
                 if (gameRunning && File.Exists(Toc(f)) && TocShape(Toc(f)) != TocShape(newToc))
                 {
@@ -168,7 +188,6 @@ namespace WolfPrices
                 // (the standalone Wolf) Wolf Data, its own addon beside Wolf's folder (the item-source tables, under their
                 // own licence): put in or updated with it; a new folder loads at the game's next launch, and Wolf works
                 // without it until then
-                var data = Path.Combine(unpacked, "WolfData");
                 if (Directory.Exists(data)) Beside(f, data, "WolfData");
                 last.Updated = version;
                 last.UpdatedAt = Fmt.Now();

@@ -56,11 +56,21 @@ jobs:
           if ($toc -notmatch '## X-Commit: \w+') { throw 'no commit in the new TOC' }
           if ($note -notmatch 'updated = "[\d.]+"') { throw 'the note does not say Wolf was updated' }
           "Wolf put in: $(($toc | Select-String '## Version: (.*)').Matches[0].Groups[1].Value)"
+          # (1.4) Wolf Data, beside Wolf's folder
+          $data = Join-Path $root '_forever_\Interface\AddOns\WolfData'
+          if (-not (Test-Path (Join-Path $data 'WolfData.toc'))) { throw 'Wolf Data was not put in beside Wolf' }
           # a second check: nothing newer, no download
           $p = Start-Process -FilePath out\WolfPrices.exe -ArgumentList @('--check', "`"$root`"") -Wait -PassThru
           $second = Get-Content (Join-Path $root 'wolfprices-check.txt') -Raw
           $second
           if ($second -notmatch 'wolfUpdated= ') { throw 'the same Wolf was put in twice' }
+          # (1.4.1) Wolf current, Wolf Data gone (Wolf came by an older companion): Wolf Data alone, put back
+          Remove-Item -Recurse -Force $data
+          $p = Start-Process -FilePath out\WolfPrices.exe -ArgumentList @('--check', "`"$root`"") -Wait -PassThru
+          $third = Get-Content (Join-Path $root 'wolfprices-check.txt') -Raw
+          if ($third -notmatch 'wolfUpdated= ') { throw 'Wolf was put in again for Wolf Data' }
+          if (-not (Test-Path (Join-Path $data 'WolfData.toc'))) { throw 'Wolf Data was not put back' }
+          "Wolf Data put back beside a current Wolf"
           # a developer's copy (made with git) is never touched
           $dev = Join-Path $env:RUNNER_TEMP 'wowdev'
           $devAddon = Join-Path $dev '_forever_\Interface\AddOns\WolfOfBootyBay'
