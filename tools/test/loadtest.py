@@ -8936,6 +8936,45 @@ step("v0.51", function()
     local _, ony = F.Kit("melee", "onyxia")
     local _, hy3 = F.Kit("melee", "all")
     assert(ony < hy3, "a one-hour Onyxia night costs less than a three-hour one")
+    -- (Update 113) Blizzard's Dec 9 crafting cost cuts, before the API carries them: the built-in recipes read the new
+    -- amounts, a second pass changes nothing, saved recipes from before are fixed, and the materials lean as they should
+    if FT.RECIPE_DB and FT.RECIPE_DB[55499] then
+      local r = FT.RECIPE_DB[55499]
+      assert(r[6] == 8, "Gilded Cord: 8 Bolts of Mageweave after the hotfix, not " .. tostring(r[6]))
+      assert(FT.HotfixRecipes() == 0, "the hotfix patch applies once")
+      local st = FT.RECIPE_DB[56792]
+      local has = {}
+      for i = 5, #st - 1, 2 do has[st[i]] = st[i + 1] end
+      assert(has[15994] == 2 and has[15992] == 2 and not has[7082] and has[16204] == 2, "Stealthman 52's new reagents")
+    end
+    local saved = { name = "Gilded Cord", output = 254037, reagents = { { itemID = 4339, qty = 28 }, { itemID = 8343, qty = 4 },
+      { itemID = 249430, qty = 6 }, { itemID = 249409, qty = 4 }, { itemID = 3577, qty = 12 } } }
+    local keepRecipes = FT.db.recipes
+    FT.db.recipes = { ["T-T"] = { tailoring = { list = { saved } } } }
+    assert(FT.HotfixSaved() == 1 and saved.reagents[1].qty == 8, "a saved recipe from before the hotfix is fixed")
+    assert(FT.HotfixSaved() == 0, "and only once")
+    FT.db.recipes = keepRecipes
+    local lean = {}
+    for _, e in ipairs(FT.RecipeShift.Entries()) do lean[e.items[1]] = e.lean end
+    assert(lean[15994] == "up" and lean[15992] == "up", "Thorium Widget and Dense Blasting Powder: a new use, up")
+    assert(lean[13926] == "down" and lean[4339] == "down", "Golden Pearl and Mageweave: needed less, down")
+    assert(FT.Intel.Lean(15994) > 0 and FT.Intel.Lean(13926) < 0, "the brain reads them")
+    -- the Today news tile: a story this week fills it; none says so
+    local TT = FT.Tabs.today
+    if TT.newsTile then
+      local keepIntel = FT.FEED.intel
+      FT.FEED.intel = { v = 1, entries = { { id = "t-news", kind = "rule", lean = "down", strength = 3, src = "wowhead",
+        text = "A test story.", items = { 13926 }, seen = date("%Y-%m-%d", time()), scope = "all", url = "https://www.wowhead.com/x" } } }
+      FT.Intel.Changed()
+      TT.FillNews()
+      assert(TT.newsTile.note:GetText() == "A test story.", "the news tile shows this week's story")
+      FT.FEED.intel = { v = 1, entries = {} }
+      FT.Intel.Changed()
+      TT.FillNews()
+      assert(TT.newsTile.note:GetText():find("No hotfix"), "a quiet week says so")
+      FT.FEED.intel = keepIntel
+      FT.Intel.Changed()
+    end
     for _, x in ipairs(F.Consumables("onyxia")) do assert(not (x.c.raids or ""):lower():find("hyjal", 1, true), "Onyxia: no Natural flasks") end
     local hy = 0
     for _, x in ipairs(F.Consumables("hyjal")) do if x.id >= 274273 and x.id <= 274276 then hy = hy + 1 end end

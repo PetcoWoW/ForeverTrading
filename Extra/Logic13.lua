@@ -201,6 +201,8 @@ function I.Entries()
     Take(Base().entries, "base")
     local f = Feed()
     if f then Take(f.entries, "feed") end
+    -- (Update 113) what recipe changes do to their materials (Extra\Logic12.lua): each material's own entry
+    if FT.RecipeShift then Take(FT.RecipeShift.Entries(), "recipes") end
     -- (off for now) the Pack's sightings come in as their own entries
     if I.On("pack") and FT.Pack and FT.Pack.IntelEntries then Take(FT.Pack.IntelEntries(), "pack") end
     local list = {}

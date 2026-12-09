@@ -2,7 +2,9 @@
 name: recipes
 on:
   schedule:
-    - cron: "41 9 * * 1"
+    # (Update 113) twice a day, not weekly: Blizzard's API catches up with hotfixes on its own time (9 Dec: the crafting
+    # cost cuts were live before it carried them)
+    - cron: "41 9,21 * * *"
   workflow_dispatch:
   push:
     branches: [main]

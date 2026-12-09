@@ -1,5 +1,18 @@
 # Wolf
 
+## Update 113 - News that moves prices
+
+- **Blizzard's crafting cost cuts (9 December hotfix), in Wolf now**: about 190 recipes need far fewer materials
+  (Golden Pearls down to 1, Mageweave 28 to 8, dyes halved). Blizzard's recipe data hasn't caught up, so Wolf patches
+  the 84 recipes Wowhead's list pins down, and the recipes you saved before the hotfix too; the patch steps aside on
+  its own once Blizzard's data has the new amounts. Opening a profession window reads the rest.
+- **The brain reads recipe changes**: a material a recipe now needs (Thorium Widgets and Dense Blasting Powder in
+  Stealthman 52) leans up in Wolf's outlook; ones crafters need less of lean down, by how much the crafts sell.
+- **News on Today**: a "News that moves prices" tile between your bags and your raid night: the week's hotfixes,
+  datamines and discoveries (Wowhead, Blizzard, MaxDPS), what each touches and how those items have moved since.
+  Click for the next story; shift-click for the source.
+- Wolf checks the news twice a day now, and Blizzard's recipe data twice a day too.
+
 ## Update 112 - Raid night
 
 - **Today, as tiles**: your money across the top with what happened while you were away and your auctions beside

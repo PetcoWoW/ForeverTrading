@@ -1340,6 +1340,23 @@ function T.BuildSimple(p, own)
         if FT.Tabs.radar and FT.Tabs.radar.SetSection then FT.Tabs.radar.SetSection("night") end
     end
     T.raidTile = raid
+    -- (Update 113, Jay: "stuff like this can shake up the market... have this information out for users in the Today
+    -- tab") the week's news that moves prices: Wolf's Intel (Wowhead, Blizzard, MaxDPS), what it touches and how
+    -- those items have moved since
+    local news = Tile(row3, L["News that moves prices"], "Interface\\Icons\\INV_Letter_15")
+    news.note = UI.Text(news, 11, "text")
+    news.note:SetPoint("TOPLEFT", news.big, "BOTTOMLEFT", 0, -6)
+    news.note:SetPoint("RIGHT", -10, 0)
+    news.note:SetJustifyV("TOP")
+    if news.note.SetWordWrap then news.note:SetWordWrap(true) end
+    if news.note.SetMaxLines then news.note:SetMaxLines(4) end
+    news.moves = UI.Text(news, 11, "muted")
+    news.moves:SetPoint("TOPLEFT", news.note, "BOTTOMLEFT", 0, -6)
+    news.moves:SetPoint("RIGHT", -10, 0)
+    news.moves:SetJustifyV("TOP")
+    if news.moves.SetWordWrap then news.moves:SetWordWrap(true) end
+    if news.moves.SetMaxLines then news.moves:SetMaxLines(2) end
+    T.newsTile = news
     tonight.floor = UI.Text(p, 11, "dim")
     tonight.floor:SetPoint("BOTTOMLEFT", PAD + 2, PAD - 2)
     tonight.floor:SetPoint("RIGHT", -PAD, 0)
@@ -1369,13 +1386,16 @@ function T.BuildSimple(p, own)
         T.coming2:SetSize(cw, rowsH[2])
     end)
     UI.OnSize(row3, function(self, w, h)
-        local half = math.floor((w - GAP) / 2)
+        local third = math.floor((w - 2 * GAP) / 3)
         bags:ClearAllPoints()
         bags:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-        bags:SetSize(half, h)
+        bags:SetSize(third, h)
+        news:ClearAllPoints()
+        news:SetPoint("TOPLEFT", self, "TOPLEFT", third + GAP, 0)
+        news:SetSize(third, h)
         raid:ClearAllPoints()
-        raid:SetPoint("TOPLEFT", self, "TOPLEFT", half + GAP, 0)
-        raid:SetSize(w - half - GAP, h)
+        raid:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
+        raid:SetSize(w - (third + GAP) * 2, h)
     end)
 
     -- the track record, top right of the money tile (when there's one to show)
@@ -1493,6 +1513,94 @@ local function FillComing2()
     t.click = function() FT.SelectTab("today"); T.ToggleCalendar(true) end
 end
 
+-- (Update 113) the news: this week's Intel that moves prices (rule changes, what's coming, discoveries, recipes
+-- found), newest first; what it touches, and how each has moved since the day it came out
+local NEWS_KINDS = { rule = true, coming = true, discovery = true, recipe = true }
+function T.NewsRows(days)
+    local I = FT.Intel
+    if not (I and I.On("intel")) then return {} end
+    local today, out = FT.Day(), {}
+    for _, e in ipairs(I.Entries()) do
+        local seen = I.DayOf(e.seen)
+        if NEWS_KINDS[e.kind or ""] and not e.shift and seen and seen >= today - (days or 7) and (e.kind ~= "recipe" or e.status == "found") then
+            out[#out + 1] = { e = e, seen = seen, w = (tonumber(e.strength) or 1) * I.Trust(e.src) }
+        end
+    end
+    table.sort(out, function(a, b) if a.seen ~= b.seen then return a.seen > b.seen end return a.w > b.w end)
+    return out
+end
+-- how an item has moved since a day: the day's close against today's price (nil: no price that day)
+function T.SinceDay(id, day)
+    local s = FT.An.Stats(id)
+    local now = s and s.price
+    if not now then return nil end
+    local then_
+    for _, c in ipairs(FT.Hist.Daily(id, 21) or {}) do
+        if c.day == day then then_ = c.c or c.o break end
+        if c.day < day then then_ = c.c end
+    end
+    if not (then_ and then_ > 0) then return nil end
+    return (now - then_) / then_
+end
+
+local function FillNews()
+    local t = T.newsTile
+    local rows = T.NewsRows(7)
+    -- a click steps through the week's stories (shift-click: the source's link)
+    T.newsAt = rows[T.newsAt or 1] and (T.newsAt or 1) or 1
+    local x = rows[T.newsAt]
+    if not x then
+        t.big:SetText(FT.C("dim", L["A quiet week"]))
+        t.sub:SetText("")
+        t.note:SetText(L["No hotfix, datamine or discovery this week that moves prices. When there is one, it's here first."])
+        t.moves:SetText("")
+        t.go:SetText("")
+        t.tip, t.click = nil, nil
+        return
+    end
+    local e, I = x.e, FT.Intel
+    local src = I.Source(e.src)
+    local ago = FT.Day() - x.seen
+    t.big:SetText(FT.C(e.lean == "down" and "down" or e.lean == "up" and "up" or "accent", I.KindWord(e.kind)))
+    t.sub:SetText(((src and src.name) or "") .. "  ·  " .. (ago == 0 and L["today"] or ago == 1 and L["yesterday"] or string.format(L["%d days ago"], ago)))
+    t.note:SetText(e.text or "")
+    -- what it touches, the biggest movers since it came out first
+    -- with the materials the same day's recipe changes touch (a new use first: the one nobody's priced in)
+    local moved, seenIds, ids = {}, {}, {}
+    for _, id in ipairs(e.items or {}) do ids[#ids + 1] = id end
+    for _, f in ipairs(I.Entries()) do
+        if f.shift and I.DayOf(f.seen) == x.seen then for _, id in ipairs(f.items or {}) do ids[#ids + 1] = id end end
+    end
+    for _, id in ipairs(ids) do
+        if not seenIds[id] then
+            seenIds[id] = true
+            local ch = T.SinceDay(id, x.seen)
+            if ch and math.abs(ch) >= 0.01 then moved[#moved + 1] = { id = id, ch = ch } end
+        end
+    end
+    table.sort(moved, function(a, b) return math.abs(a.ch) > math.abs(b.ch) end)
+    local bits = {}
+    for i = 1, math.min(3, #moved) do
+        local m = moved[i]
+        bits[#bits + 1] = FT.ItemText(m.id, 18) .. " " .. FT.C(m.ch < 0 and "down" or "up", string.format("%+d%%", math.floor(m.ch * 100 + (m.ch < 0 and -0.5 or 0.5))))
+    end
+    t.moves:SetText(#bits > 0 and (L["Since:"] .. " " .. table.concat(bits, ", ")) or (e.items and #e.items > 0
+        and string.format(L["Touches %d items: prices since will show here"], #e.items) or ""))
+    local tips = { e.text or "" }
+    if e.url then tips[#tips + 1] = FT.C("dim", e.url .. "  (shift-click: copy it)") end
+    t.tip = table.concat(tips, "\n")
+    t.go:SetText(#rows > 1 and string.format(L["Next story (%d of %d)"], T.newsAt, #rows) .. " >" or (e.url and L["The source"] .. " >" or ""))
+    t.click = function()
+        if (#rows == 1 or IsShiftKeyDown()) and e.url and FT.ShowLink then
+            FT.ShowLink(I.KindWord(e.kind), e.text or "", e.url)
+        elseif #rows > 1 then
+            T.newsAt = T.newsAt % #rows + 1
+            FillNews()
+        end
+    end
+end
+T.FillNews = FillNews
+
 local function FillBags()
     local t = T.bagsTile
     local bags, total = T.BagRows()
@@ -1572,6 +1680,7 @@ function T.FillSimple()
     end
     FillComing2()
     FillBags()
+    FillNews()
     FillRaid()
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
     local live = FT.Live and FT.Live.Line()

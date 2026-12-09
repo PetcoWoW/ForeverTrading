@@ -369,3 +369,232 @@ function FT.Live.Line()
     if t <= 0 then return nil end
     return string.format(L["prices updated %s"], FT.Ago(t))
 end
+
+---------------------------------------------------------------------------
+-- (Update 113, Jay: "new WoWHead update could shake up the market") Blizzard's crafting cost cuts of 9 December 2026
+-- (Wowhead: "Massive Crafting Cost Nerfs in WoW Forever"), live before Blizzard's recipe API carries them: each
+-- recipe Wowhead's list pins down (84 of them, by their old amounts), as { reagent, old, new } (old 0: added, new 0:
+-- removed). A recipe is changed only while it still reads the old amounts - once Blizzard's API (the weekly recipe
+-- job) or your own profession window has the new ones, this does nothing. Your saved recipes too: until you open the
+-- profession window again, they're the amounts from before.
+---------------------------------------------------------------------------
+local HOTFIX_DEC9 = {
+    { "R", 54416, 249442, { {11178,3,2} } }, -- Libram of Invocation
+    { "R", 54424, 249453, { {11178,6,4}, {249430,4,2} } }, -- Radiant Staff
+    { "R", 54425, 249454, { {11177,4,2}, {249430,4,2} } }, -- Dreamstaff
+    { "R", 54426, 249455, { {11177,1,2} } }, -- Truesilver Conduit
+    { "R", 54775, 250563, { {7971,6,3}, {12359,20,12} } }, -- Warder's Sabatons
+    { "R", 54776, 250564, { {12359,20,12}, {13926,6,1} } }, -- Prefect's Sabatons
+    { "R", 54777, 250565, { {7079,6,3}, {12359,20,12} } }, -- Justicar's Sabatons
+    { "R", 54785, 250573, { {7971,10,5}, {12359,24,16} } }, -- Warder's Waistguard
+    { "R", 54786, 250574, { {12359,24,16}, {13926,10,1} } }, -- Prefect's Waistguard
+    { "R", 54787, 250575, { {7079,10,5}, {12359,24,16} } }, -- Justicar's Waistguard
+    { "R", 54790, 250578, { {3860,20,12}, {7971,8,4} } }, -- Warder's Pauldrons
+    { "R", 54791, 250579, { {3860,20,12}, {13926,8,1} } }, -- Prefect's Pauldrons
+    { "R", 54792, 250580, { {3860,20,12}, {7079,8,4} } }, -- Justicar's Pauldrons
+    { "R", 54795, 250583, { {7971,6,3}, {12359,16,10} } }, -- Warder's Wristguards
+    { "R", 54796, 250584, { {12359,16,10}, {13926,6,1} } }, -- Prefect's Wristguards
+    { "R", 54797, 250585, { {7079,6,3}, {12359,16,10} } }, -- Justicar's Wristguards
+    { "R", 54807, 250595, { {251291,24,16} } }, -- Enriched Thorium Breastplate
+    { "R", 54826, 250614, { {12359,20,12}, {251291,8,6} } }, -- Thorium Cestus
+    { "R", 55045, 252589, { {7070,8,3} } }, -- Skycaller's Mail Belt
+    { "R", 55046, 252588, { {7069,8,3} } }, -- Stalker's Mail Belt
+    { "R", 55057, 252577, { {7070,6,2} } }, -- Skycaller's Mail Sabatons
+    { "R", 55058, 252576, { {7069,6,2} } }, -- Stalker's Mail Sabatons
+    { "R", 55067, 252567, { {7070,3,1} } }, -- Skycaller's Mail Shoulders
+    { "R", 55068, 252566, { {7069,3,1} } }, -- Stalker's Mail Shoulders
+    { "R", 55093, 252476, { {7070,8,3} } }, -- Skycaller's Leather Waistguard
+    { "R", 55094, 252475, { {7067,8,3} } }, -- Warden's Leather Waistguard
+    { "R", 55105, 252471, { {7070,6,2} } }, -- Skycaller's Leather Boots
+    { "R", 55106, 252470, { {7067,6,2} } }, -- Warden's Leather Boots
+    { "R", 55117, 252537, { {7070,3,1} } }, -- Skycaller's Leather Shoulders
+    { "R", 55118, 252536, { {7067,3,1} } }, -- Warden's Leather Shoulders
+    { "R", 55145, 252458, { {249410,8,4} } }, -- Totemic Leather Leggings
+    { "R", 55424, 253887, { {2996,12,8} } }, -- Novice Ardent's Sash
+    { "R", 55481, 254001, { {3577,2,1}, {249409,2,1}, {249430,2,1} } }, -- Gilded Slippers
+    { "R", 55482, 254003, { {7079,2,1}, {249409,2,1}, {249430,2,1} } }, -- Frothing Slippers
+    { "R", 55485, 254009, { {13926,2,1}, {249409,2,1}, {249430,2,1} } }, -- Golden Slippers
+    { "R", 55486, 254011, { {11178,2,1}, {249409,2,1}, {249430,2,1} } }, -- Radiant Slippers
+    { "R", 55491, 254021, { {4339,12,6} } }, -- Gilded Handwraps
+    { "R", 55492, 254023, { {4339,12,6}, {7079,4,2} } }, -- Frothing Handwraps
+    { "R", 55493, 254025, { {4339,12,6}, {7077,4,2} } }, -- Fiery Handwraps
+    { "R", 55494, 254027, { {4339,12,6}, {7971,4,2} } }, -- Black Handwraps
+    { "R", 55495, 254029, { {4339,12,6}, {13926,4,1} } }, -- Golden Handwraps
+    { "R", 55496, 254031, { {4339,12,6}, {11178,4,2} } }, -- Radiant Handwraps
+    { "R", 55499, 254037, { {3577,12,6}, {4339,28,8}, {249409,4,2}, {249430,6,3} } }, -- Gilded Cord
+    { "R", 55500, 254039, { {4339,28,8}, {7079,12,6}, {249409,4,2}, {249430,6,3} } }, -- Frothing Cord
+    { "R", 55501, 254041, { {4339,28,8}, {7077,12,6}, {249409,4,2}, {249430,6,3} } }, -- Fiery Cord
+    { "R", 55502, 254043, { {4339,28,8}, {7971,12,6}, {249409,4,2}, {249430,6,3} } }, -- Black Cord
+    { "R", 55503, 254045, { {4339,28,8}, {13926,12,1}, {249409,4,2}, {249430,6,3} } }, -- Golden Cord
+    { "R", 55504, 254047, { {4339,28,8}, {11178,12,2}, {249409,4,2}, {249430,6,3} } }, -- Radiant Cord
+    { "R", 55505, 254049, { {3577,8,4}, {4339,16,8}, {11175,2,0}, {249409,3,2}, {249430,4,2} } }, -- Nethergeld Shoulders
+    { "R", 55506, 254051, { {4339,16,8}, {7079,8,4}, {11175,2,0}, {249409,3,2}, {249430,4,2} } }, -- Netherfroth Shoulders
+    { "R", 55507, 254053, { {4339,16,8}, {7077,8,4}, {11175,2,0}, {249409,3,2}, {249430,4,2} } }, -- Netherflame Shoulders
+    { "R", 55508, 254055, { {4339,16,8}, {7971,8,4}, {11175,2,0}, {249409,3,2}, {249430,4,2} } }, -- Netherpearl Shoulders
+    { "R", 55509, 254057, { {4339,16,8}, {11175,2,0}, {13926,8,1}, {249409,3,2}, {249430,4,2} } }, -- Nethershine Shoulders
+    { "R", 55510, 254059, { {4339,16,8}, {11175,2,0}, {11178,8,2}, {249409,3,2}, {249430,4,2} } }, -- Netherlight Shoulders
+    { "R", 55511, 254061, { {3577,10,6}, {4339,18,10}, {11175,4,0}, {249409,4,2}, {249430,6,4} } }, -- Nethergeld Cuffs
+    { "R", 55512, 254063, { {4339,18,10}, {7079,10,6}, {11175,4,0}, {249409,4,2}, {249430,6,4} } }, -- Netherfroth Cuffs
+    { "R", 55513, 254065, { {4339,18,10}, {7077,10,6}, {11175,4,0}, {249409,4,2}, {249430,6,4} } }, -- Netherflame Cuffs
+    { "R", 55514, 254067, { {4339,18,10}, {7971,10,6}, {11175,4,0}, {249409,4,2}, {249430,6,4} } }, -- Netherpearl Cuffs
+    { "R", 55515, 254069, { {4339,18,10}, {11175,4,0}, {13926,10,1}, {249409,4,2}, {249430,6,4} } }, -- Nethershine Cuffs
+    { "R", 55516, 254071, { {4339,18,10}, {11175,4,0}, {11178,10,2}, {249409,4,2}, {249430,6,4} } }, -- Netherlight Cuffs
+    { "R", 55521, 254081, { {3577,12,6}, {14048,8,4}, {249409,5,4}, {249430,8,4} } }, -- Gilded Waistcord
+    { "R", 55522, 254083, { {7079,12,6}, {14048,8,4}, {249409,5,4}, {249430,8,4} } }, -- Frothing Waistcord
+    { "R", 55523, 254085, { {7077,12,6}, {14048,8,4}, {249409,5,4}, {249430,8,4} } }, -- Fiery Waistcord
+    { "R", 55524, 254087, { {7971,12,6}, {14048,8,4}, {249409,5,4}, {249430,8,4} } }, -- Black Waistcord
+    { "R", 55525, 254089, { {13926,12,2}, {14048,8,4}, {249409,5,4}, {249430,8,4} } }, -- Golden Waistcord
+    { "R", 55526, 254091, { {11178,12,2}, {14048,8,4}, {249409,5,4}, {249430,8,4} } }, -- Radiant Waistcord
+    { "R", 55528, 254095, { {3577,4,2}, {249409,4,2}, {249430,4,2} } }, -- Gilded Gloves
+    { "R", 55529, 254097, { {7079,4,2}, {249409,4,2}, {249430,4,2} } }, -- Frothing Gloves
+    { "R", 55532, 254103, { {13926,4,1}, {249409,4,2}, {249430,4,2} } }, -- Golden Gloves
+    { "R", 55533, 254105, { {11178,4,1}, {249409,4,2}, {249430,4,2} } }, -- Radiant Gloves
+    { "R", 55534, 254107, { {3577,14,6}, {14048,10,6}, {249409,6,4}, {249430,10,6} } }, -- Gilded Sandals
+    { "R", 55535, 254109, { {7079,14,6}, {14048,10,6}, {249409,6,4}, {249430,10,6} } }, -- Frothing Sandals
+    { "R", 55536, 254111, { {7077,14,6}, {14048,10,6}, {249409,6,4}, {249430,10,6} } }, -- Fiery Sandals
+    { "R", 55537, 254113, { {7971,14,6}, {14048,10,6}, {249409,6,4}, {249430,10,6} } }, -- Black Sandals
+    { "R", 55538, 254115, { {13926,14,2}, {14048,10,6}, {249409,6,4}, {249430,10,6} } }, -- Golden Sandals
+    { "R", 55539, 254117, { {11178,14,2}, {14048,10,6}, {249409,6,4}, {249430,10,6} } }, -- Radiant Sandals
+    { "R", 56792, 260827, { {7082,6,0}, {16204,6,2}, {248820,2,0}, {248823,4,0}, {251290,2,0}, {15992,0,2}, {15994,0,2} } }, -- Stealthman 52
+    { "E", 51696, 0, { {12735,2,1}, {13180,5,2} } }, -- Enchant Gloves - Holy Power
+    { "E", 51697, 0, { {12753,2,1} } }, -- Enchant Gloves - Arcane Power
+    { "E", 54408, 0, { {249409,4,2} } }, -- Enchant Weapon - Revelation
+    { "E", 54419, 0, { {11178,3,2}, {249409,4,2}, {249430,4,2} } }, -- Enchant Necklace - Spell Power
+    { "E", 54420, 0, { {11178,5,2} } }, -- Enchant Necklace - Healing Power
+    { "E", 54422, 0, { {11178,8,2}, {249430,4,2} } }, -- Enchant Necklace - Agility
+    { "E", 54452, 0, { {7076,4,2} } }, -- Enchant Gloves - Superior Strength
+}
+FT.HOTFIX_DEC9 = HOTFIX_DEC9
+
+-- a flat { mat, count, mat, count } list from `first` on: changed in place when every old amount is there
+local function PatchFlat(t, first, changes)
+    local at = {}
+    for i = first, #t - 1, 2 do at[t[i]] = i end
+    for _, c in ipairs(changes) do
+        local i = at[c[1]]
+        if c[2] == 0 then if i then return false end
+        elseif not (i and t[i + 1] == c[2]) then return false end
+    end
+    for _, c in ipairs(changes) do
+        local i = at[c[1]]
+        if c[2] == 0 then t[#t + 1] = c[1]; t[#t + 1] = c[3]
+        elseif c[3] > 0 then t[i + 1] = c[3]
+        else t[i + 1] = 0 end
+    end
+    -- removed reagents: take the pairs with 0 out
+    local out = {}
+    for i = 1, first - 1 do out[i] = t[i] end
+    for i = first, #t - 1, 2 do if t[i + 1] ~= 0 then out[#out + 1] = t[i]; out[#out + 1] = t[i + 1] end end
+    for i = #t, 1, -1 do t[i] = nil end
+    for i, v in ipairs(out) do t[i] = v end
+    return true
+end
+
+-- a recipe read from your profession window: { reagents = { { itemID, qty } } }
+local function PatchSaved(r, changes)
+    local at = {}
+    for i, rg in ipairs(r.reagents or {}) do at[rg.itemID] = i end
+    for _, c in ipairs(changes) do
+        local i = at[c[1]]
+        if c[2] == 0 then if i then return false end
+        elseif not (i and r.reagents[i].qty == c[2]) then return false end
+    end
+    for _, c in ipairs(changes) do
+        local i = at[c[1]]
+        if c[2] == 0 then r.reagents[#r.reagents + 1] = { itemID = c[1], qty = c[3] }
+        else r.reagents[i].qty = c[3] end
+    end
+    for i = #r.reagents, 1, -1 do if r.reagents[i].qty == 0 then table.remove(r.reagents, i) end end
+    return true
+end
+
+function FT.HotfixRecipes()
+    local n = 0
+    for _, h in ipairs(HOTFIX_DEC9) do
+        local db = h[1] == "E" and FT.ENCHANT_DB or FT.RECIPE_DB
+        local t = db and db[h[2]]
+        if type(t) == "table" and PatchFlat(t, h[1] == "E" and 2 or 5, h[4]) then n = n + 1 end
+    end
+    return n
+end
+FT.hotfixed = FT.HotfixRecipes()
+
+function FT.HotfixSaved()
+    local byItem, byName, n = {}, {}, 0
+    for _, h in ipairs(HOTFIX_DEC9) do
+        if h[3] and h[3] > 0 then byItem[h[3]] = h[4] end
+        local e = h[1] == "E" and FT.ENCHANT_DB and FT.ENCHANT_DB[h[2]]
+        if type(e) == "table" and type(e[1]) == "string" then byName[e[1]] = h[4] end
+    end
+    for _, profs in pairs(FT.db and FT.db.recipes or {}) do
+        for _, p in pairs(type(profs) == "table" and profs or {}) do
+            for _, r in ipairs(type(p) == "table" and type(p.list) == "table" and p.list or {}) do
+                local ch = type(r) == "table" and (byItem[r.output or 0] or byName[r.name or ""])
+                if ch and PatchSaved(r, ch) then n = n + 1 end
+            end
+        end
+    end
+    return n
+end
+FT.On("FT_READY", function()
+    local n = FT.HotfixSaved()
+    if n > 0 then FT.Fire("FT_RECIPES_CHANGED") end
+end)
+
+---------------------------------------------------------------------------
+-- (Update 113, Jay: "if Stealthman gets a new reagent list, there might be a brand new item in there that was
+-- undervalued before that's going to go up now") what a recipe change does to each material, as Intel the brain
+-- reads (the Outlook takes each entry's lean): a material a recipe now takes (new, or more of it) leans up; one it
+-- takes less of, or no longer, leans down. Sized by the crafted items' sales: units a day more or less of the
+-- material (how many of each sell a day x the change), a new use counted as strongly as it can be.
+---------------------------------------------------------------------------
+FT.RecipeShift = {}
+local SHIFTS = { { list = HOTFIX_DEC9, when = "Dec 9", seen = "2026-12-09", untilDay = "2026-12-30", src = "wowhead",
+    url = "https://www.wowhead.com/forever/news/massive-crafting-cost-nerfs-in-wow-forever-384156" } }
+local shiftCache, shiftAt
+function FT.RecipeShift.Entries()
+    if shiftCache and shiftAt and GetTime() - shiftAt < 600 then return shiftCache end
+    local mats = {}
+    for _, s in ipairs(SHIFTS) do
+        for _, h in ipairs(s.list) do
+            local out = h[3] and h[3] > 0 and h[3] or nil
+            local rate = out and FT.Sales and FT.Sales.Rate(out)
+            local perDay = rate and rate.perDay or 0.5
+            local name = h[1] == "E" and (FT.ENCHANT_DB and FT.ENCHANT_DB[h[2]] and FT.ENCHANT_DB[h[2]][1]) or (out and FT.Name(out)) or "?"
+            for _, c in ipairs(h[4]) do
+                local m = mats[c[1]] or { id = c[1], units = 0, newUse = {}, more = {}, less = {}, s = s }
+                mats[c[1]] = m
+                m.units = m.units + (c[3] - c[2]) * perDay
+                if c[2] == 0 then m.newUse[#m.newUse + 1] = name
+                elseif c[3] > c[2] then m.more[#m.more + 1] = string.format("%s %d to %d", name, c[2], c[3])
+                else m.less[#m.less + 1] = c[3] == 0 and string.format(L["%s: no longer"], name) or string.format("%s %d to %d", name, c[2], c[3]) end
+            end
+        end
+    end
+    local list = {}
+    for id, m in pairs(mats) do
+        -- the net change decides (a material gaining one use while losing ten leans down); a new use with nothing lost
+        -- leans up however slow its recipe sells
+        local up = m.units > 0 or (m.units == 0 and #m.newUse > 0)
+        local down = m.units < 0
+        if up or down then
+            local size = math.abs(m.units)
+            local strength = ((up and #m.newUse > 0) or size >= 20) and 3 or size >= 5 and 2 or 1
+            local text
+            if up and #m.newUse > 0 then
+                text = string.format(L["Blizzard's %s hotfix added it to %s: crafters need it where they didn't before."], m.s.when, table.concat(m.newUse, ", "))
+            elseif up and #m.more > 0 then
+                text = string.format(L["Blizzard's %s hotfix raised it in %s: crafters need more of it."], m.s.when, table.concat(m.more, ", "))
+            else
+                local eg = {}
+                for i = 1, math.min(2, #m.less) do eg[i] = m.less[i] end
+                text = string.format(L["Blizzard's %s hotfix cut it from %d recipes (%s): crafters need less of it."], m.s.when, #m.less, table.concat(eg, "; "))
+            end
+            list[#list + 1] = { id = "mats-" .. id, kind = "rule", items = { id }, lean = up and "up" or "down", strength = strength,
+                src = m.s.src, url = m.s.url, seen = m.s.seen, untilDay = m.s.untilDay, scope = "all", text = text, shift = true }
+        end
+    end
+    shiftCache, shiftAt = list, GetTime()
+    return list
+end
+FT.On("FT_PRICES_CHANGED", function() shiftAt = nil end)

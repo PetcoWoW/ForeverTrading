@@ -22,7 +22,8 @@ FT.INTEL_BASE = {
         wolf = { name = "Wolf", trust = 0.85 },
         icyveins = { name = "Icy Veins", trust = 0.7 },
         warcrafttavern = { name = "Warcraft Tavern", trust = 0.7 },
-        wowhead = { name = "Wowhead", trust = 0.7 },
+        wowhead = { name = "Wowhead", trust = 0.9 }, -- (Update 113, Jay: the most accurate source)
+        maxdps = { name = "MaxDPS", trust = 0.8 },
         conquestcapped = { name = "Conquest Capped", trust = 0.65 },
         gameleap = { name = "GameLeap", trust = 0.6 },
         patchbot = { name = "PatchBot", trust = 0.8 },
@@ -30,7 +31,8 @@ FT.INTEL_BASE = {
     },
     -- never taken, however good the writing: sites that sell gold, boosts or carries
     block = { "timesaver", "iggm", "expcarry", "wowvendor", "dotgg", "g2g.", "eldorado.", "playerauctions", "mmogah",
-        "overgear", "skycoach", "lfcarry", "epiccarry", "boosthive", "gamingcy", "u4gm", "mmoexp", "z2u." },
+        "overgear", "skycoach", "lfcarry", "epiccarry", "boosthive", "gamingcy", "u4gm", "mmoexp", "z2u.", "conquestcapped",
+        "rankedboost", "leprestore" },
     entries = {
         { id = "hyjal-flasks", kind = "recipe", make = { 274273, 274274, 274275, 274276 }, mats = { 248822, 248821, 248823 },
             lean = "hold", strength = 2, src = "conquestcapped", seen = "2026-11-15", status = "open",

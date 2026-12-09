@@ -1,3 +1,9 @@
+**Wolf - Update 113: news that moves prices**
+
+- **Blizzard's 9 December crafting cost cuts**: Wolf's craft math uses the new, much lower material amounts now.
+- **The brain reads recipe changes**: materials a recipe newly needs lean up, ones it needs less of lean down.
+- **News on Today**: a tile with the week's hotfixes and datamines that move prices, and how the items moved since.
+
 **Wolf - Update 112: raid night**
 
 - **Today as tiles**: your money, what happened while you were away, tonight's moves as cards, the days ahead, your
