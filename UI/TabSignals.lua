@@ -223,7 +223,6 @@ local function BuildDeals(p)
         end,
         onEnter = DealTip,
     })
-    f.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     f.list:SetPoint("TOPLEFT", 1, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 2)
     if f.list.empty then f.list.empty:SetWidth(460) end
@@ -235,7 +234,7 @@ end
 local function Candidates()
     local list, _, building = FT.Deals.List()
     local leveling = {}
-    if not FT.LITE and FT.Brain then
+    if FT.Brain then
         for _, id in ipairs(FT.Brain.Candidates()) do
             local call = FT.Brain.Call(id, FT.An.Stats(id))
             if call and call.verdict == "BUY" then leveling[id] = true end
@@ -353,7 +352,7 @@ local sellView, farmView, craftView -- the Sell yours, Farm Board and Craft for 
 -- your characters' professions use), and what you paid when Wolf knows (your auction house mail, or Set what I
 -- paid on the item's page).
 ---------------------------------------------------------------------------
-T.flipMode = FT.LITE and "de" or "mats" -- (Update 84) Deals went: Invest first
+T.flipMode = "mats" -- (Update 84) Deals went: Invest first
 local matsShow = "level" -- (Update 72) Flip's materials are the leveling ones (what your professions use: the Craft tab)
 local MAT_SUBS = { [9] = true, [7] = true, [5] = true, [6] = true, [12] = true, [10] = true }
 
@@ -583,7 +582,6 @@ end
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
     if v == "level" or v == "deals" then v = "mats" end -- (Update 84: Deals went; Invest takes its place)
-    if FT.LITE and v == "mats" then v = "de" end -- (Wolf Beta has no Invest: Enchanting)
     matsShow = "level"
     T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v
@@ -685,7 +683,6 @@ local function ListView(p, onClick, onEnter, rightClick)
         onEnter = onEnter,
         rightClick = rightClick,
     })
-    f.list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     f.list:SetPoint("TOPLEFT", 1, -2)
     f.list:SetPoint("BOTTOMRIGHT", -1, 2)
     if f.list.empty then f.list.empty:SetWidth(460) end
@@ -1461,7 +1458,7 @@ function T.RefreshFarm()
     end
     -- (Update 71.1) Hot right now says where it stands under Spots and Drops, rows or not
     -- (Update 74) the "estimates" footer went (each row's hover says how it's made): the line is Hot's alone
-    local hotLine = (farmMode == "spots" or farmMode == "drops") and FT.Hot and not FT.LITE
+    local hotLine = (farmMode == "spots" or farmMode == "drops") and FT.Hot
     f.note:SetShown(hotLine and true or false)
     f.box:SetPoint("BOTTOMRIGHT", 0, hotLine and 16 or 0)
     if hotLine then

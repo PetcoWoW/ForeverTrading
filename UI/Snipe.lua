@@ -345,7 +345,7 @@ function P.BuyNext(max)
     end
     -- 4b. (Update 86, from Goonberg's rare finds) seldom listed, and up now under even its usual low: one to buy
     -- and list again at its usual (Extra/Logic18.lua)
-    if FT.Rare and not FT.LITE then
+    if FT.Rare then
         local n = 0
         for _, x in ipairs(FT.Rare.List()) do
             if n >= 3 then break end
@@ -358,7 +358,7 @@ function P.BuyNext(max)
         end
     end
     -- 5. (Update 77, six in 78) the brain's best buys among what levelers and raiders burn
-    if FT.Brain and not FT.LITE then
+    if FT.Brain then
         local picks = {}
         for _, id in ipairs(FT.Brain.Candidates()) do
             local st = FT.An.Stats(id)
@@ -641,7 +641,7 @@ local function Floor(id)
     if paid and paid / keep > floor then
         floor, why = paid / keep, string.format(L["what you paid, %s"], FT.Money(math.floor(paid), "short"))
     end
-    local ec = FT.Brain and not FT.LITE and FT.Brain.Econ(id)
+    local ec = FT.Brain and FT.Brain.Econ(id)
     if ec and ec.cost and ec.cost > floor then
         floor, why = ec.cost, string.format(L["what it costs to make, %s"], FT.Money(math.floor(ec.cost), "short"))
     end
@@ -1491,7 +1491,6 @@ local function Build(parent)
         if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end
         GameTooltip:AddLine(string.format(L["Up to %s each: past that, it stops paying for itself. Only what's listed under it is bought."], FT.Money(math.floor(x.max))), 0.6, 0.64, 0.7, true)
     end, L["Nothing to buy right now: no demand climbing for what you hold, nothing you watch on a dip, no leveling or raid material under its usual."])
-    f.lists.buy:SetTaste(2) -- (Wolf Lite: a taste)
 
     List("sell", function(row, x)
         row.name:SetText(FT.ItemText(x.id, 34) .. FT.C("dim", "  x" .. FT.Num(x.qty)))
@@ -2197,7 +2196,7 @@ end
 
 -- on the auction house's right edge, as tall as it, while it's open (full Wolf, unless turned off)
 function Shelf.Attach()
-    if FT.LITE or not FT.Flip or FT.S.shelf == false then return end
+    if not FT.Flip or FT.S.shelf == false then return end
     local ah = AH()
     if not ah then return end
     shelf = shelf or Build()

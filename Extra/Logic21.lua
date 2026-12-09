@@ -14,7 +14,6 @@
 -- The sniper (95.5): rebuilt on the loop the working snipers run - Snipe on, the house read again and again, a hit
 -- the moment a row is at or under its most to pay (below: F.Cap, F.Row, the loop).
 local _, FT = ...
-if FT.LITE then return end
 local L = FT.L
 
 local F = {}

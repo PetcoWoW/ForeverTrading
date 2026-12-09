@@ -203,7 +203,6 @@ end
 
 -- the header's Pack button (UI\Main.lua puts it beside the gear)
 function PP.Button(header)
-    if FT.LITE then return nil end
     local b = UI.Button(header, L["Pack"], 10, 24, "default", function() PP.Toggle() end)
     b:FitText(16)
     b:SetTip(L["Wolf Pack"], L["Friends who craft together: your Wolfs share material counts, and Mass craft counts theirs. Invites, and the Wolfs you know."])

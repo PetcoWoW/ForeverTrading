@@ -1256,7 +1256,7 @@ local function ArrivalCheck()
     if not FT.S.autoScan or not FT.ahOpen or S.mode == "full" then return end
     local tried = FT.db and tonumber(FT.db.freshTried) or 0
     local function Note() if FT.db then FT.db.freshTried = time() end end
-    if S.BookIds and not FT.LITE then
+    if S.BookIds then
         if FT.S.freshScan ~= false and not S.mode and time() - tried > S.BOOK_EVERY then
             local ids = S.BookIds()
             if #ids > 0 and S.StartMine(true, ids) then

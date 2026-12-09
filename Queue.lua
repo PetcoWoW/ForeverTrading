@@ -36,12 +36,6 @@ function Q.Set(key, crafts)
     if not key then return end
     local queue = Store()
     crafts = math.floor(crafts or 0)
-    -- (Update 81) Wolf Beta: Production a recipe at a time (the full Wolf makes as many as you like)
-    if FT.LITE and crafts > 0 then
-        for other in pairs(queue) do
-            if other ~= key then queue[other] = nil end
-        end
-    end
     queue[key] = crafts > 0 and math.min(crafts, MOST) or nil
     Said()
 end

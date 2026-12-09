@@ -888,7 +888,7 @@ end
 local function MoodCard(card, bar)
     local mood, counted = FT.Market.Mood()
     local moodText, moodColor = FT.Market.MoodText(mood)
-    local idx = not FT.LITE and FT.MarketIndex and FT.MarketIndex.Now()
+    local idx = FT.MarketIndex and FT.MarketIndex.Now()
     if idx then
         card:Set(("%.1f"):format(idx.level) .. "  " .. FT.C(idx.ch1 >= 0 and "up" or "down", FT.Pct(idx.ch1)),
             L["index  ·  %s 7d"]:format(FT.Pct(idx.ch7)))
@@ -1000,7 +1000,7 @@ local function SectionKeys(id)
     -- where it comes from: anything farmed, and anything not crafted that has a source (a vendor, a drop, a quest)
     if FT.Farm.IsRaw(id) or (keys[#keys] ~= "make" and FT.Where and #FT.Where.Lines(id, 1) > 0) then keys[#keys + 1] = "farm" end
     -- (Update 80) the same thing in other strengths, its stronger or weaker twin, the other flasks: which is the buy
-    if FT.Compare and #FT.Compare.Similar(id) > 0 and not FT.LITE then keys[#keys + 1] = "compare" end
+    if FT.Compare and #FT.Compare.Similar(id) > 0 then keys[#keys + 1] = "compare" end
     return keys
 end
 

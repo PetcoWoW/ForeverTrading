@@ -47,7 +47,7 @@ function W.Weight(kind)
     return w, e
 end
 
-function W.On() return not FT.LITE end
+function W.On() return true end
 
 ---------------------------------------------------------------------------
 -- Prices: an item's last three days against the three before (medians: one odd day doesn't count)
@@ -457,9 +457,9 @@ local function Roles(id)
     if book.rare and book.rare[id] then roles.rare = true end
     -- (Update 84) what raiders enchant with (Data\Extra6.lua): the bulk materials at full pull, the rest at half;
     -- an enchant's formula pulls with it
-    local em = not FT.LITE and FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]
+    local em = FT.RAID_ENCHANT_MATS and FT.RAID_ENCHANT_MATS[id]
     if em then roles.raidenchant = em.per >= 2 and 1 or 0.5 end
-    if not FT.LITE and FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id] then roles.raidenchant = 1 end
+    if FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id] then roles.raidenchant = 1 end
     if book.resistance and book.resistance[id] then roles.resistance = true end
     local nm = FT.Name(id)
     if nm then
@@ -495,7 +495,6 @@ PB.Distance = Distance
 
 -- lean (-1..1), reason; nil when the playbook says nothing about it now
 function PB.For(id)
-    if FT.LITE then return nil end -- (Update 85, Jay) the phase playbook is the full Wolf's knowledge
     local book = FT.PLAYBOOK
     local d = book and Distance()
     if not d then return nil end

@@ -826,20 +826,20 @@ function FT.ShowSub(group, key)
             local m = FT.Tabs.signals and FT.Tabs.signals.FarmMode and FT.Tabs.signals.FarmMode()
             key = FARM_KEY[m or ""] or "spots"
         elseif key == "make" then
-            key = FT.LITE and "de" or "levelmats"
+            key = "levelmats"
         end
     end
     -- (Update 84) a section that isn't there (Deals went; Wolf Beta has no Invest): the group's first one
     local found
     for _, e in ipairs(FT.GROUPS[group] or {}) do
-        if e[1] == key and not (e.full and FT.LITE) and not (e.show and not e.show()) then found = true end
+        if e[1] == key and not (e.show and not e.show()) then found = true end
     end
     if not found then
         -- (Update 85) a section of the same page first (Wolf Beta's Make gold falls back to Enchanting, as before
         -- Mass craft came in)
         for pass = 1, 2 do
             for _, e in ipairs(FT.GROUPS[group] or {}) do
-                if not found and not (e.full and FT.LITE) and not (e.show and not e.show()) and (pass == 2 or e[3] == "signals" or group ~= "make") then
+                if not found and not (e.show and not e.show()) and (pass == 2 or e[3] == "signals" or group ~= "make") then
                     key, found = e[1], true
                 end
             end
@@ -869,7 +869,7 @@ end
 function UI.GroupBar(parent, group)
     local opts = {}
     for _, e in ipairs(FT.GROUPS[group]) do
-        if not (e.full and FT.LITE) and not (e.show and not e.show()) then
+        if not (e.show and not e.show()) then
             if e.label then opts[#opts + 1] = { label = e.label ~= "" and L[e.label] or " " } end
             opts[#opts + 1] = { e[1], L[e[2]] }
         end

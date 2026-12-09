@@ -59,7 +59,6 @@ I.Db = Db
 ---------------------------------------------------------------------------
 -- a feature's switch: the feed's word, else the addon's own; Wolf Beta gets no Intel
 function I.On(name)
-    if FT.LITE then return false end
     local f = Feed()
     local fs = f and f.switches
     if type(fs) == "table" and fs[name] ~= nil then return fs[name] == true end

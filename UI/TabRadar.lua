@@ -273,7 +273,6 @@ function T.Build(p)
             GameTooltip:Show()
         end,
     })
-    list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     list:SetPoint("TOPLEFT", 1, -1)
     list:SetPoint("BOTTOMRIGHT", -1, 4)
 
@@ -339,8 +338,6 @@ function T.Build(p)
             GameTooltip:Show()
         end,
     })
-    matList:SetTaste(3)
-    matList:SetTaste(3) -- (Update 81) Wolf Beta: a taste
     matList:SetPoint("TOPLEFT", 1, -40)
     matList:SetPoint("BOTTOMRIGHT", -1, 4)
     -- (Update 75) the craft card, where the key materials are (closing it brings them back)

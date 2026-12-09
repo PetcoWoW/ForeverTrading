@@ -212,7 +212,7 @@ function T.Build(p)
     T.BuildJournal(p)
     T.BuildChars(p)
     T.BuildSell(p)
-    if not FT.LITE then T.BuildFund(p) end
+    T.BuildFund(p)
 
     UI.OnSize(p, function()
         T.donutBox:ClearAllPoints()

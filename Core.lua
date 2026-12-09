@@ -10,12 +10,8 @@ local RELEASE = "v0.109"
 -- release, a hotfix too, is the next whole update (RELEASE and the TOC's version); this stays 0
 local HOTFIX = 0
 FT.HOTFIX = HOTFIX
--- (v0.64) Wolf Lite, the CurseForge build: prices and a taste of the tools (the release robot sets this in that zip
--- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
-local LITE = false
-FT.LITE = LITE
 -- (Update 109, Jay: "one singular Wolf") the CurseForge build: every feature, its prices from Wolf's Den; it never
--- points to the companion, and its updates come through the CurseForge app (tools/study/lite.py sets this)
+-- points to the companion, and its updates come through the CurseForge app (tools/curseforge/public.py sets this)
 local PUBLIC = false
 FT.PUBLIC = PUBLIC
 -- the TOC's version (the packager writes the tag there); a copy straight from the repository has none, or the
@@ -1408,7 +1404,7 @@ SLASH_WOLFOFBOOTYBAY3 = "/booty"
 FT.COMMANDS = {
     { "/wolf", "open or close the window" },
 }
--- (Update 83) the rest still work, unlisted: page names, farm, scan, stop, share, reset, news, signups (Petco's), and
+-- (Update 83) the rest still work, unlisted: page names, farm, scan, stop, share, reset, news, and
 -- for bug reports only (when Petco asks): errors, debug, perf, usage, build, log, intel, web
 
 -- /wolf <page>: that page of the window
@@ -1484,7 +1480,6 @@ local function Report(part)
         FT[part].Print()
     end
 end
-Command("signups", Report("Signup")) -- (Update 81) the closed beta's sign-ups (Petco's Wolf)
 Command("intel", Report("Intel"))    -- (Update 82) what Intel knows now, and how each source has done
 Command("web", Report("Web"))        -- (Update 83) the web's routes: their weights and records
 Command("news", function() FT.News.Show() end)

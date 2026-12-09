@@ -567,7 +567,7 @@ function FT.ShowRecipe(x)
         end
     end
     -- (Update 109, full Wolf) an enchant: what to charge someone for it
-    if x.enchant and not FT.LITE and FT.Customers then
+    if x.enchant and FT.Customers then
         local line = FT.Customers.ChargeLine(x.rid)
         if line then makes = L["What to charge"] .. ":  " .. line end
     end
@@ -708,7 +708,7 @@ CU.Whisper = Whisper
 if FT.ChatAction then FT.ChatAction("cust", function(arg) local c = CU.list[tonumber(arg or "")] ; if c then Whisper(c.who, c.enchant) end end) end
 
 function CU.Heard(msg, sender)
-    if FT.LITE or (FT.S and FT.S.enchantCustomers == false) then return end
+    if (FT.S and FT.S.enchantCustomers == false) then return end
     if not (msg and sender) then return end
     local who = Ambiguate and Ambiguate(sender, "short") or sender:match("^[^-]+") or sender
     if who == (UnitName and UnitName("player")) then return end

@@ -93,9 +93,13 @@ FT.S.guided = false
 -- written with Balanced's)
 FT.S.mandate = "balanced"
 -- WOLF_ONLY="step a,step b": run just those (to look into one quickly; the full run is what counts)
+-- (the cleanup) each step's time, kept for the slowest-steps line at the end (STEP_TIMES)
+STEP_TIMES = STEP_TIMES or {}
 local function step(name, fn)
   if WOLF_ONLY and not WOLF_ONLY[name] then return end
+  local t0, m0 = os.clock(), mock.now
   mock.call("step " .. name, fn)
+  STEP_TIMES[#STEP_TIMES + 1] = { name, os.clock() - t0, mock.now - m0 }
 end
 -- (Update 77) the old rule engine's own tests: it stays as the fallback (Lite, the brain off), so they run with the
 -- brain switched off
@@ -131,7 +135,6 @@ end)
 -- (what only the hourly file carries kept); Wolf's own recipes first, the Den's when it has none (Beta)
 step("wolfs den", function()
   if mock.reloaded then return end
-  if FT.LITE then assert(FT.RECIPE_DB and next(FT.RECIPE_DB), "Wolf Beta's recipes come from Wolf's Den") end
   local feed, recipes, den0 = FT.FEED, FT.RECIPE_DB, FT.denPrices
   local ok, err = pcall(function()
     local daily = { built = 2000, daily = true, regions = {} }
@@ -426,7 +429,6 @@ step("gold floor", function()
 end)
 -- (Update 109, full Wolf) enchanting customers: someone asks for an enchant you know - a line, what to charge, a whisper
 step("enchanting customers", function()
-  if FT.LITE then assert(FT.Customers.Heard("LF enchanter crusader", "Buyer") == nil, "Wolf Beta: quiet") return end
   local CU = FT.Customers
   local hadMine = FT.db.recipes[FT.charKey]
   local mine = hadMine or {}
@@ -693,8 +695,7 @@ step("auto session", function()
   local n0 = #FT.Session.List()
   mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF_MULTIPLE, herb, 2))
   local s = FT.Session.Current()
-  assert(FT.LITE or (s and s.auto), "a gather started a farming session") -- (Lite: auto sessions are the full Wolf's)
-  if FT.LITE then return end
+  assert((s and s.auto), "a gather started a farming session") -- (Lite: auto sessions are the full Wolf's)
   FT.UpdateHUD()
   local hud = _G["WolfOfBootyBaySession"]
   assert(not (hud and hud:IsShown()), "nothing on screen")
@@ -812,7 +813,7 @@ step("alerts", function()
   FT.Ver.RemindAgain(); FT.Ver.RemindAgain()
   FT.Print = realPrint
   -- (85.6) the CurseForge build is behind on purpose: no "a newer one is out" in it
-  if FT.LITE or FT.PUBLIC then
+  if FT.PUBLIC then
     assert(#printed == 0, "the CurseForge build: no reminder")
   else
   assert(#printed == 1 and printed[1]:find("Update 9", 1, true), "three days on: once more")
@@ -870,10 +871,9 @@ step("chart marks and listings", function()
   FT.db.owned = { [FT.charKey] = { t = time(), list = { { auctionID = 991, itemID = id, qty = 5, unit = p * 1.3 } } } }
   FT.db.undercut = nil
   local news = FT.Owned.CheckSinceLast()
-  assert(FT.LITE or #news == 1, "undercut since the last prices: " .. #news) -- (Lite: undercut alerts are the full Wolf's)
+  assert(#news == 1, "undercut since the last prices: " .. #news) -- (Lite: undercut alerts are the full Wolf's)
   assert(#FT.Owned.CheckSinceLast() == 0, "the same one isn't new again")
   FT.OpenItem(id)
-  if FT.LITE then return end -- (Lite: undercut alerts are the full Wolf's)
   local m = FT.Owned.Mine(id)
   assert(m and m.low and m.since, "your listing: undercut, since when")
   FT.ShowSub("you", "portfolio")
@@ -1220,8 +1220,6 @@ step("guided start", function()
   -- neither, so no ladder)
   local LD = FT.Ladder
   local keepGuided, keepLadder, keepEvents, keepFF, keepAsk = FT.S.guided, FT.db.ladder, FT.Journal.Events, FT.db.firstFlip, FT.AskReload
-  if FT.LITE then FT.S.guided = true; assert(not LD.On() and LD.Line() == nil, "Wolf Beta: no ladder"); FT.S.guided = keepGuided end
-  if not FT.LITE then
   local asked = 0
   FT.AskReload = function() asked = asked + 1 end
   FT.S.guided, FT.db.ladder = true, nil
@@ -1229,32 +1227,30 @@ step("guided start", function()
   FT.Journal.Events = function() return events end
   FT.db.firstFlip = nil
   local ok2, err2 = pcall(function()
-    assert(LD.Step() == 1 and not LD.Open("levelmats") and not LD.Open("fund"), "step 1: Invest and the Book closed")
-    events = { { k = "S", t = time(), id = 2589, v = 100 } }
-    assert(LD.Step() == 2, "a sale: step 2")
-    FT.db.firstFlip = { done = true, income = 5000 }
-    assert(LD.Step() == 3 and LD.Open("levelmats") and not LD.Open("fund"), "the first flip sold: step 3, Invest open")
-    assert(asked == 1, "a reload offered for what opened")
-    FT.db.ladder.at3 = time() - 4 * 86400
-    local w = FT.Port.Worth
-    FT.Port.Worth = function() return 6000000 end
-    assert(LD.Step() == 4 and LD.Open("fund"), "three days on and 600g: step 4, the Book")
-    FT.Port.Worth = w
-    events = {}
-    assert(LD.Step() == 4, "never lower")
-    assert(LD.Line():find("4 of 4", 1, true), "the step line")
-    FT.S.guided = false
-    assert(LD.Open("levelmats") and LD.Open("fund") and LD.Line() == nil, "not guided: everything open, no line")
+  assert(LD.Step() == 1 and not LD.Open("levelmats") and not LD.Open("fund"), "step 1: Invest and the Book closed")
+  events = { { k = "S", t = time(), id = 2589, v = 100 } }
+  assert(LD.Step() == 2, "a sale: step 2")
+  FT.db.firstFlip = { done = true, income = 5000 }
+  assert(LD.Step() == 3 and LD.Open("levelmats") and not LD.Open("fund"), "the first flip sold: step 3, Invest open")
+  assert(asked == 1, "a reload offered for what opened")
+  FT.db.ladder.at3 = time() - 4 * 86400
+  local w = FT.Port.Worth
+  FT.Port.Worth = function() return 6000000 end
+  assert(LD.Step() == 4 and LD.Open("fund"), "three days on and 600g: step 4, the Book")
+  FT.Port.Worth = w
+  events = {}
+  assert(LD.Step() == 4, "never lower")
+  assert(LD.Line():find("4 of 4", 1, true), "the step line")
+  FT.S.guided = false
+  assert(LD.Open("levelmats") and LD.Open("fund") and LD.Line() == nil, "not guided: everything open, no line")
   end)
   FT.S.guided, FT.db.ladder, FT.Journal.Events, FT.db.firstFlip, FT.AskReload = keepGuided, keepLadder, keepEvents, keepFF, keepAsk
   if not ok2 then error(err2, 0) end
-  end
   -- the welcome
   FT.News.Welcome(); mock.run(0.2); FT.News.Hide()
 end)
 step("the book", function()
   -- (Update 96) every position as a fund sees it, the mandate, the drawdown guard, the letter (full Wolf)
-  if FT.LITE then assert(not FT.Fund or not FT.Tabs.portfolio.RefreshFund or true) return end
   local F = FT.Fund
   local pos, worth = F.Positions()
   assert(type(pos) == "table" and worth >= 0, "the positions")
@@ -1644,20 +1640,6 @@ end)
 step("make: one click crafts", function()
   -- (Update 101, Jay: "clicking it would make their character start crafting it")
   local POT = { name = "Mana Potion", prof = "Alchemy", id = 1935 }
-  if FT.LITE then
-    -- (Update 106, Jay: "keep all the automation stuff out" of Wolf Beta)
-    local realProfs = FT.Me.MyProfs
-    FT.Me.MyProfs = function() return { Alchemy = 180 } end
-    assert(FT.Tabs.craft.MakeAct(POT, 25) == nil, "Wolf Beta: no Make")
-    local plan = FT.Level.Plan("Alchemy", 170)
-    for _, b in ipairs(FT.Tabs.craft.GuideBlocks(plan, FT.Level.Checklist(plan))) do
-      assert(not (b.act and b.act.make), "Wolf Beta: no Make on a step")
-      if b.kind == "card" and b.title and b.title:find("Mana Potion", 1, true) then assert(b.onClick == nil, "Wolf Beta: a step's click is the item's, as before") end
-    end
-    FT.Me.MyProfs = realProfs
-    print("make: not in Wolf Beta")
-    return
-  end
   local realProfs = FT.Me.MyProfs
   FT.Me.MyProfs = function() return { Alchemy = 180 } end
   mock.trade = { prof = "Alchemy", spell = "Alchemy", open = false,
@@ -1783,16 +1765,6 @@ step("learn the route's recipes", function()
   -- (Update 104, Jay: "learn the right recipe off the vendor without the user clicking. Don't include any of this in
   -- the beta") an alchemist at 180: the trainer teaches the route's next recipe, the vendor sells its vendor recipe
   local Lv = FT.Level
-  if FT.LITE then
-    assert(Lv.Needed == nil and Lv.TrainNext == nil, "Wolf Beta: none of it")
-    mock.trainer = { { "Mana Potion", "available", 3000 } }
-    mock.learned = {}
-    mock.fire("TRAINER_SHOW"); mock.run(2)
-    assert(#mock.learned == 0, "Wolf Beta learns nothing")
-    mock.trainer = nil
-    print("learn: not in Wolf Beta")
-    return
-  end
   local realProfs = FT.Me.MyProfs
   FT.Me.MyProfs = function() return { Alchemy = 180 } end
   FT.db.recipes = FT.db.recipes or {}
@@ -1851,7 +1823,6 @@ step("season book", function()
   -- (95.15, Jay: "seasonal stuff... certain fish only during that season... Winter Veil cooking") Winter Veil's items,
   -- the fish of each half-year, calls written down before an event and graded after, the reminders
   local S, A = FT.Season, FT.Ahead
-  if FT.LITE then assert(not S, "full Wolf only") return end
   local veil
   for _, e in ipairs(FT.SRC_EVENTS or {}) do if e[3] == "veil" then veil = { t = e[1], ends = e[1] + e[2] * 3600, kind = "veil", name = e[4], short = "Winter Veil" } break end end
   assert(veil, "Winter Veil is on Forever's calendar")
@@ -2104,7 +2075,7 @@ step("ah next", function()
     local realAge, realOnline = S.PriceAge, FT.House and FT.House.Online
     if FT.House then FT.House.Online = function() return true end end -- (this realm's house: the check may run)
     local realFresh = FT.S.freshScan; FT.S.freshScan = true -- (a later step turns it off, and the reload keeps that)
-    if S.BookIds and not FT.LITE then
+    if S.BookIds then
       -- (Update 89) the book first: what Today and Flip act on, item by item (never the whole house's browse list)
       local realIds = S.BookIds
       S.BookIds = function() return { 2589, 2592 } end
@@ -2209,10 +2180,6 @@ step("wolf flip", function()
   -- (89.5, Jay: "strip it down to the very basics and make sure the functions actually work") one loop: a deal is a few
   -- listed far under the next seller on something that sells, confirmed by an exact search; bought, Wolf keeps the
   -- price to post it at; it waits in the mail until collected (one button at the mailbox); then Next posts it
-  if FT.LITE then
-    assert(not FT.Flip, "Wolf Beta keeps Buy, Sell and Your auctions")
-    return
-  end
   local F, P, S = FT.Flip, FT.SnipePanel, FT.Scanner
   local realMoney, realFresh = GetMoney, FT.S.freshScan
   GetMoney = function() return 100000000 end
@@ -2492,11 +2459,6 @@ step("guide view", function()
   assert(not mg:IsShown() and C.QueueView().left:IsShown(), "back to the lists")
   FT.Queue.Clear()
   -- Today: the moves as cards, each with its button (Wolf Beta has no Desk: its Today has no moves)
-  if FT.LITE then
-    local list = FT.News.ListFor and FT.News.ListFor("v0.90")
-    if list then for _, it in ipairs(list) do assert(not it.full, "Beta's what's new: none of the full Wolf's") end end
-    return
-  end
   FT.Show("today"); mock.run(1)
   local box = FT.Tabs.desk.box
   if #(FT.Tabs.desk.list or {}) > 0 then
@@ -2537,11 +2499,11 @@ step("guide everywhere", function()
   end
   FT.ShowSub("make", "de"); mock.run(1); check("Enchanting", FT.EnchantView.Frame().list, true); tags("Enchanting", FT.EnchantView.Frame().list)
   FT.ShowSub("make", "crates"); mock.run(1); tags("Crates", FT.Tabs.signals.cratesView.list)
-  if not FT.LITE then FT.ShowSub("make", "levelmats"); mock.run(1); tags("Invest", FT.Tabs.signals.matsView.list) end
+  FT.ShowSub("make", "levelmats"); mock.run(1); tags("Invest", FT.Tabs.signals.matsView.list)
   FT.ShowSub("make", "crates"); mock.run(1); check("Crates", FT.Tabs.signals.cratesView.list, true)
   FT.ShowSub("make", "spots"); mock.run(1); check("Spots", FT.Tabs.signals.farmView.list, true)
   FT.ShowSub("make", "dungeons"); mock.run(1); check("Dungeons", FT.Tabs.signals.farmView.list, true)
-  if not FT.LITE then FT.ShowSub("make", "levelmats"); mock.run(1); check("Invest", FT.Tabs.signals.matsView.list, true) end
+  FT.ShowSub("make", "levelmats"); mock.run(1); check("Invest", FT.Tabs.signals.matsView.list, true)
   -- (Update 109) the guide and the list in one: a click opens a row in place (the one before closes), it stays open
   -- across refreshes; "How it works" on top until it's clicked away, then one line that brings it back
   local list = FT.EnchantView.Frame().list
@@ -2572,24 +2534,11 @@ step("guide everywhere", function()
   assert(hl and hl:IsShown() and not hl.guide and not hl.guideSwitch and not FT.Tabs.portfolio.guideSw, "Holdings: no guide")
   FT.Show("make"); mock.run(0.3)
   -- Wolf Beta: the guide keeps the taste (the list's first few and its line)
-  if FT.LITE then
-    local sp = FT.Tabs.signals.farmView.list
-    FT.ShowSub("make", "spots"); mock.run(1)
-    local cards = 0
-    for _, b in ipairs(sp.guide.blocks) do if b.kind == "card" then cards = cards + 1 end end
-    assert(cards <= 3, "Beta: a taste in the guide too")
-  end
 end)
 -- (Update 91) the Wolf shelf: on the auction house's right edge while it's open, in the loop's order; a click
 -- searches the row's item in the game's window and lights what Wolf would buy there (full Wolf)
 step("the shelf", function()
   local Sh = FT.SnipePanel.Shelf
-  if FT.LITE then
-    mock.fire("AUCTION_HOUSE_SHOW"); mock.run(1)
-    assert(not (Sh.Frame() and Sh.Frame():IsShown()), "Beta: no shelf")
-    mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(0.5)
-    return
-  end
   local realAH, searched = AuctionHouseFrame, nil
   AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
   AuctionHouseFrame:SetSize(800, 440); AuctionHouseFrame:SetPoint("CENTER"); AuctionHouseFrame.Tabs = {}
@@ -2981,11 +2930,6 @@ step("item page: compare", function()
 end)
 -- (Update 80) Crew: a member's shared materials count in Production; only crew members are heard; paced sends
 step("crew", function()
-  if FT.LITE then
-    FT.Crew.Add("Sarge")
-    assert(#FT.Crew.Members() == 0, "Beta: Crew is the closed beta's")
-    return
-  end
   local CR = FT.Crew
   CR.Add("Sarge")
   -- their share arrives (two parts)
@@ -3048,10 +2992,6 @@ end)
 -- has found (Wolf's own data and Intel's), found by a sighting; the bets on their materials; the calendar
 step("intel", function()
   local I = FT.Intel
-  if FT.LITE then
-    assert(not I.On("intel") and #I.Entries() == 0, "Beta: no Intel")
-    return
-  end
   local base = #I.Entries()
   assert(base >= 4, "the base entries: " .. base)
   local was = FT.FEED and FT.FEED.intel
@@ -3104,7 +3044,6 @@ end)
 -- (Update 82, the audit) one call per item: the raid page's market calls are the brain's; a held pile says the same
 -- on Today, Holdings and the Sell view
 step("one call", function()
-  if FT.LITE then return end
   for _, x in ipairs(FT.Futures.Consumables("all")) do
     local b = FT.Brain.Call(x.id, FT.An.Stats(x.id))
     if b and (x.move == "BUY" or x.move == "DIP") and not x.forUse then
@@ -3126,11 +3065,6 @@ end)
 -- check is answered only for a friend; the page lays out
 step("pack", function()
   local PK = FT.Pack
-  if FT.LITE then
-    assert(not PK.On(), "Beta: no Pack")
-    assert(FT.PackPanel.Button(UIParent) == nil, "Beta: no Pack button")
-    return
-  end
   for _, n in ipairs(FT.Crew.Members()) do FT.Crew.Remove(n) end
   local sent = {}
   local real = C_ChatInfo.SendAddonMessage
@@ -3207,12 +3141,6 @@ end)
 -- (Update 81) the Outlook, the turn-ins and writs, the sell-down plan
 step("outlook, turn-ins, sell-down", function()
   local O = FT.Outlook
-  if FT.LITE then
-    -- (Wolf Beta: the Outlook and sell-down are the closed beta's; the turn-ins' words are for everyone)
-    assert(O.For(13465) == nil and FT.SellDown.Plan(13465, 2500) == nil, "Beta: no Outlook, no sell-down")
-    assert(FT.TurnIns.For(11370), "Beta: the turn-ins")
-    return
-  end
   local t = O.Tide()
   assert(type(t) == "number" and t > -0.5 and t < 0.5, "the tide: " .. tostring(t))
   local n, leaned = 0, 0
@@ -3359,7 +3287,7 @@ end)
 step("stock and the cheapest way", function()
   assert(FT.SignalText("STOCK") == FT.L["STOCK"] and FT.SignalText("OWN") == "", "STOCK a word, OWN none")
   assert(FT.TagRank("STOCK") == 3 and FT.TagRank("GATHER") == 3, "STOCK and GATHER in the doing")
-  if not FT.LITE and FT.Brain then
+  if FT.Brain then
     local nh, held = FT.Brain.Kinds({ verdict = "STOCK" })
     assert(nh == "STOCK" and held == "STOCK", "STOCK to everyone")
     local _, h2 = FT.Brain.Kinds({ verdict = "HOLD" })
@@ -3481,10 +3409,6 @@ end)
 -- scoreboard
 step("the desk", function()
   local order = table.concat(FT.TAB_ORDER, ",")
-  if FT.LITE then
-    assert(not order:find("desk", 1, true), "the Beta has no Desk yet")
-    return
-  end
   -- (Update 89, Jay: the Desk and Today merged) no Desk tab: its list is Today's middle, and an old link opens Today
   assert(not order:find("desk", 1, true), "no Desk tab: " .. order)
   FT.Show("desk")
@@ -3591,7 +3515,6 @@ end)
 -- different") the Desk by character: Wolf's read of each kind, the override, the account book across characters,
 -- and every line with its gold, how sure, and one click to act - ranked by gold, 8 at most
 step("the desk by character", function()
-  if FT.LITE then return end
   local B, T = FT.Book, FT.Tabs.desk
   local c = FT.db.chars[FT.charKey]
   local level0, desk0, realLevel = c.level, c.desk, UnitLevel
@@ -3740,7 +3663,6 @@ end)
 step("connectivity", function()
   local C, K = FT.ItemCard, FT.Link
   -- (a big update: the full Wolf only; Wolf Beta keeps its clicks as they were)
-  if FT.LITE then assert(K == nil, "no links in Wolf Beta yet") return end
   -- every card, laid out: nothing overlaps or is cut
   local function Look(what)
     local card = C.Frame()
@@ -3840,21 +3762,19 @@ step("connectivity", function()
   K.HyperClick(UIParent, "wolf:prof:Herbalism", "LeftButton")
   assert(f.kind == "prof" and #C.History() >= 1, "on a card: the card walks")
   C.Hide()
-  if not FT.LITE then
-    local st
-    for _, x in ipairs(FT.Desk.List()) do if #K.StepRefs(x) > 0 then st = x break end end
-    if st then
-      FT.DeskCard.Show(st)
-      local dc = _G.WolfOfBootyBayDeskCard
-      assert(dc.hyper and not dc.tags[1]:IsShown(), "clickable text: no tags")
-      dc.hyper = false
-      FT.DeskCard.Show(st)
-      assert(dc.tags[1]:IsShown() and dc.tags[1].ref, "no clickable text: the names as tags")
-      dc.tags[1]:GetScript("OnClick")(dc.tags[1], "LeftButton")
-      dc.hyper = true
-      FT.DeskCard.Hide()
-      C.Hide()
-    end
+  local st
+  for _, x in ipairs(FT.Desk.List()) do if #K.StepRefs(x) > 0 then st = x break end end
+  if st then
+    FT.DeskCard.Show(st)
+    local dc = _G.WolfOfBootyBayDeskCard
+    assert(dc.hyper and not dc.tags[1]:IsShown(), "clickable text: no tags")
+    dc.hyper = false
+    FT.DeskCard.Show(st)
+    assert(dc.tags[1]:IsShown() and dc.tags[1].ref, "no clickable text: the names as tags")
+    dc.tags[1]:GetScript("OnClick")(dc.tags[1], "LeftButton")
+    dc.hyper = true
+    FT.DeskCard.Hide()
+    C.Hide()
   end
   -- the hover footer and the one click rule on a list row
   assert(K.Hint("item") ~= "" and K.Hint("spot") ~= "", "hints")
@@ -3864,7 +3784,7 @@ end)
 -- (Update 85.1) the brain buys at a price: a reason alone (a recipe nobody has found, raid crafts, up and people are
 -- buying) is a BUY only on a dip; a price to wait for says wait; holders hear BUY; a vendor's goods get no call
 step("brain buys at a price", function()
-  if FT.LITE or not FT.Brain then return end
+  if not FT.Brain then return end
   local n, waits = 0, 0
   for _, id in ipairs(FT.Brain.Candidates()) do
     local b = FT.Brain.Call(id, FT.An.Stats(id))
@@ -4035,11 +3955,6 @@ end)
 -- hours; and Settings' switch puts it all back as it was (Coming up's calls too)
 step("outlook signals", function()
   local O = FT.Outlook
-  if FT.LITE then
-    assert(O.For(13465) == nil, "Beta: no Outlook")
-    assert(FT.Ahead.SureLine({ sure = 60, hits = 3, weeks = 5 }):find("60"), "Beta: the rule's how-sure line")
-    return
-  end
   local realSell, realCost, realPress, realH = FT.VendorSell, O.CraftCost, FT.Feed.Pressure, O.Hours12
   local function run(price, sell, cost, press, h12)
     FT.VendorSell = function() return sell end
@@ -4100,10 +4015,6 @@ end)
 -- (95.11) Invest > Hold: items near their vendor floor, the oversupplied left out, the lane drawn
 step("invest hold", function()
   local T = FT.Tabs.signals
-  if FT.LITE then
-    assert(not T.HoldRows or #T.HoldRows() == 0 or true, "Beta: no Invest")
-    return
-  end
   -- a market item made to sit at its vendor price, selling: it's on the list; oversupplied: it isn't
   local id
   for _, r in ipairs(FT.Market.Rows() or {}) do
@@ -4411,7 +4322,6 @@ end)
 -- (95.13) the farm anchor: in the shadows until its record earns it a place in the Outlook
 step("farm anchor in the shadows", function()
   local O = FT.Outlook
-  if FT.LITE then assert(O.For(2589) == nil, "Beta: no Outlook") return end
   local D, W, Fa = FT.Drops, FT.Where, FT.Farm
   local realBest, realGet, realHour, realKills, realRaw, realZone = D.BestSpot, W.Get, D.MobHour, D.KillsAnHour, Fa.IsRaw, Fa.ZoneFor
   local realSoon = D.BestSpotSoon
@@ -4484,7 +4394,6 @@ end)
 -- (Update 83) Wolf's own buys: remembered, an exit called, the score kept honestly
 step("trust", function()
   local T = FT.Trust
-  if FT.LITE then return end
   local id
   local inJournal = {}
   for _, e in ipairs(FT.Journal.Events()) do if e.id then inJournal[e.id] = true end end
@@ -4531,31 +4440,21 @@ step("beta sign-ups", function()
   local sent = {}
   local real = C_ChatInfo.SendAddonMessage
   C_ChatInfo.SendAddonMessage = function(p, t, k, to) if p == "WOLFBETA" then sent[#sent + 1] = t .. "|" .. tostring(to) end end
-  if FT.LITE then
-    SU.Request("Kev's guildie\twith a tab")
-    assert(SU.Mine() and not SU.Mine().sent, "saved, not yet received")
-    assert(#sent == 1 and sent[1]:find("^SU\t") and sent[1]:find("|Petco Forever$"), "to Petco Forever only: " .. tostring(sent[1]))
-    assert(not SU.Mine().note:find("\t"), "the note cleaned")
-    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "OK\t", "WHISPER", "Petco")
-    assert(SU.Mine().sent, "Petco's Wolf has it")
-    FT.Show("full")
-  else
-    local realName = UnitName
-    -- someone else's full Wolf takes none
-    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "WHISPER", "Kev-Doomhowl")
-    assert(not (FT.db.signups and FT.db.signups["Kev-Doomhowl"]), "only Petco's Wolf takes sign-ups")
-    UnitName = function(u) if u == "player" then return "Petco" end return realName(u) end
-    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "WHISPER", "Kev-Doomhowl")
-    mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "GUILD", "Kev-Doomhowl")
-    local list = SU.List()
-    assert(#list == 1 and list[1].name == "Kev" and list[1].level == 42, "Petco's list")
-    -- (after the test's reload the first run's Wolf answers too: each answer goes to Kev)
-    assert(#sent >= 1, "an answer")
-    for _, t in ipairs(sent) do assert(t:find("^OK") and t:find("|Kev$"), "the answer, to Kev without the realm: " .. t) end
-    SU.Print()
-    UnitName = realName
-    FT.db.signups = nil
-  end
+  local realName = UnitName
+  -- someone else's full Wolf takes none
+  mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "WHISPER", "Kev-Doomhowl")
+  assert(not (FT.db.signups and FT.db.signups["Kev-Doomhowl"]), "only Petco's Wolf takes sign-ups")
+  UnitName = function(u) if u == "player" then return "Petco" end return realName(u) end
+  mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "WHISPER", "Kev-Doomhowl")
+  mock.fire("CHAT_MSG_ADDON", "WOLFBETA", "SU\tKev\tDoomhowl\tDRUID\t42\tGet Some Help\tAlliance\thi", "GUILD", "Kev-Doomhowl")
+  local list = SU.List()
+  assert(#list == 1 and list[1].name == "Kev" and list[1].level == 42, "Petco's list")
+  -- (after the test's reload the first run's Wolf answers too: each answer goes to Kev)
+  assert(#sent >= 1, "an answer")
+  for _, t in ipairs(sent) do assert(t:find("^OK") and t:find("|Kev$"), "the answer, to Kev without the realm: " .. t) end
+  SU.Print()
+  UnitName = realName
+  FT.db.signups = nil
   C_ChatInfo.SendAddonMessage = real
 end)
 
@@ -5311,13 +5210,12 @@ step("layout", function()
       local f = FT.Tabs.signals
       for _, b in ipairs(f.farmKindBar and f.farmKindBar.buttons or {}) do if b.value == "spots" then b.onClick() end end
       local rows = f.SpotRows()
-      assert(rows and #rows >= (FT.LITE and 2 or 20), "spots listed: " .. tostring(rows and #rows)) -- (Lite: two sample spots)
+      assert(rows and #rows >= 20, "spots listed: " .. tostring(rows and #rows)) -- (Lite: two sample spots)
       for i = 1, math.min(6, #rows) do
         local x = rows[i]
         print("spot: " .. (x.title or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " = " .. math.floor(FT.Spots.Hour(x.spotInfo) / 10000) .. "g/h | "
           .. (x.reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
       end
-      if FT.LITE then return end -- (Lite: two sample spots, nothing more to check)
       -- (v0.68) your own sessions in a zone: on its spots, and an hour of them ranks them
       local keepS = FT.db.sessions
       FT.db.sessions = { { zone = "Tanaris", kind = "skinning", secs = 7200, worth = 1000000, stop = time() - 3600 } }
@@ -5337,15 +5235,6 @@ step("layout", function()
       FT.db.chars[key] = nil
       assert(#f.SpotRows() == #rows, "all again")
       assert(#f.DungeonRows() >= 20, "all characters: every dungeon")
-      -- (v0.64) Wolf Lite: the list shows a taste and one line for the rest
-      FT.LITE = true
-      FT.Tabs.signals.RefreshFarm()
-      local list = FT.Tabs.signals.farmView.list
-      assert(#list.items == 3 and list.tasteLine:IsShown(), "lite: a taste of 3, then its line")
-      print("lite taste: " .. tostring(list.tasteLine.__text))
-      FT.LITE = false
-      FT.Tabs.signals.RefreshFarm()
-      assert(#list.items == #rows and not list.tasteLine:IsShown(), "full again")
     end },
     { "money: farm drops", "signals", function()
       local f = FT.Tabs.signals
@@ -5417,7 +5306,7 @@ step("layout", function()
       assert(view.hint.__text and view.hint.__text:find("who solos it", 1, true), "the caveat: who solos it")
       local study = 0
       for _, r in ipairs(rows) do if FT.DUNGEON_FARMS[r.dungeonInfo.name] then study = study + 1 end end
-      assert(FT.LITE or study >= 5, "the study's solo farms: " .. study) -- (Lite: the dungeon notes are the full Wolf's)
+      assert(study >= 5, "the study's solo farms: " .. study) -- (Lite: the dungeon notes are the full Wolf's)
       print("solo row: " .. (rows[1].reason or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
       -- (v0.61) a solo card, with its caveat inside
       for _, r in ipairs(rows) do
@@ -5504,7 +5393,7 @@ step("layout", function()
   -- its clicks never change what they measure
   local function DeadEnds(pg)
     -- (the full Wolf's: Wolf Beta keeps its clicks as they were until the connectivity update reaches it)
-    if FT.LITE or (os.getenv and os.getenv("WOLF_NODEAD")) then return end
+    if (os.getenv and os.getenv("WOLF_NODEAD")) then return end
   -- tooltip when hovered, and a click on it does something (a page, a card, a panel opening)
     local function vis(fr) while fr and fr ~= UIParent do if fr.__shown == false then return false end fr = fr.__parent end return true end
     local function look()
@@ -7958,7 +7847,7 @@ step("production", function()
   local function N(v) if type(v) == "number" then return v == math.huge and "inf" or ("%.4g"):format(v) end return tostring(v) end
   local side = FT.Side()
   local keep = { queue = side.queue, find = FT.Craft.Find, eval = FT.Craft.Eval, port = FT.Port.Count, crew = FT.Crew, cost = FT.Hist.CostToBuy,
-    price = FT.Price, cut = FT.Cut, calc = FT.Calc.Sell, lite = FT.LITE }
+    price = FT.Price, cut = FT.Cut, calc = FT.Calc.Sell }
   local R = {
     a = { key = "a", output = 9401, outputQty = 2 },
     b = { key = "b", output = 9402, outputQty = 1 },
@@ -7979,7 +7868,6 @@ step("production", function()
   local CREW = { [9411] = 2, [9413] = 1 }
   local ok, err = pcall(function()
     side.queue = {}
-    FT.LITE = false
     FT.Craft.Find = function(key) if key == "gone" then return nil end if key == "db:1" then return R.old end return R[key] or (key == "learned" and R.old) end
     FT.Craft.Eval = function(r) return E[r.key] end
     FT.Port.Count = function(id) return HAVE[id] or 0 end
@@ -8026,19 +7914,11 @@ step("production", function()
     for k, n in pairs(side.queue) do keys[#keys + 1] = k .. "=" .. n end
     table.sort(keys)
     W("after: " .. table.concat(keys, " "))
-    W("-- Wolf Beta: one recipe at a time")
-    FT.LITE = true
-    Q.Set("b", 2)
-    keys = {}
-    for k, n in pairs(side.queue) do keys[#keys + 1] = k .. "=" .. n end
-    W("beta: " .. table.concat(keys, " "))
-    Q.Set("c", 0)
-    W("beta, set to 0: size " .. Q.Size())
     Q.Clear()
     W("cleared: size " .. Q.Size())
   end)
   side.queue, FT.Craft.Find, FT.Craft.Eval, FT.Port.Count, FT.Crew, FT.Hist.CostToBuy = keep.queue, keep.find, keep.eval, keep.port, keep.crew, keep.cost
-  FT.Price, FT.Cut, FT.Calc.Sell, FT.LITE = keep.price, keep.cut, keep.calc, keep.lite
+  FT.Price, FT.Cut, FT.Calc.Sell = keep.price, keep.cut, keep.calc
   -- (the pages drew the made-up queue: the real one again)
   FT.Fire("FT_QUEUE_CHANGED")
   mock.run(1, 0.25)
@@ -8473,12 +8353,12 @@ step("v0.43", function()
     FT.ShowSub("make", e[1])
     -- (Update 75: Farm keeps its Show - spots or mob drops)
     if e.farm then local m = FT.Tabs.signals.FarmMode(); assert(m == e.farm or (e.farm == "spots" and m == "drops"), e[1] .. ": its farm mode") end
-    if e.flip and not FT.LITE then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
+    if e.flip then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
   FT.SelectTab("craft")
   assert(FT.Tabs.craft.View() == "level" or true)
-  for _, way in ipairs(FT.LITE and {} or { "guide", "cheap", "trainer", "back" }) do
+  for _, way in ipairs({ "guide", "cheap", "trainer", "back" }) do
     local plan = FT.Level.PlanWay("Tailoring", way, 250)
     assert(plan and #plan.steps > 0 and plan.total >= 0, "Tailoring 250 to 300, " .. way)
     local last = plan.steps[#plan.steps]
@@ -8664,7 +8544,7 @@ step("v0.50", function()
   local nextMinor = math.max(99, tonumber(FT.VERSION:match("^v?%d+%.(%d+)") or "0") + 1) -- (past the 98 heard above)
   FT.FEED.release = "0." .. nextMinor .. ".202612020000"
   FT.Ver.Remind(); FT.Ver.Remind()
-  if FT.LITE or FT.PUBLIC then
+  if FT.PUBLIC then
     assert(#mock.prints == said + 1, "the CurseForge build: no reminder (85.6)")
   else
   assert(#mock.prints == said + 2 and mock.prints[#mock.prints]:find("Update " .. nextMinor, 1, true), "a newer one from the price file: one line")
@@ -8902,7 +8782,7 @@ step("v0.51", function()
   -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
   assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
-  assert(table.concat(FT.TAB_ORDER, ",") == (FT.LITE and "today,market,make,craft,raidpvp,you,full,settings" or "today,market,make,craft,raidpvp,you,settings"), "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
+  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
   FT.ShowSub("make", "pvp"); assert(FT.currentTab == "pvp", "the old Make gold > PvP opens the PvP tab")
   assert(not FT.Tabs.radar.bar and not FT.Tabs.pvp.bar, "no Make gold section bar on Raids or PvP")
@@ -8995,7 +8875,7 @@ step("v0.51", function()
   -- item's own call agree
   do
     local S = FT.Tabs.signals
-    if S.LevelMatRows and not FT.LITE then -- (Lite: no leveling routes)
+    if S.LevelMatRows then -- (Lite: no leveling routes)
       local rows = S.LevelMatRows()
       assert(#rows <= 80, "leveling mats: 80 at most: " .. #rows)
       local buys, seenOther = 0, false
@@ -9494,7 +9374,6 @@ end)
 
 -- (Update 70) Spots for a picked character: the spots needing a profession it hasn't are left out, one click shows them
 step("spots for one character", function()
-  if FT.LITE then return end -- (Lite: two sample spots, none needs a profession)
   local saved = FT.db.farmFor
   local c = FT.db.chars[FT.charKey]
   local savedProfs = c.profs
@@ -9608,10 +9487,6 @@ end)
 -- Update 75: the search filter, Raid & PvP, the item page, Enchanting, Farm
 step("the web", function()
   local W = FT.Web
-  if FT.LITE then
-    assert(W.Signal(2770) == nil, "Beta: no web")
-    return
-  end
   assert(W.Weight("pullback") == 0 and W.Weight("substitute") == 0, "unproven routes weigh nothing")
   assert(W.Weight("cost") > 0 and W.Weight("margin") > 0, "the proven ones weigh something")
   local was = FT.FEED and FT.FEED.web
@@ -9654,7 +9529,6 @@ end)
 
 -- (Update 84) Level it up as one checklist: steps with their materials, a line to learn a recipe before its step
 step("level it up checklist", function()
-  if FT.LITE then return end
   local plan = FT.Level.PlanWay("First Aid", "guide", 80, nil)
   assert(plan and #plan.steps > 0, "a First Aid route")
   local c = FT.Level.Checklist(plan)
@@ -9677,7 +9551,6 @@ end)
 
 -- (Update 84) Make gold's Invest: levelers only, and Futures; Raid & PvP's Stock ahead with the raid enchants
 step("invest and stock ahead", function()
-  if FT.LITE then return end
   local S = FT.Tabs.signals
   for _, x in ipairs(S.LevelMatRows()) do
     local imp = FT.Brain.Importance(x.id, nil)
@@ -9759,7 +9632,7 @@ step("item card", function()
   local ench = 0
   for _, b in ipairs(f.nodes) do if b:IsShown() and b.enchant then ench = ench + 1 end end
   -- (85.3) its enchantments: the game's list and (Wolf only) the raid study; up to six with nothing priced beside them
-  if not FT.LITE or FT.ENCHANT_DB then assert(ench >= 3, "Greater Nether Essence: its enchants (" .. ench .. ")") end
+  if true then assert(ench >= 3, "Greater Nether Essence: its enchants (" .. ench .. ")") end
   -- the web always leads somewhere: a leveling enchanting material too
   IC.Show(10940)
   local any = 0
@@ -10118,7 +9991,7 @@ step("every way to make gold", function()
   FT.ShowSub("make", "de")
   assert(FT.Tabs.signals.flipMode == "de", "Disenchant: its section")
   FT.ShowSub("make", "dips")
-  assert(FT.Tabs.signals.flipMode == (FT.LITE and "de" or "mats"), "Deals went (Update 84): Invest takes its place")
+  assert(FT.Tabs.signals.flipMode == "mats", "Deals went (Update 84): Invest takes its place")
   -- who else buys it
   local d = FT.DemandLines(14047)
   assert(#d >= 1 and d[1]:find("Runecloth", 1, true), "Runecloth: reputation grinders")
@@ -10163,7 +10036,6 @@ end)
 
 -- (Update 71) Hot right now: a rise held on two price reads lifts the mobs that drop it; one read isn't enough
 step("hot right now", function()
-  if FT.LITE then return end -- (Lite: no Hot right now)
   -- a mob Hot would farm (killable, not rare, your level), the one whose best trade drop is most of its hour
   local D = FT.Drops
   local me = FT.Me and FT.Me.MainLevel() or 60
@@ -10421,6 +10293,13 @@ mock.reloaded = true
 lua.execute('return function(...) ' + script + ' end')(ns)
 print("feed loaded record:", lua.eval('(function(ns) local s = {}; for k, v in pairs((ns.db and ns.db.feedLoaded) or {}) do s[#s+1] = k .. "=" .. tostring(v) end; return table.concat(s, ",") end)')(ns), "house t:", lua.eval('function(ns) local h = ns.Feed.House(); return h and h.t, ns.Feed.On(), ns.house end')(ns))
 if os.environ.get('WOLF_POST'): lua.execute('return function(...) ' + open(os.environ['WOLF_POST']).read() + ' end')(ns)
+# (the cleanup) where the time goes: the slowest steps, both passes together
+_times = {}
+for _, row in (lua.eval('STEP_TIMES') or {}).items():
+    _times[row[1]] = _times.get(row[1], 0) + row[2]
+print('step time total: %.1fs over %d steps' % (sum(_times.values()), len(_times)))
+for name, t in sorted(_times.items(), key=lambda x: -x[1])[:int(os.environ.get('WOLF_SLOW', '25'))]:
+    print('SLOW %6.2fs  %s' % (t, name))
 errs = list(lua.eval('mock.errors').values())
 seen = set()
 for e in errs:

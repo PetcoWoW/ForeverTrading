@@ -134,19 +134,17 @@ function C.EnchantList(id)
             if d[k] == id then Add(d[1], d[k + 1]) end
         end
     end
-    if not FT.LITE then
-        for _, e in ipairs(FT.RAID_ENCHANTS or {}) do
-            local rg = e[4]
-            for i = 1, #rg, 2 do
-                if rg[i] == id then
-                    -- (the study's "Crusader" is the game's "Weapon - Crusader")
-                    local name = e[1]
-                    if not by[name] then
-                        for _, y in ipairs(list) do if y.name:match(" %- (.+)$") == name then name = y.name break end end
-                    end
-                    local x = Add(name, rg[i + 1])
-                    x.raid, x.formula, x.slot = true, e.formula, e[2]
+    for _, e in ipairs(FT.RAID_ENCHANTS or {}) do
+        local rg = e[4]
+        for i = 1, #rg, 2 do
+            if rg[i] == id then
+                -- (the study's "Crusader" is the game's "Weapon - Crusader")
+                local name = e[1]
+                if not by[name] then
+                    for _, y in ipairs(list) do if y.name:match(" %- (.+)$") == name then name = y.name break end end
                 end
+                local x = Add(name, rg[i + 1])
+                x.raid, x.formula, x.slot = true, e.formula, e[2]
             end
         end
     end

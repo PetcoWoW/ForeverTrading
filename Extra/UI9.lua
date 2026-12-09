@@ -102,7 +102,6 @@ end
 local function P(v) return string.format("%+d%%", math.floor(v * 100 + 0.5)) end
 
 function T.Exit(id)
-    if FT.LITE then return nil end
     local b = T.Buy(id)
     if not b or (b.sold or 0) >= b.qty then return nil end
     local now = FT.Price(id)
@@ -148,7 +147,6 @@ end
 
 -- "Wolf's buys this month: 7 in 10 sold for a profit" (nil: fewer than 3 closed - too few to say)
 function T.Line()
-    if FT.LITE then return nil end
     local won, closed, open = T.Results(30)
     if closed < 3 then
         return open > 0 and string.format(L["Wolf's buys: %d still held"], open) or nil

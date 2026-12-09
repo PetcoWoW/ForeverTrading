@@ -95,9 +95,7 @@ end
 function FT.UpdateMinimapDot()
     if not (mb and mb.ring) then return end
     local fresh, newer = FT.Alerts()
-    -- (Update 85) Wolf Beta: picked for the closed beta, and the tab not opened yet
-    local invite = FT.LITE and FT.Tabs.full and FT.Tabs.full.InviteWaiting and FT.Tabs.full.InviteWaiting()
-    local on = fresh or newer ~= nil or invite
+    local on = fresh or newer ~= nil
     mb.ring:SetShown(on)
     -- (Update 85, Dane) tinted, never filled: SetColorTexture swapped the soft glow for a solid square
     local c = UI.C[fresh and "up" or "accent"] or UI.C.accent
@@ -398,7 +396,7 @@ FT.On("AUCTION_HOUSE_SHOW", function()
     C_Timer.After(0.4, function()
         -- (91.1, Jay: "you can probably just remove the wolf tab") the full Wolf's shelf is its place at the auction
         -- house now: no tab beside it (Wolf Beta, with no shelf, keeps its tab)
-        local shelf = not FT.LITE and FT.Flip and FT.S.shelf ~= false and FT.SnipePanel and FT.SnipePanel.Shelf
+        local shelf = FT.Flip and FT.S.shelf ~= false and FT.SnipePanel and FT.SnipePanel.Shelf
         if not FT.S.ahButton or shelf then
             if ahButton then ahButton:Hide() end
             return

@@ -349,7 +349,7 @@ O.Anchors = Anchors
 -- The Outlook of an item: { lean = "up"/"down"/"flat", move (the likely week, a fraction), low, high (its range),
 -- conf ("likely"/"guess"), why (short reasons, the strongest first), until (an event's name when it's about one) }
 function O.For(id)
-    if not id or FT.LITE then return nil end
+    if not id then return nil end
     local today = FT.Day()
     if cacheDay ~= today then wipe(cache); cacheDay = today end
     local c = cache[id]

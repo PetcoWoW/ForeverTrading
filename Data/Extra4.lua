@@ -36,7 +36,6 @@ FT.SEASON_FISH = {
     [13756] = { from = { 3, 23 }, to = { 9, 23 }, season = "summer", what = "Raw Summer Bass" },
 }
 
-if FT.LITE then FT.SEASON_BOOK, FT.SEASON_FISH = {}, {} return end
 
 local S = {}
 FT.Season = S

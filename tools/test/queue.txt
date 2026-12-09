@@ -20,7 +20,4 @@ mats:
 can 0 mine 0 crew nil cash 80 buy 80
 -- a recipe gone, one learned since
 after: a=2 learned=5
--- Wolf Beta: one recipe at a time
-beta: b=2
-beta, set to 0: size 1
 cleared: size 0

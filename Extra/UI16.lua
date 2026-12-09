@@ -4,7 +4,6 @@
 -- last, a moment apart (the way Postal-style mailbox addons do it on Forever). It never takes cash-on-delivery or
 -- GM mail, keeps a bag slot free, and a second click stops it. Back at the auction house, Flip's Next posts them.
 local _, FT = ...
-if FT.LITE then return end
 local UI = FT.UI
 local L = FT.L
 

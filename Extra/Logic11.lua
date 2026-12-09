@@ -63,7 +63,7 @@ end
 
 -- is it a pile: { days (at your share, sold as it is), perDay } or nil
 function SD.Pile(id, qty, price)
-    if FT.LITE or not (id and qty and qty > 0) then return nil end
+    if not (id and qty and qty > 0) then return nil end
     price = price or FT.Price(id)
     if not price or price * qty < MIN_WORTH then return nil end
     local perDay = Rate(id)
@@ -86,7 +86,7 @@ end
 -- as it is now), more (total - dump), floor, under (true: the price is under its usual today - raw waits) }
 local planCache = {}
 function SD.Plan(id, qty)
-    if FT.LITE or not (id and qty and qty > 0) then return nil end
+    if not (id and qty and qty > 0) then return nil end
     local key = id .. ":" .. qty
     local c = planCache[key]
     if c and GetTime() - c.at < 60 then return c.plan end

@@ -265,7 +265,6 @@ function V.Build(page)
         sw:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
         f.hint:SetPoint("RIGHT", sw, "LEFT", -8, 0)
     end, { group = function() return "all", L["The crates"] end, left = function(r) return r.signal and L["Filling"] or L["Fill"] end })
-    f.list:SetTaste(3) -- (Update 81) Wolf Beta: a taste
     f.list:SetPoint("TOPLEFT", 1, -1)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
     f.list:SetEmptyText(L["No crate fills with prices yet: they come with the next price update."])

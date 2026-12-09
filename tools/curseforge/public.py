@@ -2,7 +2,7 @@
 # the farm study included. What differs: its prices and recipes come from Wolf's Den (its own addon on CurseForge, a
 # required dependency, refreshed every 6 hours), so the hourly price file and the recipe list stay out of its own
 # download; it never points to the companion; its home is CurseForge. (Wolf Lite v0.64-80, Wolf Beta 81-108.)
-# Run by the release robot on a copy of the addon folder: python3 tools/study/lite.py <addon folder>
+# Run by the release robot on a copy of the addon folder: python3 tools/curseforge/public.py <addon folder>
 import os, re, sys
 d = sys.argv[1]
 # (Wolf's Den) the prices and recipes come from Wolf's Den (Data/Extra1.lua takes the Den's)

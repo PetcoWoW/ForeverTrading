@@ -74,12 +74,12 @@ local SETTINGS = {
             if c then c.role = v ~= "auto" and v or nil end
         end },
     -- (Update 96) a guided start (full Wolf)
-    guided = { "check", "Guided: one step at a time", when = function() return not FT.LITE end,
+    guided = { "check", "Guided: one step at a time",
         tip = "Wolf opens its tools a step at a time: selling smart first, then a first flip, then investing, then the Book. Each step opens once the one before has paid off. Off: everything now.",
         after = function() FT.Fire("FT_LADDER_CHANGED") end },
     -- (Update 109) the quest window's "Wolf's pick" on the reward worth the most gold
     -- (Update 109, full Wolf) someone asking for an enchant you know: a line with what to charge and [Whisper]
-    enchantCustomers = { "check", "Tell me about enchanting customers", when = function() return not FT.LITE end,
+    enchantCustomers = { "check", "Tell me about enchanting customers",
         tip = "Someone in trade, general or a whisper asks for an enchant you know: one line from Wolf with what to charge, and a Whisper link with the offer written for you. /wolf customers lists the last ones." },
     -- (Update 109) WolfAPI, and Auctionator's price lookup answered by Wolf when Auctionator isn't installed
     shareAPI = { "check", "Share Wolf's prices with other addons",
@@ -91,7 +91,7 @@ local SETTINGS = {
     -- (Update 109, the Trust update) the gold floor: no buy Wolf suggests ever takes your gold under it
     goldFloor = { "money", "Keep at least this much gold", tip = "No buy Wolf suggests ever takes your gold under this: the Buy list, flips, Today's moves. 0: no floor." },
     mandate = { "choice", "Your mandate", options = { { "steady", "Steady" }, { "balanced", "Balanced" }, { "aggressive", "Aggressive" } },
-        when = function() return not FT.LITE and FT.Fund ~= nil end,
+        when = function() return FT.Fund ~= nil end,
         tip = "How much risk Wolf takes for you. Steady: small, safe positions, a quarter of your gold at most in new buys, flagged deals left out. Balanced: half. Aggressive: three quarters, bigger and longer bets. It also sets each position's plan in the Book and how far under your peak Wolf warns you.",
         after = function() FT.Fire("FT_INVENTORY_CHANGED") end },
     dockAH = { "check", "Beside the auction house",
@@ -110,7 +110,7 @@ local SETTINGS = {
         after = function() if T.Layout then T.Layout() end end },
 
     -- (Update 104) the route's recipes learned for you (full Wolf)
-    autoLearn = { "check", "Learn the route's recipes for you", when = function() return not FT.LITE end,
+    autoLearn = { "check", "Learn the route's recipes for you",
         tip = "Level it up's recipes for the character you're on: learned at the trainer as you open it, and bought at a vendor that sells one (learning from the item takes one click: Level it up's Learn it). Each says in chat what it cost." },
     -- (Update 99, Jay: "add some festive Christmas themes... a little shout out to Christmas")
     festive = { "check", "Festive touches in December",
@@ -192,10 +192,10 @@ local SETTINGS = {
     holdTrends = { "check", "Learn from price history",
         tip = "Signals use what each item (or, until it has enough cases, its kind: herbs, ore, cloth...) really did: did its jumps hold a week later, did its dips come back, which weekday sells highest. Climbing for weeks: HODL; stretched: sell half; cracking: cash out. Off: sell anything above average, buy anything below." },
     -- (95.9) the Outlook's measured signals (full Wolf only: Wolf Beta has no Outlook)
-    outlookAnchors = { "check", "Outlook: floor, craft cost, supply, chart", when = function() return not FT.LITE end,
+    outlookAnchors = { "check", "Outlook: floor, craft cost, supply, chart",
         tip = "Where an item is headed also reads what a vendor pays for it, what it costs to make, whether yesterday more expired unsold than sold, and its last 12 hours. Each was tested on the price robot's record. Off: the Outlook as before, and Coming up's calls go back to their own rule." },
     -- (95.12, from Goonberg) Flip's risk flags: shown with an "!" on the deal; on, those deals are left out
-    flipHideFlagged = { "check", "Flip: hide flagged deals", when = function() return not FT.LITE end,
+    flipHideFlagged = { "check", "Flip: hide flagged deals",
         tip = "A flip gets an \"!\" when its price is falling, swings a lot from day to day, has few days of prices, sells under 1 a day or looks odd. On: those deals are left out. Off: they show, flagged." },
     spikeGuard = { "check", "Don't trust buyouts",
         tip = "Someone bought out the cheap lots and listed them far higher: the lowest price then says little. The fair price is the median of the prices of the last days up to an hour ago, each weighted by how many were listed at it and how recent it is. When the price is far above it, profits and signals count the fair price." },

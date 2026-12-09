@@ -611,7 +611,7 @@ B.Invalidate = Invalidate
 -- worked out ahead, a little each frame, so the lists that ask hundreds of calls open at once
 local warming
 local function Warm()
-    if FT.LITE or warming or not (FT.An and FT.An.Stats) then return end
+    if warming or not (FT.An and FT.An.Stats) then return end
     warming = true
     local function Calls()
         local ids = B.Candidates()
@@ -641,7 +641,7 @@ local WEAK_BUY = { recipebet = true, tier = true, realbuyers = true }
 -- { verdict BUY/SELL/HOLD/WAIT, size, tag (scorecard rule), act (price to act at), entry (a buy-in price when holding),
 --   have / none (the call said to who has it and who doesn't), say (the plain line), why { short reasons } }
 function B.Call(id, s)
-    if not id or FT.LITE then return nil end
+    if not id then return nil end
     local today = FT.Day()
     if callDay ~= today then Invalidate(); callDay = today end
     local c = callCache[id]

@@ -342,7 +342,6 @@ local function BuildTable(p)
             GameTooltip:Show()
         end,
     })
-    list:SetTaste(3) -- (v0.64) Wolf Lite: a taste
     list:SetPoint("TOPLEFT", T.header, "BOTTOMLEFT", 0, -2)
     list:SetPoint("BOTTOMRIGHT", -1, 4)
 end
@@ -1054,7 +1053,7 @@ local function BuildQueue(p, top)
     -- (88.1, Jay: "a small sub tab for my own recipes") what's in Mass craft, your recipes that pay, your Wolf Pack's
     -- (not in Wolf Beta); (Update 90, Jay) the plan: what's in Mass craft as a guide - buy, craft, sell
     local views = { { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
-    if not FT.LITE then views[3] = { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] } end
+    views[3] = { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] }
     views[#views + 1] = { "plan", L["The plan"] }
     f.views = UI.Segmented(f, views, T.SetMassView, 22)
     f.views:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 8)
@@ -1194,7 +1193,7 @@ end
 function T.MakeAct(r, n)
     n = math.floor(tonumber(n) or 0)
     -- (Update 106, Jay: "keep all the automation stuff out" of Wolf Beta: it's the full Wolf's)
-    if FT.LITE or not (r and r.name and n > 0 and FT.MakeInGame) then return nil end
+    if not (r and r.name and n > 0 and FT.MakeInGame) then return nil end
     local mine = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs() or {}
     if r.prof and not mine[r.prof] then return nil end
     local act = { string.format(L["Make %s"], FT.Num(n)), function()
@@ -1208,7 +1207,7 @@ end
 
 -- (Update 104, full Wolf) Learn it: a route recipe the character you're on doesn't know, its recipe item in the bags
 function T.LearnAct(prof, name)
-    if FT.LITE or not (FT.Level and FT.Level.AutoLearnOn and FT.Craft.RecipeSource) then return nil end
+    if not (FT.Level and FT.Level.AutoLearnOn and FT.Craft.RecipeSource) then return nil end
     local known = FT.Level.Known(FT.charKey, prof) or {}
     if known[name] then return nil end
     local src = FT.Craft.RecipeSource({ name = name })
@@ -1265,7 +1264,7 @@ function T.MassBlocks(rows, mats, tot)
             tip = x.r.knownBy and FT.Craft.KnownByText and (L["Who makes it"] .. ": " .. FT.Craft.KnownByText(x.r)) or nil,
             right = "", act = T.MakeAct(x.r, x.crafts), actNote = FT.CraftNeedsText and FT.CraftNeedsText(x.r.name, x.r.prof),
             -- (Update 105) the card itself: the profession opened at it
-            onClick = not FT.LITE and function(button, f)
+            onClick = function(button, f)
                 if button == "RightButton" and FT.Link then return FT.Link.ItemClick(x.r.output, button, f) end
                 FT.OpenRecipeInGame(x.r)
             end or nil }
@@ -1644,7 +1643,7 @@ function T.GuideBlocks(plan, check, route)
                         and (T.LearnAct(plan.prof, st.name) or T.MakeAct({ name = st.name, prof = plan.prof, output = st.output }, x.makeN or r.crafts)) or nil,
                     -- (Update 105) what it's made at, by the button; the card itself opens the profession at it
                     actNote = FT.CraftNeedsText and FT.CraftNeedsText(st.name, plan.prof, st.how),
-                    onClick = not FT.LITE and (not plan.key or plan.key == FT.charKey) and function(button, f)
+                    onClick = (not plan.key or plan.key == FT.charKey) and function(button, f)
                         if button == "RightButton" and FT.Link and st.output and st.output > 0 then
                             return FT.Link.ItemClick(st.output, button, f)
                         end

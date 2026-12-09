@@ -13,7 +13,6 @@
 -- Nothing is guessed here: every number comes from the page that already shows it (Holdings, the Sell and Buy
 -- lists, Your auctions, Mass craft, Farm, Dungeons, the raid calendar); this file picks for the character and says it.
 local _, FT = ...
-if FT.LITE then return end
 local L = FT.L
 
 local D = FT.Desk

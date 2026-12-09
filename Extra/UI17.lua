@@ -547,9 +547,6 @@ function UI.ListBlocks(list, items, opts)
         if #items > n then
             blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", string.format(L["and %d more."], #items - n)) }
         end
-        if list.tasteLine and list.tasteLine:IsShown() then
-            blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", TextOf(list.tasteLine) or "") }
-        end
         if #keys == 0 then
             blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", list.emptyText or L["Nothing here yet."]) }
         end
@@ -567,9 +564,6 @@ function UI.ListBlocks(list, items, opts)
     end
     if #items > n then
         blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", string.format(L["%d more in the List view."], #items - n)) }
-    end
-    if list.tasteLine and list.tasteLine:IsShown() then
-        blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", TextOf(list.tasteLine) or "") }
     end
     if #blocks == 0 then
         blocks[1] = { kind = "note", left = "", title = FT.C("dim", list.emptyText or L["Nothing here yet."]) }

@@ -147,7 +147,6 @@ LD.STEPS = {
 -- guided: on for a new install (Settings > Guided), off for anyone who had Wolf before it
 function LD.On()
     -- (Wolf Beta has no Invest and no Book: its later steps would open nothing - goals and selling smart it has)
-    if FT.LITE then return false end
     return FT.S and FT.S.guided == true or false
 end
 

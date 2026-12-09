@@ -23,17 +23,11 @@ local function News()
         ["v0.108"] = {
             { L["Wolf, all its own"], L["Every part of Wolf is its own now: rewritten from scratch, and checked to work as before. Where items come from, dungeon drops and the farm spots come as Wolf Data in the same download: restart the game once so it loads."], nil },
         },
-        ["v0.107"] = {
-            { L["The tip, fixed"], L["The Full version tab names who to mail - Petco Forever, Alliance, PvP realm - and fills the letter in at any mailbox."], function() FT.Show("full") end, lite = true },
-        },
-        ["v0.106"] = {
-            { L["Get the full Wolf"], L["The Full version tab says how: a tip of gold with your Discord name, and Wolf's maker sets you up with the full Wolf."], function() FT.Show("full") end, lite = true },
-        },
         ["v0.105"] = {
             { L["Where it's made"], L["Level it up and Mass craft say what a craft needs - an anvil, a forge, a loom - under its Make button. Click a step to open your profession at it."], function() FT.SelectTab("craft") end },
         },
         ["v0.104"] = {
-            { L["Recipes learned for you"], L["Open your trainer: Wolf learns the recipes your leveling route needs. At a recipe vendor it buys the route's; Learn it on the step learns it in one click."], function() FT.SelectTab("craft") end, full = true },
+            { L["Recipes learned for you"], L["Open your trainer: Wolf learns the recipes your leveling route needs. At a recipe vendor it buys the route's; Learn it on the step learns it in one click."], function() FT.SelectTab("craft") end },
         },
         ["v0.103"] = {
             { L["Make: your materials count"], L["Make crafts with what's in your bags even when the profession window says it can't make any."], function() FT.SelectTab("craft") end },
@@ -56,38 +50,38 @@ local function News()
         ["v0.97"] = {
             { L["A smoother login"], L["Wolf makes less than half the throwaway memory it did after login, so the game stops stuttering while it cleans up."], nil },
             { L["Watch just the item"], L["Watching something watches just it. If you can craft it, Wolf asks once whether to watch its materials too: Settings > Alerts."], nil },
-            { L["The Book's \"paid\" is honest"], L["Only what you bought at the auction house says \"paid\". What you farmed says what it was worth when you got it, from your latest loot."], function() FT.ShowSub("you", "fund") end, full = true },
+            { L["The Book's \"paid\" is honest"], L["Only what you bought at the auction house says \"paid\". What you farmed says what it was worth when you got it, from your latest loot."], function() FT.ShowSub("you", "fund") end },
         },
         ["v0.96"] = {
             { L["Sell smart"], L["Today's first card: what's in your bags that the auction house pays clearly more for than a vendor, and what to post first. No risk."], function() FT.Show("sell") end },
             { L["Every move says what it takes"], L["Its minutes, and on a buy its worst case: what you'd lose if it never sold again."], function() FT.Show("today") end },
             { L["A gold goal"], L["Epic riding, a raid night's kit or a sum: on Today with how far along you are and how long at your pace. Right-click the calendar to set one."], function() if FT.Goal then FT.Goal.Menu() end end },
-            { L["The Book"], L["Everything you hold as a fund sees it: what you paid, the plan to get out, your mandate, a guard on your losses and a monthly letter."], function() FT.ShowSub("you", "fund") end, full = true },
+            { L["The Book"], L["Everything you hold as a fund sees it: what you paid, the plan to get out, your mandate, a guard on your losses and a monthly letter."], function() FT.ShowSub("you", "fund") end },
         },
         ["v0.95"] = {
-            { L["The season book"], L["Winter Veil's shopping list is on Coming up: click its day. A heads-up as its buying begins, and on its last day if you hold what it called for. Winter Squid's page says when its season ends."], function() FT.SelectTab("today") end, full = true },
+            { L["The season book"], L["Winter Veil's shopping list is on Coming up: click its day. A heads-up as its buying begins, and on its last day if you hold what it called for. Winter Squid's page says when its season ends."], function() FT.SelectTab("today") end },
             { L["Holdings counts once"], L["Items taken from the mail with Open all, or from the bank, and the window closed right away no longer count twice."], function() FT.SelectTab("portfolio") end },
             { L["A lighter login"], L["Wolf holds about a quarter less memory after login and no longer freezes for half a second 20 s in: its work after login is spread over frames, and price history is let go once read."], nil },
-            { L["Honest flips"], L["Each flip says how many of what's listed Wolf buys, the whole math on hover, and an orange \"!\" when it needs a closer look. Settings > Signals can hide those."], nil, full = true },
+            { L["Honest flips"], L["Each flip says how many of what's listed Wolf buys, the whole math on hover, and an orange \"!\" when it needs a closer look. Settings > Signals can hide those."], nil },
             { L["Share your trades"], L["Holdings > Trades > Share: what your trades made, as one line in guild chat. Only when you press it."], function() FT.SelectTab("portfolio") end },
             { L["Your own disenchanting odds"], L["Every disenchant you do teaches Wolf what Forever's gear really breaks into: after 20 of one kind, the odds are half yours."], nil },
-            { L["Hold: little room to fall"], L["Make gold > Invest > Hold: items selling close to what a vendor pays for them. A slow or wrong call costs time, not gold. Stocks first."], function() FT.ShowSub("make", "levelmats"); if FT.Tabs.signals then FT.Tabs.signals.investLane = "hold"; FT.Tabs.signals.RefreshMats() end end, full = true },
-            { L["The Outlook reads the floor"], L["Where an item is headed now also reads what a vendor pays for it, what it costs to make, whether yesterday more expired than sold, and its last 12 hours. Each was tested on the price robot's record first. Settings > Signals turns it off."], nil, full = true },
-            { L["A sniper that works"], L["Snipe, on the shelf: Wolf reads the house again and again until you press Stop, and a deal shows the moment it's listed at or under the most to pay - to resell, to vendor or to disenchant. Next buys it only at that price or under."], nil, full = true },
+            { L["Hold: little room to fall"], L["Make gold > Invest > Hold: items selling close to what a vendor pays for them. A slow or wrong call costs time, not gold. Stocks first."], function() FT.ShowSub("make", "levelmats"); if FT.Tabs.signals then FT.Tabs.signals.investLane = "hold"; FT.Tabs.signals.RefreshMats() end end },
+            { L["The Outlook reads the floor"], L["Where an item is headed now also reads what a vendor pays for it, what it costs to make, whether yesterday more expired than sold, and its last 12 hours. Each was tested on the price robot's record first. Settings > Signals turns it off."], nil },
+            { L["A sniper that works"], L["Snipe, on the shelf: Wolf reads the house again and again until you press Stop, and a deal shows the moment it's listed at or under the most to pay - to resell, to vendor or to disenchant. Next buys it only at that price or under."], nil },
             { L["Wolf's lines on every item tooltip"], L["Most items showed no Wolf lines in their tooltips (bags, the auction house, vendors, chat links): fixed."], nil },
             { L["Light at the auction house"], L["Reading your own auctions no longer makes Wolf rebuild everything: no more lag at the auction house."], nil },
             { L["What you have, what you paid"], L["Level it up and recipes count what this character carries; your other characters' items are said apart. Holdings' Paid is right again."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
         },
         ["v0.91"] = {
             { L["One look everywhere"], L["Every Make gold section and Holdings reads like Level it up: the best move on top, then a card a thing by what to do with it. Guide | List, top right, brings the list back (kept per page)."], function() FT.ShowSub("make", "de") end },
-            { L["The Wolf shelf"], L["Beside the auction house: what to post, what to buy, what's in the mail, in that order. A click searches it in the game's own window and lights what Wolf would buy. Scan is on it, top right."], nil, full = true },
+            { L["The Wolf shelf"], L["Beside the auction house: what to post, what to buy, what's in the mail, in that order. A click searches it in the game's own window and lights what Wolf would buy. Scan is on it, top right."], nil },
             { L["Calls that earned it"], L["Wolf tested its own calls on past prices. Weak buys were right about half the time, so they're a watch now, and every Flip deal says Likely until Wolf's record says Sure."], nil },
         },
         ["v0.90"] = {
             { L["Level it up, like the guide"], L["Each rank its own section: before you start, the trainer to go to (your side's) and the vendor goods it takes; then a card a step with what it needs - what you have, what's missing, what to make - and the guide's tips. Everything is still the list."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
             { L["Raid night"], L["Raid & PvP has a Raid night view: your role's kit as a plan - what to buy, what's cheaper to craft (and what that takes), what you have."], function() FT.SelectTab("radar"); FT.Tabs.radar.SetSection("night") end },
             { L["Mass craft's plan"], L["The plan: what's in Mass craft as buy, craft and sell - what's missing, how many crafts, what it sells for and how long that takes."], function() FT.ShowSub("make", "mass"); FT.Tabs.craft.SetMassView("plan") end },
-            { L["Your next moves, as cards"], L["Each move's why in full, its first step, the gold and its button."], function() FT.SelectTab("today") end, full = true },
+            { L["Your next moves, as cards"], L["Each move's why in full, its first step, the gold and its button."], function() FT.SelectTab("today") end },
         },
         ["v0.89"] = {
             { L["Wolf Flip"], L["The auction house tab is a flipping terminal: deals under their usual price, your goods to post and repost, one Next for all of it. One setting - how much of your gold it may use. What you buy comes by mail: a button at the mailbox collects it, and Next posts it at the price Wolf kept."], nil },
@@ -503,7 +497,7 @@ local function ListFor(v)
     for _, it in ipairs(base and all[base] or {}) do list[#list + 1] = it end
     for _, it in ipairs(all[v] or {}) do
         -- (Update 90) a line on the full Wolf's: not Wolf Beta's. (Update 106) a line on Wolf Beta's: not the full Wolf's
-        if not (it.full and FT.LITE) and not (it.lite and not FT.LITE) then list[#list + 1] = it end
+        list[#list + 1] = it
     end
     return #list > 0 and list or nil
 end

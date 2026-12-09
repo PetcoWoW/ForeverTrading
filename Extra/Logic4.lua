@@ -732,77 +732,75 @@ Lv.CREDIT = "Routes: wow-professions.com (the main path) and Wowhead (the cheape
 --   at a vendor, a recipe it sells bought (one, if you hold none); learning from the item takes your click (the
 --   game's rule): Level it up's Learn line has a Learn it button, or right-click it in your bags.
 ---------------------------------------------------------------------------
-if not FT.LITE then
-    local function On() return FT.S and FT.S.autoLearn ~= false and not (InCombatLockdown and InCombatLockdown()) end
-    Lv.AutoLearnOn = On
-    -- { [recipe name] = prof }, { [recipe item id] = recipe name }
-    function Lv.Needed()
-        local names, items = {}, {}
-        local mine = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs() or {}
-        for prof, skill in pairs(mine) do
-            if skill < 300 and Lv.HasRoute(prof) then
-                local plan = Lv.Plan(prof, skill)
-                local known = Lv.Known(FT.charKey, prof) or {}
-                for _, row in ipairs(plan and plan.steps or {}) do
-                    local st = row.st
-                    if not (known[st.name] or (st.recipe and known[st.recipe])) then
-                        names[st.name] = prof
-                        local src = FT.Craft and FT.Craft.RecipeSource and FT.Craft.RecipeSource({ name = st.name })
-                        for _, id in ipairs(src and src.items or {}) do items[id] = st.name end
-                    end
-                end
-            end
-        end
-        return names, items
-    end
-
-    -- the trainer: the first route recipe it can teach now, learned; again a moment later (the list changes)
-    local tried = {}
-    local function TrainNext()
-        if not On() or not (GetNumTrainerServices and GetTrainerServiceInfo and BuyTrainerService) then return end
-        local names = Lv.Needed()
-        for i = 1, GetNumTrainerServices() do
-            local name, _, kind = GetTrainerServiceInfo(i)
-            if kind == "available" and name and names[name] and not tried[name] then
-                tried[name] = true
-                local cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0
-                if cost <= (GetMoney and GetMoney() or 0) and pcall(BuyTrainerService, i) then
-                    FT.Print(string.format(L["Learned %s at the trainer for %s: your %s route needs it."], L[name] or name,
-                        FT.Money(cost, "short"), L[names[name]] or names[name]))
-                    C_Timer.After(0.6, TrainNext)
-                    return
+local function On() return FT.S and FT.S.autoLearn ~= false and not (InCombatLockdown and InCombatLockdown()) end
+Lv.AutoLearnOn = On
+-- { [recipe name] = prof }, { [recipe item id] = recipe name }
+function Lv.Needed()
+    local names, items = {}, {}
+    local mine = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs() or {}
+    for prof, skill in pairs(mine) do
+        if skill < 300 and Lv.HasRoute(prof) then
+            local plan = Lv.Plan(prof, skill)
+            local known = Lv.Known(FT.charKey, prof) or {}
+            for _, row in ipairs(plan and plan.steps or {}) do
+                local st = row.st
+                if not (known[st.name] or (st.recipe and known[st.recipe])) then
+                    names[st.name] = prof
+                    local src = FT.Craft and FT.Craft.RecipeSource and FT.Craft.RecipeSource({ name = st.name })
+                    for _, id in ipairs(src and src.items or {}) do items[id] = st.name end
                 end
             end
         end
     end
-    Lv.TrainNext = TrainNext
-    FT.On("TRAINER_SHOW", function()
-        tried = {}
-        if not On() then return end
-        if SetTrainerServiceTypeFilter then pcall(SetTrainerServiceTypeFilter, "available", 1) end
-        C_Timer.After(0.4, TrainNext)
-    end)
-
-    -- the vendor: the route's recipes it sells, bought (one each, none held already)
-    local function BuyRecipes()
-        if not On() or not (GetMerchantNumItems and GetMerchantItemLink and BuyMerchantItem) then return end
-        local _, items = Lv.Needed()
-        for i = 1, GetMerchantNumItems() do
-            local link = GetMerchantItemLink(i)
-            local id = link and tonumber(link:match("item:(%d+)"))
-            if id and items[id] and (FT.ItemCount(id, true) or 0) == 0 then
-                local _, _, price, _, avail, _, _, ext = GetMerchantItemInfo(i)
-                price = price or 0
-                if avail ~= 0 and not ext and price <= (GetMoney and GetMoney() or 0) and pcall(BuyMerchantItem, i, 1) then
-                    FT.Print(string.format(L["Bought %s for %s: your route needs it. Learn it with one click - Level it up's Learn it, or right-click it in your bags."],
-                        FT.ItemText(id), FT.Money(price, "short")))
-                end
-            end
-        end
-    end
-    Lv.BuyRecipes = BuyRecipes
-    FT.On("MERCHANT_SHOW", function() C_Timer.After(0.4, BuyRecipes) end)
+    return names, items
 end
+
+-- the trainer: the first route recipe it can teach now, learned; again a moment later (the list changes)
+local tried = {}
+local function TrainNext()
+    if not On() or not (GetNumTrainerServices and GetTrainerServiceInfo and BuyTrainerService) then return end
+    local names = Lv.Needed()
+    for i = 1, GetNumTrainerServices() do
+        local name, _, kind = GetTrainerServiceInfo(i)
+        if kind == "available" and name and names[name] and not tried[name] then
+            tried[name] = true
+            local cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0
+            if cost <= (GetMoney and GetMoney() or 0) and pcall(BuyTrainerService, i) then
+                FT.Print(string.format(L["Learned %s at the trainer for %s: your %s route needs it."], L[name] or name,
+                    FT.Money(cost, "short"), L[names[name]] or names[name]))
+                C_Timer.After(0.6, TrainNext)
+                return
+            end
+        end
+    end
+end
+Lv.TrainNext = TrainNext
+FT.On("TRAINER_SHOW", function()
+    tried = {}
+    if not On() then return end
+    if SetTrainerServiceTypeFilter then pcall(SetTrainerServiceTypeFilter, "available", 1) end
+    C_Timer.After(0.4, TrainNext)
+end)
+
+-- the vendor: the route's recipes it sells, bought (one each, none held already)
+local function BuyRecipes()
+    if not On() or not (GetMerchantNumItems and GetMerchantItemLink and BuyMerchantItem) then return end
+    local _, items = Lv.Needed()
+    for i = 1, GetMerchantNumItems() do
+        local link = GetMerchantItemLink(i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if id and items[id] and (FT.ItemCount(id, true) or 0) == 0 then
+            local _, _, price, _, avail, _, _, ext = GetMerchantItemInfo(i)
+            price = price or 0
+            if avail ~= 0 and not ext and price <= (GetMoney and GetMoney() or 0) and pcall(BuyMerchantItem, i, 1) then
+                FT.Print(string.format(L["Bought %s for %s: your route needs it. Learn it with one click - Level it up's Learn it, or right-click it in your bags."],
+                    FT.ItemText(id), FT.Money(price, "short")))
+            end
+        end
+    end
+end
+Lv.BuyRecipes = BuyRecipes
+FT.On("MERCHANT_SHOW", function() C_Timer.After(0.4, BuyRecipes) end)
 
 ---------------------------------------------------------------------------
 -- (Update 109, the Automation update) the errands of leveling a profession, each one click:

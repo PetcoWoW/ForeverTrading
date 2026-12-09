@@ -498,7 +498,7 @@ local function MobLift(who, risers)
 end
 
 function Hot.Build()
-    if FT.LITE or hotJob or not (FT.db and FT.Feed and FT.Feed.On and FT.Feed.On()) then return end
+    if hotJob or not (FT.db and FT.Feed and FT.Feed.On and FT.Feed.On()) then return end
     local feedT = FT.Feed.Time() or 0
     local db = HotDB()
     local rows = FT.Market.Rows()

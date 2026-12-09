@@ -1122,7 +1122,6 @@ local function OwnLoot(msg)
     return not _G.LOOT_ITEM_SELF and msg:find("^You receive loot") ~= nil
 end
 function Ses.AutoMaybe(msg, money)
-    if FT.LITE then return end -- (v0.64) the full Wolf's
     if FT.S.autoSession == false or FT.db.session or not OutInTheWorld() then return end
     if not money and not OwnLoot(msg) then return end
     Ses.Start(true)
@@ -1694,7 +1693,6 @@ function F.Guard()
 end
 -- new buys held back (the guard's stop, on full Wolf)
 function F.Paused()
-    if FT.LITE then return false end
     local g = F.Guard()
     return g == "stop"
 end
@@ -1836,7 +1834,7 @@ end
 
 -- once a month (and when the guard trips): a line in chat
 local function Told()
-    if FT.LITE or not FT.db then return end
+    if not FT.db then return end
     if FT.Ladder and not FT.Ladder.Open("fund") then return end
     FT.db.fund = FT.db.fund or {}
     local f = FT.db.fund

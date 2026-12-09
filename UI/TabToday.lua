@@ -330,7 +330,6 @@ local function BuildComing(parent)
             GameTooltip:Show()
         end,
     })
-    c.list:SetTaste(1) -- (v0.64) Wolf Lite: one call
     c.list:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", -2, -6)
     c.list:SetPoint("BOTTOMRIGHT", -4, 6)
     c.list:SetEmptyText(L["Working out next week's calls..."])
@@ -491,21 +490,19 @@ local function BuildMoves(parent)
     c.title:SetText(L["Your next moves"])
     TitleIcon(c, ICONS.moves)
     -- (Update 87) more on The Desk: the whole money list for this character
-    if not FT.LITE then
-        c.desk = CreateFrame("Button", nil, c)
-        c.desk:SetHeight(16)
-        c.desk:SetPoint("TOPRIGHT", -12, -10)
-        c.desk.text = UI.Text(c.desk, 11, "accent", "RIGHT")
-        c.desk.text:SetPoint("RIGHT", 0, 0)
-        c.desk.text:SetText(L["More on The Desk"] .. " >")
-        c.desk:SetWidth(math.ceil(c.desk.text:GetStringWidth() or 100) + 4)
-        c.desk:SetScript("OnClick", function() FT.SelectTab("desk") end)
-        c.desk:SetScript("OnEnter", function(self)
-            self.text:SetAlpha(0.75)
-            UI.TipText(self, L["The Desk"], L["Today's money list for the character you're on: farms, crafts, flips and what to level, with the steps."])
-        end)
-        c.desk:SetScript("OnLeave", function(self) self.text:SetAlpha(1); GameTooltip:Hide() end)
-    end
+    c.desk = CreateFrame("Button", nil, c)
+    c.desk:SetHeight(16)
+    c.desk:SetPoint("TOPRIGHT", -12, -10)
+    c.desk.text = UI.Text(c.desk, 11, "accent", "RIGHT")
+    c.desk.text:SetPoint("RIGHT", 0, 0)
+    c.desk.text:SetText(L["More on The Desk"] .. " >")
+    c.desk:SetWidth(math.ceil(c.desk.text:GetStringWidth() or 100) + 4)
+    c.desk:SetScript("OnClick", function() FT.SelectTab("desk") end)
+    c.desk:SetScript("OnEnter", function(self)
+        self.text:SetAlpha(0.75)
+        UI.TipText(self, L["The Desk"], L["Today's money list for the character you're on: farms, crafts, flips and what to level, with the steps."])
+    end)
+    c.desk:SetScript("OnLeave", function(self) self.text:SetAlpha(1); GameTooltip:Hide() end)
     -- (Update 96) a guided start: the step you're on, in the Desk link's place (the Desk waits for the later steps)
     c.step = CreateFrame("Button", nil, c)
     c.step:SetHeight(16)
@@ -828,7 +825,7 @@ end
 -- (v0.68) today's best move, once a day in chat (a while after login, when the prices are in): the first of Your
 -- best moves, so it's there without opening Wolf
 local function SayTodaysMove()
-    if FT.LITE or not FT.db or FT.db.moveSaid == FT.Day() then return end
+    if not FT.db or FT.db.moveSaid == FT.Day() then return end
     -- the first one to do (your best asset is a fact, not a move), worth a gold or more
     local ok, cards = pcall(MoveCards)
     local m
@@ -1499,7 +1496,7 @@ function T.Build(p)
     T.cards = { T.moves }
     -- (Update 89, Jay: the Desk and Today merged) the book for the character you're on (Extra/Logic20.lua, drawn by
     -- Extra/UI13.lua) is the middle: Your next moves, the whole height under your gold; In your bags went into it
-    if not FT.LITE and FT.Book and FT.Tabs.desk and FT.Tabs.desk.BuildBook then
+    if FT.Book and FT.Tabs.desk and FT.Tabs.desk.BuildBook then
         T.book = FT.Tabs.desk.BuildBook(top)
     end
     UI.OnSize(top, function(self, w, h)
@@ -1983,7 +1980,7 @@ function T.Refresh()
     end
     -- (Update 86.1) the market's line: Wolf Beta and a feed under a few days old have none
     if T.marketLine then
-        local mt = not FT.LITE and FT.MarketIndex and FT.MarketIndex.Text()
+        local mt = FT.MarketIndex and FT.MarketIndex.Text()
         T.marketBtn:SetShown(mt ~= nil)
         if mt then UI.FitBits(T.marketLine, FT.C("accent", L["The market"]) .. ":  " .. mt) end
     end

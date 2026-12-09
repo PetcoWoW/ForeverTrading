@@ -35,7 +35,7 @@ local function DB()
     return FT.db.crew
 end
 
-function PK.On() return not FT.LITE end
+function PK.On() return true end
 
 ---------------------------------------------------------------------------
 -- Who you know: your friends (online), your guild (online), your group

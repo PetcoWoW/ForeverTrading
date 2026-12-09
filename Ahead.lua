@@ -159,7 +159,7 @@ end
 -- calls are graded), and the calendar's pull (the raids are in the Outlook already). Off, or no Outlook (Wolf Beta):
 -- the rule below
 local function FromOutlook(id)
-    if FT.LITE or not (FT.S and FT.S.outlookAnchors ~= false) then return nil end
+    if not (FT.S and FT.S.outlookAnchors ~= false) then return nil end
     local O = FT.Outlook
     local o = O and O.For and O.For(id)
     if not o then return nil end

@@ -1263,9 +1263,6 @@ function UI.List(parent, opts)
     f.track, f.thumb = track, thumb
 
     -- (v0.64) Wolf Lite: a gold tool's list shows its first few, then one line for the rest
-    f.tasteLine = UI.Text(f, 12, "dim", "LEFT")
-    f.tasteLine:Hide()
-    function f:SetTaste(n) self.taste = n end
 
     local empty = UI.Wrap(UI.Text(f, 12, "dim", "CENTER"))
     empty:SetPoint("CENTER")
@@ -1456,19 +1453,6 @@ function UI.List(parent, opts)
 
     function f:SetItems(items, keepOffset)
         items = items or {}
-        -- (the line takes a row's place when the list is short: it never leaves the box)
-        local keep = self.taste and math.max(1, math.min(self.taste, Visible() - 1))
-        local more = FT.LITE and keep and #items - keep or 0
-        if more > 0 then
-            local few = {}
-            for i = 1, keep do few[i] = items[i] end
-            items = few
-            self.tasteLine:ClearAllPoints()
-            self.tasteLine:SetPoint("TOPLEFT", 10, -keep * rh - 6)
-            self.tasteLine:SetPoint("RIGHT", -12, 0)
-            UI.Ellipsis(self.tasteLine, string.format(L["Wolf's closed beta has %d more here."], more), 12)
-        end
-        self.tasteLine:SetShown(more > 0)
         self.items = items
         self.offset = keepOffset and self.offset or 0
         self:Refresh()

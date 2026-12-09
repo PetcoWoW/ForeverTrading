@@ -11,7 +11,6 @@ local L = FT.L
 
 local K = {}
 -- (a big update: the full Wolf only. Wolf Beta keeps its clicks as they were - every caller checks FT.Link)
-if FT.LITE then return end
 FT.Link = K
 
 K.KINDS = { "item", "recipe", "prof", "spot", "dungeon", "char", "run" }
@@ -284,7 +283,7 @@ end
 
 -- the Desk's line about a thing today (nil: nothing on today's list)
 function K.DeskLine(kind, key)
-    if FT.LITE or not (FT.Desk and FT.Desk.List) then return nil end
+    if not (FT.Desk and FT.Desk.List) then return nil end
     local ok, list = pcall(FT.Desk.List)
     if not ok then return nil end
     for _, st in ipairs(list or {}) do

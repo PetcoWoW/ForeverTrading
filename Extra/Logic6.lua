@@ -104,7 +104,7 @@ function CP.Web(id)
     local into, from, like = {}, {}, {}
     local seen = { [id] = true }
     local B = FT.Brain
-    if B and B.Web and not FT.LITE then
+    if B and B.Web then
         for _, w in ipairs(B.Web(id)) do
             if w.id and not seen[w.id] then
                 seen[w.id] = true
