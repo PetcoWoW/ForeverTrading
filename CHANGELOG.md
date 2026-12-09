@@ -1,5 +1,13 @@
 # Wolf
 
+## Update 111 - Hotfix: secret chat
+
+- **No more error from chat**: Forever's client hides some chat details from addons (a sender's name, a message)
+  while they're "secret". The enchanting customer finder tried to compare one and erred; Wolf now skips what it
+  can't read, everywhere it listens to chat (and on item tooltips).
+- Where items come from: the last 14 items without a source say what's known (starting gear, an unused item) or
+  that nobody knows yet - Wolf's loot log names them when someone loots one.
+
 ## Update 110 - The cleanup
 
 - **One Wolf, inside too**: the old Wolf Beta code is gone - its switches, the list limiter, the closed beta's

@@ -1,3 +1,7 @@
+**Wolf - Update 111: hotfix**
+
+- No more error from chat messages Forever's client keeps hidden from addons.
+
 **Wolf - Update 110: the cleanup**
 
 - Lighter and steadier: old code out, the gold floor kept everywhere, damaged Auctionator data read safely, and
