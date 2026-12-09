@@ -767,6 +767,8 @@ local function Build()
         FitSoon()
     end)
     win:SetScript("OnHide", function()
+        -- (Update 109) when it was closed: a long break opens on Today
+        if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.closedAt = time() end
         UI.CloseMenu()
         win:StopMovingOrSizing()
         -- closing the terminal with the game's window hidden behind it: the visit is over
@@ -911,7 +913,13 @@ function FT.GroupShows(group, key)
     for _, b in ipairs(groupBars[group]) do b:SetValue(key) end
 end
 
-function FT.SelectTab(name)
+function FT.SelectTab(name, ...)
+    local t0 = debugprofilestop and debugprofilestop()
+    local r = FT.SelectTabNow(name, ...)
+    if t0 and debugprofilestop then FT.lastPageMs, FT.lastPage = debugprofilestop() - t0, FT.currentTab end
+    return r
+end
+function FT.SelectTabNow(name)
     -- a group's tab: the section shown there last
     if FT.GROUPS[name] then
         local saved = FT.db and FT.db.ui and FT.db.ui.groupLast
@@ -944,9 +952,13 @@ function FT.SelectTab(name)
     PageHook(name, page, { "OnShow", "Refresh" })
 end
 
+-- (Update 109, time to click) a break of half an hour or more: Today first ("how did my stuff do?"), else where you left off
+local BREAK = 30 * 60
 function FT.Show(tab)
+    local t0 = debugprofilestop and debugprofilestop()
     if not win then Build() end
     local open = win:IsShown()
+    if not tab and not open and FT.db and FT.db.ui and (FT.db.ui.closedAt or 0) > 0 and time() - FT.db.ui.closedAt >= BREAK then tab = "today" end
     win:Show()
     win:Raise()
     if tab == "sell" then
@@ -966,6 +978,28 @@ function FT.Show(tab)
     end
     -- the window opened: what's new hears it (once a version; on a first install, the welcome: UI/News.lua)
     FT.Fire("FT_WINDOW_OPENED")
+    -- (Update 109) how long that took, for /wolf debug ("feels slow" in numbers)
+    if t0 and debugprofilestop then FT.lastOpenMs = debugprofilestop() - t0 end
+end
+
+-- (Update 109) Wolf's keys (Bindings.xml): open or close it; open it with the cursor in the search box; open the card of
+-- the item under the mouse (any tooltip: bags, the auction house, a link in chat)
+BINDING_HEADER_WOLFOFBOOTYBAY = "Wolf"
+BINDING_NAME_WOLFOFBOOTYBAY_TOGGLE = L["Open or close Wolf"]
+BINDING_NAME_WOLFOFBOOTYBAY_SEARCH = L["Search Wolf"]
+BINDING_NAME_WOLFOFBOOTYBAY_CARD = L["Wolf's card for the item under the mouse"]
+function WolfOfBootyBay_Toggle() FT.Toggle() end
+function WolfOfBootyBay_Search()
+    if not (win and win:IsShown()) then FT.Show() end
+    local box = FT.MainRefs and FT.MainRefs.search
+    if box and box:IsVisible() then box:SetFocus() end
+end
+function WolfOfBootyBay_CardUnderMouse()
+    local tip = GameTooltip
+    if not (tip and tip:IsShown() and tip.GetItem) then return end
+    local _, link = tip:GetItem()
+    local id = link and tonumber(link:match("item:(%d+)"))
+    if id and FT.PeekItem then FT.PeekItem(id) end
 end
 
 -- (Update 69) the window made in the background a little after login, out of a fight, one piece a frame: the

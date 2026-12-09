@@ -106,6 +106,8 @@ local function MakeCard(content)
         elseif b and b.item then UI.TipItem(self, b.item) end
     end)
     f:SetScript("OnLeave", function(self) self.hover:Hide(); GameTooltip:Hide() end)
+    f:SetScript("OnMouseDown", function(self) self:SetAlpha(0.8) end)
+    f:SetScript("OnMouseUp", function(self) self:SetAlpha(1) end)
     f:SetScript("OnClick", function(self, button)
         local b = self.block
         if not b then return end

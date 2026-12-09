@@ -258,6 +258,25 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109, time to click) Wolf's keys, and a long break opens on Today
+step("time to click", function()
+  if mock.reloaded then return end
+  assert(type(WolfOfBootyBay_Toggle) == "function" and type(WolfOfBootyBay_Search) == "function" and type(WolfOfBootyBay_CardUnderMouse) == "function", "the keys' functions")
+  assert(BINDING_NAME_WOLFOFBOOTYBAY_SEARCH and BINDING_HEADER_WOLFOFBOOTYBAY == "Wolf", "named in Key Bindings")
+  FT.SelectTab("market")
+  if FT.Toggle and _G.WolfOfBootyBayFrame and _G.WolfOfBootyBayFrame:IsShown() then FT.Toggle() end
+  FT.db.ui.closedAt = time() - 31 * 60
+  FT.Show()
+  assert(FT.currentTab == "today", "a long break: Today first, not " .. tostring(FT.currentTab))
+  FT.SelectTab("market")
+  if FT.Toggle and _G.WolfOfBootyBayFrame and _G.WolfOfBootyBayFrame:IsShown() then FT.Toggle() end
+  FT.db.ui.closedAt = time() - 60
+  FT.Show()
+  assert(FT.currentTab == "market", "a short one: where you left off, not " .. tostring(FT.currentTab))
+  assert(FT.lastOpenMs and FT.lastOpenMs >= 0, "the open timed")
+  WolfOfBootyBay_Search()
+  FT.SelectTab("today")
+end)
 for _, v in ipairs({ "make", "craft", "farm", "HOUSES", "sell" }) do
   step("money view " .. v, function() FT.Show("signals"); FT.Tabs.signals.SetView(v) end)
   mock.run(0.5)

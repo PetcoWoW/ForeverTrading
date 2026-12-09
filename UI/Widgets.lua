@@ -146,10 +146,16 @@ function UI.Button(parent, text, w, h, style, onClick)
     end)
     -- hooked, not set: the game's button swaps its pushed art in these
     local Script = b.game and b.HookScript or b.SetScript
+    -- (Update 109, time to click: "it should feel good to click") a press pushes the label in and dims the button a
+    -- touch, at once - the click is felt before its result lands
     Script(b, "OnMouseDown", function(self)
-        if not self.disabled then self.label:SetPoint("CENTER", self.game and 1 or 0, self.game and -2 or -1) end
+        if not self.disabled then
+            self.label:SetPoint("CENTER", self.game and 1 or 0, self.game and -2 or -1)
+            self:SetAlpha(0.82)
+        end
     end)
-    Script(b, "OnMouseUp", function(self) self.label:SetPoint("CENTER", 0, 0) end)
+    Script(b, "OnMouseUp", function(self) self.label:SetPoint("CENTER", 0, 0); self:SetAlpha(1) end)
+    b:HookScript("OnHide", function(self) self:SetAlpha(1) end)
     b:SetScript("OnClick", function(me, which)
         local run = not me.disabled and me.onClick
         if run then run(me, which) end
@@ -1294,6 +1300,10 @@ function UI.List(parent, opts)
         row:RegisterForClicks("RightButtonUp", "LeftButtonUp")
         row.hover = Layer(row, "BACKGROUND", "hl", 1)
         row.sel = Layer(row, "BACKGROUND", "sel", UI.SEL_A, 1)
+        -- (Update 109) a press shows at once: the row dims a touch until the button comes up
+        row:SetScript("OnMouseDown", function(self) self:SetAlpha(0.8) end)
+        row:SetScript("OnMouseUp", function(self) self:SetAlpha(1) end)
+        row:HookScript("OnHide", function(self) self:SetAlpha(1) end)
         local bar = Layer(row, "ARTWORK", "accent", 1, nil, "left") -- (the chosen row's gold edge)
         bar:ClearAllPoints()
         bar:SetWidth(2)

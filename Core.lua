@@ -1341,6 +1341,9 @@ function FT.PerfReport()
     local function Add(text, ...) lines[#lines + 1] = "  " .. L[text]:format(...) end
     local mine = WolfMemory()
     Add("Memory: Wolf %s, all addons %s", mine and MB(mine) or "?", MB(collectgarbage("count")))
+    -- (Update 109, time to click) how long the window's last open took, and the page's last draw
+    if FT.lastOpenMs then Add("Last open of the window: %d ms (instant is under 100)", math.floor(FT.lastOpenMs + 0.5)) end
+    if FT.lastPageMs then Add("Last page drawn (%s): %d ms", FT.lastPage or "?", math.floor(FT.lastPageMs + 0.5)) end
     -- (95.8) the item questions sent to the server this session ("too fast" from the game: how many)
     if FT.askStats then
         Add("Items asked of the server this session: %s (%s it doesn't have, not asked again); %s waiting",
