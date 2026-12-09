@@ -987,7 +987,8 @@ if type(ERR_CHAT_PLAYER_NOT_FOUND_S) == "string" then
 end
 
 local function HideNotFound(_, _, msg)
-    if not NOT_FOUND or type(msg) ~= "string" then return false end
+    -- (Update 111: a secret message can't be read - let it through as it is)
+    if not NOT_FOUND or type(msg) ~= "string" or FT.Secret(msg) then return false end
     local name = msg:match(NOT_FOUND)
     local at = name and whisperedAt[name]
     if not at or GetTime() - at > 10 then return false end

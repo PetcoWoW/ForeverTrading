@@ -121,9 +121,34 @@ end
 -- (Update 85.4) a handler that keeps erroring (ten times) is switched off for the session: one broken piece can't
 -- keep firing on every bag update or chat message
 local handlerBad = {}
+-- (Update 111) Forever's client hands addons some chat values as "secret" (a sender's name, a message) while their
+-- code is tainted: any comparison or string work on one is an error. A chat event's secret values reach Wolf's
+-- handlers as nil - they can't be read anyway - so each handler's own "no message, no sender" check lets it pass
+local function Unsecret(isSecret, ...)
+    local n = select("#", ...)
+    local any = false
+    for i = 1, n do if isSecret((select(i, ...))) then any = true break end end
+    if not any then return ... end
+    local out = {}
+    for i = 1, n do
+        local v = select(i, ...)
+        if not isSecret(v) then out[i] = v end
+    end
+    return unpack(out, 1, n)
+end
+-- a secret value (Forever's client: one an addon can't read): true
+function FT.Secret(v)
+    local isSecret = issecretvalue
+    return isSecret ~= nil and isSecret(v) and true or false
+end
 function FT.Fire(event, ...)
     local list = handlers[event]
     if not list then return end
+    local isSecret = issecretvalue
+    if isSecret and event:sub(1, 9) == "CHAT_MSG_" then return FT.FireNow(list, Unsecret(isSecret, ...)) end
+    return FT.FireNow(list, ...)
+end
+function FT.FireNow(list, ...)
     for i = 1, #list do
         local h = list[i]
         if (handlerBad[h] or 0) < 10 then

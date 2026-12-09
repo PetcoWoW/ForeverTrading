@@ -430,6 +430,26 @@ step("gold floor", function()
   FT.S.goldFloor = was
   FT.Fire("FT_SETTINGS_CHANGED", "goldFloor")
 end)
+-- (Update 111) Forever's secret values: a chat event whose sender or message is secret reaches Wolf as nil, never an
+-- error (the game's own error: "attempt to compare local 'who' (a secret string value...)")
+step("secret chat values", function()
+  local real = issecretvalue
+  local SECRET = setmetatable({}, { __eq = function() error("attempt to compare a secret string value") end,
+    __index = function() error("attempt to index a secret string value") end, __tostring = function() return "SECRET" end })
+  issecretvalue = function(v) return v == nil and false or rawequal(v, SECRET) end
+  local before = #mock.errors
+  local caught, realErr = {}, FT.Error
+  FT.Error = function(e) caught[#caught + 1] = tostring(e) end
+  for _, ev in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_WHISPER", "CHAT_MSG_SAY", "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "CHAT_MSG_SYSTEM" }) do
+    mock.fire(ev, "LF enchanter crusader", SECRET)
+    mock.fire(ev, SECRET, "Buyer-Realm")
+  end
+  FT.Error = realErr
+  assert(#mock.errors == before and #caught == 0, "secret chat values: no error (" .. tostring(caught[1] or mock.errors[#mock.errors]) .. ")")
+  assert(FT.Secret(SECRET) and not FT.Secret("plain") and not FT.Secret(nil), "FT.Secret tells them apart")
+  issecretvalue = real
+  assert(not FT.Secret(SECRET) or issecretvalue, "no issecretvalue (older clients): nothing is secret")
+end)
 -- (Update 109, full Wolf) enchanting customers: someone asks for an enchant you know - a line, what to charge, a whisper
 step("enchanting customers", function()
   local CU = FT.Customers

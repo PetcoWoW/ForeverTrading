@@ -708,6 +708,8 @@ local function HookTooltips()
     if post and Enum and Enum.TooltipDataType then
         post(Enum.TooltipDataType.Item, function(tt, data)
             local id = data and data.id
+            -- (Update 111: a secret id - Forever's client, in a fight or a tainted frame - can't be read: nothing added)
+            if FT.Secret(id) then return end
             if id and (tt == GameTooltip or tt == ItemRefTooltip) then AddLines(tt, id) end
         end)
         return

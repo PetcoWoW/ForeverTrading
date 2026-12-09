@@ -359,6 +359,8 @@ end
 if ChatFrame_AddMessageEventFilter and ERR_CHAT_PLAYER_NOT_FOUND_S then
     local pattern = "^" .. ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
     ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
+        -- (Update 111: a secret message can't be read - let it through as it is)
+        if FT.Secret(msg) then return false end
         local name = type(msg) == "string" and msg:match(pattern)
         local t = name and whispered[Short(name):lower()]
         return t ~= nil and GetTime() - t < 10
