@@ -1,3 +1,8 @@
+**Wolf - Update 110: the cleanup**
+
+- Lighter and steadier: old code out, the gold floor kept everywhere, damaged Auctionator data read safely, and
+  every page fits at the largest text size and the smallest window.
+
 **Wolf - Update 109: the Trust update**
 
 - **One Wolf**: no more Beta. Everything Wolf does is here and free - farms, dungeon runs, automation, all of it.

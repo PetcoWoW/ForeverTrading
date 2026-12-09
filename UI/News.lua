@@ -12,6 +12,9 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.110"] = {
+            { L["Lighter and steadier"], L["Old code out, the gold floor kept by every buy Wolf suggests, and every page fits at the largest text size and the smallest window."], nil },
+        },
         ["v0.109"] = {
             { L["What I'd do tonight"], L["Today is simpler: your money, what happened while you were away, and the moves worth making tonight. Hover one: what, why, how sure, and the worst case. How my calls did keeps score."], function() FT.SelectTab("today") end },
             { L["Does it sell at that price?"], L["Every sell price comes with its proof: how many sold at that price or more this week."], nil },

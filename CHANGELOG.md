@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 110 - The cleanup
+
+- **One Wolf, inside too**: the old Wolf Beta code is gone - its switches, the list limiter, the closed beta's
+  sign-ups (`/wolf signups`), the tip and invite - along with code nothing used any more (the old Snipe lists, the
+  other auction house's readers, old charts and helpers): about 1,100 lines lighter.
+- **The gold floor holds everywhere**: recipe bets and the Desk's plans and dip buys keep it too.
+- **Auctionator's data read safely**: a damaged count in Auctionator's saved prices can't break Wolf's prices.
+- **The largest text and the smallest window**: lines that ran past their boxes end in "...", the item card and
+  the Wolf Pack page grow with the text size, the Craft page's Price chart button sits inside its chart.
+
 ## Update 109 - The Trust update (and the Automation update)
 
 - **One Wolf.** Wolf on CurseForge has everything now - no Beta, nothing held back. Its prices and recipes come from
