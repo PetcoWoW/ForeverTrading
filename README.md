@@ -10,13 +10,11 @@ the [Drop Tables](https://github.com/valcheffnet/DropTables) contributors, CC BY
 
 ## Install
 
-1. **The addon:** [Wolf on CurseForge](https://www.curseforge.com/wow/addons/wolf-ah-stock-market) - install it with the CurseForge app. New
-   versions arrive through CurseForge. Or take the newest zip from this repository's **Releases** page and put the
-   `WolfOfBootyBay` folder into `World of Warcraft/<your Forever client>/Interface/AddOns/`.
+1. **The addon:** [Wolf on CurseForge](https://www.curseforge.com/wow/addons/wolf-ah-stock-market) - install it with the CurseForge app
+   (Wolf and Wolf Data, its item-source tables, come together). New versions arrive through CurseForge.
 2. Wolf works with Auctionator: its scans and yours keep the prices fresh, and Wolf users in your guild share theirs.
 
-**Two lanes (v0.61):** every build goes to this repository's releases at once (the prices companion below, and
-WowUp); CurseForge gets a version when it's released there, after it's been played with for a while.
+**The full Wolf** - hourly prices and every update first - comes from its author: see the Full version tab in game.
 
 Restart the game fully the first time (new addon files load at launch, not on `/reload`), then type `/wolf`.
 
@@ -34,32 +32,6 @@ Wolf's notes on Forever's new items).
 what sold, farm rates per mob and watchlist deals, in hidden addon messages; a price far from what's known waits
 until a second user agrees. Settings > Exchange.
 
-## The Wolf prices companion (Windows)
-
-A small program by the clock that keeps the prices fresh: every 15 minutes it asks the price robot (this
-repository's releases) whether there are newer prices, and if so puts them in the addon folder. It never shows a
-notification, a window or a sound on its own - safe on stream. In game, when you open the auction house and newer
-prices are waiting, chat says so with a **[Load them]** link (the game reads files only at login or `/reload`).
-
-**It keeps Wolf itself up to date too** (companion 1.1): a new Wolf - a new version or a fix - is swapped in while
-you play, checked against its fingerprint, and your next `/reload` loads it, with your prices and settings kept. One
-with new files (the game reads the file list only at launch) waits until you close the game - rare: Wolf keeps
-spare files in its list (Extra\, Data\Extra*.lua) for new code to go into. Off: "Keep Wolf
-updated" in its tray menu. A copy made with git is never touched.
-
-- **Getting it:** handed out by the author to friends and guildmates. Setup finds World of Warcraft and the addon,
-  installs for your Windows user only (no admin rights) and starts with Windows if you leave that ticked.
-- **What it touches:** the addon's price file (`Interface/AddOns/WolfOfBootyBay/Data/Feed.lua`), a one-line note
-  beside it (`Data/Companion.lua`: when it last checked), its settings and log in `%APPDATA%\WolfPrices`, and
-  itself in `%LOCALAPPDATA%\Programs\WolfPrices`. Nothing else: no accounts, no game memory, no data sent anywhere.
-- **Updates itself** quietly from its own release, only when the download matches its published SHA-256.
-- **Remove it:** Windows Settings > Apps > Wolf prices > Uninstall.
-- **Source:** [`companion/`](companion/) (C#, .NET Framework 4.8, part of Windows). It's built from that source by
-  [`.github/workflows/companion.yml`](.github/workflows/companion.yml) on GitHub's own Windows machines, which
-  also test it against a pretend game folder.
-- Windows shows "Windows protected your PC" the first time for programs it hasn't seen much yet: More info >
-  Run anyway.
-
 ## The price feed
 
 Every release carries the prices of every WoW Forever auction house, built hourly from Blizzard Entertainment's Game
@@ -71,7 +43,7 @@ Entertainment. Blizzard's API terms (section 2(s)) allow 30 days for anything fr
 of prices and its archive is a rolling 28 days; what the lab learns is kept as findings, not as prices.
 So the addon has prices before your first scan, charts for the days you didn't scan, and "sells ~N a day" from
 a whole week of watching. Your own scans and prices from other players still win when they are newer. Fresh
-feed: the prices companion fetches it, then `/reload`. Settings > Sources turns it off.
+feed: it comes with each update of the full Wolf, then `/reload`. Settings > Sources turns it off.
 
 Don't run ForeverTrading at the same time: two scanners do the same work twice.
 

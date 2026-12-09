@@ -9,6 +9,9 @@ name: companion
 
 on:
   push:
+    # branches only: the price robot's hourly release tags (made with its own token since it moved to WolfRobot)
+    # aren't companion changes
+    branches: ["**"]
     paths:
       - "companion/**"
       - ".github/workflows/companion.yml"
