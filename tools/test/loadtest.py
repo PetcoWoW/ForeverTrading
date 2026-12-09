@@ -258,6 +258,30 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109) the gold floor: no buy Wolf suggests takes your gold under it
+step("gold floor", function()
+  local money = GetMoney()
+  local was = FT.S.goldFloor
+  FT.S.goldFloor = 0
+  assert(FT.Spendable() == money and FT.FloorWarn(1) == "", "no floor: all of it, nothing said")
+  FT.S.goldFloor = math.floor(money * 0.75)
+  assert(FT.Spendable() == money - FT.S.goldFloor, "the gold above it")
+  if FT.Flip and FT.Flip.Budget then assert(FT.Flip.Budget() <= FT.Spendable(), "flips: a share of the gold above it") end
+  local words, over = FT.Tabs.signals.Budget({ cost = math.floor(money * 0.5) })
+  assert(over and words:find("floor", 1, true), "the Buy list: past the floor, flagged: " .. tostring(words))
+  local fine = select(2, FT.Tabs.signals.Budget({ cost = math.floor(money * 0.1) }))
+  assert(not fine, "under it: fine")
+  assert(FT.FloorWarn(math.floor(money * 0.5)):find("floor", 1, true), "the buy's question says so")
+  -- Today: no deal past it
+  FT.S.goldFloor = money
+  FT.Fire("FT_SETTINGS_CHANGED", "goldFloor")
+  local cards = FT.TopMoves(6)
+  for _, c in ipairs(cards) do
+    assert(not (c.kind == "RESELL" or c.kind == "DE" or c.kind == "VENDOR" or c.kind == "FLIP"), "a floor at all your gold: no buys on Today (" .. tostring(c.kind) .. ")")
+  end
+  FT.S.goldFloor = was
+  FT.Fire("FT_SETTINGS_CHANGED", "goldFloor")
+end)
 -- (Update 109, full Wolf) enchanting customers: someone asks for an enchant you know - a line, what to charge, a whisper
 step("enchanting customers", function()
   if FT.LITE then assert(FT.Customers.Heard("LF enchanter crusader", "Buyer") == nil, "Wolf Beta: quiet") return end

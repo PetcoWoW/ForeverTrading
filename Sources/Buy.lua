@@ -208,7 +208,7 @@ FT.On("COMMODITY_PRICE_UPDATED", function(unit, total)
         return LetGo(p, true)
     end
     local text = L["Buy %s x %s for %s?"]:format(FT.Num(p.qty), Name(p.itemID), FT.Money(total)) .. "\n"
-        .. L["%s each - the server's price right now."]:format(FT.Money(unit or total / p.qty))
+        .. L["%s each - the server's price right now."]:format(FT.Money(unit or total / p.qty)) .. FT.FloorWarn(total)
     local changed = before ~= nil and before ~= total
     if changed then
         text = text .. "\n\n" .. FT.C("down", L["The price changed: it was %s, now %s."]:format(FT.Money(before), FT.Money(total)))
@@ -289,7 +289,7 @@ local function OnItemResults(itemKey)
         return
     end
     local text = L["Buy out %s for %s?"]:format(best.itemLink or Name(p.itemID), FT.Money(p.price)) .. "\n"
-        .. L["Its cheapest auction with a buyout right now."] .. Dearer(p, p.price)
+        .. L["Its cheapest auction with a buyout right now."] .. Dearer(p, p.price) .. FT.FloorWarn(p.price)
     Ask(p, text, false)
 end
 

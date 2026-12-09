@@ -754,6 +754,22 @@ function FT.Fold(s)
     return (s:lower():gsub("\208[\128-\175]", CYRILLIC))
 end
 
+-- (Update 109) the gold floor (Settings > Basics, "Keep at least this much gold"): no buy Wolf suggests takes this
+-- character's gold under it. FT.Spendable: the gold on you above it
+function FT.Floor() return math.max(0, tonumber(FT.S and FT.S.goldFloor) or 0) end
+function FT.Spendable()
+    local money = (GetMoney and GetMoney()) or 0
+    return math.max(0, money - FT.Floor())
+end
+
+-- a buy's question, when it takes you under the floor: a line saying so (you clicked it: your call, Wolf only says)
+function FT.FloorWarn(cost)
+    local floor = FT.Floor()
+    local money = (GetMoney and GetMoney()) or 0
+    if floor <= 0 or not cost or money - cost >= floor then return "" end
+    return "\n" .. FT.C("orange", string.format(FT.L["This takes you under your %s gold floor."], FT.Money(floor, "short")))
+end
+
 -- what was typed in a search box: folded (no case, Russian letters too) and trimmed
 function FT.SearchText(text)
     return (FT.Fold(text or ""):match("^%s*(.-)%s*$"))

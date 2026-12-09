@@ -36,9 +36,9 @@ function F.SetShare(v)
     FT.Fire("FT_FLIP_CHANGED")
 end
 
--- the gold flipping may use: a share of the gold on you
+-- the gold flipping may use: a share of the gold on you (Update 109: above your floor)
 function F.Budget()
-    local gold = (GetMoney and GetMoney()) or 0
+    local gold = FT.Spendable()
     return math.floor(gold * F.Share() / 100)
 end
 

@@ -165,6 +165,7 @@ function E.Profile()
         p.worth = p.worth + h.value
     end
     p.gold = FT.Port.Gold()
+    p.spend = FT.Spendable() -- (Update 109) what a suggested buy may use: this character's gold above the floor
     p.watching = 0
     for _ in pairs(FT.db.watch or {}) do p.watching = p.watching + 1 end
 
@@ -343,7 +344,7 @@ local function FromHoldings(out, p)
 end
 
 -- your watchlist: a buy window
-local function FromWatch(out)
+local function FromWatch(out, p)
     for id in pairs(FT.db.watch or {}) do
         local s = FT.An.Stats(id)
         -- (Update 74) the one call decides: a buy window only when the item's call is a buy (as on its page)
@@ -351,13 +352,17 @@ local function FromWatch(out)
             local rate = FT.Sales.Rate(id)
             if rate and (rate.perDay or 0) >= 1 then
                 local n = math.min(math.ceil(rate.perDay), 20)
+                -- (Update 109) never past the floor: as many as the gold above it buys
+                if p and p.spend then n = math.min(n, math.floor(p.spend / s.price)) end
+                if n >= 1 then
                 out[#out + 1] = {
                     id = id, kind = "WATCH", label = L["BUY WINDOW"], gold = (s.avg - s.price) * n,
                     text = string.format(L["%s, on your watchlist, is %s under usual"], Link(id), FT.Pct(s.price / s.avg - 1)),
                     why = string.format(L["%s now against %s usually; it sells about %s a day."],
                         FT.Money(s.price, "short"), FT.Money(math.floor(s.avg), "short"), Thousand(rate.perDay)),
-                    value = FT.Money(s.price, "short"),
+                    value = FT.Money(s.price, "short"), cost = s.price * n,
                 }
+                end
             end
         end
     end
@@ -434,7 +439,7 @@ local function FromDeals(out, p)
     if not p.isTrader then return end
     local best
     for _, d in ipairs(FT.Deals.List() or {}) do
-        if d.kind == "RESELL" and (d.profit or 0) >= FLIP_MIN and (d.cost or 0) <= p.gold then
+        if d.kind == "RESELL" and (d.profit or 0) >= FLIP_MIN and (d.cost or 0) <= (p.spend or p.gold) then
             if not best or d.profit > best.profit then best = d end
         end
     end
@@ -444,7 +449,7 @@ local function FromDeals(out, p)
             text = string.format(L["Buy %s %s for %s, sell for +%s"], Thousand(best.qty or 1), Link(best.id),
                 FT.Money(math.floor(best.cost or 0), "short"), FT.Money(math.floor(best.profit), "short")),
             why = string.format(L["Your gold covers it. You flipped %d items in two weeks."], p.flips),
-            value = "+" .. FT.Money(math.floor(best.profit), "short"),
+            value = "+" .. FT.Money(math.floor(best.profit), "short"), cost = best.cost,
         }
     end
 end

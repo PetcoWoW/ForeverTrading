@@ -28,8 +28,10 @@ function FT.TopMoves(n)
     end
     local personal = #cards
     local best = {}
+    -- (Update 109) a buy past your gold floor isn't a move
+    local spend = FT.Spendable()
     for _, d in ipairs(FT.Deals.List() or {}) do
-        if not best[d.kind] or d.profit > best[d.kind].profit then best[d.kind] = d end
+        if (d.cost or 0) <= spend and (not best[d.kind] or d.profit > best[d.kind].profit) then best[d.kind] = d end
     end
     local flip = best.RESELL
     if #cards < n and flip and not shown[flip.id] then
@@ -56,7 +58,8 @@ function FT.TopMoves(n)
     end
     if #cards < n then
         local de = FT.Enchant and FT.Enchant.Deals()
-        local d = de and de[1]
+        local d
+        for _, x in ipairs(de or {}) do if (x.cost or x.price or 0) <= spend then d = x break end end
         if d and not shown[d.id] then
             cards[#cards + 1] = { id = d.id, kind = "DE", label = "DE IT", gold = "+" .. FT.Money(math.floor(d.profit), "gold"),
                 what = string.format(L["%s: buy it, disenchant it"], FT.ItemText(d.id, 24)) }

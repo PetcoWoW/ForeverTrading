@@ -57,6 +57,11 @@ local function Budget(d)
     local money = GetMoney and GetMoney() or 0
     if not cost or money <= 0 then return nil, false end
     if cost > money then return FT.C("down", L["costs %s: more than you have"]:format(Money(cost))), true end
+    -- (Update 109) past your gold floor: flagged like too dear (Settings > Basics)
+    local floor = FT.Floor()
+    if floor > 0 and money - cost < floor then
+        return FT.C("down", L["costs %s: under your %s floor"]:format(Money(cost), FT.Money(floor, "short"))), true
+    end
     local color = cost > money / 3 and "accent" or "dim"
     local words = cost > money / 3 and L["costs %s: over a third of your gold"] or L["costs %s"]
     return FT.C(color, words:format(Money(cost))), false
