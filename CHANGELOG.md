@@ -1,5 +1,38 @@
 # Wolf
 
+## Update 109 - The Trust update (and the Automation update)
+
+- **One Wolf.** Wolf on CurseForge has everything now - no Beta, nothing held back. Its prices and recipes come from
+  Wolf's Den, refreshed every 6 hours. The tip tab is gone: a small **Support** page says who made Wolf and points to
+  its CurseForge page (bottom bar, Settings > About, `/wolf support`).
+- **Today, simpler**: your money (it counts up when it grows), what happened while you were away, and **what I'd do
+  tonight** - none to a few moves, never filler. Every move's hover answers four questions: what, why, how sure, and
+  the worst case.
+- **How my calls did**: Wolf keeps score of its own calls, misses included (the record button on Today).
+- **Plain words everywhere** ("Your money", "Careful / Balanced / Bold", "Saved to sell later"); Settings > Trader
+  words keeps the old ones.
+- **Guide and list in one**: each list is a short line once, then compact rows that open in place.
+- **A gold floor** (Settings > Basics): no buy Wolf suggests takes you under it - Today, flips, the Buy list, the
+  auction house's budget, the vendor.
+- **Does it sell at that price?** Every sell price comes with its proof: "31 of 40 sold at 4g 80s or more this
+  week" - and says so when few sold that high.
+- **Search that forgives typos**, and finds recipes and enchants: what it does, where to learn it, the materials,
+  the cheapest way to get them, and what it sells for.
+- **Quest rewards**: the one worth the most gold gets a gold mark.
+- **Enchanting customers**: someone in trade asks for an enchant you know - one line with what to charge, and a
+  Whisper link with the offer written for you. Enchant cards say what to charge.
+- **Wolf's keys** (Esc > Key Bindings > Wolf): open Wolf, search, the card of the item under your mouse, Next at the
+  auction house, make the next leveling step. Escape closes a card first, then Wolf. Wolf opens on Today after a
+  break of half an hour.
+- **Errands**: at a vendor, the vendor goods your next rank takes in one click, and your junk sold; at the bank, the
+  materials your next rank takes, to your bags.
+- **Mail**: take all mail, a warning when a character's mail is about to run out, each character's mailbox gold
+  (`/wolf mail`).
+- **Share prices**, one switch: your scans and other Wolf users' - guild, group and Wolf users you've met on your
+  server. Only what someone saw at the auction house travels.
+- **For other addons**: Wolf's prices through WolfAPI, and - when Auctionator isn't installed - through
+  Auctionator's price lookup, so addons that ask Auctionator for a price get Wolf's.
+
 ## Update 108 - Wolf, all its own
 
 - **Every part of Wolf is its own now.** What came from ForeverTrading, the addon Wolf grew out of, has been

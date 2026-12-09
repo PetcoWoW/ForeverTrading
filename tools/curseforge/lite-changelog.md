@@ -1,3 +1,15 @@
+**Wolf - Update 109: the Trust update**
+
+- **One Wolf**: no more Beta. Everything Wolf does is here and free - farms, dungeon runs, automation, all of it.
+  Prices come from Wolf's Den every 6 hours. Want to support Wolf? The Support page says how (it costs nothing).
+- **Today, simpler**: your money, what happened while you were away, and what I'd do tonight - with what, why, how
+  sure and the worst case on every move. **How my calls did** keeps score, misses included.
+- **Proof under every sell price**: how many sold at that price or more this week.
+- **A gold floor**, **typo-proof search with recipes and enchants**, **the quest reward worth the most** marked.
+- **Enchanting customers** from trade chat with what to charge, **errands** at vendors and the bank, **mail** tools,
+  and **Wolf's keys** for the things you do most.
+- **Share prices**: your scans and other Wolf users' on your server, one switch.
+
 **Wolf Beta - Update 108**
 
 - **Wolf, all its own**: every part that came from ForeverTrading is rewritten from scratch, and works as before.

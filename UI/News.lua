@@ -12,6 +12,14 @@ FT.News = N
 -- start, after the files are read (a table made with them would keep the English)
 local function News()
     return {
+        ["v0.109"] = {
+            { L["What I'd do tonight"], L["Today is simpler: your money, what happened while you were away, and the moves worth making tonight. Hover one: what, why, how sure, and the worst case. How my calls did keeps score."], function() FT.SelectTab("today") end },
+            { L["Does it sell at that price?"], L["Every sell price comes with its proof: how many sold at that price or more this week."], nil },
+            { L["Your gold floor"], L["Settings > Basics: the gold you always keep. No buy Wolf suggests takes you under it."], function() FT.SelectTab("settings") end },
+            { L["Search recipes and enchants"], L["Type any recipe or enchant, typos and all: what it does, where to learn it, its materials and the cheapest way to get them."], nil },
+            { L["Errands and keys"], L["At a vendor or the bank, Wolf's bar gets your next rank's goods in one click. Esc > Key Bindings > Wolf: keys for search, an item's card, Next at the auction house, and the next leveling step."], nil },
+            { L["Share prices"], L["One switch: your scans go to other Wolf users on your server, and theirs come to you."], function() FT.SelectTab("settings") end },
+        },
         ["v0.108"] = {
             { L["Wolf, all its own"], L["Every part of Wolf is its own now: rewritten from scratch, and checked to work as before. Where items come from, dungeon drops and the farm spots come as Wolf Data in the same download: restart the game once so it loads."], nil },
         },
