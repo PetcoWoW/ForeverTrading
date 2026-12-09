@@ -183,15 +183,12 @@ function PP.Frame() return panel end
 -- the dot on the header button: an invite waits
 function PP.Dot()
     if not button then return end
-    local n = FT.Pack and FT.Pack.On() and #FT.Pack.Invites() or 0
+    local n = FT.Pack and #FT.Pack.Invites() or 0
     button.dot:SetShown(n > 0)
 end
 
 function PP.Toggle(on)
-    if not FT.Pack or not FT.Pack.On() then
-        FT.Print(L["The Wolf Pack comes with Wolf's closed beta."])
-        return
-    end
+    if not FT.Pack then return end
     panel = panel or Build()
     if on == nil then on = not panel:IsShown() end
     if not on then panel:Hide() return end

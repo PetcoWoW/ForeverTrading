@@ -212,9 +212,6 @@ local function News()
             { L["Make gold, sharper"], L["Drops: steady apart from jackpots, capped by what the market takes, with a why on every row. Flip it's Dips: the best five, a gold or more each."], function() FT.ShowSub("make", "make") end },
             { L["Where you left off"], L["Wolf opens on the page you closed it on. The Calculator is Sell math on an item's page; Market marks what you hold and craft on every row."], nil },
         },
-        ["v0.64"] = {
-            { L["Wolf Lite"], L["CurseForge now gets Wolf Lite: prices and a taste of the tools. Yours is the full Wolf, kept up to date by the companion."], nil },
-        },
         ["v0.63"] = {
             { L["Spots"], L["Farm it > Spots: open-world farms, with and without professions, by what an hour pays today. Hover one: what it's made of."], function() FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots") end },
             { L["Farms for every character"], L["Farm it shows every farm with its level; For, on the right, picks one character."], function() FT.ShowSub("make", "farm") end },

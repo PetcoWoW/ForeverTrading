@@ -35,8 +35,6 @@ local function DB()
     return FT.db.crew
 end
 
-function PK.On() return true end
-
 ---------------------------------------------------------------------------
 -- Who you know: your friends (online), your guild (online), your group
 ---------------------------------------------------------------------------
@@ -68,7 +66,6 @@ end
 -- ask the people you know whose Wolf is there: one message to the guild, one to the group, a whisper to each online
 -- friend (spread out). Returns false when it asked too recently.
 function PK.Check(force)
-    if not PK.On() then return false end
     if not force and GetTime() - lastCheck < CHECK_EVERY then return false end
     lastCheck = GetTime()
     if IsInGuild and IsInGuild() then Send("P", "GUILD") end
@@ -121,7 +118,6 @@ function PK.Resolve(name)
 end
 
 function PK.Invite(name)
-    if not PK.On() then FT.Print(L["The Wolf Pack comes with Wolf's closed beta."]) return end
     local full, why = PK.Resolve(name)
     if not full then
         if why then FT.Tell(string.format(why == "many" and L["More than one %s: type the full name (first and last), like Petco Forever."]
@@ -177,7 +173,7 @@ function PK.IntelEntries() return {} end
 -- The wire
 ---------------------------------------------------------------------------
 FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
-    if prefix ~= PREFIX or type(text) ~= "string" or not PK.On() then return end
+    if prefix ~= PREFIX or type(text) ~= "string" then return end
     local kind, proto = strsplit("\t", text)
     if proto ~= PROTO then return end
     local who = CR.Full(sender)
@@ -215,7 +211,7 @@ end)
 local MENUS = { "MENU_UNIT_FRIEND", "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER",
     "MENU_UNIT_COMMUNITIES_GUILD_MEMBER", "MENU_UNIT_GUILD", "MENU_UNIT_CHAT_ROSTER" }
 local function AddMenus()
-    if not (Menu and Menu.ModifyMenu) or not PK.On() then return end
+    if not (Menu and Menu.ModifyMenu) then return end
     for _, tag in ipairs(MENUS) do
         pcall(Menu.ModifyMenu, tag, function(_, root, ctx)
             local name = ctx and ctx.name

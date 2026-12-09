@@ -3629,7 +3629,6 @@ end)
 -- silent until the learner proves them
 step("the brain's new links", function()
   local W = FT.Web
-  if not W.On() then return end
   local sp = FT.SPOTS[2]
   local gs = W.Groups(7069) -- Elemental Air: a spot's drop
   local kinds = {}

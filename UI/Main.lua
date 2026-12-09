@@ -557,7 +557,6 @@ local function TabPurposes()
         craft = L["Level a profession for less, and the crafts that pay."],
         raidpvp = L["What to buy for raid night or PvP, and what it costs."],
         you = L["What you own and what you traded."],
-        full = L["What the full Wolf adds, and who to ask for it (free)."],
     }
     for _, b in ipairs(nav.tabs or {}) do
         local line = b.key and purpose[b.key]

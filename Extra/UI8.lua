@@ -47,8 +47,6 @@ function W.Weight(kind)
     return w, e
 end
 
-function W.On() return true end
-
 ---------------------------------------------------------------------------
 -- Prices: an item's last three days against the three before (medians: one odd day doesn't count)
 ---------------------------------------------------------------------------
@@ -224,7 +222,7 @@ function W.Groups(id)
 end
 
 function W.Signal(id)
-    if not (id and W.On()) or Vendor(id) then return nil end
+    if not id or Vendor(id) then return nil end
     local product = Teaches(id)
     if not (Busy(id) or ((product or (FT.RAID_ENCHANT_FORMULAS and FT.RAID_ENCHANT_FORMULAS[id])) and BusyRecipe(id))) then return nil end
     if GetTime() - sigAt > 600 then wipe(sigCache); sigAt = GetTime() end
