@@ -1969,7 +1969,7 @@ FT.On("FT_READY", function() C_Timer.After(2, FT.UpdateHUD) end)
 -- /wolf credits: whose Wolf is, and where Wolf Data's tables come from (its NOTICE and licence ship in its folder)
 function FT.ShowSupport()
     FT.ShowLink(L["Credits"], L["Wolf: copyright PetcoWoW, all rights reserved. Where items come from is Wolf Data, a separate free addon (GNU GPL v3) built from ForeverDB, with QuestieDB, VMaNGOS, cMaNGOS, AllTheThings, pfQuest and the Drop Tables contributors (CC BY-SA 4.0): its NOTICE, in its folder, names them all. Wolf's page:"],
-        FT.URL_GITHUB)
+        FT.LITE and FT.URL_CURSEFORGE or FT.URL_GITHUB) -- (Wolf Beta's page is CurseForge's)
 end
 
 function FT.ShowCurseForge()
