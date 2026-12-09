@@ -42,6 +42,8 @@ local function MakeBox(content)
     UI.Fill(f, "bg2", 1)
     UI.Border(f, "line", 1)
     f:EnableMouse(true)
+    -- (Update 109) an intro box hides itself on a click ("Got it")
+    f:SetScript("OnMouseUp", function(self) local b = self.block; if b and b.onClick then b.onClick(self) end end)
     f.icon = UI.Icon(f, 18)
     f.icon:SetPoint("TOPLEFT", 8, -7)
     f.title = UI.Text(f, 12, "text")
@@ -56,6 +58,12 @@ local function MakeCard(content)
     f.hover = UI.Tex(f, "BACKGROUND", "accent", 0.06)
     f.hover:SetAllPoints()
     f.hover:Hide()
+    -- (Update 109) the open row: a gold edge on its left
+    f.openEdge = UI.Tex(f, "ARTWORK", "accent", 0.9)
+    f.openEdge:SetWidth(2)
+    f.openEdge:SetPoint("TOPLEFT", 0, 0)
+    f.openEdge:SetPoint("BOTTOMLEFT", 0, 0)
+    f.openEdge:Hide()
     f.left = UI.Text(f, 12, "muted")
     f.left:SetPoint("TOPLEFT", PAD, -9)
     f.left:SetWidth(LEFT_W - 4)
@@ -102,6 +110,8 @@ local function MakeCard(content)
         local b = self.block
         if not b then return end
         if b.item and UI.ItemClick(b.item) then return end
+        -- (Update 109, the guide and the list in one) a closed row opens on a click, in place; an open one acts
+        if b.compact and not b.open and button ~= "RightButton" and content.guide then return content.guide:Open(b) end
         if b.onClick then b.onClick(button, self)
         elseif b.item and FT.Link then FT.Link.ItemClick(b.item, button, self) end
     end)
@@ -122,6 +132,7 @@ local function MakeNote(content)
         if b and b.onEnter then b.onEnter(self) end
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f:SetScript("OnClick", function(self) local b = self.block; if b and b.onClick then b.onClick(self) end end)
     return f
 end
 
@@ -167,6 +178,14 @@ function UI.Guide(parent)
         card = UI.Pool(content, MakeCard), note = UI.Pool(content, MakeNote),
     }
     g.blocks = {}
+    content.guide = g
+    -- (Update 109) open one row (closing the one open before) and keep it open across refreshes of the page
+    function g:Open(b)
+        for _, x in ipairs(self.blocks) do if x.compact then x.open = (x == b) end end
+        self.openKey = b.openKey
+        self.sig = nil
+        self:Layout()
+    end
     -- the text's height at a width (the game wraps it; at least one line)
     local function H(fs, w)
         fs:SetWidth(math.max(20, w))
@@ -241,6 +260,27 @@ function UI.Guide(parent)
                 f.title:SetPoint("TOPLEFT", x, -9)
                 f.title:SetText(b.title or "")
                 UI.SetTextColor(f.title, b.dim and "muted" or "text")
+                if f.openEdge then f.openEdge:SetShown(b.compact and b.open or false) end
+                if b.compact and not b.open then
+                    -- (Update 109) a closed row: its name and one line, one line each - the list's speed
+                    f.title:SetWidth(math.max(20, tw))
+                    if f.title.SetWordWrap then f.title:SetWordWrap(false) end
+                    UI.FitBits(f.title, b.title or "")
+                    local l = Line(f, 1, 12, "muted")
+                    l:ClearAllPoints()
+                    l:SetPoint("TOPLEFT", x, -27)
+                    l:SetWidth(math.max(20, tw))
+                    if l.SetWordWrap then l:SetWordWrap(false) end
+                    UI.FitBits(l, (b.lines and b.lines[1]) or "")
+                    l:SetShown(b.lines and b.lines[1] ~= nil)
+                    for i = 2, #f.lines do f.lines[i]:Hide() end
+                    f.tip:Hide()
+                    f.act:Hide()
+                    f.actNote:Hide()
+                    f:SetHeight(46)
+                else
+                if f.title.SetWordWrap then f.title:SetWordWrap(true) end
+                for _, l in ipairs(f.lines) do if l.SetWordWrap then l:SetWordWrap(true) end end
                 local hy = 9 + H(f.title, tw)
                 -- (a long label wraps under itself: "Rare / spawn")
                 if not f.left.wraps then Wrap(f.left); f.left.wraps = true end
@@ -273,6 +313,7 @@ function UI.Guide(parent)
                 f.actNote:SetShown(b.act ~= nil and b.actNote ~= nil)
                 local noteH = (b.act and b.actNote) and (4 + H(f.actNote, rw)) or 0
                 f:SetHeight(math.max(hy + 9, b.act and (58 + noteH) or 34))
+                end
             else -- note
                 f = self.pools.note:Get()
                 f.left:SetText(b.left or "")
@@ -349,11 +390,33 @@ local function TextOf(fs)
     return t
 end
 
+-- (Update 109, Jay: "I like the guide look... I also like the list look... mix that together") one view for every page:
+-- the list's rows, each one line, opening in place into its guide card; the best one open to start; a short "how this
+-- works" on top until you've read it. The Guide | List switch is gone.
 function UI.GuideMode(key)
-    local ui = FT.db and FT.db.ui
-    local m = ui and ui.guideView and ui.guideView[key]
-    return m == "list" and "list" or "guide"
+    return "hybrid"
 end
+
+-- what each page is, said once on top (hidden after a click; "How it works" brings it back)
+local INTROS = {
+    farm = { "How Farm works.", "I rank what's worth gathering or farming at today's prices, by gold an hour, for your level and professions. Open one for where to go and what drops." },
+    levelmats = { "How Invest works.", "I look for things that are cheap now for a reason I can name, and that raids, events or leveling will push up. Buy small, and sell when I say." },
+    crates = { "How Crates works.", "Each Waylaid Crate asks for goods. I find the cheapest way to fill it and what its Favor is worth." },
+    de = { "How Enchanting works.", "What's worth disenchanting, what enchanting materials go for, and when buying gear to disenchant beats buying the materials." },
+    mass = { "How Mass craft works.", "One recipe, made many times: what to buy, how many to make, and what you'll sell them for." },
+}
+
+local function IntroSeen(key)
+    local ui = FT.db and FT.db.ui
+    return ui and ui.introSeen and ui.introSeen[key] or false
+end
+local function SetIntroSeen(key, seen)
+    if not FT.db then return end
+    FT.db.ui = FT.db.ui or {}
+    FT.db.ui.introSeen = FT.db.ui.introSeen or {}
+    FT.db.ui.introSeen[key] = seen or nil
+end
+UI.IntroSeen, UI.SetIntroSeen = IntroSeen, SetIntroSeen
 
 -- the words a list row says, read off a hidden row painted by the list itself
 local function Probe(list)
@@ -452,6 +515,44 @@ function UI.ListBlocks(list, items, opts)
     end
     local blocks = {}
     local first = keys[1] and secs[keys[1]].cards[1]
+    -- (Update 109) one view: rows that open in place; the one open stays open across refreshes, else the best
+    if opts.hybrid then
+        local intro = INTROS[opts.key or ""]
+        if intro then
+            if not IntroSeen(opts.key) then
+                blocks[#blocks + 1] = { kind = "box", title = L[intro[1]], lines = { L[intro[2]], FT.C("dim", L["Got it: click to hide"]) },
+                    onClick = function() SetIntroSeen(opts.key, true); if opts.redraw then opts.redraw() end end }
+            else
+                blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", (L[intro[1]]:gsub("%.$", "")) .. "  ›"),
+                    onClick = function() SetIntroSeen(opts.key, false); if opts.redraw then opts.redraw() end end }
+            end
+        end
+        local openKey = opts.openKey
+        local found = false
+        for _, k in ipairs(keys) do
+            for _, c in ipairs(secs[k].cards) do
+                c.compact = true
+                c.openKey = (c.item or 0) .. ":" .. (c.title or "")
+                if openKey and c.openKey == openKey then c.open, found = true, true end
+            end
+        end
+        if not found and first then first.open = true end
+        for _, k in ipairs(keys) do
+            local sec = secs[k]
+            blocks[#blocks + 1] = { kind = "section", title = sec.title, range = string.format(L["%d here"], #sec.cards) }
+            for _, c in ipairs(sec.cards) do blocks[#blocks + 1] = c end
+        end
+        if #items > n then
+            blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", string.format(L["and %d more."], #items - n)) }
+        end
+        if list.tasteLine and list.tasteLine:IsShown() then
+            blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", TextOf(list.tasteLine) or "") }
+        end
+        if #keys == 0 then
+            blocks[#blocks + 1] = { kind = "note", left = "", title = FT.C("dim", list.emptyText or L["Nothing here yet."]) }
+        end
+        return blocks
+    end
     if first and not opts.noBox and (keys[1] == "BUY" or keys[1] == "SELL" or keys[1] == "CRAFT" or keys[1] == "STOCK" or opts.group) then
         local line = (first.left ~= "" and (first.left .. " ") or "") .. (first.title or "")
             .. (first.right and first.right ~= "" and (FT.C("dim", "  ·  ") .. first.right) or "")
@@ -487,19 +588,20 @@ function UI.ListGuide(list, key, place, opts)
     end, 20)
     list.guideSwitch = sw
     if place then place(sw) end
+    -- (Update 109) one view: the switch stays where it was placed (others line up on it) but takes no room
+    sw:Hide()
+    sw:SetWidth(1)
     local setItems = list.SetItems
+    local hopts = {}
+    for k, v in pairs(opts or {}) do hopts[k] = v end
+    hopts.hybrid, hopts.key = true, key
+    hopts.redraw = function() list:SetItems(list.items, true) end
     function list:SetItems(items, keepOffset)
         setItems(self, items, keepOffset)
-        local guide = UI.GuideMode(key) == "guide"
-        sw:SetValue(guide and "guide" or "list")
-        if guide then
-            g:SetBlocks(UI.ListBlocks(self, self.items or {}, opts), keepOffset)
-            g:Show()
-            self:Hide()
-        else
-            g:Hide()
-            self:Show()
-        end
+        hopts.openKey = g.openKey
+        g:SetBlocks(UI.ListBlocks(self, self.items or {}, hopts), keepOffset)
+        g:Show()
+        self:Hide()
     end
     return g, sw
 end

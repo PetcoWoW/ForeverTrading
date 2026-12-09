@@ -67,7 +67,7 @@ function FT.TopMoves(n)
         cards[#cards + 1] = { id = best.VENDOR.id, kind = "VENDOR", label = "VENDOR IT", gold = "+" .. FT.Money(math.floor(best.VENDOR.profit), "gold"),
             what = string.format(L["%s: a vendor pays more than it costs"], FT.ItemText(best.VENDOR.id, 24)) }
     end
-    return cards, personal > 0
+    return cards, personal > 0, personal
 end
 
 -- (Update 85, the art pass) each panel's title with one small game icon beside it, and a thin gold rule under it
@@ -974,6 +974,316 @@ function T.FillFirstFlip(ff, bought, posted, sold)
     c.button:FitText(24)
 end
 
+---------------------------------------------------------------------------
+-- (Update 109, the Trust update. Jay: "I really don't like the full list of stuff... keep it simple") Today in three
+-- parts: your money (the strip at the top), what happened while you were away, and what I'd do tonight - only what's
+-- worth your time, and some days that's nothing (no filler). The old middle (the book, the calendar, your first flip)
+-- and In your bags stay built for whoever calls them, hidden.
+---------------------------------------------------------------------------
+local TONIGHT = 4          -- moves at most
+local WORTH_IT = 100000    -- a market move that isn't yours (a flip, a farm, a craft...) only from 10g
+local SURE_WORD = { sure = "Sure", likely = "Likely", guess = "Long shot" }
+
+-- how sure Wolf is of its call on an item, in plain words (nil: no call)
+function T.Sure(id)
+    local ok, c = pcall(FT.Call, id)
+    return ok and c and c.conf and L[SURE_WORD[c.conf] or "Likely"] or nil
+end
+
+-- what I'd do tonight: your own moves (the wolf's for you, a cooldown, a crate, what's in your bags, what to post
+-- tonight), then the market's only where it pays 10g or more; under the drawdown guard no new buys
+function T.Tonight()
+    local okTop, cards, _, personal = pcall(FT.TopMoves, 8)
+    if not okTop then cards, personal = {}, 0 end
+    local out, seen = {}, {}
+    local function Add(x)
+        if x and not (x.id and seen[x.id]) and #out < TONIGHT then
+            out[#out + 1] = x
+            if x.id then seen[x.id] = true end
+        end
+    end
+    for _, x in ipairs({ SellSmart() or false, RecipeFound() or false, Cooldown() or false, Crate() or false,
+        CrateBuzz() or false, PostTonight() or false }) do
+        if x then Add(x) end
+    end
+    for i, x in ipairs(cards or {}) do
+        if i <= (personal or 0) or (x.amount or 0) >= WORTH_IT then Add(x) end
+    end
+    if FT.Fund and FT.Fund.Paused and FT.Fund.Paused() then
+        local BUYS = { BUY = true, RESELL = true, DE = true, VENDOR = true }
+        for i = #out, 1, -1 do if BUYS[out[i].kind or ""] then table.remove(out, i) end end
+    end
+    for _, x in ipairs(out) do
+        if x.sure == nil and x.id then x.sure = T.Sure(x.id) or false end
+    end
+    return out
+end
+
+-- while you were away: what sold (the mail), the gold waiting in your mailboxes, your listings someone undercut.
+-- Each { head, body, color, tip, click }; empty: nothing happened
+function T.AwayCells()
+    local cells = {}
+    local rows, sold = T.Away()
+    local n, first = 0, nil
+    for _, r in ipairs(rows) do
+        if r.sort and r.sort > 0 then n = n + 1; first = first or r end
+    end
+    if n > 0 then
+        cells[#cells + 1] = {
+            head = n == 1 and string.format(L["Sold %s"], (first.qty and first.qty > 1 and (FT.Num(first.qty) .. " ") or "") .. FT.ItemText(first.id, 22))
+                or string.format(L["Sold %d things"], n),
+            body = FT.C("up", "+" .. FT.Money(math.floor(sold), "gold")), rows = rows,
+            click = function() FT.ShowSub("you", "portfolio") end,
+        }
+    end
+    local mail, who = 0, {}
+    if FT.Port and FT.Port.MailGold and FT.db and FT.db.chars then
+        for guid, c in pairs(FT.db.chars) do
+            if FT.SameSide(c.side) then
+                local g = FT.Port.MailGold(guid)
+                if g > 0 then mail = mail + g; who[#who + 1] = c.name or "?" end
+            end
+        end
+    end
+    if mail >= 10000 then
+        table.sort(who)
+        cells[#cells + 1] = { head = string.format(L["%s waiting at the mailbox"], FT.Money(math.floor(mail), "gold")),
+            body = FT.C("dim", (#who <= 2 and string.format(L["on %s"], table.concat(who, L[" and "])) or string.format(L["on %d characters"], #who))) }
+    end
+    local u = Undercuts()
+    if u then
+        cells[#cells + 1] = { head = u.what, body = FT.C("orange", L["repost it at the auction house"]), id = u.id, tip = u.tip }
+    end
+    return cells
+end
+
+local function AwayCell(parent)
+    local c = CreateFrame("Button", nil, parent)
+    UI.Fill(c, "bg0")
+    c.edge = UI.Border(c, "line")
+    c.head = UI.Text(c, 12, "text")
+    c.head:SetPoint("TOPLEFT", 10, -9)
+    c.head:SetPoint("RIGHT", -8, 0)
+    if c.head.SetWordWrap then c.head:SetWordWrap(false) end
+    c.body = UI.Text(c, 12, "muted")
+    c.body:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -4)
+    c.body:SetPoint("RIGHT", -8, 0)
+    if c.body.SetWordWrap then c.body:SetWordWrap(false) end
+    c:SetScript("OnEnter", function(self)
+        UI.SetTexColor(self.bg or self, "bg2", 1)
+        local x = self.cell
+        if not x then return end
+        if x.id then UI.TipItem(self, x.id) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") end
+        if x.rows then
+            GameTooltip:AddLine(L["While you were away"], 1, 0.82, 0)
+            for i, r in ipairs(x.rows) do
+                if i > 8 then break end
+                GameTooltip:AddDoubleLine((r.qty and (FT.Num(r.qty) .. " ") or "") .. FT.ItemText(r.id, 26) .. "  " .. (r.what or ""), r.value or "", 0.85, 0.87, 0.9, 1, 1, 1)
+            end
+        end
+        if x.tip then GameTooltip:AddLine(" "); UI.TipWords(x.tip, true) end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    c:SetScript("OnClick", function(self)
+        local x = self.cell
+        if x and x.click then return x.click() end
+        if x and x.id and not UI.ItemClick(x.id) then FT.PeekItem(x.id) end
+    end)
+    return c
+end
+
+-- one of tonight's moves, as a row: its tag, what to do, why, and on the right the gold, the minutes, how sure
+local function TonightRow(parent)
+    local r = CreateFrame("Button", nil, parent)
+    r.bg = UI.Fill(r, "bg0")
+    r.edge = UI.Border(r, "line")
+    r.badge = UI.Badge(r, 70, 20)
+    r.badge:SetPoint("LEFT", 12, 0)
+    r.gold = UI.Text(r, 14, "up", "RIGHT")
+    r.gold:SetPoint("TOPRIGHT", -14, -10)
+    r.meta = UI.Text(r, 11, "dim", "RIGHT")
+    r.meta:SetPoint("TOPRIGHT", r.gold, "BOTTOMRIGHT", 0, -4)
+    r.what = UI.Text(r, 13, "text")
+    r.what:SetPoint("TOPLEFT", r.badge, "TOPRIGHT", 14, 6)
+    r.what:SetPoint("RIGHT", -170, 0)
+    if r.what.SetWordWrap then r.what:SetWordWrap(false) end
+    r.why = UI.Text(r, 12, "muted")
+    r.why:SetPoint("TOPLEFT", r.what, "BOTTOMLEFT", 0, -4)
+    r.why:SetPoint("RIGHT", -170, 0)
+    if r.why.SetWordWrap then r.why:SetWordWrap(false) end
+    r:SetScript("OnClick", function(self)
+        local x = self.move
+        if not x then return end
+        if FT.Trust and FT.Trust.Took then FT.Trust.Took(x) end
+        if x.click then return x.click() end
+        if x.id and not UI.ItemClick(x.id) then
+            if FT.Trust and FT.Trust.ShowCall then FT.Trust.ShowCall(x) else FT.PeekItem(x.id) end
+        end
+    end)
+    r:SetScript("OnEnter", function(self)
+        if self.bg then UI.SetTexColor(self.bg, "bg2", 1) end
+        local x = self.move
+        if not x then return end
+        if FT.Trust and FT.Trust.CallTip then return FT.Trust.CallTip(self, x) end
+        if x.id then UI.TipItem(self, x.id) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
+        if x.tip then GameTooltip:AddLine(" "); UI.TipWords(x.tip, true) end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function(self)
+        if self.bg then UI.SetTexColor(self.bg, "bg0", 1) end
+        GameTooltip:Hide()
+    end)
+    r:SetScript("OnMouseDown", function(self) if self.bg then UI.SetTexColor(self.bg, "bg3", 1) end end)
+    r:SetScript("OnMouseUp", function(self) if self.bg then UI.SetTexColor(self.bg, self:IsMouseOver() and "bg2" or "bg0", 1) end end)
+    function r:Fill(x)
+        self.move = x
+        local kind = x.kind
+        if kind and not FT.Verdict(kind) and x.id then
+            local call = FT.Call(x.id)
+            kind = call and call.kind
+        end
+        self.badge:SetShown(kind ~= nil)
+        if kind then self.badge:Set(kind, x.tag or x.label, x.strength, x.id) end
+        UI.FitBits(self.what, x.what or (x.id and FT.ItemText(x.id, 40)) or "")
+        local why = x.tip or ""
+        why = why:gsub("%s*Click:.*$", "")
+        UI.FitBits(self.why, why)
+        UI.FitBits(self.gold, x.gold or "")
+        local bits = {}
+        local mins = T.Minutes(x)
+        if mins then bits[#bits + 1] = mins end
+        if x.sure then bits[#bits + 1] = x.sure end
+        if x.worst and x.worst > 0 then bits[#bits + 1] = string.format(L["worst case -%s"], FT.Money(math.floor(x.worst), "short")) end
+        self.meta:SetText(table.concat(bits, "  ·  "))
+    end
+    return r
+end
+
+function T.BuildSimple(p, own)
+    local away = CreateFrame("Frame", nil, p)
+    away:SetPoint("TOPLEFT", own, "BOTTOMLEFT", 0, -GAP)
+    away:SetPoint("RIGHT", -PAD, 0)
+    away:SetHeight(UI.RowH(76))
+    away.title = UI.Text(away, 13, "text")
+    away.title:SetPoint("TOPLEFT", 2, 0)
+    away.title:SetText(L["While you were away"])
+    away.cells = {}
+    for i = 1, 3 do away.cells[i] = AwayCell(away) end
+    UI.OnSize(away, function(self, w)
+        local cw = math.floor((w - 2 * 10) / 3)
+        for i, c in ipairs(self.cells) do
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (cw + 10), -22)
+            c:SetSize(cw, UI.RowH(52))
+        end
+    end)
+    T.away = away
+
+    local tonight = CreateFrame("Frame", nil, p)
+    tonight:SetPoint("TOPLEFT", away, "BOTTOMLEFT", 0, -GAP)
+    tonight:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+    tonight.title = UI.Text(tonight, 13, "text")
+    tonight.title:SetPoint("TOPLEFT", 2, 0)
+    tonight.title:SetText(L["What I'd do tonight"])
+    tonight.note = UI.Text(tonight, 11, "dim", "RIGHT")
+    tonight.note:SetPoint("TOPRIGHT", -2, 0)
+    tonight.note:SetText(L["Only what's worth your time. Some days that's nothing."])
+    tonight.rows = {}
+    for i = 1, TONIGHT do tonight.rows[i] = TonightRow(tonight) end
+    UI.OnSize(tonight, function(self, w)
+        for i, r in ipairs(self.rows) do
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -22 - (i - 1) * (UI.RowH(56) + 8))
+            r:SetSize(w, UI.RowH(56))
+        end
+    end)
+    -- a quiet day: said plainly, with what Wolf is watching next
+    local quiet = UI.Panel(tonight, "bg0", "line")
+    quiet:SetPoint("TOPLEFT", 0, -22)
+    quiet:SetPoint("RIGHT", 0, 0)
+    quiet:SetHeight(UI.RowH(86))
+    quiet.head = UI.Text(quiet, 15, "text")
+    quiet.head:SetPoint("TOPLEFT", 18, -20)
+    quiet.head:SetPoint("RIGHT", -18, 0)
+    quiet.head:SetText(L["Nothing worth your time right now. Your money's fine."])
+    quiet.body = UI.Text(quiet, 12, "muted")
+    quiet.body:SetPoint("TOPLEFT", quiet.head, "BOTTOMLEFT", 0, -8)
+    quiet.body:SetPoint("RIGHT", -18, 0)
+    quiet.body:SetText(L["Prices are steady and nothing you own needs selling. Go play: I'll put it here the moment something's worth doing."])
+    quiet.next = UI.Text(tonight, 12, "muted")
+    quiet.next:SetPoint("TOPLEFT", quiet, "BOTTOMLEFT", 2, -10)
+    quiet.next:SetPoint("RIGHT", 0, 0)
+    tonight.quiet = quiet
+    tonight.floor = UI.Text(tonight, 11, "dim")
+    tonight.floor:SetPoint("BOTTOMLEFT", 2, 0)
+    tonight.floor:SetPoint("RIGHT", 0, 0)
+    T.tonight = tonight
+
+    -- the track record, top right of the money strip (when there's one to show)
+    T.record = CreateFrame("Button", nil, own)
+    T.record:SetPoint("TOPRIGHT", -14, -12)
+    T.record:SetSize(UI.RowH(190), UI.RowH(62))
+    UI.Fill(T.record, "bg0")
+    UI.Border(T.record, "line")
+    T.record.top = UI.Text(T.record, 11, "muted", "RIGHT")
+    T.record.top:SetPoint("TOPRIGHT", -10, -8)
+    T.record.top:SetText(L["My calls last week"])
+    T.record.mid = UI.Text(T.record, 13, "text", "RIGHT")
+    T.record.mid:SetPoint("TOPRIGHT", T.record.top, "BOTTOMRIGHT", 0, -4)
+    T.record.low = UI.Text(T.record, 11, "accent", "RIGHT")
+    T.record.low:SetPoint("TOPRIGHT", T.record.mid, "BOTTOMRIGHT", 0, -4)
+    T.record.low:SetText(L["See every one"] .. " >")
+    T.record:SetScript("OnClick", function() if FT.Trust and FT.Trust.ShowRecord then FT.Trust.ShowRecord() end end)
+    T.record:SetScript("OnEnter", function(self) self:SetAlpha(0.85) end)
+    T.record:SetScript("OnLeave", function(self) self:SetAlpha(1) end)
+    T.record:Hide()
+end
+
+function T.FillSimple()
+    local cells = T.AwayCells()
+    for i, c in ipairs(T.away.cells) do
+        local x = cells[i]
+        c.cell = x
+        if x then
+            UI.FitBits(c.head, x.head or "")
+            UI.FitBits(c.body, x.body or "")
+            c:Show()
+        else
+            c:Hide()
+        end
+    end
+    if #cells == 0 then
+        T.away.cells[1].cell = nil
+        UI.FitBits(T.away.cells[1].head, FT.C("muted", L["Nothing sold since you last played."]))
+        local n = FT.Owned and FT.Owned.List and #(FT.Owned.List() or {}) or 0
+        UI.FitBits(T.away.cells[1].body, FT.C("dim", n > 0 and string.format(L["Your %d auctions are still up."], n) or L["Nothing listed right now."]))
+        T.away.cells[1]:Show()
+    end
+    local moves = T.Tonight()
+    T.tonightMoves = moves
+    for i, r in ipairs(T.tonight.rows) do
+        local x = moves[i]
+        if x then r:Fill(x); r:Show() else r:Hide() end
+    end
+    local quiet = #moves == 0
+    T.tonight.quiet:SetShown(quiet)
+    T.tonight.quiet.next:SetShown(quiet)
+    if quiet then
+        local e = FT.Ahead and FT.Ahead.Events(7)
+        e = e and e[1]
+        T.tonight.quiet.next:SetText(e and string.format(L["Next on my radar: %s, %s."], e.name or e.short or "?", date("%A", e.t)) or "")
+    end
+    if FT.Trust and FT.Trust.Shown then
+        for _, x in ipairs(moves) do FT.Trust.Shown(x) end
+    end
+    local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
+    T.tonight.floor:SetText(floorLine or "")
+    local rec = FT.Trust and FT.Trust.WeekLine and FT.Trust.WeekLine()
+    T.record:SetShown(rec ~= nil)
+    if rec then T.record.mid:SetText(rec) end
+end
+
 function T.Build(p)
     -- (Update 74, the UI study) your gold first: what you own, how it moved today and this week, a line of it over
     -- time - the reason people open Today. Under it, at most three next moves (or your first flip), and the reward
@@ -1210,6 +1520,12 @@ function T.Build(p)
         T.moves:Hide()
     end
     T.bottom = bottom
+    -- (Update 109) the simple Today: the old middle and bottom stay built (hidden) for whoever calls them
+    T.top = top
+    T.BuildSimple(p, own)
+    top:Hide()
+    bottom:Hide()
+    T.simple = true
     built = true
 end
 
@@ -1534,6 +1850,7 @@ function T.FillWorth()
         FillAltStrip()
         return
     end
+    if T.simple then return T.FillMoney() end
     T.label:SetText(L["Your gold and items"])
     T.purse:SetTexture(ICONS.purse)
     -- (Update 96, Jay) the goal you picked, in the calendar tile's place (the calendar: Coming up, one click); none picked
@@ -1581,9 +1898,45 @@ function T.FillWorth()
     return FT.Port.Worth()
 end
 
+-- (Update 109) the money strip, simple: one number, what it did since yesterday, and what it's made of
+function T.FillMoney()
+    T.label:SetText(L["Your money"])
+    T.purse:SetTexture(ICONS.purse)
+    for _, f in ipairs({ T.tile, T.goal, T.comingBtn, T.marketBtn }) do f:Hide() end
+    -- the character you're on, when it isn't your main: what it made today (small, by your money's label)
+    local line = FT.CharGold and FT.CharGold.Line()
+    T.charLine:ClearAllPoints()
+    T.charLine:SetPoint("TOPRIGHT", T.own, "TOPRIGHT", -(16 + (T.record:IsShown() and (T.record:GetWidth() + 16) or 0)), -12)
+    T.charLine:SetPoint("LEFT", T.label, "RIGHT", 16, 0)
+    UI.FitBits(T.charLine, line or "")
+    T.charBtn:SetShown(line ~= nil)
+    EndAt(T.record)
+    local worth = FT.Port.Worth()
+    T.worth:SetText(FT.Money(worth, "gold"))
+    local lastMove, dayMove = FT.Port.WorthMoves()
+    local today = dayMove or lastMove
+    if today and today ~= 0 then
+        T.update:SetText(Signed(today) .. FT.C("muted", " " .. L["since yesterday"]))
+    else
+        T.update:SetText(FT.C("dim", L["no change since yesterday"]))
+    end
+    local gold = FT.Port.Gold and FT.Port.Gold() or 0
+    local chars = 0
+    for _, c in pairs(FT.db and FT.db.chars or {}) do if FT.SameSide(c.side) then chars = chars + 1 end end
+    UI.FitBits(T.since, FT.C("muted", string.format(L["%s in gold, %s in things you own"], FT.Money(math.floor(gold), "gold"),
+        FT.Money(math.max(0, math.floor(worth - gold)), "gold")) .. (chars > 1 and string.format(L[", across %d characters"], chars) or "")))
+    T.spark:Hide()
+    return worth
+end
+
 function T.Refresh()
     if not built then return end
     T.FillWorth()
+    if T.simple then
+        T.FillSimple()
+        if T.ZoneArt and T.artMap == nil then T.ZoneArt() end
+        return
+    end
     -- (Update 86.1) the market's line: Wolf Beta and a feed under a few days old have none
     if T.marketLine then
         local mt = not FT.LITE and FT.MarketIndex and FT.MarketIndex.Text()
@@ -1658,6 +2011,7 @@ T.OnShow = T.Refresh
 
 function T.OnItems()
     if not built then return end
+    if T.simple then return T.FillSimple() end
     for _, l in ipairs({ T.bags.list, T.up.list, T.moves.list, T.coming.list, T.book and T.book.list or nil }) do l:Refresh() end
 end
 

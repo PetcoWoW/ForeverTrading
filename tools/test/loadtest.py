@@ -160,6 +160,104 @@ step("wolfs den", function()
   WolfDen = nil
   if not ok then error(err, 0) end
 end)
+-- (Update 109, the Trust update) Today in three parts, and Wolf's record: every call it showed, graded three days on
+step("trust record", function()
+  if mock.reloaded then return end
+  local TT = FT.Tabs.today
+  FT.Show("today")
+  assert(TT.simple and TT.away and TT.tonight, "the simple Today")
+  assert(TT.away:IsShown() and TT.tonight:IsShown(), "away and tonight show")
+  assert(not TT.top:IsShown() and not TT.bottom:IsShown(), "the old middle and bags are hidden")
+  local moves = TT.Tonight()
+  assert(#moves <= 4, "four moves at most")
+  for _, x in ipairs(moves) do assert(x.what or x.id, "a move says what") end
+  local R = FT.Trust
+  local savedCalls, savedPrice = FT.db.calls, FT.Price
+  local ok, err = pcall(function()
+    local today = FT.Day()
+    FT.db.calls = {
+      a = { d = today - 4, id = 9001, k = "SELL", p = 1000 },   -- price fell: selling was right
+      b = { d = today - 4, id = 9002, k = "SELL", p = 1000 },   -- price climbed 20%: missed
+      c = { d = today - 5, id = 9003, k = "BUY", p = 1000 },    -- up 10%: right
+      d = { d = today - 5, id = 9004, k = "BUY", p = 1000 },    -- flat: even
+      e = { d = today - 1, id = 9005, k = "BUY", p = 1000 },    -- too soon
+    }
+    local now = { [9001] = 950, [9002] = 1200, [9003] = 1100, [9004] = 1010, [9005] = 2000 }
+    FT.Price = function(id) return now[id] end
+    local r = R.Record(7)
+    assert(r.right == 2 and r.wrong == 1 and r.even == 1, ("graded: %d right, %d even, %d wrong"):format(r.right, r.even, r.wrong))
+    assert(#r.rows == 5, "every call listed, the too-soon one too")
+    assert(R.WeekLine() == "2 of 4 made money", tostring(R.WeekLine()))
+    R.Shown({ id = 9006, kind = "SELL", label = "POST", what = "Post them" })
+    now[9006] = 500
+    R.Shown({ id = 9006, kind = "SELL", label = "POST" })
+    local n = 0
+    for _, v in pairs(FT.db.calls) do if v.id == 9006 then n = n + 1; assert(v.k == "SELL" and v.p == 500) end end
+    assert(n == 1, "a call is remembered once a day")
+    R.ShowRecord()
+    assert(_G.WolfOfBootyBayRecord and _G.WolfOfBootyBayRecord:IsShown(), "the record window")
+    _G.WolfOfBootyBayRecord:Hide()
+  end)
+  FT.db.calls, FT.Price = savedCalls, savedPrice
+  if not ok then error(err, 0) end
+end)
+-- (Update 109) search, forgiving: a letter off still finds it; recipes and enchants come up too, and open their card
+step("search: forgiving and recipes", function()
+  if mock.reloaded then return end
+  assert(FT.OneEdit("lotus", "lotus") and FT.OneEdit("lotsu", "lotus") == false and FT.OneEdit("lotu", "lotus") and FT.OneEdit("lotas", "lotus"), "one edit")
+  assert(FT.Fuzzy({ "blak", "lotus" }, "black lotus"), "blak lotus")
+  assert(FT.Fuzzy({ "thorim" }, "thorium ore"), "thorim: a letter short, as the start of a word")
+  assert(not FT.Fuzzy({ "zzzz" }, "black lotus"), "no match")
+  local found = FT.RecipeSearch("crusader", 3)
+  assert(#found >= 1 and found[1].enchant and found[1].name:find("Crusader", 1, true), "Crusader, an enchant: " .. tostring(found[1] and found[1].name))
+  local typo = FT.RecipeSearch("crusder", 3)
+  assert(#typo >= 1 and typo[1].name:find("Crusader", 1, true), "crusder still finds it")
+  local mats, total = FT.RecipeMats(found[1])
+  assert(#mats >= 1 and mats[1].id and mats[1].n > 0, "its materials")
+  FT.ShowRecipe(found[1])
+  local card = _G.WolfOfBootyBayRecipe
+  assert(card and card:IsShown() and (card.title.__text or ""):find("Crusader", 1, true), "its card")
+  assert(card.rows[1]:IsShown() and card.rows[1].id == mats[1].id, "the materials on the card")
+  card:Hide()
+  -- the search box: recipes under the items, Enter opens the top one
+  FT.Show("today")
+  local box = FT.MainRefs.search
+  box:SetFocus()
+  box:SetValue("crusader")
+  FT.QuickSearchTyped(box, "crusader"); mock.run(0.3)
+  local d = FT.QuickSearchDrop()
+  local hasRecipe = false
+  for _, e in ipairs(d.entries or {}) do if e.recipe then hasRecipe = true end end
+  assert(d:IsShown() and hasRecipe, "an enchant in the search's results")
+  box:SetValue("")
+  box:ClearFocus()
+  d:Hide()
+end)
+-- (Update 109) the quest reward worth the most gold gets "Wolf's pick"
+step("quest reward pick", function()
+  if mock.reloaded then return end
+  local keep = { GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo }
+  local ok, err = pcall(function()
+    local links = { "item:9101:0", "item:9102:0", "item:9103:0" }
+    GetNumQuestChoices = function() return 3 end
+    GetQuestItemLink = function(_, i) return links[i] end
+    GetQuestItemInfo = function() return "x", 0, 1 end
+    local ah = { [9101] = 5000, [9102] = 90000, [9103] = nil }
+    local vendor = { [9101] = 8000, [9102] = 1000, [9103] = 3000 }
+    FT.Price = function(id) return ah[id] end
+    FT.SellPriceKnown = function(id) return vendor[id] end
+    FT.Tradeable = function() return true end
+    -- (the test world's items all bind on pickup: these three don't, but for 9103)
+    local gi = keep[7]
+    C_Item.GetItemInfo = function(id) local t = { gi(id) }; t[14] = (id == 9103) and 1 or 2; return unpack(t, 1, 14) end
+    local pick, list = FT.QuestPick.Pick()
+    assert(pick == 2, "the one the auction house pays most for: " .. tostring(pick))
+    assert(list[1].how == "vendor" and list[2].how == "ah", "a vendor where it pays more")
+    FT.QuestPick.Show()
+  end)
+  GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
+  if not ok then error(err, 0) end
+end)
 for _, v in ipairs({ "make", "craft", "farm", "HOUSES", "sell" }) do
   step("money view " .. v, function() FT.Show("signals"); FT.Tabs.signals.SetView(v) end)
   mock.run(0.5)
@@ -813,7 +911,12 @@ step("guided start", function()
   assert(g and g.gold == 10000000 and math.abs(g.pace - (have - math.max(0, have - 4000000)) / 4) < 1, "the goal and its pace")
   assert(G.Line(g) ~= "", "its line")
   FT.Show("today"); mock.run(1)
-  if not T.Alt() then
+  if T.simple then
+    -- (Update 109, Jay: "keep it simple") Today's strip is your money alone: no goal, no calendar tiles
+    T.FillWorth()
+    assert(not T.goal:IsShown() and not T.tile:IsShown() and T.label.__text == FT.L["Your money"], "your money, nothing else on the strip")
+    G.Set(nil)
+  elseif not T.Alt() then
     T.FillWorth()
     assert(T.goal:IsShown() and not T.tile:IsShown(), "the goal in the calendar's place")
     G.Set(nil)
@@ -2114,7 +2217,7 @@ end)
 step("guide everywhere", function()
   FT.Show("make"); mock.run(0.5)
   local function check(name, list, wantBox)
-    assert(list and list.guide and list.guideSwitch, name .. ": a guide and its switch")
+    assert(list and list.guide and list.guideSwitch and not list.guideSwitch:IsShown(), name .. ": one view, no switch")
     assert(list.guide:IsShown() and not list:IsShown(), name .. ": the guide by default")
     local blocks = list.guide.blocks or {}
     assert(#blocks > 0, name .. ": blocks")
@@ -2122,7 +2225,10 @@ step("guide everywhere", function()
       local cards = 0
       for _, b in ipairs(blocks) do if b.kind == "card" then cards = cards + 1; assert(b.title and b.title ~= "", name .. ": a card has a name") end end
       assert(cards > 0, name .. ": cards from the list's rows")
-      if wantBox then assert(blocks[1].kind == "box", name .. ": the best move first") end
+      -- (Update 109) one view: rows that open in place, the best one open to start
+      local open, compact = 0, 0
+      for _, b in ipairs(blocks) do if b.kind == "card" then compact = compact + (b.compact and 1 or 0); open = open + (b.open and 1 or 0) end end
+      assert(compact == cards and open == 1, name .. ": every row closed but one (" .. open .. " open of " .. cards .. ")")
     end
   end
   -- (91.1, Jay: "every time we do these updates, these tags are getting removed") the guard: a page whose list rows
@@ -2135,16 +2241,6 @@ step("guide everywhere", function()
     assert(cards == 0 or tagged == cards, name .. ": a tag on every card (" .. tagged .. " of " .. cards .. ")")
     local f = list.guide:Find(function(b) return b.kind == "card" end)
     if f then assert(f.badge and f.badge:IsShown() and (f.badge.text:GetText() or "") ~= "", name .. ": the tag drawn") end
-    list.guideSwitch.buttons[2].onClick(); mock.run(0.3)
-    local rows, rtag = 0, 0
-    for _, row in ipairs(list.rows or {}) do
-      if row:IsShown() and row.item then
-        rows = rows + 1
-        if row.badge and row.badge:IsShown() and (row.badge.text:GetText() or "") ~= "" then rtag = rtag + 1 end
-      end
-    end
-    assert(rows == 0 or rtag == rows, name .. ": a tag on every row of the list (" .. rtag .. " of " .. rows .. ")")
-    list.guideSwitch.buttons[1].onClick(); mock.run(0.3)
   end
   FT.ShowSub("make", "de"); mock.run(1); check("Enchanting", FT.EnchantView.Frame().list, true); tags("Enchanting", FT.EnchantView.Frame().list)
   FT.ShowSub("make", "crates"); mock.run(1); tags("Crates", FT.Tabs.signals.cratesView.list)
@@ -2153,13 +2249,30 @@ step("guide everywhere", function()
   FT.ShowSub("make", "spots"); mock.run(1); check("Spots", FT.Tabs.signals.farmView.list, true)
   FT.ShowSub("make", "dungeons"); mock.run(1); check("Dungeons", FT.Tabs.signals.farmView.list, true)
   if not FT.LITE then FT.ShowSub("make", "levelmats"); mock.run(1); check("Invest", FT.Tabs.signals.matsView.list, true) end
-  -- List: the list again, and it's kept
+  -- (Update 109) the guide and the list in one: a click opens a row in place (the one before closes), it stays open
+  -- across refreshes; "How it works" on top until it's clicked away, then one line that brings it back
   local list = FT.EnchantView.Frame().list
   FT.ShowSub("make", "de"); mock.run(0.5)
-  list.guideSwitch.buttons[2].onClick(); mock.run(0.2)
-  assert(list:IsShown() and not list.guide:IsShown() and FT.db.ui.guideView.de == "list", "List: the rows, kept")
-  list.guideSwitch.buttons[1].onClick(); mock.run(0.2)
-  assert(list.guide:IsShown() and FT.db.ui.guideView.de == "guide", "Guide again")
+  local g = list.guide
+  local closed
+  for _, b in ipairs(g.blocks) do if b.kind == "card" and not b.open then closed = b break end end
+  if closed then
+    local fr = g:Find(function(b) return b == closed end)
+    fr:GetScript("OnClick")(fr, "LeftButton"); mock.run(0.1)
+    local n = 0
+    for _, b in ipairs(g.blocks) do if b.kind == "card" and b.open then n = n + 1; assert(b == closed, "the clicked row is the open one") end end
+    assert(n == 1, "one row open")
+    list:SetItems(list.items, true); mock.run(0.1)
+    for _, b in ipairs(g.blocks) do if b.kind == "card" and b.open then assert(b.openKey == closed.openKey, "it stays open on a refresh") end end
+  end
+  FT.db.ui = FT.db.ui or {}
+  FT.db.ui.introSeen = nil
+  list:SetItems(list.items, true); mock.run(0.1)
+  assert(g.blocks[1].kind == "box" and g.blocks[1].onClick, "How it works, on top")
+  g.blocks[1].onClick(); mock.run(0.1)
+  assert(g.blocks[1].kind == "note" and FT.UI.IntroSeen("de"), "clicked away: one line left")
+  g.blocks[1].onClick(); mock.run(0.1)
+  assert(g.blocks[1].kind == "box", "and back")
   -- (95.5, Jay) Holdings: its table, no guide and no switch
   FT.ShowSub("you", "portfolio"); FT.Tabs.portfolio.SetView("portfolio"); mock.run(0.5)
   local hl = FT.Tabs.portfolio.holdList
@@ -2538,7 +2651,7 @@ step("today: alt line", function()
   FT.Tabs.today.FillWorth()
   -- (Update 85) a leveling alt's Today: who and where on the strip, this session's gold big
   -- (89.5: one Today for all - the alt's line is the small one by your gold, as before Update 85)
-  local line = (FT.Tabs.today.book and FT.Tabs.today.charLine:GetText() or FT.Tabs.today.label:GetText()) or ""
+  local line = ((FT.Tabs.today.book or FT.Tabs.today.simple) and FT.Tabs.today.charLine:GetText() or FT.Tabs.today.label:GetText()) or ""
   assert(line:find("level 34", 1, true), "the alt's line: " .. line)
   c.role = "main"
   FT.Tabs.today.FillWorth()
@@ -9551,6 +9664,15 @@ step("today on an alt", function()
   FT.Show("today")
   local T = FT.Tabs.today
   T.Refresh()
+  if T.simple then
+    -- (Update 109) one simple Today for every character: your money, while you were away, what I'd do tonight
+    local ok, err = pcall(function()
+      assert(T.away:IsShown() and T.tonight:IsShown() and not T.top:IsShown(), "the same simple Today on an alt")
+    end)
+    me.role, me.level = wasRole, wasLevel
+    if not ok then error(err, 0) end
+    return
+  end
   if T.book then
     -- (89.5, Jay: "the main should just show for everybody") a leveling alt gets the same Today as your main
     assert(not T.Alt(), "one Today on an alt too")
@@ -9650,8 +9772,13 @@ step("calm and hooked", function()
   TT.Refresh()
   assert(TT.worth.__text and TT.worth.__text ~= "", "your gold, first")
   -- (Update 75) the calendar tile took the line's place; the line is the way back while the calendar is open
+  if TT.simple then
+    -- (Update 109) the strip is your money alone; what's coming shows on a quiet day ("next on my radar")
+    assert(not TT.tile:IsShown() and not TT.comingBtn:IsShown(), "no calendar on the simple Today")
+  else
   assert(TT.tile and TT.tile:IsShown() and #TT.tile.days == 3 and (TT.tile.days[1].num.__text or "") ~= "", "coming up: the next three days")
   assert(not TT.comingBtn:IsShown(), "no coming-up line while the moves show")
+  end
   -- the calendar opens where the moves are, and back
   TT.ToggleCalendar(true)
   assert(TT.coming:IsShown() and not TT.moves:IsShown(), "the calendar on a click")

@@ -280,6 +280,7 @@ FT.DEFAULTS = {
     minProfit = 2000,       -- copper: below this a craft is not a "CRAFT" signal
     dealBelow = 30,         -- percent under the fair price that makes a lot a resale deal
     dealMin = 2000,         -- copper: deals that bring less aren't shown
+    goldFloor = 0,          -- copper: (Update 109) no suggested buy takes your gold under it (0: none)
     undercutAlert = true,   -- at the auction house: a line in chat when an auction of yours is undercut
     spikeGuard = true,      -- a price blown up by a buyout (few lots far above the fair price) isn't counted on
     spikeAbove = 50,        -- percent above the fair price that counts as a jump (a buyout)

@@ -119,3 +119,57 @@ plain["From the auction house's letters, read when you open your mailbox; deposi
 plain["Average"] = "Average price"
 plain["TO VENDOR"] = "VENDOR IT"
 plain["CARRY OVER"] = "AH TO AH"
+
+-- (Update 109, the Trust update: one word list for the whole addon - what a busy player would say, not a fund's
+-- words. Trader words in Settings keeps the originals)
+plain["Portfolio %s"] = "Your money %s"
+plain["%d worth selling (Portfolio > Sell yours)"] = "%d worth selling (Holdings > Sell yours)"
+plain["BEST ASSET"] = "WORTH THE MOST"
+plain["The Book"] = "Saved to sell later"
+plain["The Book has a plan for each."] = "Each has a plan under Saved to sell later."
+plain["What you own is %s under its peak: Wolf holds back new buys until it recovers (the Book: go on anyway)."] =
+    "What you own is %s under its peak: I'm holding back new buys until it recovers (Saved to sell later: go on anyway)."
+plain["What you own is %s under its peak: the Book says what to trim first."] =
+    "What you own is %s under its peak: Saved to sell later says what to sell first."
+plain["%d positions, %s with your gold"] = "%d saved to sell later, %s with your gold"
+plain["%s under your peak of %s: trim the positions marked Rethink first."] = "%s under your peak of %s: sell the ones marked Rethink first."
+plain["Each position's plan comes from what you paid and your mandate; Wolf's own buys get Wolf's exit."] =
+    "Each one's plan comes from what you paid and how careful you set me to be; my own buys get my exit plan."
+plain["Everything you hold as a fund sees it: what you paid, the plan to get out, your mandate, a guard on your losses and a monthly letter."] =
+    "Everything you're holding to sell later: what you paid, when to sell, a guard on your losses and a monthly letter."
+plain["Rethink it: under %s, your mandate's line"] = "Rethink it: under %s, past how careful you set me to be"
+plain["Your mandate"] = "How careful"
+plain["Steady"] = "Careful"
+-- ("Balanced" stays: "Normal" is a realm type's word, which Wolf reads to tell the auction houses apart)
+plain["Aggressive"] = "Bold"
+plain["How much risk Wolf takes for you. Steady: small, safe positions, a quarter of your gold at most in new buys, flagged deals left out. Balanced: half. Aggressive: three quarters, bigger and longer bets. It also sets each position's plan in the Book and how far under your peak Wolf warns you."] =
+    "How careful I am with your gold. Careful: small, safe buys, a quarter of your gold at most, risky deals left out. Balanced: half. Bold: three quarters, bigger and longer bets. It also sets when I say to sell what you're holding, and how far under your peak I warn you."
+plain["Small, safe positions: items near their floor, small flips, flagged deals left out. A quarter of your gold at most in new buys."] =
+    "Small, safe buys: items near their floor, small flips, risky deals left out. A quarter of your gold at most in new buys."
+plain["Bigger positions and longer holds: events, bets on recipes, more room to fall. Three quarters of your gold at most in new buys."] =
+    "Bigger buys and longer holds: events, bets on recipes, more room to fall. Three quarters of your gold at most in new buys."
+plain["About %s in, half your gold at most. Positions: they pay when raid week, the levelers or the dip's end comes."] =
+    "About %s in, half your gold at most. These pay when raid week, the levelers or the dip's end comes."
+plain["Worth building a position in: Wolf picks it up only from the listings under its pickup price, where its dips come back."] =
+    "Worth stocking up on: I only pick it up from listings under its pickup price, where its dips come back."
+plain["Wolf opens its tools a step at a time: selling smart first, then a first flip, then investing, then the Book. Each step opens once the one before has paid off. Off: everything now."] =
+    "Wolf opens its tools a step at a time: selling smart first, then a first flip, then investing, then holding to sell later. Each step opens once the one before has paid off. Off: everything now."
+plain["Signal"] = "Call"
+plain["Futures"] = "Hold for later"
+plain["Futures is still being built"] = "Hold for later is still being built"
+plain["Margin back to normal, after the cut: %s"] = "Profit if it gets back to normal, after the cut: %s"
+plain["%s over its fair price"] = "%s over its normal price"
+plain["Dearer than the order book showed (%s each): some lots were bought meanwhile."] = "Dearer than the listings showed (%s each): some were bought meanwhile."
+plain["Only the cheapest lot is sure: open the item (or Check order books) for its whole order book."] =
+    "Only the cheapest is sure: open the item (or Check listings) for everything listed."
+plain["Click: its page, with the order book."] = "Click: its page, with everything listed."
+plain["%s bait at %s ignored"] = "%s fake low price at %s ignored"
+plain["a bait price under yours"] = "a fake low price under yours"
+plain["The cheapest one looks like bait: don't price off it."] = "The cheapest one is a fake low price: don't price off it."
+plain["list at %s: the cheapest one looks like bait"] = "list at %s: the cheapest one is a fake low price"
+plain["%s listed at %s, then the rest from %s: a bait price. Matching it would sell yours at a loss to whoever is watching for it, so yours goes up at %s."] =
+    "%s listed at %s, then the rest from %s: a fake low price. Matching it would sell yours at a loss to whoever is watching for it, so yours goes up at %s."
+plain["%s listed under yours at %s, far under the rest: a bait price. It doesn't count as beating yours; taking yours off to match it would sell at a loss."] =
+    "%s listed under yours at %s, far under the rest: a fake low price. It doesn't count as beating yours; taking yours off to match it would sell at a loss."
+plain["The Sell list won't match a few cheap ones put up far under the rest - it posts where the real price starts. A bait price under your auction doesn't count as beating it."] =
+    "The Sell list won't match a few cheap ones put up far under the rest - it posts where the real price starts. A fake low price under your auction doesn't count as beating it."

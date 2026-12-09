@@ -1070,3 +1070,73 @@ local function ReadMerchant()
 end
 FT.On("MERCHANT_SHOW", function() C_Timer.After(0.3, ReadMerchant) end)
 FT.On("MERCHANT_UPDATE", function() FT.Debounce("merchant", 0.5, ReadMerchant) end)
+
+---------------------------------------------------------------------------
+-- (Update 109, the Forever AH addons study: AHledger values a quest's rewards and marks the best) Quest rewards: when a
+-- quest offers a choice, each reward's worth to you - the auction house's price after its cut when it can be sold
+-- there, else what a vendor pays (most quest rewards bind when picked: a vendor is all they're worth in gold) - and
+-- the best one gets a small gold mark, "Wolf's pick". Quiet: no sound, nothing in chat; hover a reward for its worth.
+---------------------------------------------------------------------------
+local Q = {}
+FT.QuestPick = Q
+-- what a reward is worth in gold: { value, how ("ah"/"vendor") }; nil without a price
+function Q.Worth(id)
+    if not id then return nil end
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local bind = GetInfo and select(14, GetInfo(id))
+    local vendor = FT.SellPriceKnown(id) or 0
+    local ah = (bind ~= 1) and FT.Tradeable(id) and FT.Price(id) or nil
+    local atAH = ah and ah * (1 - FT.Cut()) or 0
+    if atAH > vendor then return atAH, "ah" end
+    if vendor > 0 then return vendor, "vendor" end
+    return nil
+end
+
+local function Button(i)
+    return _G["QuestInfoRewardsFrameQuestInfoItem" .. i] or _G["QuestInfoItem" .. i]
+        or (QuestInfoRewardsFrame and QuestInfoRewardsFrame.RewardButtons and QuestInfoRewardsFrame.RewardButtons[i])
+end
+
+local marks = {}
+local function Mark(button)
+    local m = marks[button]
+    if m then return m end
+    m = CreateFrame("Frame", nil, button)
+    m:SetSize(64, 14)
+    m:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 2, -2)
+    m.text = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    m.text:SetPoint("LEFT", 0, 0)
+    m.text:SetText("|TInterface\\MoneyFrame\\UI-GoldIcon:10:10:0:0|t " .. L["Wolf's pick"])
+    marks[button] = m
+    return m
+end
+
+-- the choices of the quest open now: the best one's index and each one's worth ({ i, id, worth, how })
+function Q.Pick()
+    local n = GetNumQuestChoices and GetNumQuestChoices() or 0
+    if n < 2 then return nil, {} end
+    local list, best = {}, nil
+    for i = 1, n do
+        local link = GetQuestItemLink and GetQuestItemLink("choice", i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        local _, _, count = GetQuestItemInfo("choice", i)
+        local worth, how = Q.Worth(id)
+        local x = { i = i, id = id, worth = worth and worth * math.max(1, count or 1) or nil, how = how }
+        list[#list + 1] = x
+        if x.worth and (not best or x.worth > best.worth) then best = x end
+    end
+    return best and best.i or nil, list
+end
+
+function Q.Show()
+    for _, m in pairs(marks) do m:Hide() end
+    if FT.S and FT.S.questPick == false then return end
+    local pick = Q.Pick()
+    if not pick then return end
+    local b = Button(pick)
+    if b then Mark(b):Show() end
+end
+
+FT.On("QUEST_COMPLETE", function() C_Timer.After(0.1, Q.Show) end)
+FT.On("QUEST_ITEM_UPDATE", function() if QuestFrame and QuestFrame:IsShown() then Q.Show() end end)
+FT.On("QUEST_FINISHED", function() for _, m in pairs(marks) do m:Hide() end end)
