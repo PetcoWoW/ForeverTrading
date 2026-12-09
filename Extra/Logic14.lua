@@ -132,7 +132,6 @@ end
 -- the buys: bets at their floor, up to the cap less what you hold - the Buy list's and the Snipe tab's
 function BT.Buys(n)
     local out = {}
-    local B = FT.Brain
     for _, id in ipairs(BT.Mats()) do
         local b = BT.For(id)
         if b and b.buy then

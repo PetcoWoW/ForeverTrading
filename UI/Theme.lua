@@ -545,39 +545,6 @@ function UI.Skin(f, kind, color, alpha, border)
     return 1
 end
 
--- the classic look: the game's dialog title banner over the top edge, with a gold title; nil in the dark look
-local HEADER = "Interface\\DialogFrame\\UI-DialogBox-Header"
-function UI.TitleBanner(f, text, size)
-    if not UI.Classic() then return nil end
-    local b = CreateFrame("Frame", nil, f)
-    b:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
-    b.text = UI.Text(b, size or 13, "accent", "CENTER")
-    b.text:SetPoint("CENTER", 0, -1)
-    local left = b:CreateTexture(nil, "ARTWORK")
-    left:SetTexture(HEADER)
-    left:SetTexCoord(0.2265625, 0.31640625, 0, 0.640625)
-    left:SetSize(23, 41)
-    local right = b:CreateTexture(nil, "ARTWORK")
-    right:SetTexture(HEADER)
-    right:SetTexCoord(0.68359375, 0.7734375, 0, 0.640625)
-    right:SetSize(23, 41)
-    local mid = b:CreateTexture(nil, "ARTWORK")
-    mid:SetTexture(HEADER)
-    mid:SetTexCoord(0.31640625, 0.68359375, 0, 0.640625)
-    mid:SetHeight(41)
-    mid:SetPoint("TOPLEFT", left, "TOPRIGHT")
-    mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
-    left:SetPoint("TOPLEFT")
-    right:SetPoint("TOPRIGHT")
-    function b:SetTitle(t)
-        self.text:SetText(t or "")
-        self:SetSize(math.max(120, math.ceil(self.text:GetStringWidth()) + 70), 41)
-    end
-    b:SetPoint("BOTTOM", f, "TOP", 0, -16)
-    b:SetTitle(text)
-    return b
-end
-
 -- the classic look: the game's input box edge (InputBoxTemplate's three pieces) on an edit box; false otherwise
 local INPUT = "Interface\\Common\\Common-Input-Border"
 function UI.InputEdge(e)
@@ -733,7 +700,6 @@ local function Rule(parent, color, alpha, thin)
     return t
 end
 function UI.HLine(parent, color, alpha) return Rule(parent, color, alpha, "SetHeight") end
-function UI.VLine(parent, color, alpha) return Rule(parent, color, alpha, "SetWidth") end
 
 -- a text's size with the Text size setting added (Settings > General)
 function UI.Size(size)

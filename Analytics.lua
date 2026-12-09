@@ -389,14 +389,6 @@ function An.FlipRecord(b)
     return nil
 end
 
--- "flips worked 9 of 11 times" / "Ore flips worked 72% of the time"
-function An.FlipText(b)
-    local ok, n, own = An.FlipRecord(b)
-    if not ok then return nil end
-    if own then return string.format(L["flips worked %d of %d times"], ok, n) end
-    return string.format(L["%s flips worked %d%% of the time"], b.kindName or L["its kind's"], math.floor(ok / n * 100 + 0.5))
-end
-
 -- Once a day, in the background: every item's cases added up by kind, for this auction house (again at once when
 -- what is learned changes: LEARN_V)
 local LEARN_V = 3 -- 2: flips, 3: snipe targets

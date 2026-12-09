@@ -217,7 +217,6 @@ local function Mine()
 end
 function H.UniverseSize() Mine(); return H.universeSize or 0 end
 function H.Tracked(id) return FT.S.trackAll or Mine()[id] == true end
-function H.EachTracked(fn) for id in pairs(Mine()) do fn(id) end end
 
 -- an item you opened: kept look by look from now on (the 40 last opened)
 function H.Viewed(id)
@@ -631,7 +630,7 @@ end
 
 -- The same days as H.Recent as day and close only, into the caller's arrays (wiped, reused: nothing kept).
 -- Returns how many, then the newest day's open, high and low.
-local closeOf, highOf, starts = {}, {}, {}
+local closeOf, highOf = {}, {}
 function H.Closes(id, n, days, closes)
     for k in pairs(closeOf) do closeOf[k] = nil end
     for k in pairs(highOf) do highOf[k] = nil end
@@ -1021,109 +1020,6 @@ function FT.Price(id)
         if ft and math.abs(ft - t) <= 120 then source = "feed" end
     end
     return p, t, source, q, gone
-end
-
----------------------------------------------------------------------------
--- The other auction house (House.lua: deals between them): read from its saved data and its state, if any
----------------------------------------------------------------------------
-local function Other(house)
-    local key = FT.HouseKey(house)
-    return FT.db.realms[key], states[key]
-end
-
-local function TodayIn(house, id)
-    if house == FT.house then return Today(id) end
-    local r, s = Other(house)
-    local d = s and s.today[id]
-    if d then return d end
-    d = r and r.today and ReadToday(r.today[id])
-    if d and s then s.today[id] = d end
-    return d
-end
-
-local function DaysIn(house, id, n)
-    if house == FT.house then return LastDays(id, n) end
-    local r, s = Other(house)
-    local saved = r and r.days -- (nil: never scanned there)
-    if not saved then return {} end
-    if s then
-        if s.days[id] then return Tail(s.days[id], n) end
-        local add = s.daysToAdd[id]
-        if add then
-            r.days[id] = (r.days[id] or "") .. add
-            s.daysToAdd[id] = nil
-        end
-    end
-    local str = r.days[id]
-    if not IsText(str) then return {} end
-    return ReadDays(str, nil, TailFrom(str, n))
-end
-
--- its lowest price there, when, how many listed (nil: not seen there, or none left)
-local function OwnPriceIn(house, id)
-    if house == FT.house then
-        local l = st.latest[id]
-        if l and l.p then
-            if l.gone then return nil end
-            return l.p, l.t, l.q
-        end
-    end
-    local d = TodayIn(house, id)
-    if d then return d.c, TimeOf(d.m), d.q end
-    local last = DaysIn(house, id, 1)[1]
-    if not last then return nil end
-    return last.c, FT.DayStart(last.day) + 43200, last.q
-end
-
--- the price at either house; at the other one the feed's when it's newer than what we saw there
-function H.PriceIn(house, id)
-    local p, t, q = OwnPriceIn(house, id)
-    if house ~= FT.house and FT.Feed then
-        local fh = FT.Feed.House(house)
-        local e = fh and fh.items[id]
-        if e and e.p and e.q and e.q > 0 and (not t or fh.t > t) then return e.p, fh.t, e.q end
-        if fh and not e and (not t or fh.t > t) then return nil end -- the feed's market there has none
-    end
-    return p, t, q
-end
-
--- the closes of its last `n` days there, oldest first (at the other house the feed fills days we don't have)
-function H.ClosesIn(house, id, n)
-    local list = DaysIn(house, id, n)
-    local d = TodayIn(house, id)
-    local rows = {}
-    for _, x in ipairs(list) do rows[#rows + 1] = { day = x.day, c = x.c } end
-    local feed = (#rows + (d and 1 or 0) < n and house ~= FT.house and FT.Feed) and FT.Feed.Daily(id, FT.Day() - n + 1, house) or nil
-    if feed then
-        local have = {}
-        for _, x in ipairs(list) do have[x.day] = true end
-        for day, row in pairs(feed) do
-            if not have[day] then rows[#rows + 1] = { day = day, c = row.low } end
-        end
-        table.sort(rows, ByDay)
-    end
-    if d then rows[#rows + 1] = d end
-    local out, skip = {}, math.max(0, #rows - n)
-    for i = skip + 1, #rows do out[#out + 1] = rows[i].c end
-    return out
-end
-
-function H.BookIn(house, id)
-    if house == FT.house then return H.Book(id) end
-    local r, s = Other(house)
-    local b = s and s.books[id]
-    if b then return b end
-    local str = r and r.books and r.books[id]
-    return str and ReadBook(str) or nil
-end
-
--- when the whole market there was last seen (nil: never)
-function H.MarketTimeIn(house)
-    local r = (house == FT.house) and FT.R() or Other(house)
-    local meta = r and r.meta
-    if not meta then return nil end
-    local newest = math.max(meta.lastScan or 0, meta.lastFull or 0, meta.lastPeer or 0)
-    if newest > 0 then return newest end
 end
 
 ---------------------------------------------------------------------------

@@ -572,13 +572,6 @@ function T.SetMatsShow(v)
     T.RefreshMats()
 end
 
--- (Update 76) Sells to levelers for one profession's route: its materials, each a buy or the price to get in at
-function T.ShowRouteMats(prof)
-    FT.ShowSub("make", "levelmats")
-    T.levelProf = prof
-    T.RefreshMats()
-end
-
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
     if v == "level" or v == "deals" then v = "mats" end -- (Update 84: Deals went; Invest takes its place)
@@ -688,7 +681,6 @@ local function ListView(p, onClick, onEnter, rightClick)
     if f.list.empty then f.list.empty:SetWidth(460) end
     return f
 end
-
 
 -- Sell yours: each thing you own (every character) and the best way to turn it into gold - the vendor, this
 -- auction house, or the other one when it pays clearly more after its cut; how many to list at once
@@ -893,8 +885,6 @@ local function FarmRows(soon)
     return farmCache
 end
 
-local function WowheadLink(id) FT.Farm.Wowhead(id) end
-
 T.ListView, T.SellYours = ListView, SellYours
 
 -- Craft for profit: every recipe of WoW Forever whose product sells every day, by the gold it should make a day
@@ -985,16 +975,6 @@ function T.RefreshCraft()
 end
 FT.On("FT_CRAFTS_READY", function() T.RefreshCraft() end)
 T.FarmRows = function(soon) return FarmRows(soon) end
-
-local function BuildSellView(p)
-    local f = ListView(p, function(x)
-        if UI.ItemClick(x.id) then return end
-        FT.PeekItem(x.id)
-    end, function(row, x) UI.TipItem(row, x.id) end)
-    f.hint:SetText(L["Everything your characters own, and the best way to turn each into gold. Characters count once they log in and open their bank and mailbox."])
-    f.list:SetEmptyText(L["Nothing priced yet. Open your bags and bank once per character."])
-    return f
-end
 
 local SpotTip -- (v0.63, with Spots below)
 
@@ -1538,7 +1518,6 @@ function T.RefreshFarm()
     f.list:SetItems(list, true)
 end
 FT.On("FT_DROPS_READY", function() if farmMode == "drops" then T.RefreshFarm() end end)
-
 
 ---------------------------------------------------------------------------
 -- Page

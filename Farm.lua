@@ -23,11 +23,6 @@ function F.Wowhead(itemID)
     FT.ShowLink(FT.ItemText(itemID, 40), L["Wowhead: copy the link (Ctrl+C) and paste it in your browser."], F.WowheadURL("item", itemID))
 end
 
-function F.WowheadSearch(text)
-    if not text or text == "" then return end
-    FT.ShowLink(text, L["Wowhead: copy the link (Ctrl+C) and paste it in your browser."], F.WowheadURL("search", text))
-end
-
 ---------------------------------------------------------------------------
 -- What kind of raw material an item is (Trade Goods: 5 cloth, 6 leather, 7 metal & stone, 9 herb, 10 elemental)
 ---------------------------------------------------------------------------

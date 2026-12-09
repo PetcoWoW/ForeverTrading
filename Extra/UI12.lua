@@ -907,7 +907,6 @@ function C.Fill(id)
     local web = C.Web(id)
     f.center:SetItem(id)
     f.center.ring:SetVertexColor(UI.C.accent[1], UI.C.accent[2], UI.C.accent[3], 0.7) -- (a glow: tinted, never filled)
-    local name = FT.Name(id) or "?"
     if web.enchants then
         C.SetCenter(f, s.price and Money(s.price) or "")
         UI.FitBits(f.note, L["Enchants it goes into: thicker takes more."])

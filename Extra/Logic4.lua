@@ -701,25 +701,6 @@ function Lv.Mats()
     return out
 end
 
--- (Update 73.1) the line under Leveling mats: of every material the routes use, how many are a dip, and why the
--- rest aren't
-function Lv.MatsWhy()
-    Lv.Mats()
-    local w = Lv.matsWhy
-    if not w or w.total == 0 then return nil end
-    local side = UnitFactionGroup and UnitFactionGroup("player")
-    local where = FT.house == "neutral" and L["the neutral auction house"] or (side and string.format(L["your %s auction house"], L[side] or side)) or L["your auction house"]
-    local bits = { string.format(L["%d leveling mats at %s"], w.total, where) .. ": "
-        .. FT.C("up", (w.BUY or 0) > 15 and string.format(L["%d on a dip, the best 15 below"], w.BUY) or string.format(L["%d on a dip"], w.BUY or 0)) }
-    local priced = (w.FAIR or 0) + (w.WAIT or 0) + (w.SELL or 0)
-    if priced > 0 then bits[#bits + 1] = string.format(L["%d near or over their usual"], priced) end
-    if (w.sliding or 0) > 0 then bits[#bits + 1] = string.format(L["%d cheap but still sliding"], w.sliding) end
-    if w.slow > 0 then bits[#bits + 1] = string.format(L["%d selling under 3 a day"], w.slow) end
-    if w.vendor > 0 then bits[#bits + 1] = string.format(L["%d cheaper at a vendor"], w.vendor) end
-    if w.noPrice > 0 then bits[#bits + 1] = string.format(L["%d no price history yet"], w.noPrice) end
-    return table.concat(bits, FT.C("dim", "  ·  ")), w
-end
-
 Lv.CALL_LABEL = { BUY = "BUY THE DIP", FAIR = "FAIR", WAIT = "WAIT", SELL = "SELL INTO THE RUSH" }
 Lv.CREDIT = "Routes: wow-professions.com (the main path) and Wowhead (the cheaper steps some days)."
 

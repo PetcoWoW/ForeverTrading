@@ -1660,13 +1660,6 @@ function UI.Stat(parent, title)
     return card
 end
 
--- section title with a thin line to the right
-function UI.SectionTitle(parent, text)
-    local fs = UI.Text(parent, 11, "muted")
-    fs:SetText(string.upper(text or ""))
-    return fs
-end
-
 -- scrolling area for long pages (settings): returns scrollFrame, content
 function UI.ScrollArea(parent)
     local s = CreateFrame("ScrollFrame", nil, parent)

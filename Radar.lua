@@ -13,11 +13,6 @@ local L = FT.L
 local R = {}
 FT.Radar = R
 
-local MIN_RECENT = 3    -- sold a day lately, at least (smaller markets move on noise)
-local SPEED_UP = 2      -- the last 3 days sell this many times the week before
-local SLOW_DOWN = 0.5
-local MAX_ROWS = 40
-
 -- Dates Blizzard has announced (Forever's roadmap). kinds: item classes:subclasses that tend to climb before it
 -- (0:1 potions, 0:2 elixirs, 0:3 flasks, 0:5 food); ids: items its fights are known to need.
 local CALENDAR = {

@@ -45,22 +45,6 @@ function D.Me()
     return me
 end
 
--- "Level 38 Hunter · Skinning 210 · Leatherworking 175 · 42g on you"
-function D.MeText(me)
-    me = me or D.Me()
-    local bits = { string.format(L["Level %d %s"], me.level, me.class or "") }
-    local profs = {}
-    for prof, rank in pairs(me.profs) do
-        if GATHER[prof] or CRAFT[prof] then profs[#profs + 1] = { L[prof] .. " " .. rank, rank } end
-    end
-    table.sort(profs, function(a, b) return a[2] > b[2] end)
-    for _, p in ipairs(profs) do bits[#bits + 1] = p[1] end
-    if #profs == 0 then bits[#bits + 1] = FT.C("dim", me.known and L["no professions"] or L["professions not read yet"]) end
-    bits[#bits + 1] = string.format(L["%s on you"], FT.Money(me.gold, "short"))
-    if me.worth > 0 then bits[#bits + 1] = string.format(L["%s in goods"], FT.Money(math.floor(me.worth), "short")) end
-    return table.concat(bits, FT.C("dim", "  ·  "))
-end
-
 ---------------------------------------------------------------------------
 -- The candidates: every step this character can take now, each { kind, title, why, gold (copper it should make),
 -- mins (the time it takes; nil: it fills what's left), rate (copper an hour, for fill steps), place, go, id }

@@ -741,10 +741,6 @@ local function Remember(itemID, name, quality)
     end
 end
 
-function FT.RememberName(itemID, name)
-    if itemID and type(name) == "string" and name ~= "" and FT.db then NameBook()[itemID] = name end
-end
-
 -- Lower case for searching, Russian letters too: Lua's lower() knows only A-Z, so "трава" never found "Трава".
 -- А-Я are the bytes D0 90..AF, а-п D0 B0..BF, р-я D1 80..8F; Ё D0 81, ё D1 91.
 local CYRILLIC = { ["\208\129"] = "\209\145" }

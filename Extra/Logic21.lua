@@ -362,12 +362,6 @@ function F.ToConfirm(fresh)
     return ids
 end
 FT.On("FT_LIVE_UPDATED", function(id) if id and F.hits[id] and FT.ahOpen then FT.Debounce("flipBuild", 0.3, F.Build) end end)
-function F.SeenToday()
-    if F.seenDay ~= FT.Day() then return 0 end
-    local n = 0
-    for _ in pairs(F.seenToday or {}) do n = n + 1 end
-    return n
-end
 
 ---------------------------------------------------------------------------
 -- (89.5) What Wolf bought to flip: the price to post it at, kept until it sells. Purchases come by mail on Forever:
@@ -710,6 +704,3 @@ FT.On("AUCTION_HOUSE_CLOSED", function()
     F.Stop()
     F.hits, F.deals = {}, nil
 end)
-function F.SinceRead()
-    return loop.last and (time() - loop.last.t) or nil
-end

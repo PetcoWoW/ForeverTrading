@@ -83,9 +83,6 @@ local function PassFilters(id)
 end
 local page, list, countText, overview, itemView, center, mats
 local LEFT_W = 372
--- the right side (craft breakdown): a little wider with the larger text sizes, so names fit
-local function RIGHT_W() return 280 + 10 * (tonumber(FT.S and FT.S.textSize) or 0) end
-local CARDS_H = 132 -- the market, price and call cards under the charts (124 high, 8 above them)
 
 -- the list's categories in the auction house's order, each with a name for a client that doesn't give one;
 -- anything else is "Other"
@@ -955,28 +952,6 @@ end
 FT.On("FT_TRADED_READY", function() if overview and overview:IsVisible() then T.ShowOverview() end end)
 
 ---------------------------------------------------------------------------
--- One item
----------------------------------------------------------------------------
-local function StatPair(parent, label)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(100, 34)
-    f.label = UI.Text(f, 10, "dim")
-    f.label:SetPoint("TOPLEFT", 0, -2)
-    f.label:SetText(label)
-    f.value = UI.Text(f, 12, "text")
-    f.value:SetPoint("TOPLEFT", 0, -17)
-    return f
-end
-
-local function Card(parent, title)
-    local c = UI.Panel(parent)
-    c.title = UI.Text(c, 11, "muted")
-    c.title:SetPoint("TOPLEFT", 10, -8)
-    c.title:SetText(title)
-    return c
-end
-
----------------------------------------------------------------------------
 -- The item page (v0.42): it reads top to bottom. The head (icon, name, price, its move), the verdict with its
 -- reason (the call), Watch / Wowhead / Share; then the one clean chart (7D / 30D / 90D) and beside it the sections
 -- that fit the item, sharing the column's height: When it sells, Market, Price history, then Best crafts (it's made
@@ -1588,8 +1563,6 @@ function T.FitHeader()
     v.sub:SetWidth(math.max(60, w - left - bottom))
 end
 
-function T.FitBestUse() end
-
 function T.UpdateWatchButton()
     local v = itemView
     if not (v and state.selected) then return end
@@ -1753,8 +1726,6 @@ function T.LayoutRight()
     center:SetPoint("BOTTOMRIGHT", -8, 8)
     if mats then mats:Hide() end
 end
-
-function T.SizeCharts() end
 
 function T.OnLayout()
     if not page then return end
@@ -1987,16 +1958,6 @@ function T.HeaderFilter(text)
     state.search, state.focusFor = text, nil
     if T.searchBox then T.searchBox:SetValue(text) end
     Requery(0.25)
-end
-
--- typing began in the search box at the top of the window (another page): the list searches it, from all items
-function T.TypeIn(text)
-    FromEverything()
-    state.search, state.focusFor, state.only = text or "", nil, nil
-    if T.searchBox then T.searchBox:SetValue(state.search) end
-    local box = FT.MainRefs and FT.MainRefs.search
-    if box then box:SetFocus() end
-    Requery()
 end
 
 function T.Select(id)

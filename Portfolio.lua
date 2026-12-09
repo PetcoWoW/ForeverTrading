@@ -357,15 +357,6 @@ function P.WeekMove()
     if not best then return nil end
     return now - d[best], today - best
 end
--- the last `n` days' worth, oldest first (for a small line)
-function P.DailyWorth(n)
-    local d = FT.db and FT.db.worthDaily and FT.db.worthDaily[FT.sideKey]
-    local out = {}
-    if not d then return out end
-    local today = FT.Day()
-    for day = today - (n or 14) + 1, today do if d[day] then out[#out + 1] = d[day] end end
-    return out
-end
 
 FT.On("FT_MARKET_READY", function() FT.Debounce("worthSnap", 3, P.Snapshot) end)
 FT.On("FT_SCAN_DONE", function() FT.Debounce("worthSnap", 3, P.Snapshot) end)

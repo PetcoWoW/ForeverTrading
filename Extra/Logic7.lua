@@ -144,18 +144,6 @@ function CR.Count(id, who)
     return n
 end
 
--- who holds it, for the card ("220 from Sarge's")
-function CR.Holders(id)
-    local out = {}
-    for name in pairs(DB().members) do
-        local s = Stock(name)
-        local q = s and s.items and s.items[id]
-        if q and q > 0 then out[#out + 1] = { name = CR.Display(name), qty = q, t = s.t } end
-    end
-    table.sort(out, function(a, b) return a.qty > b.qty end)
-    return out
-end
-
 ---------------------------------------------------------------------------
 -- The wire: a queue, one message every GAP seconds
 ---------------------------------------------------------------------------

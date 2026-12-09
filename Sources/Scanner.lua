@@ -537,16 +537,6 @@ end
 -- Wolf Flip's sniper: a quiet read of the browse list, giving way to anything you do. Saved into the history when
 -- no whole-house read is newer than an hour (a Scan you press: 15 minutes).
 S.SNIPE_SAVE = 60 * 60
-local function LastWholeRead() return math.max(S.snipeSaved or 0, (FT.Hist.LastScan and FT.Hist.LastScan("full")) or 0) end
-function S.SnipeSaves() return time() - LastWholeRead() >= S.SNIPE_SAVE end
-function S.StartSnipe(manual)
-    if S.mode or not FT.ahOpen or not Modern() then return false end
-    BeginFull()
-    S.snipe, S.auto = true, not manual
-    S.snipeSave = S.SnipeSaves() or (manual and time() - LastWholeRead() >= 15 * 60) or false
-    BeginBrowse(not S.snipeSave and S.snipePool or nil)
-    return true
-end
 
 -- the browse list came while our full scan reads it (true: it was ours)
 local BrowseWhole

@@ -177,7 +177,6 @@ local function ItemList(box, bags, wide)
     return list
 end
 
-
 ---------------------------------------------------------------------------
 -- Coming up (v0.50): the next seven days, each with its events (the Darkmoon Faire, a battleground's holiday week,
 -- the raids, a holiday); click a day for what it pulls on. Under the days: next week's calls, how sure Wolf is.
@@ -549,22 +548,6 @@ local function BuildMoves(parent)
     return c
 end
 
--- your best asset: the most valuable thing you hold, and its week
-function T.BestAsset()
-    local rows = FT.Port and FT.Port.Rows and FT.Port.Rows() or {}
-    local best
-    for _, r in ipairs(rows) do
-        if r.value and (not best or r.value > best.value) then best = r end
-    end
-    if not best then return nil end
-    local s = FT.An.Stats(best.id)
-    local wk = s and s.ch7
-    return { id = best.id, kind = "HOLD", label = L["BEST ASSET"], gold = FT.Money(math.floor(best.value), "gold"),
-        what = FT.ItemText(best.id, 26) .. FT.C("dim", " ×" .. FT.Num(best.total or best.qty or 0))
-            .. (wk and ("  ·  " .. FT.C(wk >= 0 and "up" or "down", FT.An.Pc(wk)) .. FT.C("dim", " " .. L["this week"])) or ""),
-        tip = L["The most valuable thing you hold, across your characters."] }
-end
-
 -- (v0.51) the undercut check: your listings someone listed under, from your auctions (kept away from the auction
 -- house) and the newest prices - one row, the biggest gap first
 local function Undercuts()
@@ -842,18 +825,6 @@ local function SayTodaysMove()
 end
 T.SayTodaysMove = SayTodaysMove
 FT.LoginOffer(function() SayTodaysMove() end)
-
--- three equal columns of a row
-local function Thirds(row, frames)
-    UI.OnSize(row, function(self, w, h)
-        local cw = math.floor((w - GAP * 2) / 3)
-        for i, f in ipairs(frames) do
-            f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (cw + GAP), 0)
-            f:SetSize(cw, h)
-        end
-    end)
-end
 
 local function Signed(v)
     local m = FT.Money(math.abs(v), "gold")

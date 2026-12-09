@@ -392,13 +392,6 @@ local function TextOf(fs)
     return t
 end
 
--- (Update 109, Jay: "I like the guide look... I also like the list look... mix that together") one view for every page:
--- the list's rows, each one line, opening in place into its guide card; the best one open to start; a short "how this
--- works" on top until you've read it. The Guide | List switch is gone.
-function UI.GuideMode(key)
-    return "hybrid"
-end
-
 -- what each page is, said once on top (hidden after a click; "How it works" brings it back)
 local INTROS = {
     farm = { "How Farm works.", "I rank what's worth gathering or farming at today's prices, by gold an hour, for your level and professions. Open one for where to go and what drops." },
