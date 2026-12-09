@@ -1,0 +1,63 @@
+# The price feed's doorbell. Wolf's price robot lives in a private repository (PetcoWoW/WolfRobot, since Dec 8, 2026):
+# its builds count against GitHub's monthly minutes for private repositories, so this public check (free) wakes it
+# only when there's something to build - Blizzard refreshed a house, or Wolf itself changed (tools/doorbell/ring.mjs).
+# The outside timer calls this workflow every 15 minutes, as it did the robot (inputs.only_new = "true").
+# Needs: the secrets BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET, and ROBOT_DISPATCH_TOKEN (a fine-grained token:
+# PetcoWoW/WolfRobot only, Actions: Read and write).
+name: Price feed doorbell
+
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  # by hand: rings whatever the prices are (and passes "curseforge" on: Wolf Beta to CurseForge)
+  workflow_dispatch:
+    inputs:
+      only_new:
+        description: "Ring only when Blizzard has new prices or Wolf changed"
+        required: false
+        default: "false"
+      curseforge:
+        description: "Also upload this build to CurseForge"
+        required: false
+        default: "false"
+
+concurrency:
+  group: price-feed-doorbell-2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Anything new?
+        id: bell
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          FEED_REGIONS: ${{ vars.FEED_REGIONS || 'us' }}
+          FEED_HOUSES: ${{ vars.FEED_HOUSES || '110,114' }}
+        run: |
+          # (the same fingerprint of Wolf's own files the robot writes into the release)
+          export WOLF_COMMIT=$(git ls-tree -r HEAD | grep -vP '\t(tools/|companion/|\.github/|Data/Feed\.lua$|\.git|\.pkgmeta$|.*\.md$)' | sha256sum | cut -c1-12)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.only_new }}" != "true" ]; then
+            echo "ring=true" >> "$GITHUB_OUTPUT"; echo "ring: started by hand"; exit 0
+          fi
+          node tools/doorbell/ring.mjs
+
+      - name: Wake the robot
+        if: steps.bell.outputs.ring == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ROBOT_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::The secret ROBOT_DISPATCH_TOKEN is missing (a fine-grained token: PetcoWoW/WolfRobot, Actions read and write)"; exit 1; fi
+          ONLY_NEW="${{ github.event_name == 'workflow_dispatch' && inputs.only_new != 'true' && 'false' || 'true' }}"
+          gh api -X POST repos/PetcoWoW/WolfRobot/actions/workflows/feed.yml/dispatches \
+            -f ref=main -f "inputs[only_new]=$ONLY_NEW" -f "inputs[curseforge]=${{ inputs.curseforge || 'false' }}"
+          echo "::notice::The robot is woken (only_new=$ONLY_NEW)"
