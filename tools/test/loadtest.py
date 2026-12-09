@@ -4697,6 +4697,9 @@ if os.getenv("WOLF_PROF") then step("profile", function()
   table.sort(arr, function(a, b) return a[2] > b[2] end)
   for i = 1, math.min(25, #arr) do print("PROF", arr[i][1], arr[i][2]) end
 end) end
+-- (the cleanup) WOLF_MS_SLACK: room on the budgets when two tests share the computer's two cores (both.sh, run.sh:
+-- 1.25) - the other one's work lands in these timings as noise; a lone run keeps the budgets exact
+MS_SLACK = tonumber(os.getenv and os.getenv("WOLF_MS_SLACK") or "") or 1
 step("ms test", function()
   local function T(f) local t0 = os.clock(); f(); return (os.clock() - t0) * 1000 end
   -- the usual cost: the middle of five (one run can catch the computer busy, or the garbage collector)
@@ -4718,7 +4721,7 @@ step("ms test", function()
     local ok, ms = pcall(Worst, f)
     if not ok then over[#over + 1] = name .. " failed: " .. tostring(ms); return end
     lines[#lines + 1] = string.format("%-34s %6.1f ms  (budget %d)", name, ms, budget)
-    if ms > budget then over[#over + 1] = string.format("%s %.1f ms > %d", name, ms, budget) end
+    if ms > budget * MS_SLACK then over[#over + 1] = string.format("%s %.1f ms > %d", name, ms, budget) end
   end
   for _, key in ipairs({ "today", "market", "signals", "portfolio", "sessions", "radar", "pvp", "calc", "settings" }) do
     Check("open page: " .. key, 50, function() FT.Show(key); if FT.Tabs[key].Refresh then FT.Tabs[key].Refresh() end end)
@@ -4775,7 +4778,7 @@ step("ms test", function()
     -- a job spread over frames: none past a frame (16 ms). A task done at once, later, is timed once here (one
     -- busy moment of this computer shows): two frames at most - the redraw it usually is is timed above
     local cap = k:find("^delayed:") and 40 or 16
-    if (v.worst or 0) > cap then over[#over + 1] = string.format("job %s: a %.1f ms frame (budget %d)", k, v.worst, cap) end
+    if (v.worst or 0) > cap * MS_SLACK then over[#over + 1] = string.format("job %s: a %.1f ms frame (budget %d)", k, v.worst, cap) end
   end
   table.sort(lines)
   for _, l in ipairs(lines) do print("MS " .. l) end

@@ -3,11 +3,14 @@
 # Installs what it needs (luaparse, lupa) the first time. Prints a summary at the end; exit 1 if anything failed.
 cd "$(dirname "$0")/../.." || exit 1
 T=$(mktemp -d)
+# (the cleanup) a copy of the files as they are now: an edit made while it runs can't mix into it
+mkdir -p "$T/src" && git ls-files -co --exclude-standard | tar -cf - -T - 2>/dev/null | (cd "$T/src" && tar -xf -)
 npm ls --prefix "$T/n" luaparse >/dev/null 2>&1 || npm i --silent --prefix "$T/n" luaparse >/dev/null 2>&1
 export NODE_PATH="$T/n/node_modules"
 python3 -c "import lupa" 2>/dev/null || pip install -q lupa --break-system-packages >/dev/null 2>&1
 gunzip -c tools/test/feeds/hourly.lua.gz > "$T/hourly.lua"
 gunzip -c tools/test/feeds/base.lua.gz > "$T/base.lua"
+cd "$T/src" || exit 1
 fail=0
 line() { printf '%-28s %s\n' "$1" "$2"; }
 node tools/test/luacheck.js . >"$T/lc.txt" 2>&1 && line "lua syntax" ok || { line "lua syntax" FAIL; cat "$T/lc.txt"; fail=1; }
@@ -25,13 +28,13 @@ if [[ "$g" == "0" ]]; then line "item sources: no gaps" ok; else line "item sour
 python3 tools/test/truth.py . "$T/hourly.lua" >"$T/tr.txt" 2>&1 && line "truth checks" ok || { line "truth checks" FAIL; grep -E "TRUTH FAIL|^truth" "$T/tr.txt" | head -12; fail=1; }
 # the load test in each look and text size, and without the hourly feed: two at a time (one per CPU core)
 load() { # look text feed label out
-  WOLF_LOOK=$1 WOLF_TEXT=$2 python3 tools/test/loadtest.py . "$3" >"$5" 2>&1
+  WOLF_MS_SLACK=1.25 WOLF_LOOK=$1 WOLF_TEXT=$2 python3 tools/test/loadtest.py . "$3" >"$5" 2>&1
 }
 judge() { # out label
   local e l
   e=$(grep -E "errors, " "$1" | tail -1); l=$(grep -E "^layout:" "$1" | tail -1)
   if [[ "$e" == "0 errors, 0 distinct" && "$l" == *"0 overlapping text pairs, 0 texts cut short"* ]]; then line "$2" ok
-  else line "$2" FAIL; grep -E "^ERROR|^(OVERLAP|CUT|SPILL|OUT|LOOSE)|MS OVER" "$1" | sort | uniq -c | head -20; fail=1; fi
+  else line "$2" FAIL; grep -E "^ERROR|^(OVERLAP|CUT|SPILL|OUT|LOOSE)|MS OVER" "$1" | sort | uniq -c | head -60; fail=1; fi
 }
 if [[ "$1" == "quick" ]]; then
   load classic 0 "$T/hourly.lua" "" "$T/lt1.txt"; judge "$T/lt1.txt" "load test"

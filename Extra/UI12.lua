@@ -380,7 +380,8 @@ local function Build()
     win:HookScript("OnHide", function() C.Hide() end)
 
     local f = CreateFrame("Frame", "WolfOfBootyBayItemCard", UIParent)
-    f:SetSize(W, H)
+    -- (the cleanup) taller with the larger text sizes: the grid's rows and the lines under it grow
+    f:SetSize(W, H + 25 * (tonumber(FT.S and FT.S.textSize) or 0))
     f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(20)
     f:SetToplevel(true)
@@ -520,7 +521,9 @@ local function Build()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.nodes[i] = b
-        local lab = UI.Text(web, 11, "text", "CENTER")
+        -- (the cleanup) the web's places are fixed: its names grow one size at most with the larger text sizes (at
+        -- the largest they ran into each other)
+        local lab = UI.Text(web, 11 - math.max(0, (tonumber(FT.S and FT.S.textSize) or 0) - 1), "text", "CENTER")
         lab:SetWidth(LABEL_W)
         if lab.SetWordWrap then lab:SetWordWrap(true) end
         if lab.SetMaxLines then lab:SetMaxLines(2) end
@@ -559,7 +562,9 @@ local function Build()
     f.note:SetPoint("RIGHT", -14, 0)
     -- (Update 85.1, Jay: the bottom cut off, more that matters) the grid: two columns of three
     f.cells = {}
-    local GRID_TOP, ROW_H, COL_W = 26, 32, (WEB_W - 10) / 2
+    -- (the cleanup) each row taller with the larger text sizes: at the largest, a value ran into the next label
+    local ts = tonumber(FT.S and FT.S.textSize) or 0
+    local GRID_TOP, ROW_H, COL_W = 26, 32 + 5 * ts, (WEB_W - 10) / 2
     for i = 1, 6 do
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
         local cell = CreateFrame("Frame", nil, f)
@@ -678,7 +683,7 @@ local function Layout(f, web)
             elseif x.enchant then lab:SetText(FT.C("purple", x.short or x.enchant))
             else lab:SetText(FT.Name(x.id) and FT.ItemText(x.id, 26) or "?") end
             if not lab.sub then
-                lab.sub = UI.Text(f.web, 11, "up", "CENTER")
+                lab.sub = UI.Text(f.web, 11 - math.max(0, (tonumber(FT.S and FT.S.textSize) or 0) - 1), "up", "CENTER")
                 lab.sub:SetWidth(LABEL_W + 24) -- (85.3) its own width: a long one is cut, never spills onto the next
                 if lab.sub.SetWordWrap then lab.sub:SetWordWrap(false) end
             end
