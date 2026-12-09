@@ -1,3 +1,10 @@
+**Wolf - Update 114: Today, for the character you're on**
+
+- Crafts only from this character's recipes; an alt's better craft is one line.
+- Every ready cooldown on any of your characters comes first.
+- Coming up moves to the top; what sold and your auctions show only when there's something.
+- News as three short headlines with how the items moved; Sell from your bags says what's worth selling.
+
 **Wolf - Update 113: news that moves prices**
 
 - **Blizzard's 9 December crafting cost cuts**: Wolf's craft math uses the new, much lower material amounts now.

@@ -1,5 +1,17 @@
 # Wolf
 
+## Update 114 - Today, for the character you're on
+
+- **Your moves, this character's**: crafts only from recipes this character knows. A better craft on an alt is one
+  line under the cards ("On Agrand: make 3 Thorium Tubes"), not a card you can't act on.
+- **Cooldowns first**: every cooldown ready on any of your characters (Mooncloth, transmutes, the Salt Shaker) leads
+  Today, with the character, how long it's been ready and what it's worth today.
+- **The top row**: your money, then Coming up. What sold while you were away, or your auctions, show only when
+  there's something to show.
+- **News as headlines**: three short headlines, each with the item it moved most since; the whole story on hover.
+- **Sell from your bags**: how many items are worth selling and what they'd fetch at the auction house.
+- Gone from Today: the "recipe found" card and Raid night (it's on the Raid & PvP tab).
+
 ## Update 113 - News that moves prices
 
 - **Blizzard's crafting cost cuts (9 December hotfix), in Wolf now**: about 190 recipes need far fewer materials

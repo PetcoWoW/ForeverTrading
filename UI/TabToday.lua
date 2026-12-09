@@ -577,7 +577,7 @@ local function Cooldown()
     local x = list[1]
     if not x then return nil end
     local r = x.recipe
-    return { id = r.output, kind = "CRAFT", label = L["CRAFT IT"], gold = "+" .. FT.Money(math.floor(x.profit), "short"), amount = 1e8,
+    return { id = r.output, kind = "CRAFT", label = L["CRAFT IT"], gold = "+" .. FT.Money(math.floor(x.profit), "short"), amount = 1e8, from = "cooldown",
         what = string.format(L["%s's %s is ready: about +%s"], x.who, L[x.name] or x.name, FT.Money(math.floor(x.profit), "short")),
         tip = string.format(L["A cooldown craft: once every %s, so each one counts. What it makes sells for more than its materials at today's prices."],
             x.days >= 1.5 and string.format(L["%d days"], math.floor(x.days + 0.5)) or L["day"]) }
@@ -973,7 +973,8 @@ function T.Tonight()
             if x.id then seen[x.id] = true end
         end
     end
-    for _, x in ipairs({ SellSmart() or false, RecipeFound() or false, Cooldown() or false, Crate() or false,
+    -- (Update 114, Jay: "It says recipe found. I don't know what that even means") the recipe-found card is gone
+    for _, x in ipairs({ SellSmart() or false, Cooldown() or false, Crate() or false,
         CrateBuzz() or false, PostTonight() or false }) do
         if x then Add(x) end
     end
@@ -1205,13 +1206,24 @@ local function NightCard(parent)
 end
 
 -- the cases (crafting the spread, selling raid stock at the right time) as tonight's moves: the lab's winners first
+-- (Update 114, Jay: "It says craft those two. I don't have engineering on this character") the character you're on:
+-- its own recipes only; the best of an alt's is kept for one line under the cards (T.altMove)
+function T.MyName()
+    local c = FT.db and FT.db.chars and FT.charKey and FT.db.chars[FT.charKey]
+    return c and c.name or (UnitName and UnitName("player")) or nil
+end
 function T.CaseMoves(max)
     local out = {}
+    local me = T.MyName()
+    T.altMove = nil
     for _, c in ipairs(FT.Cases and FT.Cases.All() or {}) do
         if #out >= (max or 2) then break end
-        if c.kind == "CRAFT" then
+        local mine = c.kind ~= "CRAFT" or not (c.recipe and c.recipe.knownBy) or not me or c.recipe.knownBy[me]
+        if not mine then
+            if not T.altMove then T.altMove = c end
+        elseif c.kind == "CRAFT" then
             out[#out + 1] = { id = c.id, kind = "CRAFT", label = L["CRAFT IT"], case = c, amount = 2e9 + c.gold,
-                price = string.format(L["Make %d, %s each in materials"], c.make, FT.Money(math.floor(c.cost), "short")),
+                price = string.format(L["Make %d · %s each"], c.make, FT.Money(math.floor(c.cost), "short")),
                 gold = "+" .. FT.Money(math.floor(c.gold), "short"), go = L["Make it"], mins = 2 + c.make / 10,
                 click = function() if FT.Make and FT.Make.Open then FT.Make.Open(c.recipe) else FT.PeekItem(c.id) end end }
         else
@@ -1325,13 +1337,20 @@ function T.BuildSimple(p, own)
     quiet.next:SetPoint("RIGHT", -16, 0)
     tonight.quiet = quiet
     T.tonight = tonight
-    T.coming2 = ComingTile(tonight)
+    -- (Update 114, Jay: "Coming up should be where your auction section is") in the top row
+    T.coming2 = ComingTile(row1)
+    T.row1 = row1
+    -- an alt's better move: one line under the cards
+    tonight.alt = UI.Text(tonight, 11, "muted")
+    tonight.alt:SetPoint("BOTTOMLEFT", 2, 0)
+    tonight.alt:SetPoint("RIGHT", -2, 0)
+    if tonight.alt.SetWordWrap then tonight.alt:SetWordWrap(false) end
 
     -- bottom: your bags and your raid night
     local row3 = CreateFrame("Frame", nil, p)
     row3:SetPoint("TOPLEFT", tonight, "BOTTOMLEFT", 0, -GAP)
     row3:SetPoint("BOTTOMRIGHT", -PAD, PAD + 16)
-    local bags = Tile(row3, L["In your bags"], ICONS.bags)
+    local bags = Tile(row3, L["Sell from your bags"], ICONS.bags)
     bags.click = function() FT.ShowSub("you", "portfolio") end
     T.bagsTile = bags
     local raid = Tile(row3, L["Raid night"], "Interface\\Icons\\INV_Misc_Head_Dragon_01")
@@ -1361,41 +1380,60 @@ function T.BuildSimple(p, own)
     tonight.floor:SetPoint("BOTTOMLEFT", PAD + 2, PAD - 2)
     tonight.floor:SetPoint("RIGHT", -PAD, 0)
 
-    UI.OnSize(row1, function(self, w)
+    -- (Update 114, Jay: "if there's nothing there, it doesn't have to show you that") the top row: your money, then
+    -- what sold and your auctions only when there's something, and Coming up in the rest
+    function T.LayoutTop(hasAway, hasAuc)
+        T.topHas = { away = hasAway and true or false, auc = hasAuc and true or false }
+        local w = row1:GetWidth()
+        if not w or w <= 0 then return end
         local cw = math.floor((w - 3 * GAP) / 4)
         own:SetWidth(cw * 2 + GAP)
-        away:ClearAllPoints()
-        away:SetPoint("TOPLEFT", self, "TOPLEFT", (cw + GAP) * 2, 0)
-        away:SetSize(cw, rowsH[1])
-        auc:ClearAllPoints()
-        auc:SetPoint("TOPLEFT", self, "TOPLEFT", (cw + GAP) * 3, 0)
-        auc:SetSize(cw, rowsH[1])
+        -- one of them at most (what sold first, else your auctions): Coming up keeps a column either way
+        local show = (hasAway and away) or (hasAuc and auc) or nil
+        local col = 2
+        for _, t in ipairs({ away, auc }) do
+            t:ClearAllPoints()
+            if t == show then
+                t:SetPoint("TOPLEFT", row1, "TOPLEFT", (cw + GAP) * 2, 0)
+                t:SetSize(cw, rowsH[1])
+                t:Show()
+                col = 3
+            else
+                t:Hide()
+            end
+        end
+        local cg = T.coming2
+        cg:ClearAllPoints()
+        cg:SetPoint("TOPLEFT", row1, "TOPLEFT", (cw + GAP) * col, 0)
+        cg:SetSize(w - (cw + GAP) * col, rowsH[1])
+    end
+    UI.OnSize(row1, function()
+        local h = T.topHas or {}
+        T.LayoutTop(h.away, h.auc)
     end)
     UI.OnSize(tonight, function(self, w)
-        local cw = math.floor((w - 3 * GAP) / 4)
+        local cw = math.floor((w - 2 * GAP) / 3)
+        local ch = rowsH[2] - 18
         for i, c in ipairs(self.cards) do
             c:ClearAllPoints()
             c:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (cw + GAP), 0)
-            c:SetSize(cw, rowsH[2])
+            c:SetSize(i == 3 and (w - 2 * (cw + GAP)) or cw, ch)
         end
         quiet:ClearAllPoints()
         quiet:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-        quiet:SetSize(cw * 3 + GAP * 2, rowsH[2])
-        T.coming2:ClearAllPoints()
-        T.coming2:SetPoint("TOPLEFT", self, "TOPLEFT", (cw + GAP) * 3, 0)
-        T.coming2:SetSize(cw, rowsH[2])
+        quiet:SetSize(w, ch)
     end)
+    -- (Update 114) the news, two thirds; your bags, a third. Raid night lives on its own tab (Jay: "not everyone raids
+    -- at the same time")
+    raid:Hide()
     UI.OnSize(row3, function(self, w, h)
         local third = math.floor((w - 2 * GAP) / 3)
-        bags:ClearAllPoints()
-        bags:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-        bags:SetSize(third, h)
         news:ClearAllPoints()
-        news:SetPoint("TOPLEFT", self, "TOPLEFT", third + GAP, 0)
-        news:SetSize(third, h)
-        raid:ClearAllPoints()
-        raid:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
-        raid:SetSize(w - (third + GAP) * 2, h)
+        news:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+        news:SetSize(third * 2 + GAP, h)
+        bags:ClearAllPoints()
+        bags:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
+        bags:SetSize(w - (third + GAP) * 2, h)
     end)
 
     -- the track record, top right of the money tile (when there's one to show)
@@ -1419,7 +1457,8 @@ function T.BuildSimple(p, own)
 end
 
 -- what each tile says
-local function FillAway()
+local FillAway, FillAuctions
+function FillAway()
     local t = T.away
     local rows, sold = T.Away()
     local mail = 0
@@ -1446,13 +1485,15 @@ local function FillAway()
     end
     FillRows(t, items, 2)
     t.go:SetText(#items > 0 and (L["All of it in Holdings"] .. " >") or "")
+    t.has = mail >= 10000 or (sold and sold > 0) or false
     local cells = T.AwayCells()
     local tips = {}
     for _, c in ipairs(cells) do tips[#tips + 1] = (c.head or "") .. (c.body and ("  " .. c.body) or "") end
     t.tip = #tips > 0 and table.concat(tips, "\n") or nil
+    return t.has
 end
 
-local function FillAuctions()
+function FillAuctions()
     local t = T.auctions
     local list = FT.Owned and FT.Owned.List and FT.Owned.List() or {}
     local n, worth = 0, 0
@@ -1462,6 +1503,7 @@ local function FillAuctions()
         local each = a.price or a.buyout or (a.id and FT.Price(a.id)) or 0
         worth = worth + each * (a.price and 1 or q)
     end
+    t.has = n > 0
     t.big:SetText(n > 0 and string.format(L["%d up"], n) or FT.C("dim", L["None up"]))
     t.sub:SetText(worth > 0 and string.format(L["worth %s"], FT.Money(math.floor(worth), "gold")) or "")
     local u = Undercuts()
@@ -1476,6 +1518,7 @@ local function FillAuctions()
         t.tip = nil
         t.click = function() FT.ShowSub("you", "portfolio") end
     end
+    return t.has
 end
 
 local function FillComing2()
@@ -1543,60 +1586,72 @@ function T.SinceDay(id, day)
     return (now - then_) / then_
 end
 
+-- a story's headline: its own short title (the news run writes one), else the start of its text, cut at a word
+function T.Headline(e)
+    local h = type(e.title) == "string" and e.title or nil
+    if not h then
+        local text = type(e.text) == "string" and e.text or ""
+        local colon = text:find(":", 1, true)
+        if colon and colon <= 32 then text = text:sub(colon + 1) end
+        text = text:gsub("^%s+", "")
+        h = text:match("^(.-)[%.;%(]") or text
+    end
+    if #h > 60 then h = h:sub(1, 58):gsub("%s+%S*$", "") .. "..." end
+    return h
+end
+
+-- (Update 114, Jay: "you have to click on it for it to change. And it's way too much text") three headlines, each with
+-- the item it moved most since; the whole story on hover
 local function FillNews()
     local t = T.newsTile
     local rows = T.NewsRows(7)
-    -- a click steps through the week's stories (shift-click: the source's link)
-    T.newsAt = rows[T.newsAt or 1] and (T.newsAt or 1) or 1
-    local x = rows[T.newsAt]
-    if not x then
+    local I = FT.Intel
+    t.moves:SetText("")
+    if not rows[1] then
         t.big:SetText(FT.C("dim", L["A quiet week"]))
         t.sub:SetText("")
         t.note:SetText(L["No hotfix, datamine or discovery this week that moves prices. When there is one, it's here first."])
-        t.moves:SetText("")
+        t.note:Show()
+        FillRows(t, {}, 3)
         t.go:SetText("")
         t.tip, t.click = nil, nil
         return
     end
-    local e, I = x.e, FT.Intel
-    local src = I.Source(e.src)
-    local ago = FT.Day() - x.seen
-    t.big:SetText(FT.C(e.lean == "down" and "down" or e.lean == "up" and "up" or "accent", I.KindWord(e.kind)))
-    t.sub:SetText(((src and src.name) or "") .. "  ·  " .. (ago == 0 and L["today"] or ago == 1 and L["yesterday"] or string.format(L["%d days ago"], ago)))
-    t.note:SetText(e.text or "")
-    -- what it touches, the biggest movers since it came out first
-    -- with the materials the same day's recipe changes touch (a new use first: the one nobody's priced in)
-    local moved, seenIds, ids = {}, {}, {}
-    for _, id in ipairs(e.items or {}) do ids[#ids + 1] = id end
-    for _, f in ipairs(I.Entries()) do
-        if f.shift and I.DayOf(f.seen) == x.seen then for _, id in ipairs(f.items or {}) do ids[#ids + 1] = id end end
-    end
-    for _, id in ipairs(ids) do
-        if not seenIds[id] then
-            seenIds[id] = true
-            local ch = T.SinceDay(id, x.seen)
-            if ch and math.abs(ch) >= 0.01 then moved[#moved + 1] = { id = id, ch = ch } end
+    t.note:Hide()
+    t.big:SetText("")
+    t.sub:SetText("")
+    local list, tips = {}, {}
+    for n = 1, math.min(3, #rows) do
+        local x = rows[n]
+        local e = x.e
+        local src = I.Source(e.src)
+        local ago = FT.Day() - x.seen
+        local when = ago == 0 and L["today"] or ago == 1 and L["yesterday"] or string.format(L["%d days ago"], ago)
+        -- the item it moved most (with the same day's recipe-change materials: a new use first)
+        local ids, seen, best = {}, {}, nil
+        for _, id in ipairs(e.items or {}) do ids[#ids + 1] = id end
+        for _, f in ipairs(I.Entries()) do
+            if f.shift and I.DayOf(f.seen) == x.seen and e.kind == "rule" then for _, id in ipairs(f.items or {}) do ids[#ids + 1] = id end end
         end
+        for _, id in ipairs(ids) do
+            if not seen[id] then
+                seen[id] = true
+                local ch = T.SinceDay(id, x.seen)
+                if ch and math.abs(ch) >= 0.01 and (not best or math.abs(ch) > math.abs(best.ch)) then best = { id = id, ch = ch } end
+            end
+        end
+        list[#list + 1] = { id = best and best.id or (e.items and e.items[1]),
+            name = T.Headline(e) .. FT.C("dim", "  ·  " .. ((src and src.name) or "") .. ", " .. when),
+            right = best and (FT.ItemText(best.id, 16) .. " " .. FT.C(best.ch < 0 and "down" or "up",
+                string.format("%+d%%", math.floor(best.ch * 100 + (best.ch < 0 and -0.5 or 0.5))))) or "" }
+        tips[#tips + 1] = FT.C("accent", T.Headline(e)) .. "\n" .. (e.text or "")
     end
-    table.sort(moved, function(a, b) return math.abs(a.ch) > math.abs(b.ch) end)
-    local bits = {}
-    for i = 1, math.min(3, #moved) do
-        local m = moved[i]
-        bits[#bits + 1] = FT.ItemText(m.id, 18) .. " " .. FT.C(m.ch < 0 and "down" or "up", string.format("%+d%%", math.floor(m.ch * 100 + (m.ch < 0 and -0.5 or 0.5))))
-    end
-    t.moves:SetText(#bits > 0 and (L["Since:"] .. " " .. table.concat(bits, ", ")) or (e.items and #e.items > 0
-        and string.format(L["Touches %d items: prices since will show here"], #e.items) or ""))
-    local tips = { e.text or "" }
-    if e.url then tips[#tips + 1] = FT.C("dim", e.url .. "  (shift-click: copy it)") end
-    t.tip = table.concat(tips, "\n")
-    t.go:SetText(#rows > 1 and string.format(L["Next story (%d of %d)"], T.newsAt, #rows) .. " >" or (e.url and L["The source"] .. " >" or ""))
+    FillRows(t, list, 3)
+    t.tip = table.concat(tips, "\n\n")
+    t.go:SetText(#rows > 3 and string.format(L["%d more this week: hover"], #rows - 3) or "")
+    local top = rows[1].e
     t.click = function()
-        if (#rows == 1 or IsShiftKeyDown()) and e.url and FT.ShowLink then
-            FT.ShowLink(I.KindWord(e.kind), e.text or "", e.url)
-        elseif #rows > 1 then
-            T.newsAt = T.newsAt % #rows + 1
-            FillNews()
-        end
+        if top.url and FT.ShowLink then FT.ShowLink(T.Headline(top), top.text or "", top.url) end
     end
 end
 T.FillNews = FillNews
@@ -1604,66 +1659,64 @@ T.FillNews = FillNews
 local function FillBags()
     local t = T.bagsTile
     local bags, total = T.BagRows()
-    t.big:SetText(total > 0 and FT.Money(math.floor(total), "gold") or FT.C("dim", L["Nothing to sell"]))
-    t.sub:SetText(#bags > 0 and string.format(L["%d worth more at the auction house than a vendor"], #bags) or "")
+    -- (Update 114, Jay: "In your bags just literally shows 2 gold") what to sell and what it fetches, not a gold figure
+    -- that reads like the gold you carry
+    t.big:SetText(#bags > 0 and string.format(#bags == 1 and L["%d item"] or L["%d items"], #bags) or FT.C("dim", L["Nothing to sell"]))
+    t.sub:SetText(#bags > 0 and string.format(L["about %s at the auction house"], FT.Money(math.floor(total), "gold")) or "")
     local items = {}
-    for i = 1, math.min(4, #bags) do
+    for i = 1, math.min(3, #bags) do
         local b = bags[i]
         local verb = FT.Verdict(b.label or b.signal)
-        items[#items + 1] = { id = b.id, name = FT.ItemText(b.id, 24) .. " x" .. FT.Num(b.qty) .. "  " .. FT.C("dim", b.reason or ""),
-            right = verb == "CRAFT" and FT.C("purple", L["craft it"]) or FT.C("up", L["sell"]) }
+        items[#items + 1] = { id = b.id, name = FT.ItemText(b.id, 22) .. " x" .. FT.Num(b.qty),
+            right = verb == "CRAFT" and FT.C("purple", L["craft it"]) or FT.C("up", FT.Money(math.floor(b.value or 0), "short")) }
     end
     FillRows(t, items, 4)
     t.go:SetText(#bags > 0 and (L["Sell smart: what to post first"] .. " >") or "")
     t.click = function() FT.ShowSub("you", "portfolio"); if FT.Tabs.portfolio and FT.Tabs.portfolio.SetView then FT.Tabs.portfolio.SetView("sell") end end
 end
 
-local function FillRaid()
-    local t = T.raidTile
-    local F = FT.Futures
-    local role = (FT.S and FT.S.raidRole) or "melee"
-    local ok, kit, total = pcall(function() return F.Kit(role, "all") end)
-    if not ok or not kit or not kit[1] then
-        t.big:SetText(FT.C("dim", L["No kit yet"]))
-        t.sub:SetText("")
-        FillRows(t, {}, 3)
-        t.go:SetText("")
-        return
+
+-- (Update 114, Jay: "my Aggrend rogue had a Mooncloth cooldown I completely forgot about") every cooldown that's
+-- ready, on any of your characters, as the first cards: the gold that's free if you remember it
+function T.CooldownMoves(max)
+    local out = {}
+    for _, x in ipairs(FT.Craft and FT.Craft.ReadyCooldowns and FT.Craft.ReadyCooldowns() or {}) do
+        if #out >= (max or 2) then break end
+        local r = x.recipe
+        local since = x.at and time() - x.at or 0
+        local ago = since >= 86400 and string.format(L["%d days"], math.floor(since / 86400))
+            or since >= 3600 and string.format(L["%dh"], math.floor(since / 3600)) or nil
+        out[#out + 1] = { id = r.output, kind = "CRAFT", label = L["READY"], amount = 3e9 + x.profit,
+            name = string.format(L["%s on %s"], L[x.name] or x.name, x.who),
+            price = ago and string.format(L["Ready for %s"], ago) or L["Ready now"],
+            gold = "+" .. FT.Money(math.floor(x.profit), "short"), go = L["Make it"], mins = 2,
+            what = string.format(L["A cooldown: once every %s. What it makes sells for more than its materials at today's prices."],
+                x.days >= 1.5 and string.format(L["%d days"], math.floor(x.days + 0.5)) or L["day"]) }
     end
-    local ready, missingRows, toGet = 0, {}, 0
-    for _, x in ipairs(kit) do
-        local held = FT.Port.Here(x.id)
-        local need = x.uses or 1
-        local missing = math.max(0, need - held)
-        local each = x.craft or x.price
-        if missing == 0 then ready = ready + 1
-        else
-            toGet = toGet + (each or 0) * missing
-            missingRows[#missingRows + 1] = { id = x.id, name = FT.ItemText(x.id, 26) .. "  " .. FT.C("dim", string.format(L["have %s, need %s"], FT.Num(held), FT.Num(need))),
-                right = each and FT.C("orange", FT.Money(math.floor(each * missing), "short")) or "" }
-        end
-    end
-    local ph = FT.Cal and FT.Cal.Phase()
-    local roleName = L[(role:gsub("^%l", string.upper))]
-    t.title:SetText(string.format(L["Raid night: %s"], roleName))
-    t.big:SetText(string.format(L["%d of %d"], ready, #kit))
-    t.sub:SetText(toGet > 0 and string.format(L["ready in your bags · %s for the rest"], FT.Money(math.floor(toGet), "gold")) or L["ready in your bags"])
-    FillRows(t, missingRows, 3)
-    t.go:SetText(#missingRows > 0 and (L["The rest on your Buy list"] .. " >") or (ph and ph.name or ""))
-    t.tip = L["What your role burns in a raid night, against what this character carries. Set your role in Raid & PvP."]
+    return out
 end
 
 function T.FillSimple()
-    FillAway()
-    FillAuctions()
-    local moves = T.CaseMoves(2)
+    local away = FillAway()
+    local auc = FillAuctions()
+    T.LayoutTop(away, auc)
+    local moves = T.CooldownMoves(2)
+    for _, x in ipairs(T.CaseMoves(3 - #moves)) do moves[#moves + 1] = x end
     local seen = {}
     for _, x in ipairs(moves) do if x.id then seen[x.id] = true end end
     for _, x in ipairs(T.Tonight()) do
         if #moves >= 3 then break end
-        if not (x.id and seen[x.id]) then moves[#moves + 1] = x; if x.id then seen[x.id] = true end end
+        -- (the cooldown cards are made above, every one of them)
+        if x.from ~= "cooldown" and not (x.id and seen[x.id]) then
+            moves[#moves + 1] = x
+            if x.id then seen[x.id] = true end
+        end
     end
     T.tonightMoves = moves
+    -- an alt's better craft: one line, not a card
+    local a = T.altMove
+    T.tonight.alt:SetText(a and string.format(L["On %s: make %d %s (+%s)  ·  switch to them to see their moves"], a.who or "?", a.make,
+        FT.ItemText(a.id, 22), FT.Money(math.floor(a.gold), "short")) or "")
     for i, c in ipairs(T.tonight.cards) do
         local x = moves[i]
         if x then c:Fill(x); c:Show() else c:Hide() end
@@ -1681,7 +1734,6 @@ function T.FillSimple()
     FillComing2()
     FillBags()
     FillNews()
-    FillRaid()
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
     local live = FT.Live and FT.Live.Line()
     T.tonight.floor:SetText((floorLine or "") .. (live and ((floorLine and floorLine ~= "") and FT.C("dim", "  ·  ") or "") .. FT.C("dim", live) or ""))

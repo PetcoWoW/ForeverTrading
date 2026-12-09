@@ -523,7 +523,7 @@ function C.ReadyCooldowns(now)
                     for _, x in ipairs(C.AllRecipes() or {}) do if x.name == name then r = x break end end
                     local e = r and C.Eval(r)
                     if e and e.profit and e.profit > 0 then
-                        out[#out + 1] = { who = c.name or "?", name = name, recipe = r, profit = e.profit, days = C.CooldownDays(r) or 1 }
+                        out[#out + 1] = { who = c.name or "?", name = name, recipe = r, profit = e.profit, days = C.CooldownDays(r) or 1, at = at }
                     end
                 end
             end

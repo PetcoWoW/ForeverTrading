@@ -175,7 +175,9 @@ step("trust record", function()
   local TT = FT.Tabs.today
   FT.Show("today")
   assert(TT.simple and TT.away and TT.tonight, "the simple Today")
-  assert(TT.away:IsShown() and TT.tonight:IsShown(), "away and tonight show")
+  -- (Update 114) what sold shows only when something did; Coming up always
+  assert(TT.tonight:IsShown() and TT.coming2:IsShown(), "tonight and coming up show")
+  assert(TT.away:IsShown() == (TT.away.has == true), "while you were away: only when something happened")
   assert(not TT.top:IsShown() and not TT.bottom:IsShown(), "the old middle and bags are hidden")
   local moves = TT.Tonight()
   assert(#moves <= 4, "four moves at most")
@@ -8936,6 +8938,26 @@ step("v0.51", function()
     local _, ony = F.Kit("melee", "onyxia")
     local _, hy3 = F.Kit("melee", "all")
     assert(ony < hy3, "a one-hour Onyxia night costs less than a three-hour one")
+    -- (Update 114) a ready cooldown on any character is Today's first card, named with its character; a craft only the
+    -- other character knows is a line, not a card
+    do
+      local TT = FT.Tabs.today
+      FT.Show("today")
+      local CR = FT.Craft
+      local keepReady, keepCases = CR.ReadyCooldowns, FT.Cases.All
+      CR.ReadyCooldowns = function() return { { who = "Aggrend", name = "Mooncloth", recipe = { output = 14342 }, profit = 61000, days = 4, at = time() - 50000 } } end
+      local me = TT.MyName()
+      FT.Cases.All = function() return {
+        { kind = "CRAFT", id = 15994, recipe = { knownBy = { ["Someone Else"] = true } }, make = 3, cost = 7800, gold = 33000, who = "Someone Else" },
+        { kind = "CRAFT", id = 13444, recipe = { knownBy = { [me or "?"] = true } }, make = 12, cost = 14000, gold = 68000, who = me } } end
+      TT.FillSimple()
+      local c1, c2 = TT.tonightMoves[1], TT.tonightMoves[2]
+      assert(c1 and c1.label == "READY" and c1.name:find("Aggrend", 1, true), "the ready cooldown leads, on its character")
+      assert(c2 and c2.id == 13444, "then this character's own craft")
+      for _, x in ipairs(TT.tonightMoves) do assert(x.id ~= 15994, "not another character's craft as a card") end
+      assert(TT.tonight.alt:GetText():find("Someone Else", 1, true), "the alt's craft as one line")
+      CR.ReadyCooldowns, FT.Cases.All = keepReady, keepCases
+    end
     -- (Update 113) Blizzard's Dec 9 crafting cost cuts, before the API carries them: the built-in recipes read the new
     -- amounts, a second pass changes nothing, saved recipes from before are fixed, and the materials lean as they should
     if FT.RECIPE_DB and FT.RECIPE_DB[55499] then
@@ -8967,7 +8989,9 @@ step("v0.51", function()
         text = "A test story.", items = { 13926 }, seen = date("%Y-%m-%d", time()), scope = "all", url = "https://www.wowhead.com/x" } } }
       FT.Intel.Changed()
       TT.FillNews()
-      assert(TT.newsTile.note:GetText() == "A test story.", "the news tile shows this week's story")
+      assert(TT.newsTile.rows[1] and TT.newsTile.rows[1]:IsShown() and TT.newsTile.rows[1].name:GetText():find("A test story", 1, true),
+        "the news tile lists this week's story as a headline")
+      assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
       FT.FEED.intel = { v = 1, entries = {} }
       FT.Intel.Changed()
       TT.FillNews()
