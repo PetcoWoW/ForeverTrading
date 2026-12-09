@@ -989,7 +989,8 @@ local function AtrPrice(id)
     if not (e and type(e.m) == "number" and e.m > 0) then return nil end
     local day = FT.Atr.LastDay(e)
     local t = day and math.min(time(), FT.DayStart(day) + 43200) or nil
-    return e.m, t, e.a and day and e.a[tostring(day)]
+    -- (the cleanup: Auctionator's counts read as numbers - a count kept as text broke the fair price's sums)
+    return e.m, t, e.a and day and tonumber(e.a[tostring(day)])
 end
 
 -- An item's price now: price, when, source, listed, gone. This session's newest look, else today's close, else the

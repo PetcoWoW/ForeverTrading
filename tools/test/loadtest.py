@@ -5495,6 +5495,11 @@ step("layout", function()
   FT.SetWindowSize(size)
   for _, pg in ipairs(pages) do
     local key = pg[1] .. " @" .. size
+    -- (the cleanup) each page's time, said as it goes (WOLF_STEPTIME)
+    if WOLF_STEPTIME then
+      if PAGE_T then print(string.format("PAGETIME %.2f %s", os.clock() - PAGE_T[2], PAGE_T[1])) end
+      PAGE_T = { key, os.clock() }
+    end
     FT.Show(pg[2])
     if pg[3] then pg[3]() end
     if FT.Tabs[pg[2]] and FT.Tabs[pg[2]].Refresh then FT.Tabs[pg[2]].Refresh() end
