@@ -191,7 +191,8 @@ function P.BuyNext(max)
     local out, by = {}, {}
     local holdings = FT.Port.Holdings()
     local function Has(id) local h = holdings[id] return h and h.total or 0 end
-    local gold = FT.Port.Gold() or 0
+    -- (Update 109) above your gold floor only
+    local gold = math.max(0, (FT.Port.Gold() or 0) - FT.Floor())
     -- how many one seller can move in the days there are (a week at most)
     local function Sellable(perDay, days) return math.floor((perDay or 0) * SHARE * math.min(days or DAYS_MAX, DAYS_MAX)) end
     local function Add(x)
@@ -929,7 +930,9 @@ function P.Budget()
     -- (Update 89) Flip: its one setting, the share of your gold flipping may tie up
     local share = ((P.view == "flip" and FT.Flip) and FT.Flip.Share() or (tonumber(FT.S.ahBudget) or 25)) / 100
     local spent = v and FT.AHVisit.Sum(v).spent or 0
-    return math.max(0, math.floor(gold0 * share - spent)), math.floor(gold0 * share)
+    -- (Update 109) and never under your gold floor
+    local left = math.min(math.floor(gold0 * share - spent), FT.Spendable())
+    return math.max(0, left), math.floor(gold0 * share)
 end
 
 -- the purchase waiting for its yes is over the row's most or the budget left: Next won't buy it

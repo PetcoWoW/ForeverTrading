@@ -9,4 +9,10 @@
 	<Binding name="WOLFOFBOOTYBAY_CARD" category="ADDONS">
 		WolfOfBootyBay_CardUnderMouse()
 	</Binding>
+	<Binding name="WOLFOFBOOTYBAY_NEXT" category="ADDONS">
+		WolfOfBootyBay_AHNext()
+	</Binding>
+	<Binding name="WOLFOFBOOTYBAY_MAKE" category="ADDONS">
+		WolfOfBootyBay_MakeNext()
+	</Binding>
 </Bindings>

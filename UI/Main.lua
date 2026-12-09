@@ -1013,7 +1013,12 @@ BINDING_HEADER_WOLFOFBOOTYBAY = "Wolf"
 BINDING_NAME_WOLFOFBOOTYBAY_TOGGLE = L["Open or close Wolf"]
 BINDING_NAME_WOLFOFBOOTYBAY_SEARCH = L["Search Wolf"]
 BINDING_NAME_WOLFOFBOOTYBAY_CARD = L["Wolf's card for the item under the mouse"]
+BINDING_NAME_WOLFOFBOOTYBAY_NEXT = L["Next at the auction house (buy, post)"]
+BINDING_NAME_WOLFOFBOOTYBAY_MAKE = L["Make the next leveling step"]
 function WolfOfBootyBay_Toggle() FT.Toggle() end
+-- (Update 109, automation) the auction house panel's Next, from a key; the next leveling step, crafted
+function WolfOfBootyBay_AHNext() if FT.ahOpen and FT.SnipePanel and FT.SnipePanel.Press then FT.SnipePanel.Press() end end
+function WolfOfBootyBay_MakeNext() if FT.Errands then FT.Errands.NextStep() end end
 function WolfOfBootyBay_Search()
     if not (win and win:IsShown()) then FT.Show() end
     local box = FT.MainRefs and FT.MainRefs.search

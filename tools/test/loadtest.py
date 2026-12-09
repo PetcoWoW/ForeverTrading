@@ -259,6 +259,84 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109, automation) the mail: take it all, when each character's mail runs out, its gold waiting
+step("mail tools", function()
+  local M = FT.FlipMail
+  local was = mock.inbox
+  mock.inbox = { { sender = "Bob", subject = "thanks for the help", money = 50000, days = 2 } }
+  assert(#M.Pending() == 0 and #M.Pending(true) == 1, "a friend's gold: not the auction house's, but in all of it")
+  M.ReadExpiry()
+  local inv = FT.db.inv[FT.charKey]
+  assert(inv.mailExpire and inv.mailExpire - time() <= 2 * 86400 + 5, "its expiry read")
+  local exp = M.Expiring()
+  local mine = false
+  for _, x in ipairs(exp) do if x.name == FT.db.chars[FT.charKey].name then mine = x.days <= 2 end end
+  assert(mine, "this character's mail runs out within 3 days")
+  local told = {}
+  local realTell = FT.Tell
+  FT.Tell = function(t) told[#told + 1] = t end
+  M.Report()
+  FT.Tell = realTell
+  assert(#told >= 1 and table.concat(told, " "):find("runs out", 1, true), "/wolf mail says so: " .. table.concat(told, " | "))
+  mock.inbox = {}
+  M.ReadExpiry()
+  assert(inv.mailExpire == nil, "an empty mailbox: nothing runs out")
+  mock.inbox = was
+end)
+-- (Update 109, automation) the errands: the vendor goods your next rank takes, junk sold, the bank's mats, the next step
+step("errands", function()
+  local AU = FT.Errands
+  assert(AU.NextRank(1) == 75 and AU.NextRank(150) == 225 and AU.NextRank(299) == 300, "the next rank")
+  local realNeeds, realSell, realUse = AU.Needs, FT.VendorSell, C_Container.UseContainerItem
+  AU.Needs = function() return { [2320] = { need = 30, vendor = true }, [3371] = { need = 8, vendor = true }, [2589] = { need = 40 } } end
+  MerchantFrame = MerchantFrame or CreateFrame("Frame", "MerchantFrame", UIParent)
+  MerchantFrame:SetSize(340, 440)
+  MerchantFrame:Show()
+  mock.merchant = { { 2320, 10 }, { 3371, 400 }, { 2589, 50 } }
+  mock.bought = {}
+  local list, total = AU.VendorList()
+  assert(#list == 2, "the vendor goods only (linen isn't a vendor's): " .. #list)
+  local wasFloor = FT.S.goldFloor
+  FT.S.goldFloor = 0
+  AU.BuyAll()
+  local got = {}
+  for _, b in ipairs(mock.bought) do got[b.id] = (got[b.id] or 0) + b.n end
+  assert(got[2320] and got[3371] and not got[2589], "bought the vendor goods")
+  -- the floor: nothing past it
+  mock.bought = {}
+  FT.S.goldFloor = GetMoney()
+  AU.BuyAll()
+  assert(#mock.bought == 0, "a floor at all your gold: nothing bought")
+  FT.S.goldFloor = wasFloor
+  -- junk: the greys sold
+  local sold = {}
+  C_Container.UseContainerItem = function(b, sl) sold[#sold + 1] = b .. ":" .. sl end
+  FT.VendorSell = function() return 25 end
+  local wasBags = mock.bags
+  mock.bags = { [0] = { n = 3, [1] = { itemID = 4865, stackCount = 2, quality = 0 }, [2] = { itemID = 2589, stackCount = 5, quality = 1 } } }
+  local junk, jt = AU.Junk()
+  assert(#junk == 1 and jt == 50, "one grey stack, 50 copper")
+  AU.SellJunk()
+  mock.run(1)
+  assert(#sold == 1 and sold[1] == "0:1", "the grey sold, nothing else")
+  -- the bar under the vendor's window
+  AU.DrawVendor()
+  assert(AU.vendorBar and AU.vendorBar:IsShown() and AU.vendorBar.buy:IsShown(), "the vendor bar")
+  mock.bags, FT.VendorSell, C_Container.UseContainerItem = wasBags, realSell, realUse
+  MerchantFrame:Hide()
+  mock.merchant = nil
+  -- the next step: the profession's next craft, made
+  local made
+  local realMake = FT.MakeInGame
+  FT.MakeInGame = function(r, n) made = { r = r, n = n } return "made" end
+  local realMy = FT.Me.MyProfs
+  FT.Me.MyProfs = function() return { Tailoring = 60 } end
+  local r, n = AU.NextStep()
+  assert(made and made.r.prof == "Tailoring" and made.n and made.n > 0, "the next Tailoring step: " .. tostring(r and r.name))
+  FT.Me.MyProfs, FT.MakeInGame = realMy, realMake
+  AU.Needs = realNeeds
+  assert(type(WolfOfBootyBay_MakeNext) == "function" and type(WolfOfBootyBay_AHNext) == "function", "the keys")
+end)
 -- (Update 109) Wolf's prices for other addons: WolfAPI, and Auctionator's price lookup when Auctionator isn't there
 step("prices for other addons", function()
   local id = 2589

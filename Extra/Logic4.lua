@@ -803,3 +803,264 @@ if not FT.LITE then
     Lv.BuyRecipes = BuyRecipes
     FT.On("MERCHANT_SHOW", function() C_Timer.After(0.4, BuyRecipes) end)
 end
+
+---------------------------------------------------------------------------
+-- (Update 109, the Automation update) the errands of leveling a profession, each one click:
+--   at a vendor: the vendor goods your next rank takes, bought (to your gold floor), and your grey junk sold;
+--   at the bank: the materials your next rank takes, moved to your bags;
+--   anywhere: Wolf's key "Make the next leveling step" crafts it (the profession's window opens if it's closed).
+-- Settings > General "Errand helpers at vendors and the bank".
+---------------------------------------------------------------------------
+local AU = {}
+FT.Errands = AU
+local function ErrandsOn() return not (FT.S and FT.S.errands == false) end
+AU.On = ErrandsOn
+-- the next trainer rank above a skill (the route to it, not all the way to 300)
+local function NextRank(skill)
+    for _, r in ipairs({ 75, 150, 225, 300 }) do if skill < r then return r end end
+    return 300
+end
+AU.NextRank = NextRank
+
+-- what the next rank of each of your professions under 300 takes: { [id] = { need, vendor = true/nil } }
+function AU.Needs()
+    local out = {}
+    local mine = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs() or {}
+    for prof, skill in pairs(mine) do
+        if skill < 300 and Lv.HasRoute(prof) then
+            local plan = Lv.Plan(prof, skill, NextRank(skill))
+            local check = plan and Lv.Checklist(plan)
+            if check then
+                for _, x in ipairs(Lv.Everything(check)) do
+                    local y = out[x.id] or { need = 0 }
+                    y.need = y.need + (x.need or 0)
+                    y.buy = (y.buy or 0) + (x.buy or 0)
+                    if x.via == "vendor" or x.via == "vendor~" or (FT.VendorOnly and FT.VendorOnly(x.id)) then y.vendor = true end
+                    out[x.id] = y
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- the vendor in front of you: what it sells that your next rank takes { {i, id, n, cost} }, and the total
+function AU.VendorList()
+    local out, total = {}, 0
+    if not (GetMerchantNumItems and GetMerchantItemLink and GetMerchantItemInfo) then return out, 0 end
+    local needs = AU.Needs()
+    for i = 1, GetMerchantNumItems() or 0 do
+        local link = GetMerchantItemLink(i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        local x = id and needs[id]
+        if x and x.vendor then
+            local have = FT.ItemCount(id, true)
+            local n = math.max(0, x.need - have)
+            local _, _, price, batch, avail, _, _, ext = GetMerchantItemInfo(i)
+            batch = math.max(1, tonumber(batch) or 1)
+            if n > 0 and price and price > 0 and avail ~= 0 and not ext then
+                if avail and avail > 0 then n = math.min(n, avail * batch) end
+                local cost = math.ceil(n / batch) * price
+                out[#out + 1] = { i = i, id = id, n = n, cost = cost, batch = batch, unit = price / batch }
+                total = total + cost
+            end
+        end
+    end
+    return out, total
+end
+
+-- your grey junk: { {bag, slot, value} }, the total a vendor pays
+function AU.Junk()
+    local out, total = {}, 0
+    local C = C_Container
+    for bag = 0, 4 do
+        local slots = (C and C.GetContainerNumSlots and C.GetContainerNumSlots(bag)) or 0
+        for slot = 1, slots do
+            local info = C and C.GetContainerItemInfo and C.GetContainerItemInfo(bag, slot)
+            if type(info) == "table" and info.quality == 0 and not info.hasNoValue and info.itemID then
+                local each = FT.VendorSell and FT.VendorSell(info.itemID) or 0
+                if each > 0 then
+                    local v = each * (info.stackCount or 1)
+                    out[#out + 1] = { bag = bag, slot = slot, value = v }
+                    total = total + v
+                end
+            end
+        end
+    end
+    return out, total
+end
+
+-- buy the list: no more than the gold above your floor, a purchase a moment apart
+function AU.BuyAll()
+    if not (MerchantFrame and MerchantFrame:IsShown() and BuyMerchantItem) then return 0 end
+    local list = AU.VendorList()
+    local spend, spent, bought = FT.Spendable(), 0, {}
+    for _, x in ipairs(list) do
+        local each = x.unit * x.batch
+        local fits = math.floor((spend - spent) / math.max(1, each)) * x.batch
+        local n = math.min(x.n, fits)
+        if n > 0 then
+            local stack = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(x.i)) or 20
+            stack = math.max(x.batch, stack)
+            local left = n
+            while left > 0 do
+                local k = math.min(left, stack)
+                pcall(BuyMerchantItem, x.i, k)
+                left = left - k
+            end
+            spent = spent + math.ceil(n / x.batch) * each
+            bought[#bought + 1] = FT.Num(n) .. " " .. FT.ItemText(x.id, 24)
+        end
+    end
+    if #bought > 0 then
+        FT.Print(string.format(L["Bought for your next rank: %s (%s)."], table.concat(bought, ", "), FT.Money(math.floor(spent), "short")))
+    end
+    if spent < (select(2, AU.VendorList()) or 0) and FT.Floor() > 0 then
+        FT.Print(string.format(L["The rest would take you under your %s gold floor: not bought."], FT.Money(FT.Floor(), "short")))
+    end
+    return spent
+end
+
+function AU.SellJunk()
+    if not (MerchantFrame and MerchantFrame:IsShown()) then return 0 end
+    local list, total = AU.Junk()
+    local C = C_Container
+    local k = 0
+    local function Next()
+        k = k + 1
+        local x = list[k]
+        if not x or not (MerchantFrame and MerchantFrame:IsShown()) then return end
+        if C and C.UseContainerItem then pcall(C.UseContainerItem, x.bag, x.slot) end
+        C_Timer.After(0.15, Next)
+    end
+    Next()
+    if #list > 0 then FT.Print(string.format(L["Sold %d junk items for %s."], #list, FT.Money(total, "short"))) end
+    return total
+end
+
+-- the bank: what your next rank takes that's in the bank and not in your bags, a stack at a time
+local function BankBags()
+    local out = { BANK_CONTAINER or -1 }
+    local first = (NUM_BAG_SLOTS or 4) + 1
+    for b = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do out[#out + 1] = b end
+    return out
+end
+function AU.BankList()
+    local out = {}
+    local needs = AU.Needs()
+    for id, x in pairs(needs) do
+        local bags = FT.ItemCount(id, false)
+        local all = FT.ItemCount(id, true)
+        if x.need > bags and all > bags then out[#out + 1] = { id = id, n = math.min(x.need - bags, all - bags) } end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+function AU.TakeFromBank()
+    if not (BankFrame and BankFrame:IsShown()) then return 0 end
+    local want = {}
+    for _, x in ipairs(AU.BankList()) do want[x.id] = x.n end
+    local C = C_Container
+    local moved = 0
+    for _, bag in ipairs(BankBags()) do
+        local slots = (C and C.GetContainerNumSlots and C.GetContainerNumSlots(bag)) or 0
+        for slot = 1, slots do
+            local info = C and C.GetContainerItemInfo and C.GetContainerItemInfo(bag, slot)
+            local id = type(info) == "table" and info.itemID
+            if id and (want[id] or 0) > 0 then
+                pcall(C.UseContainerItem, bag, slot)
+                want[id] = want[id] - (info.stackCount or 1)
+                moved = moved + 1
+            end
+        end
+    end
+    if moved > 0 then FT.Print(string.format(L["Took %d stacks from the bank: what your next rank takes."], moved)) end
+    return moved
+end
+
+-- a slim bar under the vendor's or the bank's window: what Wolf would do, and the button that does it
+local function Bar(host, name)
+    local UI = FT.UI -- (loaded after this file)
+    local b = CreateFrame("Frame", name, host)
+    b:SetHeight(UI.RowH(56))
+    b:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -2)
+    b:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", 0, -2)
+    UI.Skin(b, "window", "bg1")
+    b.text = UI.Text(b, 11, "text")
+    b.text:SetPoint("TOPLEFT", 10, -8)
+    b.text:SetPoint("RIGHT", -10, 0)
+    if b.text.SetWordWrap then b.text:SetWordWrap(true) end
+    b:Hide()
+    return b
+end
+function AU.DrawVendor()
+    local UI = FT.UI -- (loaded after this file)
+    local host = MerchantFrame
+    if not (host and ErrandsOn()) then return end
+    local bar = AU.vendorBar
+    if not bar then
+        bar = Bar(host, "WolfOfBootyBayVendorBar")
+        bar.buy = UI.Button(bar, L["Buy them"], 10, 20, "primary", function() AU.BuyAll(); C_Timer.After(0.6, AU.DrawVendor) end)
+        bar.buy:SetPoint("BOTTOMLEFT", 10, 6)
+        bar.junk = UI.Button(bar, L["Sell junk"], 10, 20, "default", function() AU.SellJunk(); C_Timer.After(1.5, AU.DrawVendor) end)
+        bar.junk:SetPoint("BOTTOMRIGHT", -10, 6)
+        AU.vendorBar = bar
+    end
+    local list, total = AU.VendorList()
+    local junk, junkGold = AU.Junk()
+    local bits = {}
+    if #list > 0 then
+        local names = {}
+        for i = 1, math.min(3, #list) do names[i] = FT.Num(list[i].n) .. " " .. FT.ItemText(list[i].id, 20) end
+        bits[#bits + 1] = string.format(L["Your next rank takes %s%s: %s."], table.concat(names, ", "), #list > 3 and string.format(L[" and %d more"], #list - 3) or "", FT.Money(math.floor(total), "short"))
+    end
+    bar.buy:SetShown(#list > 0)
+    bar.junk:SetShown(#junk > 0)
+    if #junk > 0 then bar.junk:SetLabel(string.format(L["Sell junk (%s)"], FT.Money(junkGold, "short"))); bar.junk:FitText(20) end
+    if #list == 0 and #junk == 0 then bar:Hide() return end
+    bar.text:SetText(#bits > 0 and table.concat(bits, " ") or FT.C("muted", L["Nothing here for your professions."]))
+    bar:Show()
+end
+function AU.DrawBank()
+    local UI = FT.UI -- (loaded after this file)
+    local host = BankFrame
+    if not (host and ErrandsOn()) then return end
+    local bar = AU.bankBar
+    if not bar then
+        bar = Bar(host, "WolfOfBootyBayBankBar")
+        bar.take = UI.Button(bar, L["Take them"], 10, 20, "primary", function() AU.TakeFromBank(); C_Timer.After(0.8, AU.DrawBank) end)
+        bar.take:SetPoint("BOTTOMLEFT", 10, 6)
+        AU.bankBar = bar
+    end
+    local list = AU.BankList()
+    if #list == 0 then bar:Hide() return end
+    local names = {}
+    for i = 1, math.min(3, #list) do names[i] = FT.Num(list[i].n) .. " " .. FT.ItemText(list[i].id, 20) end
+    bar.text:SetText(string.format(L["In your bank, for your next rank: %s%s."], table.concat(names, ", "), #list > 3 and string.format(L[" and %d more"], #list - 3) or ""))
+    bar:Show()
+end
+FT.On("MERCHANT_SHOW", function() C_Timer.After(0.6, function() pcall(AU.DrawVendor) end) end)
+FT.On("MERCHANT_CLOSED", function() if AU.vendorBar then AU.vendorBar:Hide() end end)
+FT.On("BANKFRAME_OPENED", function() C_Timer.After(0.4, function() pcall(AU.DrawBank) end) end)
+FT.On("BANKFRAME_CLOSED", function() if AU.bankBar then AU.bankBar:Hide() end end)
+
+-- Wolf's key: make the next leveling step - of the profession whose window is open, else your lowest under 300
+function AU.NextStep()
+    local mine = FT.Me and FT.Me.MyProfs and FT.Me.MyProfs() or {}
+    local open = (GetTradeSkillLine and select(1, GetTradeSkillLine())) or (GetCraftDisplaySkillLine and GetCraftDisplaySkillLine())
+    local prof = open and FT.ProfKey(open)
+    if not (prof and mine[prof] and mine[prof] < 300 and Lv.HasRoute(prof)) then
+        prof = nil
+        local low
+        for p, s in pairs(mine) do if s < 300 and Lv.HasRoute(p) and (not low or s < low) then prof, low = p, s end end
+    end
+    if not prof then FT.Print(L["No profession of yours has a leveling step left."]) return nil end
+    local plan = Lv.Plan(prof, mine[prof])
+    local row = plan and plan.steps and plan.steps[1]
+    if not row then return nil end
+    local st = (row.better and row.better.st) or row.st
+    local n = (row.better and row.better.crafts) or row.crafts
+    local r = { name = st.name, prof = prof }
+    if FT.MakeInGame and FT.MakeInGame(r, n) == "closed" and FT.OpenRecipeInGame then FT.OpenRecipeInGame(r) end
+    return r, n
+end

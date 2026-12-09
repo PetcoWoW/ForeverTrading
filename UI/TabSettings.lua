@@ -84,6 +84,9 @@ local SETTINGS = {
     -- (Update 109) WolfAPI, and Auctionator's price lookup answered by Wolf when Auctionator isn't installed
     shareAPI = { "check", "Share Wolf's prices with other addons",
         tip = "Addons that ask Auctionator for a price (crafting helpers, loot appraisers) get Wolf's when Auctionator isn't installed, so you don't need it just for that. Turning it off takes effect at your next login." },
+    -- (Update 109) the errand bars at vendors and the bank
+    errands = { "check", "Errand helpers at vendors and the bank",
+        tip = "At a vendor: the vendor goods your next profession rank takes, bought in one click (never under your gold floor), and your grey junk sold. At the bank: the materials your next rank takes, moved to your bags." },
     questPick = { "check", "Mark the quest reward worth the most gold", tip = "When a quest offers a choice, the one worth the most gold (the auction house after its cut, or a vendor) gets a small gold mark." },
     -- (Update 109, the Trust update) the gold floor: no buy Wolf suggests ever takes your gold under it
     goldFloor = { "money", "Keep at least this much gold", tip = "No buy Wolf suggests ever takes your gold under this: the Buy list, flips, Today's moves. 0: no floor." },
@@ -434,7 +437,7 @@ local SECTIONS = {
         GoalRow, "mandate", "goldFloor", "dockAH", "meme", "tooltip", "ticker", "tickerMove", "showAdvanced" } },
     { "General", "left", rows = { "look", "autoLearn", "festive", "words", "font", "textSize", "windowSize", "scale", "ticker",
         "tickerMove", "minimap", "ahButton", "replaceAH",
-        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "enchantCustomers", "shareAPI", "versionCheck" } },
+        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "errands", "enchantCustomers", "shareAPI", "versionCheck" } },
     { "Scanning", "left", rows = { "autoScan", "undercut", "deepFull", "scanPages" } },
     { "Sources", "left", rows = { "useFeed", "scanWithAuctionator", "useAuctionator" } },
     { "Prices", "left", rows = { "cheapestWay" } },

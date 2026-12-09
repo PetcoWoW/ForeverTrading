@@ -1050,8 +1050,19 @@ function T.AwayCells()
     end
     if mail >= 10000 then
         table.sort(who)
+        -- (Update 109) its hover: each character's gold, and mail about to run out
+        local tip
+        local M = FT.FlipMail
+        if M and M.Characters then
+            local lines = {}
+            for _, x in ipairs(M.Characters()) do
+                if x.gold > 0 then lines[#lines + 1] = x.name .. ": " .. FT.Money(math.floor(x.gold), "gold") end
+            end
+            for _, x in ipairs(M.Expiring()) do lines[#lines + 1] = FT.C("orange", string.format(L["%s: mail runs out %s"], x.name, M.DaysText(x.days))) end
+            tip = table.concat(lines, "\n")
+        end
         cells[#cells + 1] = { head = string.format(L["%s waiting at the mailbox"], FT.Money(math.floor(mail), "gold")),
-            body = FT.C("dim", (#who <= 2 and string.format(L["on %s"], table.concat(who, L[" and "])) or string.format(L["on %d characters"], #who))) }
+            body = FT.C("dim", (#who <= 2 and string.format(L["on %s"], table.concat(who, L[" and "])) or string.format(L["on %d characters"], #who))), tip = tip }
     end
     local u = Undercuts()
     if u then

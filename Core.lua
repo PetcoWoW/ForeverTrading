@@ -1451,6 +1451,8 @@ Command("scan", function(rest)
 end)
 Command("credits", function() FT.ShowSupport() end)
 Command("support tip", function() FT.ShowSupportPage() end)
+-- (Update 109) every character's mailbox gold, and when its mail runs out
+Command("mail", function() if FT.FlipMail and FT.FlipMail.Report then FT.FlipMail.Report() end end)
 Command("github git", function() FT.ShowGitHub() end)
 Command("curseforge cf update", function() FT.ShowCurseForge() end)
 Command("stop", function() FT.Scanner.Stop("user") end)
