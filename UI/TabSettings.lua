@@ -81,6 +81,9 @@ local SETTINGS = {
     -- (Update 109, full Wolf) someone asking for an enchant you know: a line with what to charge and [Whisper]
     enchantCustomers = { "check", "Tell me about enchanting customers", when = function() return not FT.LITE end,
         tip = "Someone in trade, general or a whisper asks for an enchant you know: one line from Wolf with what to charge, and a Whisper link with the offer written for you. /wolf customers lists the last ones." },
+    -- (Update 109) WolfAPI, and Auctionator's price lookup answered by Wolf when Auctionator isn't installed
+    shareAPI = { "check", "Share Wolf's prices with other addons",
+        tip = "Addons that ask Auctionator for a price (crafting helpers, loot appraisers) get Wolf's when Auctionator isn't installed, so you don't need it just for that. Turning it off takes effect at your next login." },
     questPick = { "check", "Mark the quest reward worth the most gold", tip = "When a quest offers a choice, the one worth the most gold (the auction house after its cut, or a vendor) gets a small gold mark." },
     -- (Update 109, the Trust update) the gold floor: no buy Wolf suggests ever takes your gold under it
     goldFloor = { "money", "Keep at least this much gold", tip = "No buy Wolf suggests ever takes your gold under this: the Buy list, flips, Today's moves. 0: no floor." },
@@ -427,7 +430,7 @@ local SECTIONS = {
         GoalRow, "mandate", "goldFloor", "dockAH", "meme", "tooltip", "ticker", "tickerMove", "showAdvanced" } },
     { "General", "left", rows = { "look", "autoLearn", "festive", "words", "font", "textSize", "windowSize", "scale", "ticker",
         "tickerMove", "minimap", "ahButton", "replaceAH",
-        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "enchantCustomers", "versionCheck" } },
+        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "enchantCustomers", "shareAPI", "versionCheck" } },
     { "Scanning", "left", rows = { "autoScan", "undercut", "deepFull", "scanPages" } },
     { "Sources", "left", rows = { "useFeed", "scanWithAuctionator", "useAuctionator" } },
     { "Prices", "left", rows = { "cheapestWay" } },

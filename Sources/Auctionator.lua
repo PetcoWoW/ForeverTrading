@@ -299,3 +299,79 @@ FT.On("FT_READY", function()
 end)
 FT.On("AUCTION_HOUSE_SHOW", function() A.TryHook() end)
 FT.On("AUCTION_HOUSE_CLOSED", function() FT.atrScanning = false end)
+
+---------------------------------------------------------------------------
+-- (Update 109) Wolf's prices for other addons
+-- WolfAPI (always): WolfAPI.GetPrice(item), .GetUsualPrice(item), .GetSalesPerDay(item), .GetData(item) - item: an
+-- item ID or link; prices in copper, nil when Wolf doesn't know.
+-- And, only when Auctionator isn't installed, a narrow stand-in for its price lookup (Auctionator.API.v1's
+-- GetAuctionPriceByItemID/Link, GetVendorPriceByItemID/Link, GetAuctionAgeByItemID/Link, IsAuctionDataExactByItemID/
+-- Link, RegisterForDBUpdate): the addons that ask Auctionator for a price (crafting helpers, loot appraisers) get
+-- Wolf's, so Auctionator isn't needed just for that. Nothing else of Auctionator is pretended (no shopping lists, no
+-- searches), and Wolf never reads its own stand-in as Auctionator (FT.Atr needs Auctionator's database).
+-- Settings > General "Share Wolf's prices with other addons" (off: no stand-in from the next login).
+---------------------------------------------------------------------------
+local function ID(item)
+    if type(item) == "number" then return item end
+    if type(item) == "string" then return tonumber(item:match("item:(%d+)")) or tonumber(item) end
+end
+local function Safe(fn) return function(...) local ok, a, b = pcall(fn, ...) if ok then return a, b end end end
+
+local API = {
+    version = 1,
+    GetPrice = Safe(function(item) local id = ID(item) return id and FT.Price(id) or nil end),
+    GetUsualPrice = Safe(function(item)
+        local id = ID(item)
+        local s = id and FT.An and FT.An.Stats(id)
+        return s and s.avg and math.floor(s.avg) or nil
+    end),
+    GetSalesPerDay = Safe(function(item)
+        local id = ID(item)
+        local r = id and FT.Sales and FT.Sales.Rate(id)
+        return r and r.perDay or nil
+    end),
+    GetData = Safe(function(item)
+        local id = ID(item)
+        if not id then return nil end
+        local s = FT.An and FT.An.Stats(id) or {}
+        local c = FT.Call and FT.Call(id)
+        local r = FT.Sales and FT.Sales.Rate(id)
+        return { price = FT.Price(id), usual = s.avg and math.floor(s.avg) or nil, perDay = r and r.perDay or nil,
+            listed = s.listed, call = c and FT.Verdict and FT.Verdict(c.kind) or nil }
+    end),
+}
+WolfAPI = API
+
+local STAND_IN = {}
+local updates = {}
+local v1 = {
+    GetAuctionPriceByItemID = function(_, id) return API.GetPrice(id) end,
+    GetAuctionPriceByItemLink = function(_, link) return API.GetPrice(link) end,
+    GetVendorPriceByItemID = Safe(function(_, id) return FT.VendorSell and FT.VendorSell(id) or nil end),
+    GetVendorPriceByItemLink = Safe(function(_, link) local id = ID(link) return id and FT.VendorSell and FT.VendorSell(id) or nil end),
+    GetAuctionAgeByItemID = Safe(function(_, id)
+        local p, t = FT.Price(ID(id))
+        return p and t and math.floor(math.max(0, time() - t) / 86400) or nil
+    end),
+    IsAuctionDataExactByItemID = function() return true end,
+    IsAuctionDataExactByItemLink = function() return true end,
+    RegisterForDBUpdate = function(caller, fn) if type(fn) == "function" then updates[#updates + 1] = fn end end,
+}
+v1.GetAuctionAgeByItemLink = function(c, link) return v1.GetAuctionAgeByItemID(c, ID(link)) end
+-- (A.Loaded: Auctionator's database, which the stand-in hasn't - Wolf can tell them apart)
+A.STAND_IN, A.StandInV1 = STAND_IN, v1
+if Auctionator == nil then
+    Auctionator = { API = { v1 = v1 }, WolfStandIn = STAND_IN }
+end
+function A.StandingIn() return type(Auctionator) == "table" and Auctionator.WolfStandIn == STAND_IN end
+-- switched off in Settings: gone at login (it was made before Wolf's settings were read)
+FT.On("PLAYER_LOGIN", function()
+    if A.StandingIn() and FT.S and FT.S.shareAPI == false then Auctionator = nil end
+end)
+-- new prices: the addons that asked hear it
+for _, ev in ipairs({ "FT_MARKET_READY", "FT_SCAN_DONE" }) do
+    FT.On(ev, function()
+        if not A.StandingIn() then return end
+        for _, fn in ipairs(updates) do pcall(fn) end
+    end)
+end

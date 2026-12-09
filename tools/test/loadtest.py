@@ -258,6 +258,33 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109) Wolf's prices for other addons: WolfAPI, and Auctionator's price lookup when Auctionator isn't there
+step("prices for other addons", function()
+  local id = 2589
+  local p = FT.Price(id)
+  assert(WolfAPI and WolfAPI.GetPrice(id) == p, "WolfAPI: the price")
+  assert(WolfAPI.GetPrice("|cffffffff|Hitem:2589::::::::60:::::|h[Linen Cloth]|h|r") == p, "by link")
+  assert(WolfAPI.GetPrice(nil) == nil and WolfAPI.GetPrice("nonsense") == nil, "nothing asked: nothing")
+  local d = WolfAPI.GetData(id)
+  assert(d and d.price == p, "the data")
+  -- the stand-in (the test world has Auctionator, so it's put in by hand)
+  local A = FT.Atr
+  local real = Auctionator
+  Auctionator = { API = { v1 = A.StandInV1 }, WolfStandIn = A.STAND_IN }
+  local v1 = Auctionator.API.v1
+  assert(v1.GetAuctionPriceByItemID("SomeAddon", id) == p, "an addon asking Auctionator: Wolf's price")
+  assert(v1.GetAuctionPriceByItemLink("SomeAddon", "item:2589") == p, "by link")
+  assert(v1.IsAuctionDataExactByItemID("SomeAddon", id) == true, "exact")
+  local heard = 0
+  v1.RegisterForDBUpdate("SomeAddon", function() heard = heard + 1 end)
+  assert(A.StandingIn() and not A.Loaded() and not A.On(), "Wolf never takes its own stand-in for Auctionator")
+  assert(A.Search({ "Linen Cloth" }) == false, "no searches pretended")
+  assert(FT.Price(id) == p, "Wolf's own price: unchanged")
+  FT.Fire("FT_SCAN_DONE", "test")
+  assert(heard == 1, "new prices: the addon hears")
+  Auctionator = real
+  assert(not A.StandingIn(), "the real one: no stand-in")
+end)
 -- (Update 109) the gold floor: no buy Wolf suggests takes your gold under it
 step("gold floor", function()
   local money = GetMoney()
