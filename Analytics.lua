@@ -197,7 +197,10 @@ function An.FairNow(itemID)
             local until_ = obs[i + 1] and obs[i + 1].t or cutoff
             o.span = math.max(600, math.min(until_ - o.t, MAX_SPAN))
         end
-        if o.q and o.q > 0 then listed[#listed + 1] = o.q end
+        -- (a count kept as text by an old save or a peer: read as a number, or left out)
+        local q = tonumber(o.q)
+        o.q = q
+        if q and q > 0 then listed[#listed + 1] = q end
     end
     table.sort(listed)
     -- a price without a count of what was listed weighs as the middle count

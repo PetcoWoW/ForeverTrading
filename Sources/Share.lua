@@ -1000,7 +1000,7 @@ end
 -- By itself: prices older than an hour, at most once an hour
 ---------------------------------------------------------------------------
 local function AskByItself()
-    if not X.On() or X.noAuto or ask or out or Receiving() or Fighting() or Scanning() then return end
+    if not X.On() or X.noAuto or FT.S.shareAsk == false or ask or out or Receiving() or Fighting() or Scanning() then return end
     local now = time()
     if now - FT.Hist.MarketTime() < AUTO_EVERY or now - lastAuto < AUTO_EVERY then return end
     if #Broadcasts() == 0 and not next(Peers()) then return end

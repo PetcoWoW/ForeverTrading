@@ -152,7 +152,7 @@ seen x: 0.05 here, 0.15 at Blackwater
 "credits":
   ShowSupport()
 "support":
-  ShowSupport()
+  ShowSupportPage()
 "git":
   ShowGitHub()
 "cf":

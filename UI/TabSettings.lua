@@ -211,17 +211,10 @@ local SETTINGS = {
     -- (Update 109) the one switch
     sharePrices = { "check", "Share prices",
         tip = "Your auction house scans go to other Wolf users on your server, and theirs come to you: your guild, your group, and Wolf users you've met. Only what someone saw at the auction house travels, as hidden messages in the background, never in a fight. Off: nothing goes out or comes in." },
-    shareAuto = { "check", "Ask guild and group for fresh prices",
-        tip = "When your prices of the whole market are more than an hour old, Wolf asks its users in your guild (then your group) who has fresher ones; the freshest sends its last full scan in the background. At most once an hour." },
-    net = { "check", "Wolf network",
-        tip = "With Wolf users in your guild and group: the prices that changed after a scan (no /reload), what sold, farm rates per mob and watchlist deals. Hidden addon messages, never in a fight. Odd prices wait until two users agree." },
     netDeals = { "check", "Their deals in chat", tip = "A watchlist deal another Wolf user found: one line in chat (6 an hour at most)." },
     -- (Update 69) which pages get used, counted with no names: helps decide what Wolf keeps and what it folds away
     shareUsage = { "check", "Share which pages I use",
         tip = "Once a day, how many times each Wolf page was opened goes to the Wolf users in your guild - no names, no prices, no items. /wolf usage shows what your guild's Wolfs use." },
-    shareSend = { "check", "Share my scans",
-        tip = "When someone in your guild or group asks, your full scan (less than 3 days old and fresher than theirs) goes to them in the background: hidden addon messages, one a second, paused in a fight." },
-
     keepDaily = { "choice", "Keep day candles for", options = DayOptions({ 30, 60, 90, 180 }),
         tip = "Every item seen on the auction house keeps one candle a day." },
     trackAll = { "check", "Intraday history for every item",

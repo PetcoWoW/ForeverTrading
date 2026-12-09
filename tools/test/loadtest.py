@@ -58,7 +58,7 @@ Auctionator = {
 # WOLF_LOOK=dark: the dark look (the default is classic)
 # WOLF_TEXT=2: the largest text size
 if os.environ.get('WOLF_LOOK') or os.environ.get('WOLF_TEXT'):
-    lua.execute('WolfOfBootyBayDB = { settings = { look = "%s", textSize = %s } }' % (os.environ.get('WOLF_LOOK', 'classic'), os.environ.get('WOLF_TEXT', 'nil')))
+    lua.execute('WolfOfBootyBayDB = { settings = { look = "%s", textSize = %s, shareAsk = false } }' % (os.environ.get('WOLF_LOOK', 'classic'), os.environ.get('WOLF_TEXT', 'nil')))
 # WOLF_PRE / WOLF_POST=<file.lua>: extra Lua before the addon loads and after the run (e.g. drawing the windows as
 # laid out, to compare with a mock-up); WOLF_POST gets the addon's table as its ...
 if os.environ.get('WOLF_PRE'): lua.execute(open(os.environ['WOLF_PRE']).read())
@@ -426,7 +426,8 @@ end)
 step("enchanting customers", function()
   if FT.LITE then assert(FT.Customers.Heard("LF enchanter crusader", "Buyer") == nil, "Wolf Beta: quiet") return end
   local CU = FT.Customers
-  local mine = FT.db.recipes[FT.charKey] or {}
+  local hadMine = FT.db.recipes[FT.charKey]
+  local mine = hadMine or {}
   FT.db.recipes[FT.charKey] = mine
   local was = mine.Enchanting
   mine.Enchanting = { scanned = time() + 1, name = "Enchanting", list = {
@@ -470,6 +471,7 @@ step("enchanting customers", function()
   assert(opened and opened:find("^/w Buyer ") and opened:find("Crusader", 1, true) and not opened:find("|T", 1, true), "the whisper, ready: " .. tostring(opened))
   ChatFrame_OpenChat = realOpen
   mine.Enchanting = was
+  if not hadMine then FT.db.recipes[FT.charKey] = nil end
 end)
 -- (Update 109) "does it sell at that price?": the robot's sales by price band, and the proof under a sell price
 step("sells at that price", function()
@@ -5512,8 +5514,14 @@ step("layout", function()
       end
       for _, k in ipairs(UIParent.__kids or {}) do if k ~= GameTooltip and k ~= ItemRefTooltip then w(k) end end
       local steps, at = FT.NavSteps()
-      return table.concat(parts, "\1") .. tostring(FT.currentTab) .. tostring(at) .. tostring(#steps)
+      -- (Update 109) a click that opens the game's profession window at a recipe (Make, a step's card): the test
+      -- world has no such window, so the call itself is what changed
+      return table.concat(parts, "\1") .. tostring(FT.currentTab) .. tostring(at) .. tostring(#steps) .. tostring(LAYOUT_GAME_CALLS or 0)
     end
+    LAYOUT_GAME_CALLS = 0
+    local realOpenRecipe, realMake = FT.OpenRecipeInGame, FT.MakeInGame
+    FT.OpenRecipeInGame = function(...) LAYOUT_GAME_CALLS = LAYOUT_GAME_CALLS + 1 return realOpenRecipe(...) end
+    FT.MakeInGame = function(...) LAYOUT_GAME_CALLS = LAYOUT_GAME_CALLS + 1 return realMake(...) end
     DEADSEEN = DEADSEEN or {}
     local icons = {}
     local function walk(fr)
@@ -5811,6 +5819,7 @@ step("price exchange: the wire", function()
   FT.Side().peers = {}
   FT.Share.SendNames = function() end
   -- (the exchange itself: asked by hand only, as the full Wolf - the CurseForge build's hold has its own step)
+  keep.noAuto = FT.Share.noAuto
   FT.Share.noAuto = true
   keep.public = FT.PUBLIC
   FT.PUBLIC = false
@@ -5968,7 +5977,7 @@ step("price exchange: the wire", function()
   H.MarkScan, H.HasScan, H.LogScan, FT.Price, FT.Print, FT.Tell = keep.mark, keep.has, keep.logScan, keep.price, keep.print, keep.tell
   FT.S.shareSend, FT.S.shareAuto, FT.db.shareOldFormat, FT.Fire = keep.sendOn, keep.auto, keep.old, keep.fire
   FT.Side().peers, FT.Share.SendNames = keep.peers, keep.names
-  FT.Share.noAuto, FT.PUBLIC = nil, keep.public
+  FT.Share.noAuto, FT.PUBLIC = keep.noAuto, keep.public
   local peers = FT.Side().peers or {}
   for _, n in ipairs({ "Alice", "Bob", "Carol", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kim", "Lee", "Mo", "Ned" }) do
     peers[n] = nil
@@ -6446,7 +6455,7 @@ step("core helpers", function()
   Stub(FT.Web, "Print", "Web.Print")
   Stub(FT.News, "Show", "News.Show")
   FT.Companion.Note = function() return { version = "2.1", checked = now - 600, updated = "v0.106", updatedAt = now - 7200, pending = "v0.107" } end
-  for _, k in ipairs({ "Toggle", "Show", "AskReload", "ResetWindow", "DebugReport", "ShowSupport", "ShowGitHub", "ShowCurseForge",
+  for _, k in ipairs({ "Toggle", "Show", "AskReload", "ResetWindow", "DebugReport", "ShowSupport", "ShowSupportPage", "ShowGitHub", "ShowCurseForge",
     "PerfReport", "ErrorReport", "Print", "Tell" }) do
     Stub(FT, k, k)
   end
@@ -8649,12 +8658,14 @@ step("v0.50", function()
   FT.Ver.Remind()
   assert(#mock.prints == said + 1, "the price file's same version: quiet")
   FT.COMPANION = realNote
-  FT.FEED.release = "0.99.202612020000"
+  -- the Update after ours
+  local nextMinor = math.max(99, tonumber(FT.VERSION:match("^v?%d+%.(%d+)") or "0") + 1) -- (past the 98 heard above)
+  FT.FEED.release = "0." .. nextMinor .. ".202612020000"
   FT.Ver.Remind(); FT.Ver.Remind()
-  if FT.LITE then
-    assert(#mock.prints == said + 1, "Wolf Beta: no reminder (85.6)")
+  if FT.LITE or FT.PUBLIC then
+    assert(#mock.prints == said + 1, "the CurseForge build: no reminder (85.6)")
   else
-  assert(#mock.prints == said + 2 and mock.prints[#mock.prints]:find("Update 99", 1, true), "a newer one from the price file: one line")
+  assert(#mock.prints == said + 2 and mock.prints[#mock.prints]:find("Update " .. nextMinor, 1, true), "a newer one from the price file: one line")
   end
   FT.FEED.release = feedRel
   -- ours goes with every message
