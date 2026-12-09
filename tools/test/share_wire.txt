@@ -53,6 +53,14 @@ send WOLFBBD PARTY: Q | 1 | <house> | @8027 | m | 3
 send WOLFBBD WHISPER Ivy Stone: Q | 1 | <house> | @8031.25 | m | 3
 send WOLFBBD WHISPER Jo: Q | 1 | <house> | @8031.25 | m | 3
 send WOLFBBD WHISPER Kim: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Bob: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Fay: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Gus: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Hal: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Eve: Q | 1 | <house> | @8031.25 | m | 3
+send WOLFBBD WHISPER Dan: Q | 1 | <house> | @8032.25 | m | 3
+send WOLFBBD WHISPER Alice: Q | 1 | <house> | @8033.25 | m | 3
+send WOLFBBD WHISPER Carol: Q | 1 | <house> | @8034.5 | m | 3
 send WOLFBBD WHISPER Kim: P | 1 | Kim-Doomhowl | @23 | 3 | 2
 tell: Receiving prices from Kim (their scan: just now)...
 mark scan: peer

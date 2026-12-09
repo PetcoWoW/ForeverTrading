@@ -259,6 +259,40 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109) the network: one switch, names passed between Wolf users, and the CurseForge build's 3-hour hold
+step("price network", function()
+  if mock.reloaded then return end
+  local X = FT.Share
+  assert(X.On(), "Share prices: on by default")
+  FT.S.sharePrices = false
+  assert(not X.On(), "off: off")
+  FT.S.sharePrices = nil
+  -- names: taken in, passed on
+  local keepPeers = FT.Side().peers
+  FT.Side().peers = {}
+  X.OnNames("Zed-Doomhowl", FT.houseKey, "Ann,Bea,Cid")
+  X.OnNames("Zed-Doomhowl", "another-house", "Dee")
+  local names = X.Names()
+  assert(#names == 3 and not FT.Side().peers.Dee, "three names heard of, none from another server")
+  local sent = {}
+  local realSend = C_ChatInfo.SendAddonMessage
+  C_ChatInfo.SendAddonMessage = function(prefix, text, kind, target) sent[#sent + 1] = { text = text, kind = kind, target = target } return true end
+  X.SendNames("Ann")
+  assert(#sent == 1 and sent[1].text:find("^H\t") and sent[1].kind == "WHISPER", "the names go by whisper")
+  X.SendNames("Bea")
+  assert(#sent == 1, "half a minute between lists")
+  C_ChatInfo.SendAddonMessage = realSend
+  -- the hold: the CurseForge build takes others' scans 3 hours old, its guild's at once
+  local keepPublic = FT.PUBLIC
+  FT.PUBLIC = true
+  local cut = X.Cut("W:Ann")
+  assert(cut and math.abs(cut - (time() - 3 * 3600)) <= 1, "a whisper: 3 hours back")
+  assert(X.Cut("GUILD") == nil, "its guild: at once")
+  FT.PUBLIC = false
+  assert(X.Cut("W:Ann") == nil, "the full Wolf: at once")
+  FT.PUBLIC = keepPublic
+  FT.Side().peers = keepPeers
+end)
 -- (Update 109, automation) the mail: take it all, when each character's mail runs out, its gold waiting
 step("mail tools", function()
   local M = FT.FlipMail
@@ -5756,7 +5790,7 @@ step("price exchange: the wire", function()
     send = C_ChatInfo.SendAddonMessage, guild = IsInGuild, group = IsInGroup, random = math.random,
     own = H.OwnMarketTime, market = H.MarketTime, each = H.EachSince, latest = H.Latest, observe = H.Observe,
     mark = H.MarkScan, has = H.HasScan, logScan = H.LogScan, price = FT.Price, print = FT.Print, tell = FT.Tell,
-    sendOn = FT.S.shareSend, auto = FT.S.shareAuto, old = FT.db.shareOldFormat, fire = FT.Fire,
+    sendOn = FT.S.shareSend, auto = FT.S.shareAuto, old = FT.db.shareOldFormat, fire = FT.Fire, peers = FT.Side().peers, names = FT.Share.SendNames,
   }
   local function Text(text)
     local f = { strsplit("\t", text) }
@@ -5774,6 +5808,12 @@ step("price exchange: the wire", function()
   IsInGroup = function() return true end
   math.random = function(a) return a or 0.5 end
   FT.S.shareSend, FT.S.shareAuto, FT.db.shareOldFormat = true, false, nil
+  FT.Side().peers = {}
+  FT.Share.SendNames = function() end
+  -- (the exchange itself: asked by hand only, as the full Wolf - the CurseForge build's hold has its own step)
+  FT.Share.noAuto = true
+  keep.public = FT.PUBLIC
+  FT.PUBLIC = false
   FT.Print = function(t) W("print: " .. tostring(t)) end
   FT.Tell = function(t) W("tell: " .. tostring(t)) end
   FT.Price = function() return nil end
@@ -5834,10 +5874,10 @@ step("price exchange: the wire", function()
     Hear("WOLFBBD", "WHISPER", "Dan-Doomhowl", "Q", "1", "another-house", E(mock.now - 7200), "m", "3")
     Hear("WOLFBBD", "WHISPER", "Dan-Doomhowl", "Q", "2", house, E(mock.now - 7200), "m", "3")
     mock.run(3, 0.25)
-    FT.S.shareSend = false
+    FT.S.sharePrices = false
     Hear("WOLFBBD", "WHISPER", "Dan-Doomhowl", "Q", "1", house, E(mock.now - 7200), "m", "3")
     mock.run(3, 0.25)
-    FT.S.shareSend = true
+    FT.S.sharePrices = true
     -- 4. receiving: what we sent, back from others (compact, then the old format)
     W("-- receiving compact")
     market = mock.now - 7200
@@ -5927,6 +5967,8 @@ step("price exchange: the wire", function()
   H.OwnMarketTime, H.MarketTime, H.EachSince, H.Latest, H.Observe = keep.own, keep.market, keep.each, keep.latest, keep.observe
   H.MarkScan, H.HasScan, H.LogScan, FT.Price, FT.Print, FT.Tell = keep.mark, keep.has, keep.logScan, keep.price, keep.print, keep.tell
   FT.S.shareSend, FT.S.shareAuto, FT.db.shareOldFormat, FT.Fire = keep.sendOn, keep.auto, keep.old, keep.fire
+  FT.Side().peers, FT.Share.SendNames = keep.peers, keep.names
+  FT.Share.noAuto, FT.PUBLIC = nil, keep.public
   local peers = FT.Side().peers or {}
   for _, n in ipairs({ "Alice", "Bob", "Carol", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kim", "Lee", "Mo", "Ned" }) do
     peers[n] = nil

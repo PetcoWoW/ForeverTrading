@@ -35,7 +35,8 @@ local bestOf = {} -- (v0.51) the pooled loot's index: "F" / "O" -> item -> { key
 local pending = {} -- id -> { p, from, t } a price waiting for a second user
 local heardDeal, dealsHour, dealsHourAt = {}, 0, 0
 
-local function On() return FT.S and FT.S.net ~= false end
+-- (Update 109) under the one switch, Share prices
+local function On() return FT.S and FT.S.net ~= false and FT.S.sharePrices ~= false end
 local function Enc(n) return FT.Hist.Enc(math.floor(n + 0.5)) end
 local function Dec(s) return FT.Hist.Dec(s) end
 -- times go over the wire as server time: clocks differ

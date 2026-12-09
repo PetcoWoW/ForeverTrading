@@ -269,6 +269,7 @@ FT.DEFAULTS = {
     liveRefresh = true,     -- the item you have open is searched again every few seconds at the auction house
     shareAuto = false,      -- prices older than an hour: ask guild and group for fresher ones (off: the hourly API covers it)
     shareSend = true,       -- give our fresh scan to guild and group members who ask
+    sharePrices = true,     -- (Update 109) the one switch: the network - our scans out, others' in, guild, group and beyond
     -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
     -- Auctionator") off: Wolf reads the auction house only when you press Scan. On: the arrival check (freshScan),
     -- the open item's live price (liveRefresh) and Flip's read once a minute (flipSnipe), as before 89.9

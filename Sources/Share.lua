@@ -28,6 +28,14 @@
 --   T test    proto, a token, every compact character: /wolf share test sends it to itself each way it can and
 --             sees which come back, and whether every character came back as it went
 -- A channel: "GUILD", "PARTY", "RAID", or "W:<name>" - a hidden whisper to that player.
+--
+-- (Update 109, Jay: "the people with the link can benefit the most ... if they do scan we get updated prices") the
+-- network: one switch, Settings "Share prices" (on). Beyond the guild and group, Wolf users met anywhere are asked
+-- too, by hidden whisper, and they pass each other the names of the Wolf users they know ("H": proto, house, names),
+-- so every scan on a server reaches the others. Only first-hand scans travel, never the price feed (EachOfOurs).
+-- The CurseForge build (FT.PUBLIC) takes others' scans once they're 3 hours old (PUBLIC_DELAY; its guild's at
+-- once): its ask says up to when ("Q" field 7), and those who offer send their prices up to then. Its own scans are
+-- its at once, and go to everyone.
 local ADDON, FT = ...
 local L = FT.L
 
@@ -57,6 +65,18 @@ local WHISPER_GAP = 1.1
 local WHISPER_MAX = 25        -- players whispered when Exchange is pressed
 local WHISPER_AUTO = 6        -- asking by itself: the group and Wolf users met before only
 local PEER_DAYS = 60          -- a Wolf user not heard from this long is forgotten
+local PUBLIC_DELAY = 3 * 3600 -- (Update 109) the CurseForge build takes scans this old from outside its guild
+local GOSSIP_MAX = 12         -- names passed in one "H"
+local GOSSIP_EVERY = 6 * 3600 -- a Wolf user gets our list at most this often
+local NET_WHISPERS = 10       -- asking by itself: Wolf users met anywhere, at most this many
+
+-- (Update 109) the one switch: Settings "Share prices" (on)
+function X.On() return not (FT.S and FT.S.sharePrices == false) end
+-- the newest scan this build takes from a channel (the CurseForge build: 3 hours back, but its guild's at once)
+function X.Cut(channel)
+    if not FT.PUBLIC or channel == "GUILD" then return nil end
+    return time() - PUBLIC_DELAY
+end
 
 local LANE_OF = {}
 for lane, prefix in ipairs(LANE_PREFIX) do LANE_OF[prefix] = lane end
@@ -276,8 +296,47 @@ function X.Met(sender)
     local key = Short(sender)
     if not FT.db or key == "" or IsMe(sender) then return end
     local peer = Peers()[key] or {}
-    peer.n, peer.t = key, time()
+    peer.n, peer.t, peer.house = key, time(), FT.houseKey
     Peers()[key] = peer
+    -- (Update 109) the network: they get the names we know (6 hours apart at most), a moment later
+    if X.SendNames and (peer.namesAt or 0) < time() - GOSSIP_EVERY then C_Timer.After(2 + math.random() * 3, function() pcall(X.SendNames, key) end) end
+end
+
+-- (Update 109) the network's names: the Wolf users we know on this server, passed to one who asks or offers, at
+-- most every 6 hours each; theirs, taken in
+function X.Names()
+    local list = {}
+    for _, p in pairs(Peers()) do
+        if type(p) == "table" and p.n and (not p.house or p.house == FT.houseKey) then list[#list + 1] = p end
+    end
+    table.sort(list, function(a, b) if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end return a.n < b.n end)
+    local out = {}
+    for i = 1, math.min(GOSSIP_MAX, #list) do out[i] = list[i].n end
+    return out
+end
+local namesAt = 0
+function X.SendNames(to)
+    if not X.On() or not to or Fighting() then return end
+    -- one list every half a minute at most, whoever it's for
+    if GetTime() - namesAt < 30 then return end
+    local p = Peers()[Short(to)]
+    if p and (p.namesAt or 0) > time() - GOSSIP_EVERY then return end
+    local names = X.Names()
+    if #names == 0 then return end
+    if p then p.namesAt = time() end
+    namesAt = GetTime()
+    SayOn(1, "W:" .. Short(to), "H", PROTO, FT.houseKey or "", table.concat(names, ","))
+end
+function X.OnNames(sender, house, text)
+    if not X.On() or house ~= FT.houseKey or type(text) ~= "string" then return end
+    local peers = Peers()
+    for name in text:gmatch("[^,]+") do
+        local key = Short(name)
+        if key ~= "" and not IsMe(key) and not peers[key] then
+            -- heard of, not heard from: an old time, so the ones we've talked to come first
+            peers[key] = { n = key, t = time() - PEER_DAYS * 86400 / 2, house = house }
+        end
+    end
 end
 
 local function ReadRoster()
@@ -315,7 +374,13 @@ local function WhisperTargets(manual)
     if manual then
         for _, name in ipairs(online) do Add(name) end
     end
-    for i = #list, (manual and WHISPER_MAX or WHISPER_AUTO) + 1, -1 do list[i] = nil end
+    -- (Update 109) the network: Wolf users met anywhere on this server, the most lately heard first (one who's
+    -- offline: the game's "no player named" is kept out of chat)
+    local met = {}
+    for key, p in pairs(peers) do if type(p) == "table" and (not p.house or p.house == FT.houseKey) then met[#met + 1] = p end end
+    table.sort(met, function(a, b) if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end return a.n < b.n end)
+    for _, p in ipairs(met) do Add(p.n) end
+    for i = #list, (manual and WHISPER_MAX or math.max(WHISPER_AUTO, NET_WHISPERS)) + 1, -1 do list[i] = nil end
     return list
 end
 
@@ -407,8 +472,16 @@ end
 -- the question, the same every way
 local function AskOn(channel)
     local have = FT.Hist.MarketTime()
-    local ok, code = Say(channel, "Q", PROTO, FT.houseKey or "", Enc(have > 0 and ToWire(have) or 0),
-        ask.manual and "m" or "-", tostring(LANES))
+    local cut = X.Cut(channel)
+    -- (the cut only when there is one: the full Wolf's ask is as it always was)
+    local ok, code
+    if cut then
+        ok, code = Say(channel, "Q", PROTO, FT.houseKey or "", Enc(have > 0 and ToWire(have) or 0),
+            ask.manual and "m" or "-", tostring(LANES), Enc(ToWire(cut)))
+    else
+        ok, code = Say(channel, "Q", PROTO, FT.houseKey or "", Enc(have > 0 and ToWire(have) or 0),
+            ask.manual and "m" or "-", tostring(LANES))
+    end
     if ok then ask.sentAny = true end
     return ok, code, have
 end
@@ -462,7 +535,7 @@ function X.Ask(manual)
         return false
     end
     local ways = Broadcasts()
-    if #ways == 0 then
+    if #ways == 0 and not next(Peers()) then
         if manual then FT.Tell(L["The price exchange needs a guild or a group with other Wolf users."]) end
         return false
     end
@@ -479,15 +552,17 @@ end
 ---------------------------------------------------------------------------
 -- our prices to give: of our own scans and received ones, never the price feed's (Dec 6). fn(id, price, listed,
 -- seen) for each seen in the window up to our newest scan
-local function EachOfOurs(newest, fn)
+local function EachOfOurs(newest, fn, upTo)
     FT.Hist.EachSince(newest - WINDOW, function(id, p, q, t)
+        if upTo and t > upTo then return end
         local latest = FT.Hist.Latest(id)
         if latest and latest.source == "feed" and latest.t == t then return end
         fn(id, p, q, t)
     end)
 end
 
-local function OnAsk(channel, sender, house, haveWire, flags)
+local cutFor = {} -- channel -> the newest an asker takes (the CurseForge build's ask)
+local function OnAsk(channel, sender, house, haveWire, flags, cutWire)
     if house ~= FT.houseKey then
         Log(Short(sender), "asks for another server or side:", house, "(ours:", tostring(FT.houseKey) .. ")")
         return
@@ -499,13 +574,18 @@ local function OnAsk(channel, sender, house, haveWire, flags)
         if flags ~= "m" then return end
         Soon(function() Say(channel, "N", PROTO, FT.houseKey, sender, why, mine > 0 and Enc(ToWire(mine)) or "0") end)
     end
-    if not FT.S.shareSend then return No("off") end
+    if not X.On() then return No("off") end
+    -- (Update 109) an ask that takes nothing newer than a time: our prices up to then
+    local cut = cutWire and cutWire ~= "" and Dec(cutWire)
+    cut = cut and FromWire(cut)
+    if cut and mine > cut then mine = cut end
+    cutFor[channel] = cut or nil
     local sentLately = sentTo[channel] and time() - sentTo[channel] < STREAM_GAP
     if out or offer or Fighting() or sentLately then return No("busy") end
     if not Fresh(mine) then return No("old") end
     if mine < FromWire(Dec(haveWire) or 0) + NEWER_BY then return No("same") end
     local n = 0
-    EachOfOurs(mine, function() n = n + 1 end)
+    EachOfOurs(mine, function() n = n + 1 end, cut)
     if n == 0 then return No("old") end
     Log(Short(sender), "asks on", channel, "- offering", n, "prices of", FT.Ago(mine))
     offer = { channel = channel, t = mine, count = math.min(n, MAX_ITEMS) }
@@ -586,13 +666,15 @@ end
 local function SendScan(channel, lanes, dense)
     lanes = math.max(1, math.min(LANES, lanes or 1))
     local mine = FT.Hist.OwnMarketTime()
+    local cut = cutFor[channel]
+    if cut and mine > cut then mine = cut end
     if not Fresh(mine) then return end
     local list = {}
     EachOfOurs(mine, function(id, p, q, t)
         if p and p > 0 and p < MAX_PRICE then
             list[#list + 1] = { id, math.floor(p + 0.5), math.floor(q or 0), math.max(0, math.floor((mine - t) / 60)) }
         end
-    end)
+    end, cut)
     if #list == 0 then return end
     -- the listings worth most first: a transfer cut short still has what matters most
     local function Worth(x) return x[2] * math.max(1, x[3]) end
@@ -609,7 +691,7 @@ end
 
 -- picked: the lanes the asker takes (none said: 1.1.1, one), compact when it reads that (1.1.4 on)
 local function OnPick(channel, picked, lanesText, formatText)
-    if not IsMe(picked) or out or not FT.S.shareSend then return end
+    if not IsMe(picked) or out or not X.On() then return end
     if sentTo[channel] and time() - sentTo[channel] < STREAM_GAP then
         Log("picked on", channel, "- sent there less than 5 minutes ago")
         return
@@ -630,6 +712,8 @@ local function OnOffer(channel, sender, house, tWire, countText)
     if offer and offer.channel == channel and t >= offer.t - 60 then offer.beaten = true end
     if not Answers(channel) then return end
     if not IsWhisper(channel) then ask.heardBroadcast = true end
+    local cut = X.Cut(channel)
+    if cut and t > cut + 60 then Log("offer from", Short(sender), "- newer than this build takes yet") return end
     if not ask.picked and Fresh(t) then
         ask.offers[sender] = { name = sender, t = t, wire = w, count = count, channel = channel }
     end
@@ -654,6 +738,8 @@ local function OnBegin(channel, sender, house, tWire, countText, dense)
     if not w or count <= 0 or count > MAX_ITEMS then return end
     local t = math.min(FromWire(w), time())
     if not Fresh(t) then return end
+    local cut = X.Cut(channel)
+    if cut and t > cut + 60 then Log(Short(sender), "begins - newer than this build takes yet") return end
     -- the one we picked: the ask is over
     local manual = false
     if Answers(channel) and Short(ask.picked) == Short(sender) then
@@ -792,7 +878,8 @@ end)
 ---------------------------------------------------------------------------
 -- the kinds that carry proto first, and what each does with the fields after it
 local ASKED = {
-    Q = function(channel, sender, f) OnAsk(channel, sender, f[3], f[4], f[5]) end,
+    Q = function(channel, sender, f) OnAsk(channel, sender, f[3], f[4], f[5], f[7]) end,
+    H = function(channel, sender, f) X.OnNames(sender, f[3], f[4]) end,
     O = function(channel, sender, f) OnOffer(channel, sender, f[3], f[4], f[5]) end,
     N = function(channel, sender, f) OnNo(channel, sender, f[3], f[4], f[5], f[6]) end,
     P = function(channel, _, f) OnPick(channel, f[3], f[5], f[6]) end,
@@ -913,10 +1000,10 @@ end
 -- By itself: prices older than an hour, at most once an hour
 ---------------------------------------------------------------------------
 local function AskByItself()
-    if not FT.S.shareAuto or ask or out or Receiving() or Fighting() or Scanning() then return end
+    if not X.On() or X.noAuto or ask or out or Receiving() or Fighting() or Scanning() then return end
     local now = time()
     if now - FT.Hist.MarketTime() < AUTO_EVERY or now - lastAuto < AUTO_EVERY then return end
-    if #Broadcasts() == 0 then return end
+    if #Broadcasts() == 0 and not next(Peers()) then return end
     lastAuto = now
     X.Ask(false)
 end

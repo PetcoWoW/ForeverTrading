@@ -208,6 +208,9 @@ local SETTINGS = {
         tip = "Signals > Good deals: a lot this far under its fair price, on a market that sells most days and isn't flooded, is worth buying to list again." },
     dealMin = { "money", "Deals: minimum profit", tip = "Deals that bring less are not shown (a vendor deal too)." },
 
+    -- (Update 109) the one switch
+    sharePrices = { "check", "Share prices",
+        tip = "Your auction house scans go to other Wolf users on your server, and theirs come to you: your guild, your group, and Wolf users you've met. Only what someone saw at the auction house travels, as hidden messages in the background, never in a fight. Off: nothing goes out or comes in." },
     shareAuto = { "check", "Ask guild and group for fresh prices",
         tip = "When your prices of the whole market are more than an hour old, Wolf asks its users in your guild (then your group) who has fresher ones; the freshest sends its last full scan in the background. At most once an hour." },
     net = { "check", "Wolf network",
@@ -446,7 +449,7 @@ local SECTIONS = {
         "watchLive", "watchMaterials", "farmTips", "undercutAlert" } },
     { "Signals", "right", rows = { "minProfit", "minMargin", "sellAbove", "buyBelow", "avgDays", "holdTrends", "outlookAnchors",
         "flipHideFlagged", "spikeGuard", "spikeAbove", "fallBelow", "floodAbove", "dealBelow", "dealMin" } },
-    { "Exchange", "right", rows = { "shareAuto", "net", "netDeals", "shareUsage", "shareSend", AskRow } },
+    { "Exchange", "right", rows = { "sharePrices", "netDeals", "shareUsage", AskRow } },
     { "Data", "right", rows = { "keepDaily", "trackAll", "keepDays", FootprintRow, UnseenRow, ReloadRow } },
     { "About", "right", basic = true, rows = { AboutRows } },
 }
