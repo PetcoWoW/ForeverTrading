@@ -275,7 +275,36 @@ step("time to click", function()
   assert(FT.currentTab == "market", "a short one: where you left off, not " .. tostring(FT.currentTab))
   assert(FT.lastOpenMs and FT.lastOpenMs >= 0, "the open timed")
   WolfOfBootyBay_Search()
+  -- Escape peels one layer: the card first, Wolf on the next press
+  local function Esc() for _, n in ipairs(UISpecialFrames) do local f = _G[n]; if f and f:IsShown() then f:Hide() end end end
+  local function Listed() for _, n in ipairs(UISpecialFrames) do if n == "WolfOfBootyBayFrame" then return true end end end
+  mock.run(1)
+  if _G.WolfOfBootyBayNews then WolfOfBootyBayNews:Hide() end -- (what's new, shown on the open above: its own layer)
+  mock.run(0.1)
+  local id = next(FT.Feed and FT.Feed.items or {}) or 2589
+  FT.PeekItem(id)
+  local card = _G.WolfOfBootyBayItemCard
+  if card and card:IsShown() then
+    assert(not Listed(), "a card up: Wolf's window waits its turn")
+    Esc()
+    mock.run(0.1)
+    assert(not card:IsShown() and WolfOfBootyBayFrame:IsShown(), "the first Escape: the card only")
+    assert(Listed(), "then Wolf is back on the list")
+    Esc()
+    assert(not WolfOfBootyBayFrame:IsShown(), "the second: Wolf")
+    FT.Show()
+  end
   FT.SelectTab("today")
+  -- money up while you watch: it counts up, then lands on the real number
+  local T = FT.Tabs.today
+  if T.simple and T.worth:IsVisible() then
+    local worth = FT.Port.Worth()
+    T.shownWorth = math.max(0, worth - 5000000)
+    T.FillMoney()
+    local final = FT.Money(worth, "gold")
+    mock.run(1)
+    assert(T.worth:GetText() == final, "the count-up lands on the money: " .. tostring(T.worth:GetText()) .. " vs " .. final)
+  end
 end)
 for _, v in ipairs({ "make", "craft", "farm", "HOUSES", "sell" }) do
   step("money view " .. v, function() FT.Show("signals"); FT.Tabs.signals.SetView(v) end)
@@ -2670,7 +2699,9 @@ step("today: alt line", function()
   FT.Tabs.today.FillWorth()
   -- (Update 85) a leveling alt's Today: who and where on the strip, this session's gold big
   -- (89.5: one Today for all - the alt's line is the small one by your gold, as before Update 85)
-  local line = ((FT.Tabs.today.book or FT.Tabs.today.simple) and FT.Tabs.today.charLine:GetText() or FT.Tabs.today.label:GetText()) or ""
+  -- (Wolf Beta, no book: a leveling alt gets the road strip, its line in the label)
+  local TD = FT.Tabs.today
+  local line = (((TD.book or TD.simple) and not TD.Alt()) and TD.charLine:GetText() or TD.label:GetText()) or ""
   assert(line:find("level 34", 1, true), "the alt's line: " .. line)
   c.role = "main"
   FT.Tabs.today.FillWorth()

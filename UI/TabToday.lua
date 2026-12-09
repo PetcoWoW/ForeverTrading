@@ -1899,6 +1899,36 @@ function T.FillWorth()
 end
 
 -- (Update 109) the money strip, simple: one number, what it did since yesterday, and what it's made of
+-- (Update 109, time to click: "the number should feel earned") when your money goes up while you watch (a sale's
+-- mail, a craft, or while Today wasn't on screen), the total counts up from what you last saw over half a second
+-- instead of jumping. Down, or the first draw: at once.
+local TICK = 0.5
+function T.TickTo(worth)
+    local w = T.worth
+    local from = T.shownWorth
+    -- off screen: the number is set, but "what you last saw" stays, so the next look counts up to it
+    if not w:IsVisible() then
+        w:SetText(FT.Money(worth, "gold"))
+        if not from or worth < from then T.shownWorth = worth end
+        return
+    end
+    T.shownWorth = worth
+    if not from or worth <= from or not T.own then
+        if T.ticker then T.ticker:SetScript("OnUpdate", nil) end
+        w:SetText(FT.Money(worth, "gold"))
+        return
+    end
+    T.ticker = T.ticker or CreateFrame("Frame", nil, T.own)
+    local t = 0
+    T.ticker:SetScript("OnUpdate", function(self, e)
+        t = t + e
+        local k = math.min(1, t / TICK)
+        k = 1 - (1 - k) * (1 - k) -- eases out: fast, then settles
+        w:SetText(FT.Money(math.floor(from + (worth - from) * k), "gold"))
+        if k >= 1 then self:SetScript("OnUpdate", nil) end
+    end)
+end
+
 function T.FillMoney()
     T.label:SetText(L["Your money"])
     T.purse:SetTexture(ICONS.purse)
@@ -1912,7 +1942,7 @@ function T.FillMoney()
     T.charBtn:SetShown(line ~= nil)
     EndAt(T.record)
     local worth = FT.Port.Worth()
-    T.worth:SetText(FT.Money(worth, "gold"))
+    T.TickTo(worth)
     local lastMove, dayMove = FT.Port.WorthMoves()
     local today = dayMove or lastMove
     if today and today ~= 0 then

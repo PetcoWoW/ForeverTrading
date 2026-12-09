@@ -394,6 +394,7 @@ local function Build()
     f:SetScript("OnHide", function() if dim then dim:Hide() end end)
     f:Hide()
     tinsert(UISpecialFrames, "WolfOfBootyBayItemCard")
+    if FT.EscFirst then FT.EscFirst(f) end
 
     -- the title bar: grip, back, icon, name over price · today · a day, the tag, the X. Dragged to move the card
     local bar = CreateFrame("Frame", nil, f)

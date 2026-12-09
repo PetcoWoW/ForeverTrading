@@ -739,6 +739,7 @@ local function Build()
     UI.Skin(win, "window", "bg0")
     -- (v0.53: no title banner over the top edge - the header has the logo, and drags the window)
     table.insert(UISpecialFrames, "WolfOfBootyBayFrame")
+    if FT.EscSync then FT.EscSync() end
 
     -- top to bottom: the header, the ticker tape (a hairline when it's off), the pages, the status bar
     local header = BuildHeader()
@@ -980,6 +981,26 @@ function FT.Show(tab)
     FT.Fire("FT_WINDOW_OPENED")
     -- (Update 109) how long that took, for /wolf debug ("feels slow" in numbers)
     if t0 and debugprofilestop then FT.lastOpenMs = debugprofilestop() - t0 end
+end
+
+-- (Update 109, time to click) Escape peels one layer: a card or a small window over Wolf closes first, then Wolf.
+-- (The game's Escape hides every listed window at once, so while one of these is up, Wolf's window is off the list.)
+local layered = {}
+local function EscSync()
+    local up
+    for f in pairs(layered) do if f:IsShown() then up = true end end
+    local at
+    for i, n in ipairs(UISpecialFrames) do if n == "WolfOfBootyBayFrame" then at = i end end
+    if up and at then table.remove(UISpecialFrames, at)
+    elseif not up and not at and win then table.insert(UISpecialFrames, "WolfOfBootyBayFrame") end
+end
+FT.EscSync = EscSync
+function FT.EscFirst(f)
+    if not f or layered[f] then return end
+    layered[f] = true
+    f:HookScript("OnShow", EscSync)
+    -- after the game's loop over the list is done
+    f:HookScript("OnHide", function() C_Timer.After(0, EscSync) end)
 end
 
 -- (Update 109) Wolf's keys (Bindings.xml): open or close it; open it with the cursor in the search box; open the card of

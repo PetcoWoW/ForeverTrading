@@ -34,7 +34,11 @@ function UI.Dialog(name, w, h, opts)
         bar:SetPoint("TOPLEFT", 1, -1)
         bar:SetPoint("TOPRIGHT", -1, -1)
     end
-    if name and opts.esc ~= false then tinsert(UISpecialFrames, name) end
+    if name and opts.esc ~= false then
+        tinsert(UISpecialFrames, name)
+        -- (Update 109) Escape closes this first, Wolf's window on the next press
+        if FT.EscFirst then FT.EscFirst(d) end
+    end
     d:Hide()
     return d
 end
