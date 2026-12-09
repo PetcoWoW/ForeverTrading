@@ -27,11 +27,18 @@ if _want != toc:
 datadir = os.path.join(root, 'WolfData')
 datatoc = [] if os.environ.get('WOLF_NODATA') or not os.path.exists(os.path.join(datadir, 'WolfData.toc')) else \
     [l.strip().replace('\\', '/') for l in open(os.path.join(datadir, 'WolfData.toc')) if l.strip() and not l.startswith('#')]
+# Wolf's Den (Wolf Beta's companion on CurseForge): WOLF_DEN=<a folder tools/den/pack.sh made> loads it first too,
+# as the OptionalDeps line has it (without it, as before: no Den)
+dendir = os.path.join(os.environ['WOLF_DEN'], 'WolfDen') if os.environ.get('WOLF_DEN') else None
+dentoc = [l.strip().replace('\\', '/') for l in open(os.path.join(dendir, 'WolfDen.toc')) if l.strip() and not l.startswith('#')] if dendir else []
 def load_all(db_lua=None):
     if db_lua: lua.execute(db_lua)
     if datatoc: lua.execute('WolfData = nil')
     for f in datatoc:
         loader(open(os.path.join(datadir, f), encoding='utf-8').read(), 'WolfData/' + f, lua.eval('{}'))
+    if dentoc: lua.execute('WolfDen = nil')
+    for f in dentoc:
+        loader(open(os.path.join(dendir, f), encoding='utf-8').read(), 'WolfDen/' + f, lua.eval('{}'))
     for f in toc:
         path = os.path.join(root, f)
         if f == 'Data/Feed.lua' and feed: path = feed
@@ -117,6 +124,42 @@ else
     for _, k in ipairs(FT.TAB_ORDER) do assert(k ~= "full", "the full Wolf has no Full version tab") end
   end)
 end
+-- (Wolf's Den) Wolf Beta's prices and recipes: the Den's daily prices or Wolf's own hourly ones, whichever is newer
+-- (what only the hourly file carries kept); Wolf's own recipes first, the Den's when it has none (Beta)
+step("wolfs den", function()
+  if mock.reloaded then return end
+  if FT.LITE then assert(FT.RECIPE_DB and next(FT.RECIPE_DB), "Wolf Beta's recipes come from Wolf's Den") end
+  local feed, recipes, den0 = FT.FEED, FT.RECIPE_DB, FT.denPrices
+  local ok, err = pcall(function()
+    local daily = { built = 2000, daily = true, regions = {} }
+    FT.FEED = { built = 1000, regions = {}, release = "0.200", intel = { x = 1 } }
+    WolfDen = { FEED = daily }
+    FT.TakeDen()
+    assert(FT.FEED == daily and FT.denPrices, "the newer daily prices win")
+    assert(daily.release == "0.200" and daily.intel.x == 1, "what only the hourly file has is kept")
+    assert(WolfDen.FEED == nil, "the Den's copy is let go")
+    FT.denPrices = nil
+    local newer = { built = 3000, regions = {} }
+    FT.FEED = newer
+    WolfDen = { FEED = { built = 2000, daily = true, regions = {} } }
+    FT.TakeDen()
+    assert(FT.FEED == newer and not FT.denPrices, "newer hourly prices stay")
+    FT.FEED = nil
+    WolfDen = { FEED = { built = 1, regions = {} } }
+    FT.TakeDen()
+    assert(FT.FEED and FT.FEED.built == 1, "no prices of its own: the Den's")
+    local own = FT.RECIPE_DB
+    WolfDen = { RECIPE_DB = { [1] = { 1, 2, 3 } } }
+    FT.TakeDen()
+    assert(FT.RECIPE_DB == own, "Wolf's own recipes stay")
+    FT.RECIPE_DB = nil
+    FT.TakeDen()
+    assert(FT.RECIPE_DB and FT.RECIPE_DB[1], "no recipes of its own: the Den's")
+  end)
+  FT.FEED, FT.RECIPE_DB, FT.denPrices = feed, recipes, den0
+  WolfDen = nil
+  if not ok then error(err, 0) end
+end)
 for _, v in ipairs({ "make", "craft", "farm", "HOUSES", "sell" }) do
   step("money view " .. v, function() FT.Show("signals"); FT.Tabs.signals.SetView(v) end)
   mock.run(0.5)

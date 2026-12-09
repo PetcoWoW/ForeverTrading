@@ -6,7 +6,7 @@
 ## X-Website: https://github.com/PetcoWoW/Wolf
 ## X-License: All Rights Reserved
 ## SavedVariables: WolfOfBootyBayDB
-## OptionalDeps: Auctionator, WolfData
+## OptionalDeps: Auctionator, WolfData, WolfDen
 ## IconTexture: Interface\AddOns\WolfOfBootyBay\media\logo
 ## Category: Auction/Economy
 ## X-Category: Auction/Economy

@@ -1243,6 +1243,8 @@ local function PillTip(self)
         GameTooltip:AddLine(L["Newer prices are in your addon folder (the prices companion fetched them). Click: load them (reloads the interface)."], 1, 0.82, 0, true)
     elseif FT.Companion.Running() then
         GameTooltip:AddLine(L["New prices come about every hour; the prices companion fetches them and chat says when they're ready."], QUIET[1], QUIET[2], QUIET[3], true)
+    elseif FT.denPrices then
+        GameTooltip:AddLine(L["Blizzard's prices come once a day with Wolf's Den; your own scans and Auctionator's keep them fresh in between."], QUIET[1], QUIET[2], QUIET[3], true)
     else
         GameTooltip:AddLine(L["Blizzard's prices come with each Wolf update; your own scans and Auctionator's keep them fresh in between."], QUIET[1], QUIET[2], QUIET[3], true)
     end

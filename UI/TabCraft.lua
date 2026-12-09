@@ -351,7 +351,12 @@ function T.RefreshList(keepOffset)
     if not list then return end
     local rows = Rows()
     local none = #FT.Craft.List() == 0
-    list:SetEmptyText(none and L["No recipes yet. Open each profession window once and they show up here."] or L["Nothing matches"])
+    local text = none and L["No recipes yet. Open each profession window once and they show up here."] or L["Nothing matches"]
+    -- (Wolf's Den) Wolf Beta's recipe list comes with Wolf's Den: without it, say so
+    if none and FT.RECIPE_DB == nil and FT.LITE then
+        text = L["Wolf's recipe list comes with Wolf's Den: install it from CurseForge (the CurseForge app adds it with Wolf Beta), then restart the game."]
+    end
+    list:SetEmptyText(text)
     list:SetItems(rows, keepOffset)
     UpdateSummary(rows)
     if not state.selected and rows[1] then

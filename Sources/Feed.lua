@@ -545,11 +545,12 @@ end)
 -- after loading, whether these are newer than the ones it had last time - and remembers them (the saved data is
 -- written at every reload: the companion app reads it to tell what the game has).
 local OLD = 2 * 3600
+local OLD_DAILY = 36 * 3600 -- (Wolf's Den) daily prices: old after a day and a half
 
--- the prices are over two hours old (Blizzard's own time): shown in yellow
+-- the prices are over two hours old (Blizzard's own time; daily ones, a day and a half): shown in yellow
 function F.Stale()
     local t = F.On() and F.Time()
-    return t ~= nil and time() - t > OLD
+    return t ~= nil and time() - t > (FT.FEED.daily and OLD_DAILY or OLD)
 end
 
 local function Report()
