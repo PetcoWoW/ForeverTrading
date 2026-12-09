@@ -1130,7 +1130,7 @@ local function TonightRow(parent)
         UI.FitBits(self.what, x.what or (x.id and FT.ItemText(x.id, 40)) or "")
         local why = x.tip or ""
         why = why:gsub("%s*Click:.*$", "")
-        UI.FitBits(self.why, why)
+        UI.FitClip(self.why, why) -- (a sentence: whole words off the end, "...": the hover has all of it)
         UI.FitBits(self.gold, x.gold or "")
         local bits = {}
         local mins = T.Minutes(x)

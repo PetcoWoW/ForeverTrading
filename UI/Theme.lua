@@ -789,7 +789,6 @@ local function Refit(fs, text, how, hooked)
     how(fs)
 end
 
-function UI.FitBits(fs, text) Refit(fs, text, Whole, "fitHooked") end
 
 -- (Update 89) FitBits, and when even its first bit is too long, whole words off the end and "..." (a sentence in a
 -- narrow row: the hover has all of it)
@@ -806,6 +805,10 @@ local function Clip(fs)
     end
 end
 function UI.FitClip(fs, text) Refit(fs, text, Clip, "clipHooked") end
+-- (the cleanup, Dec 2026) FitBits: whole bits off the end, and when even the first is too long (a sentence at the
+-- largest text size, on the smallest window), words off it and "..." - it never runs past its box (the strict
+-- layout check found cards and rows that did)
+function UI.FitBits(fs, text) Refit(fs, text, Clip, "fitHooked") end
 
 -- A text that shrinks (up to `less` points, 2 by default) before it would be cut short: a name in a narrow column
 function UI.FitSize(fs, text, size, less)

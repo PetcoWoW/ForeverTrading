@@ -684,7 +684,7 @@ local function Layout(f, web)
             end
             lab.sub:ClearAllPoints()
             lab.sub:SetPoint("TOP", lab, "BOTTOM", 0, -1)
-            lab.sub:SetText(x.sub or "")
+            UI.FitBits(lab.sub, x.sub or "") -- (the cleanup: too long at the largest text: words off its end, "...")
             lab:Show(); lab.sub:Show()
             -- the strand: one width for all (88.1); its share of the best gold shows as brightness and glow
             local share = math.max(0, math.min(1, ((x.w or W_MIN) - W_MIN) / math.max(1, W_MAX - W_MIN)))

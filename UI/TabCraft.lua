@@ -473,7 +473,10 @@ local function DetailCharts(d)
         if resize then resize(d, d:GetWidth(), d:GetHeight()) end
     end)
     d.priceBtn:FitText(14)
-    d.priceBtn:SetPoint("BOTTOMRIGHT", d.pchart, "TOPRIGHT", -2, 2)
+    -- (the cleanup) inside the profit chart, beside its Wowhead button: above the chart it sat on the last row of the
+    -- numbers in the smallest window ("CRAFT · sells 2.7 a day" under it)
+    d.priceBtn:SetPoint("TOPRIGHT", d.more, "TOPLEFT", -4, 0)
+    d.priceBtn:SetFrameLevel(d.pchart:GetFrameLevel() + 14)
     d.priceBtn:SetTip(L["Price chart"], L["Show the item's price chart above the profit chart."])
     Charts()
     d.matsArea = CreateFrame("Frame", nil, d)
@@ -1372,7 +1375,7 @@ function T.RefreshQueue()
             pk[#pk + 1] = FT.Crew.Display(n) .. (st and FT.C("dim", " " .. FT.Ago(st.t)) or FT.C("dim", " " .. L["(waiting for them)"]))
         end
         if #pk > 0 then text = text .. FT.C("dim", "   ·   " .. L["Wolf Pack"] .. ": ") .. table.concat(pk, FT.C("dim", ", ")) end
-        MassLine():SetText(text)
+        UI.FitBits(MassLine(), text) -- (the cleanup: a long Pack list ends in "..." in the small window)
     end
 end
 

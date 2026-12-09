@@ -1565,7 +1565,7 @@ function UI.Badge(parent, w, h)
         local base = UI.Size(self.fontSize or 10) -- (Update 85.1: the item card's tag is bigger)
         local size = base
         self.text:SetFont(UI.FONT, size, "")
-        while size > base - 3 and (self.text:GetStringWidth() or 0) > room do
+        while size > base - 4 and (self.text:GetStringWidth() or 0) > room do -- (the cleanup: 4, so RARE SPAWN fits)
             size = size - 1
             self.text:SetFont(UI.FONT, size, "")
         end

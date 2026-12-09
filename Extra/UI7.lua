@@ -13,7 +13,9 @@ FT.PackPanel = PP
 local panel, button
 local W, ROW = 340, 22
 local MAX_ROWS = 6
-local SUB_H = 44
+-- the intro's room: three lines, taller with the larger text sizes (the cleanup: at the largest it ran into
+-- "Your pack" below it)
+local function SubH() return 44 + 12 * (tonumber(FT.S and FT.S.textSize) or 0) end
 
 local function Ago(t) return t and FT.Ago and FT.Ago(t) or "" end
 
@@ -108,7 +110,7 @@ local function Build()
     p.sub = UI.Text(p, 11, "dim")
     p.sub:SetPoint("TOPLEFT", p.head, "BOTTOMLEFT", 0, -6)
     p.sub:SetPoint("RIGHT", -14, 0)
-    p.sub:SetHeight(SUB_H)
+    p.sub:SetHeight(SubH())
     p.sub:SetJustifyV("TOP")
     if p.sub.SetWordWrap then p.sub:SetWordWrap(true) end
     p.sub:SetText(L["Friends who craft together: your Wolfs share how many crafting materials each of you holds (counts only), and Mass craft counts them. Same realm and faction."])
@@ -143,7 +145,7 @@ end
 function PP.Refresh()
     if not (panel and panel:IsShown()) then PP.Dot() return end
     local PK = FT.Pack
-    local y = -12 - 20 - SUB_H - 14
+    local y = -12 - 20 - SubH() - 14
     -- invites (only when there are some)
     local inv = {}
     for _, x in ipairs(PK.Invites()) do
