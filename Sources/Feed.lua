@@ -164,7 +164,7 @@ F.Decode = Decode
 -- Reading a house's feed: one pass over its text keeps each item's part (h.raw). That pass is ~15 ms for 7,000+
 -- items - done in the background a little each frame right after login (Warm), so nothing waits for it in one
 -- frame; whatever asks before it's done finishes the rest at once.
-local FIELDS = { "data", "sold", "hourly", "month", "press" }
+local FIELDS = { "data", "sold", "hourly", "month", "press", "at" }
 -- (95.14, Jay: "on login Wolf takes up too much memory") each item's part is kept as where it starts in the feed's
 -- own text, not as a copy of it: the copies were ~5 MB a house on top of the text (the hourly lines alone ~3 MB).
 -- An item's part: F.Piece(text, where) (a string there - put in by hand, the tests - is the part itself)
@@ -174,7 +174,7 @@ local function Piece(text, at)
 end
 F.Piece = Piece
 local function NewRead(h)
-    return { h = h, field = 1, pos = 1, n = 0, raw = {}, sold = {}, hourly = {}, month = {}, press = {} }
+    return { h = h, field = 1, pos = 1, n = 0, raw = {}, sold = {}, hourly = {}, month = {}, press = {}, at = {} }
 end
 
 -- read on until done (true) or the clock passes stopAt (false)
@@ -224,8 +224,8 @@ local function Finish(st)
     -- when asked for (F.SoldDays, F.Hourly)
     -- text: the feed's own texts the parts are read from (raw: id -> where its part starts in text.data)
     return { t = h.t, firstDay = h.firstDay, items = items, raw = raw, count = st.n, seen = seen, est = h.est, own = h.own,
-        text = { data = h.data, sold = h.sold, hourly = h.hourly, month = h.month },
-        soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst, monthRaw = st.month, pressRaw = st.press }
+        text = { data = h.data, sold = h.sold, hourly = h.hourly, month = h.month, at = h.at },
+        soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst, monthRaw = st.month, pressRaw = st.press, atRaw = st.at }
 end
 
 local function Parse(h, st)
@@ -297,6 +297,37 @@ function F.Pressure(itemID, house)
     local v = h and h.pressRaw and h.pressRaw[itemID]
     if v == "d" then return "down" elseif v == "u" then return "up" end
     return nil
+end
+
+-- (Update 109, "does it sell at that price?") the week's sales by price band (5% wide: a band's price is 1.05 ^ band),
+-- from the robot: { { price, n }, ... } cheapest first, and the week's total; nil when the feed has none (an item
+-- with under 3 sales in the week, or a feed from before)
+local BAND = math.log(1.05)
+function F.SoldBands(itemID, house)
+    local h = F.House(house)
+    local v = h and h.atRaw and Piece(h.text and h.text.at, h.atRaw[itemID])
+    if not v or v == "" then return nil end
+    local out, total = {}, 0
+    for b, q in v:gmatch("([%w]+):([%w]+)") do
+        local band, n = tonumber(b, 36), tonumber(q, 36)
+        if band and n then
+            out[#out + 1] = { price = math.floor(math.exp(band * BAND) + 0.5), band = band, n = n }
+            total = total + n
+        end
+    end
+    if total == 0 then return nil end
+    return out, total
+end
+
+-- how many of the week's sales went at this price or more: n, of total (nil: not known). Same band counts: a sale
+-- 2% under your price is your price, as far as a buyer is concerned
+function F.SoldAtOrAbove(itemID, price, house)
+    local bands, total = F.SoldBands(itemID, house)
+    if not bands or not price or price <= 0 then return nil end
+    local mine = math.floor(math.log(price) / BAND + 0.5)
+    local n = 0
+    for _, x in ipairs(bands) do if x.band >= mine then n = n + x.n end end
+    return n, total
 end
 
 -- An item's sales day by day, as a day's worth each (the robot's watched hours scaled to 24): { [utcDay] = n }

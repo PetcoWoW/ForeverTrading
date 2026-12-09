@@ -258,6 +258,34 @@ step("quest reward pick", function()
   GetNumQuestChoices, GetQuestItemLink, GetQuestItemInfo, FT.Price, FT.SellPriceKnown, FT.Tradeable, C_Item.GetItemInfo = unpack(keep, 1, 7)
   if not ok then error(err, 0) end
 end)
+-- (Update 109) "does it sell at that price?": the robot's sales by price band, and the proof under a sell price
+step("sells at that price", function()
+  local F = FT.Feed
+  local h = F.House()
+  assert(h, "a house")
+  local band = function(p) return math.floor(math.log(p) / math.log(1.05) + 0.5) end
+  local b36 = function(n) local d, o = "0123456789abcdefghijklmnopqrstuvwxyz", "" repeat local r = n % 36; o = d:sub(r + 1, r + 1) .. o; n = math.floor(n / 36) until n == 0 return o end
+  -- 2589: 10 at 40s, 25 at 50s, 5 at 60s
+  local raw = string.format("%s:%s,%s:%s,%s:%s", b36(band(4000)), b36(10), b36(band(5000)), b36(25), b36(band(6000)), b36(5))
+  local wasRaw, wasText = h.atRaw, h.text.at
+  h.atRaw = { [2589] = raw }
+  local bands, total = F.SoldBands(2589)
+  assert(total == 40 and #bands == 3 and math.abs(bands[2].price - 5000) < 150, "the bands read back: " .. tostring(total))
+  local n = F.SoldAtOrAbove(2589, 5000)
+  assert(n == 30, "at 50s or more: 30, not " .. tostring(n))
+  assert(F.SoldAtOrAbove(2589, 5100) == 30, "2% over is the same band")
+  local line, tone = FT.SellsAtLine(2589, 5000)
+  assert(line:find("30 of 40", 1, true) and tone == "up", "the proof: " .. tostring(line))
+  line, tone = FT.SellsAtLine(2589, 6000)
+  assert(line:find("only 5 of 40", 1, true) and tone == "down", "few that high, said plainly: " .. tostring(line))
+  line = FT.SellsAtLine(2589, 9000)
+  assert(line:find("none of the 40", 1, true), "none that high: " .. tostring(line))
+  assert(FT.SellsAtLine(2592, 5000) == nil, "an item without bands: nothing said")
+  -- the card's sentence carries it
+  local s = FT.ItemCard.Sentence({ id = 2589, kind = "SELL", brain = { act = 5000 } })
+  assert(s:find("30 of 40", 1, true), "on the card: " .. s)
+  h.atRaw, h.text.at = wasRaw, wasText
+end)
 -- (Update 109, time to click) Wolf's keys, and a long break opens on Today
 step("time to click", function()
   if mock.reloaded then return end

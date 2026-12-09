@@ -1477,6 +1477,12 @@ local function Build(parent)
             end
             GameTooltip:AddLine(string.format(L["(%s - %s) x %s = %s, if it all sells at that price."], FT.Money(each, "short"), FT.Money(x.price or x.max, "short"),
                 FT.Num(n), FT.Money(math.floor(x.gain or 0), "short")), 0.6, 0.64, 0.7, true)
+            -- (Update 109) and whether it does: the week's sales at that price or more
+            local proof, tone = x.id and FT.SellsAtLine and FT.SellsAtLine(x.id, x.post)
+            if proof then
+                if tone == "down" then GameTooltip:AddLine("!  " .. proof, 1, 0.6, 0.2, true)
+                else GameTooltip:AddLine(proof, 0.45, 0.8, 0.5, true) end
+            end
             for _, r in ipairs(x.risks or {}) do GameTooltip:AddLine("!  " .. r.text, 1, 0.6, 0.2, true) end
         end
         if x.mats then GameTooltip:AddLine(x.matsTip or x.mats, 0.95, 0.8, 0.4, true) end

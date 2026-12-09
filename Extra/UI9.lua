@@ -346,6 +346,30 @@ function T.FloorLine()
 end
 
 -- a move's hover: the four answers - what, why, how sure (and the proof), the worst case - and the record on its kind
+-- (Update 109, "does it sell at that price?") the proof under a sell price, from the robot's sales by price band:
+-- "31 of 40 sold at 4g 80s or more this week". Few of them that high: said plainly ("only 2 of 40 sold that high").
+-- nil: the feed doesn't know (under 3 sales in the week, or the robot's feed from before)
+function FT.SellsAtLine(id, price)
+    local F = FT.Feed
+    if not (F and F.SoldAtOrAbove) then return nil end
+    local n, total = F.SoldAtOrAbove(id, price)
+    if not n then return nil end
+    local p = FT.Money(math.floor(price), "short")
+    if n == 0 then return string.format(L["none of the %d sold this week went that high"], total), "down" end
+    if n * 4 < total then return string.format(L["only %d of %d sold at %s or more this week"], n, total, p), "down" end
+    return string.format(L["%d of %d sold at %s or more this week"], n, total, p), "up"
+end
+
+-- a call's sell price (SELL and HOLD), when it has one
+local function SellPrice(id)
+    local c = id and FT.Call(id)
+    local b = c and c.brain
+    if not b then return nil end
+    local v = FT.Verdict and FT.Verdict(c.kind) or c.kind
+    if v == "SELL" then return b.act elseif v == "HOLD" then return b.sellAt end
+end
+T.SellPrice = SellPrice
+
 function T.CallTip(owner, x)
     if x.id then UI.TipItem(owner, x.id) else GameTooltip:SetOwner(owner, "ANCHOR_RIGHT") end
     GameTooltip:AddLine(" ")
@@ -361,7 +385,11 @@ function T.CallTip(owner, x)
         local proof = x.id and T.Proof(x.id, x.id and FT.Call(x.id)) or {}
         local line = (x.sure and x.sure ~= false) and x.sure or ""
         local sells = x.id and FT.Sales and FT.Sales.Rate and FT.Sales.Rate(x.id)
-        if sells and sells.perDay and sells.perDay >= 1 then
+        local sp = x.id and SellPrice(x.id)
+        local at = sp and FT.SellsAtLine(x.id, sp)
+        if at then
+            line = line .. (line ~= "" and ":  " or "") .. at
+        elseif sells and sells.perDay and sells.perDay >= 1 then
             line = line .. (line ~= "" and ":  " or "") .. string.format(L["about %s sell a day"], FT.Num(math.floor(sells.perDay + 0.5)))
         elseif proof[1] then
             line = line .. (line ~= "" and ":  " or "") .. proof[1]

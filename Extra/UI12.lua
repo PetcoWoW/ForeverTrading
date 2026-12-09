@@ -325,6 +325,11 @@ function C.Sentence(call)
     else
         return call.text or ""
     end
+    -- (Update 109, "does it sell at that price?") a sell price with its proof, before the why (the line is cut at
+    -- the card's width): how many went that high this week
+    local sp = (v == "SELL" and b and b.act) or (v == "HOLD" and b and b.sellAt)
+    local proof, tone = sp and call.id and FT.SellsAtLine and FT.SellsAtLine(call.id, sp)
+    if proof then out = out .. FT.C("dim", " - ") .. FT.C(tone == "down" and "down" or "muted", proof) end
     if why and why ~= "" then out = out .. FT.C("dim", " - ") .. FT.C("muted", why) end
     return out
 end
