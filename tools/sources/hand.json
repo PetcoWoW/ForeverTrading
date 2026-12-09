@@ -363,6 +363,66 @@
    "kind": "made",
    "text": "Made by rogues (Poisons, from the rogue trainer).",
    "src": "Classic: rogue poisons are a rogue craft"
+  },
+  "127": {
+   "kind": "special",
+   "text": "Starting gear: Orc, Tauren and Troll hunters begin with it.",
+   "src": "Wowhead comments on item 127 (Trapper's Shirt, Pants, Boots: the Horde hunter starting outfit); Forever: unchanged from Classic (metaforge)"
+  },
+  "6126": {
+   "kind": "special",
+   "text": "Starting gear: Orc, Tauren and Troll hunters begin with it.",
+   "src": "Wowhead comments on item 127 (Trapper's Shirt, Pants, Boots: the Horde hunter starting outfit); Forever: unchanged from Classic (metaforge)"
+  },
+  "6127": {
+   "kind": "special",
+   "text": "Starting gear: Orc, Tauren and Troll hunters begin with it.",
+   "src": "Wowhead comments on item 127 (Trapper's Shirt, Pants, Boots: the Horde hunter starting outfit); Forever: unchanged from Classic (metaforge)"
+  },
+  "13343": {
+   "kind": "special",
+   "text": "An unused item from the game's data (a pet stone that does nothing): no known way to get one.",
+   "src": "tcrf.net, World of Warcraft unused items: Pet Stone"
+  },
+  "813": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "5361": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "5362": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "6455": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "6651": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "20030": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "280400": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "286290": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "286300": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "291874": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
   }
  },
  "rules": [
