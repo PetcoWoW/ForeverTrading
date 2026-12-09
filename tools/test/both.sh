@@ -19,7 +19,7 @@ python3 "$T/W/tools/curseforge/public.py" "$T/B" >/dev/null
 bash "$T/W/tools/den/pack.sh" "$T/den" >/dev/null
 start=$(date +%s)
 for v in W B; do
-  ( WOLF_MS_SLACK=1.25 WOLF_DEN=$([ $v = B ] && echo "$T/den") WOLF_ONLY="$1" WOLF_SLOW=${WOLF_SLOW:-5} \
+  ( WOLF_MS_SLACK=2 WOLF_DEN=$([ $v = B ] && echo "$T/den") WOLF_ONLY="$1" WOLF_SLOW=${WOLF_SLOW:-5} \
     python3 "$T/$v/tools/test/loadtest.py" "$T/$v" "$T/hourly.lua" "$T/base.lua" > "$T/out$v" 2>&1 ) &
 done
 wait

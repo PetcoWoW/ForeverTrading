@@ -28,7 +28,7 @@ if [[ "$g" == "0" ]]; then line "item sources: no gaps" ok; else line "item sour
 python3 tools/test/truth.py . "$T/hourly.lua" >"$T/tr.txt" 2>&1 && line "truth checks" ok || { line "truth checks" FAIL; grep -E "TRUTH FAIL|^truth" "$T/tr.txt" | head -12; fail=1; }
 # the load test in each look and text size, and without the hourly feed: two at a time (one per CPU core)
 load() { # look text feed label out
-  WOLF_MS_SLACK=1.25 WOLF_LOOK=$1 WOLF_TEXT=$2 python3 tools/test/loadtest.py . "$3" >"$5" 2>&1
+  WOLF_MS_SLACK=${SLACK:-2} WOLF_LOOK=$1 WOLF_TEXT=$2 python3 tools/test/loadtest.py . "$3" >"$5" 2>&1
 }
 judge() { # out label
   local e l
@@ -43,7 +43,8 @@ else
   judge "$T/lt1.txt" "load test classic, text 0"; judge "$T/lt2.txt" "load test classic, text 2"
   load dark 0 "$T/hourly.lua" "" "$T/lt3.txt" & load dark 2 "$T/hourly.lua" "" "$T/lt4.txt" & wait
   judge "$T/lt3.txt" "load test dark, text 0"; judge "$T/lt4.txt" "load test dark, text 2"
-  load classic 0 "$T/base.lua" "" "$T/lt5.txt"; judge "$T/lt5.txt" "load test, no hourly feed"
+  # (alone: its speed test keeps the exact budgets - the paired runs get twice the room, the other one's work being noise)
+  SLACK=1 load classic 0 "$T/base.lua" "" "$T/lt5.txt"; judge "$T/lt5.txt" "load test, no hourly feed (exact speed budgets)"
 fi
 rm -rf "$T"
 [[ $fail == 0 ]] && echo "ALL GOOD" || echo "SOMETHING FAILED"

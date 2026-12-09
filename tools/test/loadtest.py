@@ -4697,8 +4697,9 @@ if os.getenv("WOLF_PROF") then step("profile", function()
   table.sort(arr, function(a, b) return a[2] > b[2] end)
   for i = 1, math.min(25, #arr) do print("PROF", arr[i][1], arr[i][2]) end
 end) end
--- (the cleanup) WOLF_MS_SLACK: room on the budgets when two tests share the computer's two cores (both.sh, run.sh:
--- 1.25) - the other one's work lands in these timings as noise; a lone run keeps the budgets exact
+-- (the cleanup) WOLF_MS_SLACK: room on the budgets when two tests share the computer's two cores (both.sh, run.sh's
+-- pairs: 2) - the other one's work lands in these timings as noise (a 6 ms page measured 66); a lone run (run.sh's
+-- last) keeps the budgets exact
 MS_SLACK = tonumber(os.getenv and os.getenv("WOLF_MS_SLACK") or "") or 1
 step("ms test", function()
   local function T(f) local t0 = os.clock(); f(); return (os.clock() - t0) * 1000 end
