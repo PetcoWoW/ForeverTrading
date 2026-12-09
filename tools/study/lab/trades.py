@@ -10,7 +10,7 @@
 #   python3 tools/study/lab/trades.py --history ~/labdata/history-us.json.gz
 import argparse, json, os, random, statistics as st, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import data, flip, invest, anchors
+import data, flip, invest, anchors, phases
 
 ALL = invest.ALL
 MEGA = (110, 111, 113, 114)
@@ -47,10 +47,12 @@ def line(name, ts):
 
 
 def buy(house, item, D, last, vendor, rng, p=invest.P):
+    """bought on day D at what a visit pays (a dip only if caught), decided on what was known before D"""
     lo = house.low(item, D)
-    if not lo or not invest.seen(house, item, D, lo, rng):
+    f = lo and invest.fill(house, item, D, lo, rng)
+    if not f:
         return None
-    t = invest.trade(house, item, D, lo, last, vendor.get(item, 0), p["gold"], p)
+    t = invest.trade(house, item, D, f[0], last, vendor.get(item, 0), p["gold"], p, f[1])
     if t:
         t["house"] = house.id
     return t
@@ -113,10 +115,10 @@ def main():
             for m, prods in made_by.items():
                 if flip.per_day(h, m, D) < 3:
                     continue
-                rm = rose(h, m, D)
+                rm = rose(h, m, D - 1)
                 if rm is None or rm > 0.05:
                     continue
-                hot = [p for p in prods if (rose(h, p, D) or 0) >= 0.25 and flip.per_day(h, p, D) >= 5]
+                hot = [p for p in prods if (rose(h, p, D - 1) or 0) >= 0.25 and flip.per_day(h, p, D) >= 5]
                 t = buy(h, m, D, a.last, vs, rng)
                 if not t:
                     continue
@@ -141,13 +143,23 @@ def main():
             h = H[hid]
             for made, rs in rec.items():
                 pd = flip.per_day(h, made, D)
-                lo = h.low(made, D)
+                lo = h.low(made, D - 1)
                 if pd < 5 or not lo or made in vb or made in cd:
                     continue
                 for n, mats in rs:
                     cost, ok = 0, True
                     for m, k in mats:
-                        pr = vb.get(m) or h.low(m, D)
+                        pr = vb.get(m) or h.low(m, D - 1)
+                        if not pr:
+                            ok = False
+                            break
+                        cost += pr * k
+                    if not ok or lo * (1 - CUT) < cost / n * 1.15:
+                        continue
+                    # (decided on yesterday's prices) the materials bought today, at what a visit pays
+                    cost = 0
+                    for m, k in mats:
+                        pr = vb.get(m) or (h.low(m, D) and invest.visit(h.low(m, D)))
                         if not pr:
                             ok = False
                             break
@@ -155,8 +167,6 @@ def main():
                     if not ok:
                         continue
                     each = cost / n
-                    if lo * (1 - CUT) < each * 1.15:
-                        continue
                     qty = int(min(pd * 0.5, invest.P["gold"] * invest.P["item_share"] / max(each, 1)))
                     if qty < 1:
                         continue
@@ -201,6 +211,15 @@ def main():
     out["live"] = live
     if a.out:
         json.dump(out, open(a.out, "w"))
+    print("\nOut of sample (each half of the houses on its own):")
+    for k, name in (("stock", "Stocking"), ("craft", "Crafting"), ("chain", "Chain")):
+        for h in ("odd houses", "even houses"):
+            sub = [t for t in out[k] if phases.half(t["house"]) == h]
+            print(line(f"{name}, {h}", sub))
+    print(line("Random, odd houses", [t for t in rnd if phases.half(t["house"]) == "odd houses"]))
+    print(line("Random, even houses", [t for t in rnd if phases.half(t["house"]) == "even houses"]))
+    ph = sorted({phases.of(t["day"]) for k in ("stock", "chain", "craft") for t in out[k]}, key=phases.ORDER.index)
+    print(f"\nPhases decided in: {', '.join(ph)}")
     print(f"\nlive chains {len(live['chain'])}, live crafts {len(live['craft'])}")
 
 

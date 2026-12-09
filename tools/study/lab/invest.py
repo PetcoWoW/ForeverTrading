@@ -16,7 +16,7 @@
 #   python3 tools/study/lab/invest.py --history ~/labdata/history-us.json.gz --days 20787-20791 --last 20795
 import argparse, json, os, random, statistics as st, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import data, feedgen, flip
+import data, feedgen, flip, phases
 
 ALL = [110, 111, 113, 114, 116, 117, 119, 120, 121, 123, 124, 125]
 CUT = 0.05
@@ -104,6 +104,45 @@ def hold(house, item, buy_day, price, qty, last, vendor, p):
     return got, marked, qty - left, (last_sale - buy_day) if last_sale else None, fees
 
 
+# (Dec 9, measured) a visit at an ordinary hour pays more than the day's lowest (the daily low is the cheapest hour):
+# the median hour's lowest price against the day's, by price band (the hourly books, 12 houses, Dec 5-9)
+VISIT = [(1000, 1.249), (10000, 1.143), (100000, 1.051), (None, 1.006)]
+
+
+def visit(price):
+    for top, k in VISIT:
+        if top is None or price < top:
+            return price * k
+
+
+RIVALS = 0.5  # (Dec 9) when a rival's rule flags the same dip: they get there first this share of the time
+
+
+def contested(house, item, d, price):
+    """would a TSM-style sniper (under 80% of its 14-day average) or Goonberg Terminal's flip (5%+ under its 14-day
+    market value, the last 3 days triple, after the cut) take this too? (flip.rival_deals' reading of their rules)"""
+    vals = [(x, flip.day_value(house, item, x)) for x in range(d - 14, d)]
+    vals = [(x, v) for x, v in vals if v]
+    if len(vals) < 6:
+        return False
+    avg = sum(v for _, v in vals) / len(vals)
+    w = [(3 if x >= d - 3 else 1) for x, _ in vals]
+    mv = sum(v * k for (_, v), k in zip(vals, w)) / sum(w)
+    return price <= avg * 0.8 or price * 1.05 <= mv * (1 - CUT)
+
+
+def fill(house, item, d, price, rng):
+    """(price paid, contested) on day d: a dip (20%+ under the day before) is caught at its price only if it's still
+    listed when you look (about a third; half that when a rival's rule wants it too); anything else at an ordinary
+    visit's price. None: missed"""
+    prev = house.low(item, d - 1)
+    if prev and price <= prev * 0.8:
+        c = contested(house, item, d, price)
+        ok = rng.random() < flip.fill_for(price, flip.P) * (RIVALS if c else 1)
+        return (price, c) if ok else None
+    return (visit(price), False)
+
+
 def seen(house, item, d, price, rng):
     """(Dec 9) no buy orders on the auction house: a price under the day before is bought only if it's still listed
     when you look - a dip of 20%+ is there about a third of the hours (flip.FILL_BY_BAND, measured); anything else is
@@ -114,7 +153,7 @@ def seen(house, item, d, price, rng):
     return True
 
 
-def trade(house, item, D, price, last, vendor, gold, p):
+def trade(house, item, D, price, last, vendor, gold, p, contested=False):
     pd = flip.per_day(house, item, D)
     days = p["size_days"]
     prev = house.low(item, D - 1)
@@ -123,6 +162,8 @@ def trade(house, item, D, price, last, vendor, gold, p):
     qty = int(min(max(1, pd * days), gold * p["item_share"] / max(price, 1)))
     if qty < 1:
         return None
+    if contested:
+        p = dict(p, sell_share=p["sell_share"] * RIVALS)  # the rival sells the same stock beside you
     got, marked, sold, days, fees = hold(house, item, D, price, qty, last, vendor, p)
     cost = qty * price
     return {"id": item, "day": D, "cost": cost, "got": got, "marked": marked, "fees": fees,
@@ -136,6 +177,14 @@ def market_move(house, D, last):
         if a and b and flip.per_day(house, item, D) >= 1:
             moves.append(b / a - 1)
     return st.median(moves) if moves else 0
+
+
+def per_half(name, ts, move):
+    lines = []
+    for h in ("odd houses", "even houses"):
+        sub = [t for t in ts if phases.half(t["house"]) == h]
+        lines.append(report(f"  {name}, {h}", sub, move))
+    return "\n".join(lines)
 
 
 def run_house(house, days, last, p, rng, log=print):
@@ -152,10 +201,12 @@ def run_house(house, days, last, p, rng, log=print):
             lanes[(r["lane"], r["signal"])] += 1
         for r in buys:
             lo = house.low(r["id"], D)
-            if lo and seen(house, r["id"], D, lo, rng):
-                t = trade(house, r["id"], D, lo, last, vendor.get(r["id"], 0), p["gold"], p)
+            f = lo and fill(house, r["id"], D, lo, rng)
+            if f:
+                t = trade(house, r["id"], D, f[0], last, vendor.get(r["id"], 0), p["gold"], p, f[1])
                 if t:
                     t["lane"] = r["lane"]
+                    t["house"] = house.id
                     out["wolf-buy"].append(t)
         for r in rows:
             if r["signal"] in ("BUY", "STOCK") or not r.get("under"):
@@ -163,24 +214,33 @@ def run_house(house, days, last, p, rng, log=print):
             orders["placed"] += 1
             for d in range(D, min(D + p["order_days"], last + 1)):
                 lo = house.low(r["id"], d)
-                if lo and lo <= r["under"] and seen(house, r["id"], d, r["under"], rng):
+                # no buy orders: X is reached at the day's cheapest hours, caught only if you're there (as a dip)
+                c = lo and contested(house, r["id"], d, r["under"])
+                if lo and lo <= r["under"] and rng.random() < flip.fill_for(r["under"], flip.P) * (RIVALS if c else 1):
                     orders["filled"] += 1
                     t = trade(house, r["id"], d, r["under"], last, vendor.get(r["id"], 0), p["gold"], p)
                     if t:
                         t["lane"] = r["lane"]
+                        t["house"] = house.id
                         out["wolf-under"].append(t)
                     break
         # the yardsticks, from materials that sell (class 7, the robot's trade goods) at least once a day
         for item in rng.sample(pool, min(len(buys), len(pool))):
-            t = trade(house, item, D, house.low(item, D), last, vendor.get(item, 0), p["gold"], p)
+            f = fill(house, item, D, house.low(item, D), rng)
+            t = f and trade(house, item, D, f[0], last, vendor.get(item, 0), p["gold"], p, f[1])
             if t:
+                t["house"] = house.id
                 out["random"].append(t)
         for item in pool:
-            a = avg14(house, item, D)
+            # decided on yesterday's low against the average before it, bought today (no same-day look-ahead)
+            a = avg14(house, item, D - 1)
+            y = house.low(item, D - 1)
             lo = house.low(item, D)
-            if a and lo <= a * 0.85 and flip.per_day(house, item, D) >= 3 and seen(house, item, D, lo, rng):
-                t = trade(house, item, D, lo, last, vendor.get(item, 0), p["gold"], p)
+            if a and y and lo and y <= a * 0.85 and flip.per_day(house, item, D) >= 3:
+                f = fill(house, item, D, lo, rng)
+                t = f and trade(house, item, D, f[0], last, vendor.get(item, 0), p["gold"], p, f[1])
                 if t:
+                    t["house"] = house.id
                     out["rule15"].append(t)
     return out, orders, lanes
 
@@ -233,6 +293,18 @@ def main():
         ts = [t for t in allt["wolf-buy"] if t.get("lane") == lane]
         print(report(f"  Wolf's buys: {lane}", ts, move))
     f = orders["filled"] / orders["placed"] if orders["placed"] else 0
+    print("\nOut of sample (each half of the houses on its own):")
+    for k, name in (("wolf-buy", "Wolf's BUY / STOCK"), ("random", "Random"), ("rule15", "15% under (the dump rule)")):
+        print(per_half(name, allt[k], move))
+    by = {k: phases.split(v) for k, v in allt.items()}
+    names = sorted({ph for v in by.values() for ph in v}, key=phases.ORDER.index)
+    if len(names) > 1:
+        for ph in names:
+            print(f"\nPhase: {ph}")
+            for k, name in (("wolf-buy", "Wolf's BUY / STOCK rows"), ("random", "Random materials"), ("rule15", "Any 15% under its average")):
+                print(report(name, by[k].get(ph, []), move))
+    else:
+        print(f"\nAll decisions in one phase: {names[0] if names else '-'}")
     print(f"\n\"Buy under\" orders: {orders['filled']} of {orders['placed']} ever reached their price within "
           f"{P['order_days']} days ({f:.0%}).")
     print("Rows by lane and signal: " + ", ".join(f"{l}/{s} {n}" for (l, s), n in sorted(lanes.items())))
