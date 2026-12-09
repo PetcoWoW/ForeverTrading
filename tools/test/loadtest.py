@@ -8904,15 +8904,38 @@ step("v0.51", function()
     assert(F.Cap(13468) == 500000 and F.Cap(12363) == 500000 and not F.Cap(13444), "the Black Market's 50g ceilings")
     local cost = FT.Craft and FT.Craft.UnitCost and FT.Craft.UnitCost(13468)
     if cost then assert(cost <= 500000, "a Black Lotus never costs more than the ceiling: " .. cost) end
-    for _, role in ipairs({ "tank", "melee", "caster", "healer", "hunter" }) do
-      local kit, total = F.Kit(role, "all")
-      local flasks = 0
-      for _, x in ipairs(kit) do
-        if (FT.Name(x.id) or ""):lower():find("flask", 1, true) then flasks = flasks + 1 end
-        if x.craft then assert(x.craft < (x.price or 0), "cheaper to craft means cheaper") end
+    -- (Update 112) the kits follow Forever's stacking rules: one flask, one food, one crit elixir, nothing paired with
+    -- what it doesn't stack with; the healer's flask is Distilled Wisdom; Onyxia adds fire; Hyjal swaps in the Natural flask
+    local FLASK = { [13510] = 1, [13511] = 1, [13512] = 1, [274273] = 1, [274274] = 1, [274275] = 1, [274276] = 1 }
+    local FOOD = { [250068] = 1, [250071] = 1, [20452] = 1, [250072] = 1, [13933] = 1, [249870] = 1 }
+    local CRIT = { [250351] = 1, [13452] = 1, [250337] = 1, [250338] = 1, [250348] = 1 }
+    for _, raid in ipairs({ "all", "hyjal", "onyxia" }) do
+      for _, role in ipairs(F.ROLES) do
+        local kit, total = F.Kit(role, raid)
+        local n, has = { flask = 0, food = 0, crit = 0 }, {}
+        for _, x in ipairs(kit) do
+          has[x.id] = true
+          if FLASK[x.id] then n.flask = n.flask + 1 end
+          if FOOD[x.id] then n.food = n.food + 1 end
+          if CRIT[x.id] then n.crit = n.crit + 1 end
+          assert(x.uses >= 1 and x.why, role .. ": every row has a count and a reason")
+          if x.craft then assert(x.craft < (x.price or 0), "cheaper to craft means cheaper") end
+        end
+        local what = raid .. "/" .. role
+        assert(#kit >= 4 and total >= 0, what .. ": " .. #kit .. " items")
+        assert(n.flask == 1 and n.food == 1 and n.crit <= 1, what .. ": one flask, one food, one crit elixir")
+        assert(not (has[13452] and (has[250350] or has[250328])), what .. ": no second Agility elixir with the Mongoose")
+        assert(not (has[13442] and role ~= "melee" and role ~= "tank"), what .. ": Mighty Rage is a warrior's")
+        assert((raid == "onyxia") == (has[13457] == true), what .. ": fire protection only for Onyxia")
+        -- (Wowhead: the Natural flasks' recipes drop in the raids) not on the auction house yet: the classic flask
+        if raid == "hyjal" and not (FT.An.Stats(274275).price or FT.An.Stats(274274).price) then assert(not (has[274274] or has[274275]), what .. ": no Natural flask before it's sold") end
       end
-      assert(#kit >= 2 and flasks <= 1 and total >= 0, role .. "'s kit: " .. #kit .. " items, " .. flasks .. " flasks")
     end
+    assert(F.Kit("healer", "all")[1].id == 13511, "the healer's flask: Distilled Wisdom")
+    for _, x in ipairs(F.Kit("caster", "all")) do if x.id == 9264 then assert(x.only, "Shadow Power: warlocks and shadow priests only") end end
+    local _, ony = F.Kit("melee", "onyxia")
+    local _, hy3 = F.Kit("melee", "all")
+    assert(ony < hy3, "a one-hour Onyxia night costs less than a three-hour one")
     for _, x in ipairs(F.Consumables("onyxia")) do assert(not (x.c.raids or ""):lower():find("hyjal", 1, true), "Onyxia: no Natural flasks") end
     local hy = 0
     for _, x in ipairs(F.Consumables("hyjal")) do if x.id >= 274273 and x.id <= 274276 then hy = hy + 1 end end

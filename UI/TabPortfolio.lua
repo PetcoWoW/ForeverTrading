@@ -31,23 +31,32 @@ local SORT_GET = {
     qty = function(x) return x.qty end,
     price = function(x) return x.price end,
     ch7 = function(x) return x.ch7 end,
-    paid = function(x)
-        local p = FT.Paid(x.id)
-        if not (p and x.price and p.unit > 0) then return nil end
+    -- (Update 112) what each cost you, and how far the price is from it
+    cost = function(x)
+        local p = FT.Position(x.id, x.qty)
+        return p and p.unit or nil
+    end,
+    since = function(x)
+        local p = FT.Position(x.id, x.qty)
+        if not (p and p.unit and p.unit > 0 and x.price) then return nil end
         return x.price / p.unit - 1
     end,
 }
 
--- the table's columns ((Update 81) what you paid beside where it is now, the difference in colour)
+-- the table's columns. (Update 112, Jay: "where it says paid, it still seems to be wrong for some people... a whole row
+-- of I don't knows") how you got it and what each cost you, on every row: what you paid for what you bought, what
+-- farmed and made things were worth the day you got them, what you had before Wolf its price the first day seen
+-- (FT.Position, the Book's basis), and how far the price is from it
 local HOLD_COLS = {
-    { "name", "Item", "fill" }, { "qty", "Qty", 64 }, { "paid", "Paid", 74 }, { "price", "Now", 108 }, { "value", "Value", 96 },
-    { "ch7", "7d", 60 },
+    { "name", "Item", "fill" }, { "qty", "Qty", 56 }, { "how", "How you got it", 136 }, { "cost", "Cost each", 82 },
+    { "price", "Now", 82 }, { "since", "Since", 58 }, { "value", "Value", 90 },
 }
 
 local function HoldColumns()
     local cols = {}
     for i, c in ipairs(HOLD_COLS) do
-        cols[i] = { key = c[1], title = L[c[2]], width = c[3], sort = i > 1 and c[1] or nil, justify = i > 1 and "RIGHT" or nil }
+        cols[i] = { key = c[1], title = L[c[2]], width = c[3], sort = (i > 1 and c[1] ~= "how") and c[1] or nil,
+            justify = (i > 1 and c[1] ~= "how") and "RIGHT" or nil }
     end
     cols[1].make, cols[1].cellHeight = NameCell, 26
     cols[#cols + 1] = { key = "signal", title = L["Signal"], width = 84, justify = "CENTER", cellHeight = 18,
@@ -61,7 +70,7 @@ local function DrawGroup(row, x)
     c.name.icon:SetPoint("LEFT")
     c.name.icon:SetIcon(x.closed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
     UI.FitBits(c.name.text, x.name .. FT.C("dim", "  ·  " .. (x.n == 1 and L["%d item"] or L["%d items"]):format(x.n)))
-    for _, key in ipairs({ "qty", "price", "paid", "ch7" }) do c[key]:SetText("") end
+    for _, key in ipairs({ "qty", "price", "how", "cost", "since" }) do c[key]:SetText("") end
     c.value:SetText(FT.Money(x.value, "gold"))
     c.signal:SetShown(x.toSell > 0)
     if x.toSell > 0 then c.signal:Set("SELL", L["%d to sell"]:format(x.toSell)) end
@@ -83,19 +92,29 @@ local function HoldingLine(id)
     return table.concat(bits, FT.C("dim", "  ·  "))
 end
 
--- What you paid and where the price is now. (Update 98, Jay: "it says I paid for Death Lotus... I farmed all of it")
--- more farmed than bought: farmed (the hover has the buy). (89.7) Otherwise what you paid each for the ones you
--- bought - a stack topped up by farming doesn't lower it (the hover has the average over all of it).
-local function PaidAndNow(x)
-    local now = FT.Money(x.price, "short")
-    local paid = FT.Paid(x.id)
-    if paid and not paid.manual and (paid.free or 0) > (paid.qty or 0) then return FT.C("dim", L["farmed"] .. "*"), now end
-    if not (paid and paid.unit and paid.unit > 0 and x.price) then return FT.C("dim", "—"), now end
-    local each = paid.bought or paid.unit
-    local move = x.price / each - 1
-    local farmedToo = (paid.free or 0) > 0 and FT.C("dim", "*") or ""
-    return FT.Money(math.floor(each), "short") .. farmedToo,
-        now .. " " .. FT.C(move >= 0 and "up" or "down", ("%+d%%"):format(math.floor(move * 100 + 0.5)))
+-- (Update 112) how you got it, in a few words: "Bought", "Farmed", "Made", "Had it" and when - or the parts, when a
+-- stack mixes them ("Bought 40 · farmed 200"); and what each cost you (nil: nothing known yet)
+function T.HowGot(x)
+    local p = FT.Position(x.id, x.qty)
+    if not (p and p.unit) then return FT.C("dim", L["new to Wolf"]), nil, nil end
+    local parts = {}
+    if (p.bought or 0) > 0 then parts[#parts + 1] = { L["Bought"], p.bought, "accent" } end
+    if (p.picked or 0) > 0 then parts[#parts + 1] = { L["Farmed"], p.picked, "up" } end
+    if (p.made or 0) > 0 then parts[#parts + 1] = { L["Made"], p.made, "purple" } end
+    if (p.seededQ or 0) > 0 then parts[#parts + 1] = { L["Had it"], p.seededQ, "muted" } end
+    local how
+    if #parts == 1 then
+        local when = p.since and (time() - p.since < 7 * 86400 and date("%a", p.since) or date("%b %d", p.since)) or nil
+        how = FT.C(parts[1][3], parts[1][1]) .. (when and FT.C("dim", "  " .. when) or "")
+    else
+        local bits = {}
+        for i, x in ipairs(parts) do
+            bits[#bits + 1] = FT.C(x[3], i == 1 and x[1] or x[1]:lower()) .. " " .. FT.Num(x[2])
+        end
+        how = table.concat(bits, FT.C("dim", " · "))
+    end
+    local since = (x.price and p.unit > 0) and (x.price / p.unit - 1) or nil
+    return how, p.unit, since
 end
 
 local function DrawHolding(row, x)
@@ -105,11 +124,12 @@ local function DrawHolding(row, x)
     c.name.icon:SetItem(x.id)
     UI.FitBits(c.name.text, HoldingLine(x.id))
     c.qty:SetText(FT.Num(x.qty))
-    local paid, now = PaidAndNow(x)
-    c.paid:SetText(paid)
-    c.price:SetText(now)
+    local how, cost, since = T.HowGot(x)
+    UI.FitBits(c.how, how)
+    c.cost:SetText(cost and FT.Money(math.floor(cost), "short") or FT.C("dim", "-"))
+    c.price:SetText(x.price and FT.Money(x.price, "short") or "")
+    c.since:SetText(since and FT.C(since >= 0 and "up" or "down", ("%+d%%"):format(math.floor(since * 100 + 0.5))) or "")
     c.value:SetText(FT.Money(x.value, "gold"))
-    c.ch7:SetText(FT.Pct(x.ch7))
     c.signal:Set(x.signal, x.label, x.strength)
 end
 

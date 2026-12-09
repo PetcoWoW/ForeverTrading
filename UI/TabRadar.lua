@@ -180,9 +180,14 @@ function T.Build(p)
         function(v) state.raid = v; T.Refresh() end)
     raidDD:SetPoint("TOPRIGHT", -8, -8)
     raidDD:SetValue(state.raid)
-    roleSeg = UI.Segmented(p, { { "tank", L["Tank"] }, { "melee", L["Melee"] }, { "caster", L["Caster"] }, { "healer", L["Healer"] },
-        { "hunter", L["Hunter"] } }, function(v) state.role = v; T.Refresh() end, 22)
+    roleSeg = UI.Segmented(p, { { "tank", L["Tank"] }, { "melee", L["Melee"] }, { "rogue", L["Rogue"] }, { "hunter", L["Hunter"] },
+        { "caster", L["Caster"] }, { "healer", L["Healer"] } }, function(v) state.role = v; FT.S.raidRole = v; T.Refresh() end, 22)
+    -- (Update 112, Jay's pick "Raid 2") the role is yours, kept: your kit on top of the list, everyone else's under it
+    state.role = (FT.S and FT.S.raidRole) or state.role
     roleSeg:SetValue(state.role)
+    T.roleLabel = UI.Text(p, 11, "muted", "RIGHT")
+    T.roleLabel:SetText(L["I raid as"])
+    T.roleLabel:SetPoint("RIGHT", roleSeg, "LEFT", -6, 0)
     kitShop = UI.Button(p, L["Shopping list"], 10, 22, "default", function()
         local kit = FT.Futures.Kit(state.role, state.raid)
         local items = {}
@@ -205,6 +210,19 @@ function T.Build(p)
     list = UI.List(box, {
         rowHeight = UI.RowH(48), setup = RowSetup,
         update = function(row, x)
+            -- (Update 112) a group's header: your kit, then everyone else's
+            if x.header then
+                row.icon:Hide()
+                row.rank:SetText("")
+                UI.FitBits(row.name, FT.C("accent", x.text))
+                UI.FitBits(row.line, x.sub or "")
+                UI.SetTextColor(row.line, "dim")
+                row.price:SetText("")
+                row.ch:SetText("")
+                row.chip:SetMove("NONE")
+                return
+            end
+            row.icon:Show()
             row.icon:SetItem(x.id)
             local m = x.market
             if x.kit then
@@ -228,7 +246,11 @@ function T.Build(p)
             local call = (c and c.sure >= 40) and (FT.C("dim", "  ·  ") .. FT.C(c.move >= 0 and "up" or "down", FT.An.Pc(c.move))
                 .. FT.C("dim", " " .. L["next week"] .. ", " .. c.sure .. "% " .. L["sure"])) or ""
             if x.kit then
-                call = FT.C("dim", "  ·  ") .. (x.total and string.format(L["%s for the night"], FT.Money(math.floor(x.total), "short")) or L["no price yet"])
+                local held = FT.Port.Here(x.id)
+                local missing = math.max(0, (x.uses or 1) - held)
+                call = FT.C("dim", "  ·  ") .. (x.only and FT.C("muted", string.format(L["only %s"], x.only)) or missing == 0 and FT.C("up", string.format(L["have %s: all of it"], FT.Num(held)))
+                        or ((held > 0 and (string.format(L["have %s,"], FT.Num(held)) .. " ") or "") .. string.format(L["missing %s"], FT.Num(missing))))
+                    .. FT.C("dim", "  ·  ") .. (x.total and string.format(L["%s for the night"], FT.Money(math.floor(x.total), "short")) or L["no price yet"])
                     .. (x.craft and FT.C("up", "  ·  " .. string.format(L["cheaper to craft: %s each"], FT.Money(math.floor(x.craft), "short"))) or "")
             end
             UI.FitBits(row.line, (x.moveText or "") .. call)
@@ -240,9 +262,10 @@ function T.Build(p)
             row.chip:SetMove(x.move)
         end,
         -- (Update 75) a click shows how it's made, here (its page is a button on the card)
-        onClick = function(x) if not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
+        onClick = function(x) if x.header then return end if not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
         clickHint = L["its details on the right"],
         onEnter = function(row, x)
+            if x.header then return end
             UI.TipItem(row, x.id)
             GameTooltip:AddLine(" ")
             local m = x.market
@@ -387,8 +410,8 @@ function T.Layout()
     if night then
         matBox:Hide()
         if T.card then T.card:Hide() end
-        roleSeg:Show(); kitShop:Show(); raidDD:Show(); T.gearDD:Hide()
-        sub:SetPoint("RIGHT", roleSeg, "LEFT", -12, 0)
+        roleSeg:Show(); kitShop:Show(); raidDD:Show(); T.gearDD:Hide(); T.roleLabel:Show()
+        sub:SetPoint("RIGHT", T.roleLabel, "LEFT", -12, 0)
         return
     end
     box:ClearAllPoints()
@@ -408,8 +431,9 @@ function T.Layout()
     roleSeg:SetShown(kit)
     kitShop:SetShown(kit)
     raidDD:SetShown(kit)
+    T.roleLabel:SetShown(kit)
     T.gearDD:SetShown(not kit)
-    sub:SetPoint("RIGHT", kit and roleSeg or sub:GetParent(), kit and "LEFT" or "RIGHT", kit and -12 or -8, 0)
+    sub:SetPoint("RIGHT", kit and T.roleLabel or sub:GetParent(), kit and "LEFT" or "RIGHT", kit and -12 or -8, 0)
 end
 
 -- the raid-only material first in the materials list: watched from the day it's listed
@@ -565,7 +589,30 @@ function T.Refresh()
             if x.move ~= "NORECIPE" and x.move ~= "NONE" and x.move ~= "STEADY" then items[#items + 1] = x end
         end
         list:SetEmptyText(L["The study's list is empty."])
-        list:SetItems(items, true)
+        -- (Update 112, Jay: "if they click healer, it doesn't show them the healer consumes") your kit first, under its
+        -- own header with what the night costs and what you have; everyone else's under it, ranked as before
+        local kit, total = F.Kit(state.role, state.raid)
+        local rows, mine = {}, {}
+        if kit[1] then
+            local ready = 0
+            local counted = 0
+            for _, k in ipairs(kit) do
+                if not k.only then
+                    counted = counted + 1
+                    if FT.Port.Here(k.id) >= (k.uses or 1) then ready = ready + 1 end
+                end
+            end
+            rows[#rows + 1] = { header = true, text = string.format(L["Your kit, as a %s"], L[(state.role:gsub("^%l", string.upper))]),
+                sub = string.format(L["%d items · %s a night · you have %d ready"], counted, FT.Money(math.floor(total or 0), "short"), ready) }
+            for _, k in ipairs(kit) do
+                k.kit = true
+                rows[#rows + 1] = k
+                mine[k.id] = true
+            end
+            rows[#rows + 1] = { header = true, text = L["Everyone else's"], sub = L["What raiders buy, ranked: the market's side of raid night"] }
+        end
+        for _, x in ipairs(items) do if not mine[x.id] then rows[#rows + 1] = x end end
+        list:SetItems(rows, true)
         matList:SetEmptyText(L["Working out the materials..."])
         local mats = {}
         -- (Update 73) the raid-only material first: watched from the day it's listed

@@ -11,7 +11,8 @@ local ADDON, FT = ...
 FT.FUTURES = {
     studied = "2026-11-26",
     -- (Update 73, the study of 29 November) the raids open together, in every region at once, weekly resets
-    opens = 1796828400, -- 9 December 2026, 15:00 UTC
+    -- (Update 112) 3:00 pm PST, worldwide (Blizzard, "Forever Raids Go Live December 9"): 23:00 UTC, not 15:00
+    opens = 1796857200, -- 9 December 2026, 23:00 UTC
     -- the Black Market vendor (Mister Graphed, Powderfuse Port) sells these at a fixed price, any amount: a ceiling
     caps = { [13468] = 500000, [12363] = 500000 },
     -- what the new key materials are, and where they come from
@@ -73,7 +74,88 @@ FT.FUTURES = {
         { id = 250068, rank = 32, roles = "tanks", uses = 2, conf = "confirmed", note = "Food: +20 stamina" },
         { id = 12643, rank = 33, roles = "melee (blunt)", uses = 2, conf = "confirmed", note = "Weapon buff; the sharpening stones and oils of Classic aren't on the market yet" },
         { id = 250328, rank = 34, roles = "hunters", uses = 1, conf = "confirmed", note = "Agility and intellect; one or Mongoose" },
+        { id = 9206, rank = 35, roles = "rogues", uses = 1, conf = "confirmed", note = "+25 Strength for an hour: a rogue's Strength beside the Mongoose (no crit, so the crit isn't doubled)" },
     },
+    -- (Update 112, Jay: "make sure the raid consumables being recommended are actually accurate... only use Wowhead as
+    -- a resource for consumables") each role's kit, by hand, from Wowhead's WoW: Forever pages only (checked 9 December
+    -- 2026): the Consumables for Raiding stacking guide; Fury and Protection Warrior, Combat Rogue, Marksmanship Hunter,
+    -- Frost Mage, Affliction/Destruction Warlock and Holy Priest consumables; durations from Wowhead's item tooltips.
+    -- Its rules: one flask; one Well Fed food; elixirs one per stat, and one 2% crit (Mongoose, Grizzly, Owl, Sages,
+    -- Whale); one oil or stone per weapon; every potion shares one 2-minute cooldown, runes another. Only what the auction
+    -- house sells: Wowhead's Juju Power/Might and R.O.I.D.S. never reach it, so their auction-house stand-ins are listed.
+    -- min: how long one lasts (a night of `hours` takes hours*60/min); pull: one per boss pull; n: a set number.
+    -- only: who in the role it's for (shown, not counted). hyjal: the Natural flask Wowhead puts first in Mount Hyjal,
+    -- Hyjal Summit and the Barrow Deeps - its recipe drops in those raids, so it's used once it's on the auction house.
+    night = { all = { hours = 3, pulls = 8 }, hyjal = { hours = 3, pulls = 8 }, onyxia = { hours = 1, pulls = 2 } },
+    kits = {
+        tank = {
+            { id = 13510, flask = true, n = 2, why = "Flask of the Titans: +1,200 health" },
+            { id = 274275, hyjal = true, n = 2, why = "Flask of Natural Precision: Wowhead's first pick for tanks in the Hyjal raids" },
+            { id = 250329, min = 30, why = "Elixir of the Phalanx: +400 health, +500 armor" },
+            { id = 9206, min = 60, why = "Elixir of Greater Strength: +25 Strength (Juju Power's stand-in)" },
+            { id = 13452, min = 30, why = "Elixir of the Mongoose: +25 Agility, +2% crit" },
+            { id = 250071, pull = 1, why = "Steaming Stag Steak: +20 Strength for 15 min (eat before each boss)" },
+            { id = 12404, min = 30, why = "Dense Sharpening Stone: +8 damage for 30 min (Dense Weightstone on a mace or hammer)" },
+            { id = 13455, pull = 1, why = "Greater Stoneshield Potion: +2,000 armor" },
+            { id = 13442, pull = 1, only = "warriors", why = "Mighty Rage Potion" },
+            { id = 13446, n = 3, why = "Major Healing Potion: for the bad pulls (shares the potion cooldown)" },
+        },
+        melee = {
+            { id = 13510, flask = true, n = 2, why = "Flask of the Titans: Wowhead's Fury flask" },
+            { id = 9206, min = 60, why = "Elixir of Greater Strength: +25 Strength (Juju Power's stand-in)" },
+            { id = 13452, min = 30, why = "Elixir of the Mongoose: +25 Agility, +2% crit" },
+            { id = 246948, min = 20, why = "Distilled Firewater: +35 attack power for 20 min (Juju Might's stand-in)" },
+            { id = 250329, min = 30, why = "Elixir of the Phalanx: +400 health, +500 armor" },
+            { id = 20452, pull = 1, why = "Smoked Desert Dumplings: +20 Strength for 15 min" },
+            { id = 12404, min = 30, why = "Dense Sharpening Stone: one per weapon (Dense Weightstone on a mace or hammer)" },
+            { id = 13442, pull = 1, why = "Mighty Rage Potion: Wowhead's Fury combat potion" },
+            { id = 250943, pull = 1, only = "paladins and druids: instead of Mighty Rage", why = "Major Frenzy Potion: +80 attack power for 30 sec" },
+        },
+        rogue = {
+            { id = 13510, flask = true, n = 2, why = "Flask of the Titans" },
+            { id = 274275, hyjal = true, n = 2, why = "Flask of Natural Precision: Wowhead's first rogue flask in the Hyjal raids" },
+            { id = 13452, min = 30, why = "Elixir of the Mongoose: +25 Agility, +2% crit" },
+            { id = 9206, min = 60, why = "Elixir of Greater Strength: +25 Strength (Juju Power's stand-in)" },
+            { id = 246948, min = 20, why = "Distilled Firewater: +35 attack power for 20 min" },
+            { id = 250072, pull = 1, why = "Swiftstrike Steak: +20 Agility for 15 min" },
+            { id = 250943, pull = 1, why = "Major Frenzy Potion: +80 attack power for 30 sec" },
+        },
+        hunter = {
+            { id = 13511, flask = true, n = 2, why = "Flask of Distilled Wisdom: Wowhead's hunter flask until the Natural ones are out" },
+            { id = 274274, hyjal = true, n = 2, why = "Flask of Natural Aggression: Wowhead's hunter flask in the Hyjal raids" },
+            { id = 13452, min = 30, why = "Elixir of the Mongoose: +25 Agility, +2% crit" },
+            { id = 250341, min = 30, why = "Greater Mageblood Elixir: 20 mana every 5 sec" },
+            { id = 250335, min = 30, why = "Elixir of Greater Fortitude: +400 health" },
+            { id = 250072, pull = 1, why = "Swiftstrike Steak: +20 Agility for 15 min" },
+            { id = 20747, min = 30, why = "Lesser Mana Oil: 10 mana every 5 sec on your weapon" },
+            { id = 250943, pull = 1, why = "Major Frenzy Potion" },
+            { id = 13444, n = 3, why = "Major Mana Potion (shares the potion cooldown)" },
+        },
+        caster = {
+            { id = 13512, flask = true, n = 2, why = "Flask of Supreme Power: +150 spell damage" },
+            { id = 13454, min = 60, why = "Greater Arcane Elixir: +35 spell damage for an hour" },
+            { id = 250337, min = 30, why = "Elixir of the Owl: +25 Intellect, +2% crit (or any cheaper 2% crit elixir)" },
+            { id = 250341, min = 30, why = "Greater Mageblood Elixir: 20 mana every 5 sec" },
+            { id = 9264, min = 30, only = "warlocks and shadow priests", why = "Elixir of Shadow Power: +40 Shadow damage" },
+            { id = 13933, pull = 1, why = "Lobster Stew: +28 spell damage for 15 min (or Baked Salmon)" },
+            { id = 20750, min = 30, why = "Wizard Oil: +24 spell damage on your weapon" },
+            { id = 13444, pull = 1, why = "Major Mana Potion" },
+            { id = 250937, n = 2, why = "Major Spellblasting Potion: +47 spell damage for 30 sec (shares the potion cooldown)" },
+        },
+        healer = {
+            { id = 13511, flask = true, n = 2, why = "Flask of Distilled Wisdom: +2,000 mana" },
+            { id = 250333, min = 30, why = "Greater Cleric's Elixir: +40 healing" },
+            { id = 250341, min = 30, why = "Greater Mageblood Elixir: 20 mana every 5 sec" },
+            { id = 250348, min = 30, why = "Elixir of the Whale: +25 Spirit, +2% crit" },
+            { id = 249870, pull = 1, why = "Sage's Tea: +44 healing for 15 min" },
+            { id = 20747, min = 30, why = "Lesser Mana Oil: 10 mana every 5 sec, +20 healing" },
+            { id = 13444, pull = 1, why = "Major Mana Potion" },
+            { id = 250949, n = 2, why = "Major Mender's Potion: +88 healing for 30 sec (shares the potion cooldown)" },
+            { id = 20520, n = 4, why = "Dark Rune: mana on its own cooldown, beside the potions" },
+        },
+    },
+    -- Onyxia's Lair: everyone's fire resistance, on top of the kit
+    kitFire = { id = 13457, pull = 1, why = "Greater Fire Protection Potion: Onyxia's fire" },
     -- the crafted pre-raid BiS pieces: how many specs' lists name each (one source so far: Frostyboost)
     gear = {
         { id = 252483, specs = 8, who = "Fury, all Hunters, all Rogues, Shockadin", slot = "Chest" },

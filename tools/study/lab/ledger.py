@@ -218,7 +218,37 @@ def card(ledger, last, names=None):
     return "\n".join(lines)
 
 
+def lua_stats(ledger, days=14):
+    """the ledger's results per rule over the last `days`, as a line of Lua for the price feed (no prices): picks,
+    gold per 1,000g, % won - Wolf shows them beside its calls (FT.Cases.Record). The sell rule: % of calls right."""
+    es = ledger.get("entries", [])
+    if not es:
+        return ""
+    newest = max(e["day"] for e in es)
+    out = []
+    for rule in ("craft", "flip", "dump", "hold", "invest", "random"):
+        xs = [e for e in es if e["rule"] == rule and "pnl" in e and e["day"] > newest - days]
+        cost = sum(e["qty"] * e["price"] for e in xs)
+        if xs and cost:
+            won = sum(1 for e in xs if e["pnl"] > 0) / len(xs)
+            out.append(f"{rule} = {{ {len(xs)}, {round(sum(e['pnl'] for e in xs) / cost * 1000)}, {round(won * 100)} }}")
+    sl = [e for e in es if e["rule"] == "sell" and e.get("later3") is not None and e["day"] > newest - days]
+    if sl:
+        out.append(f"sell = {{ {len(sl)}, 0, {round(sum(1 for e in sl if e['later3'] <= 0) / len(sl) * 100)} }}")
+    if not out:
+        return ""
+    return "if FT.FEED then FT.FEED.lab = { " + ", ".join(out) + " } end"
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--stats":
+        # python3 ledger.py --stats ledger.json [FT|WolfDen]: the feed's line
+        ledger = json.load(open(sys.argv[2])) if os.path.exists(sys.argv[2]) else {}
+        line = lua_stats(ledger)
+        if len(sys.argv) >= 4 and sys.argv[3] == "WolfDen":
+            line = line.replace("if FT.FEED then FT.FEED.lab", "if WolfDen and WolfDen.FEED then WolfDen.FEED.lab")
+        print(line)
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("--history", default=data.default_path())
     ap.add_argument("--ledger", default=os.path.expanduser("~/labdata/ledger.json"))

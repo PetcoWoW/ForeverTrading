@@ -395,7 +395,7 @@ end
 -- what each page is, said once on top (hidden after a click; "How it works" brings it back)
 local INTROS = {
     farm = { "How Farm works.", "I rank what's worth gathering or farming at today's prices, by gold an hour, for your level and professions. Open one for where to go and what drops." },
-    levelmats = { "How Invest works.", "I look for things that are cheap now for a reason I can name, and that raids, events or leveling will push up. Buy small, and sell when I say." },
+    levelmats = { "How Invest works.", "Each pick is a case I can back with numbers: crafting what sells for more than its materials, and selling raid stock at the right point of the raids. Hover a pick: why it pays, how to get in, how to get out, and what if it goes wrong." },
     crates = { "How Crates works.", "Each Waylaid Crate asks for goods. I find the cheapest way to fill it and what its Favor is worth." },
     de = { "How Enchanting works.", "What's worth disenchanting, what enchanting materials go for, and when buying gear to disenchant beats buying the materials." },
     mass = { "How Mass craft works.", "One recipe, made many times: what to buy, how many to make, and what you'll sell them for." },

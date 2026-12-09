@@ -321,7 +321,12 @@ function F.Phase(now)
         end
         return { key = "runup", days = days, color = "accent", text = string.format(L["Raids open in %d days (%s): the run-up, stock now"], days, date("%b %d", opens)) }
     end
+    -- (Update 112) raid weeks run from your region's weekly reset (FT.Cal), not seven days from the opening
     local week = math.floor((now - opens) / (7 * 86400)) + 1
+    if FT.Cal and FT.Cal.NextReset then
+        local first = FT.Cal.NextReset(opens + 60)
+        week = now < first and 1 or (math.floor((now - first) / (7 * 86400)) + 2)
+    end
     if week == 1 then return { key = "rush", week = 1, color = "up", text = L["Raid week 1: the rush, sell into it"] } end
     if week <= 3 then return { key = "settle", week = week, color = "accent", text = string.format(L["Raid week %d: settling into weekly demand"], week) } end
     return { key = "steady", week = week, color = "text", text = string.format(L["Raid week %d: steady weekly demand, buy the dips, sell before reset day"], week) }
@@ -570,31 +575,49 @@ function F.Fire()
 end
 
 -- a raid night's kit for a role: { {id, uses, price, total, craft (cheaper to make: its cost each) }, ... }, total
-F.ROLES = { tank = { "tank" }, melee = { "melee", "strength", "agility", "rogue", "warrior" }, caster = { "caster", "shadow" },
-    healer = { "healer" }, hunter = { "hunter", "agility" } }
+-- (Update 112) each role's kit is written out by hand in Data/Futures.lua (kits), from Wowhead's Forever pages,
+-- with Forever's stacking rules (one flask, one food, one crit elixir, one potion cooldown); a night's count
+-- from how long each lasts. Rows that are only for some of the role (`only`) are shown but not counted.
+F.ROLES = { "tank", "melee", "rogue", "hunter", "caster", "healer" }
+function F.KitUses(k, raid)
+    local night = (FT.FUTURES.night or {})[raid or "all"] or { hours = 3, pulls = 8 }
+    if k.min then return math.max(1, math.ceil(night.hours * 60 / k.min)) end
+    if k.pull then return math.max(1, night.pulls * k.pull) end
+    if k.flask or k.hyjal then return math.max(1, math.min(k.n or 1, math.ceil(night.hours / 2))) end
+    return k.n or 1
+end
 function F.Kit(role, raid)
-    local words = F.ROLES[role] or F.ROLES.melee
-    local out, total, flask = {}, 0, false
-    for _, x in ipairs(F.Consumables(raid)) do
-        local roles = (x.c.roles or ""):lower()
-        local fits = roles:find("everyone", 1, true) ~= nil
-        for _, w in ipairs(words) do if roles:find(w, 1, true) then fits = true end end
-        local isFlask = (FT.Name(x.id) or ""):lower():find("flask", 1, true) ~= nil or (x.id >= 13510 and x.id <= 13513) or (x.id >= 274273 and x.id <= 274276)
-        if fits and not (isFlask and flask) and x.c.conf ~= "unknown" then
-            if isFlask then flask = true end -- (one flask at a time)
-            local uses = x.c.uses or 1
-            local price = x.market.price
-            local cap = F.Cap(x.id)
-            if price and cap then price = math.min(price, cap) end
-            local e = Known(x.recipe) and FT.Craft.Eval(x.recipe)
-            local craft = e and e.complete and e.cost and price and e.cost / math.max(x.recipe.outputQty or 1, 1) < price * 0.95
-                and e.cost / math.max(x.recipe.outputQty or 1, 1) or nil
-            local each = craft or price
-            local row = { id = x.id, uses = uses, price = price, craft = craft, total = each and each * uses or nil, c = x.c, market = x.market,
-                recipe = x.recipe, move = x.move, moveText = x.moveText }
-            if row.total then total = total + row.total end
-            out[#out + 1] = row
-        end
+    if raid == "all" then raid = nil end
+    local kits = FT.FUTURES and FT.FUTURES.kits or {}
+    local want = kits[role] or kits.melee or {}
+    local known = {}
+    for _, x in ipairs(F.Consumables(nil)) do known[x.id] = x end
+    local list = {}
+    for _, k in ipairs(want) do
+        -- the flask: the Natural one where it gives its bonus, the classic one everywhere else
+        -- (Wowhead: the Natural flasks' recipes drop in the new raids) used once the auction house has one
+        local natural
+        for _, o in ipairs(want) do if o.hyjal and Market(o.id).price then natural = o end end
+        local skip = (k.hyjal and (raid ~= "hyjal" or natural ~= k)) or (k.flask and natural and raid == "hyjal")
+        if not skip then list[#list + 1] = k end
+    end
+    if raid == "onyxia" and FT.FUTURES.kitFire then list[#list + 1] = FT.FUTURES.kitFire end
+    local out, total = {}, 0
+    for _, k in ipairs(list) do
+        local x = known[k.id] or { c = { note = k.why, conf = "confirmed" }, market = Market(k.id), recipe = Recipe(k.id) }
+        local uses = F.KitUses(k, raid)
+        local price = x.market and x.market.price
+        local cap = F.Cap(k.id)
+        if price and cap then price = math.min(price, cap) end
+        local e = x.recipe and Known(x.recipe) and FT.Craft.Eval(x.recipe)
+        local craft = e and e.complete and e.cost and price and e.cost / math.max(x.recipe.outputQty or 1, 1) < price * 0.95
+            and e.cost / math.max(x.recipe.outputQty or 1, 1) or nil
+        local each = craft or price
+        local row = { id = k.id, uses = uses, price = price, craft = craft, total = each and each * uses or nil,
+            c = setmetatable({ note = k.why, kitOnly = k.only }, { __index = x.c }), why = k.why, only = k.only,
+            market = x.market or {}, recipe = x.recipe, move = x.move, moveText = x.moveText }
+        if row.total and not k.only then total = total + row.total end
+        out[#out + 1] = row
     end
     return out, total
 end

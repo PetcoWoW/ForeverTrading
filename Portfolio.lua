@@ -490,6 +490,28 @@ local function LootPatterns()
     return lootPatterns
 end
 
+-- (Update 112) "You create: [Thorium Bar]x5." -> itemID, 5: what you craft and smelt (Holdings: "Made")
+local createPatterns
+function Ses.ParseCreate(msg)
+    if type(msg) ~= "string" then return nil end
+    if not createPatterns then
+        createPatterns = {}
+        for _, key in ipairs({ "LOOT_ITEM_CREATED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF" }) do
+            local p = Pattern(_G[key])
+            if p then createPatterns[#createPatterns + 1] = p end
+        end
+        if #createPatterns == 0 then createPatterns = { "^You create: (.+)x(%d+)%.$", "^You create: (.+)%.$" } end
+    end
+    for _, p in ipairs(createPatterns) do
+        local link, n = msg:match(p)
+        if link then
+            local id = FT.ItemIDFromLink(link) or tonumber(link:match("item:(%d+)"))
+            if id then return id, tonumber(n) or 1 end
+        end
+    end
+    return nil
+end
+
 -- "You receive loot: [Thorium Ore]x3." -> itemID, 3
 function Ses.ParseLoot(msg)
     if type(msg) ~= "string" then return nil end
@@ -1448,7 +1470,7 @@ local function LotsOf(x)
     -- the oldest two as one past the cap
     while #x.lots > MAX_LOTS do
         local a, b = x.lots[1], x.lots[2]
-        b.q, b.v, b.t, b.seeded = a.q + b.q, a.v + b.v, a.t, a.seeded and b.seeded or nil
+        b.q, b.v, b.t, b.seeded, b.made = a.q + b.q, a.v + b.v, a.t, a.seeded and b.seeded or nil, a.made and b.made or nil
         table.remove(x.lots, 1)
     end
     return x.lots
@@ -1457,6 +1479,12 @@ end
 FT.On("CHAT_MSG_LOOT", function(msg)
     if not (FT.db and Ses.ParseLoot) then return end
     local id, n = Ses.ParseLoot(msg)
+    -- (Update 112) what you make counts too, as made (it was "held before Wolf" until now)
+    local made
+    if not id then
+        id, n = Ses.ParseCreate(msg)
+        made = id and true or nil
+    end
     if not id then return end
     local v = FT.Worth(id)
     if not v then return end
@@ -1466,10 +1494,10 @@ FT.On("CHAT_MSG_LOOT", function(msg)
     if not x then x = { t = time() }; b[id] = x end
     local lots = LotsOf(x)
     local last = lots[#lots]
-    if last and not last.seeded and FT.Day(last.t) == FT.Day() then
+    if last and not last.seeded and last.made == made and FT.Day(last.t) == FT.Day() then
         last.q, last.v = last.q + n, last.v + v * n
     else
-        lots[#lots + 1] = { t = time(), q = n, v = v * n }
+        lots[#lots + 1] = { t = time(), q = n, v = v * n, made = made }
         LotsOf(x)
     end
 end)
@@ -1496,7 +1524,7 @@ function FT.Position(itemID, held)
     end
     local b = Basis()
     local x = b[itemID]
-    local picked, seededQ, since = 0, 0, paid and paid.first
+    local picked, seededQ, madeQ, since = 0, 0, 0, paid and paid.first
     if have < held then
         if not x then x = { t = time() }; b[itemID] = x end
         local lots = LotsOf(x)
@@ -1506,7 +1534,7 @@ function FT.Position(itemID, held)
             local take = math.min(lot.q, held - have)
             if take > 0 then
                 cost, have = cost + take * (lot.v / lot.q), have + take
-                if lot.seeded then seededQ = seededQ + take else picked = picked + take end
+                if lot.seeded then seededQ = seededQ + take elseif lot.made then madeQ = madeQ + take else picked = picked + take end
                 since = math.min(since or lot.t, lot.t)
             end
         end
@@ -1523,7 +1551,7 @@ function FT.Position(itemID, held)
             since = math.min(since or time(), lots[1].t)
         end
     end
-    local p = { held = held, now = now, bought = bought, boughtEach = boughtEach, picked = picked,
+    local p = { held = held, now = now, bought = bought, boughtEach = boughtEach, picked = picked, made = madeQ,
         seeded = seededQ > 0 or nil, seededQ = seededQ, since = since }
     if have > 0 then
         p.unit = cost / have
@@ -1554,6 +1582,7 @@ function FT.PositionLines(p)
         local how = {}
         if p.bought > 0 then how[#how + 1] = string.format(L["bought %s"], FT.Num(p.bought)) end
         if p.picked > 0 then how[#how + 1] = string.format(L["picked up %s"], FT.Num(p.picked)) end
+        if (p.made or 0) > 0 then how[#how + 1] = string.format(L["made %s"], FT.Num(p.made)) end
         if p.seeded then how[#how + 1] = string.format(L["held since %s"], date("%m/%d", p.since)) end
         out[#out + 1] = { L["You got it at"], string.format("%s %s", FT.Money(math.floor(p.unit), "short"),
             #how > 0 and ("(" .. table.concat(how, ", ") .. ")") or "") }

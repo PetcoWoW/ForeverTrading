@@ -1,5 +1,29 @@
 # Wolf
 
+## Update 112 - Raid night
+
+- **Today, as tiles**: your money across the top with what happened while you were away and your auctions beside
+  it; tonight's moves as cards (what it takes, why, how sure); the days coming up; what's in your bags; your raid
+  night. Every tile opens the page with the rest.
+- **Invest, as cases**: instead of "buy at 33", the raid consumables worth making to sell - the ones that sell 15%+
+  over their materials after the auction house's cut, sized to what the market takes and a tenth of your gold.
+  Each case says why, how to get in, how to get out, and what happens if it's wrong. Which part of the raid market
+  to sell into depends on the week (holding through the opening, selling into the first week, the rest after).
+  Wolf's paper lab grades these calls every day on real prices; its record sits beside them.
+- **Raids, your role first**: tell Wolf what you raid as (Tank, Melee, Rogue, Hunter, Caster, Healer) and your kit
+  comes first - what the night costs, what you have, what you're missing - then everyone else's list.
+- **Kits from Wowhead's Forever pages**: each role's kit follows Wowhead's spec guides and its stacking rules - one
+  flask, one food, one elixir per stat and one 2% crit, one oil or stone per weapon, one potion cooldown - with
+  durations from its tooltips (food lasts 15 minutes now). Only what the auction house sells (Juju and R.O.I.D.S.
+  don't reach it, so their stand-ins are listed). The Natural flasks join the Hyjal kits once they're on the auction
+  house (their recipes drop in the raids). Items only some of a role use say so.
+- **The game's calendar**: Wolf reads the in-game calendar - raid resets, PvP weekends and Call to Arms, holidays -
+  and plans around them (Winter Veil's cookies want Small Eggs). The raids open 9 December at 3 pm Pacific.
+- **Holdings**: "How you got it" (bought, farmed, made, had it), what each cost, and since when - things you made
+  now count at their materials' cost.
+- **Pages keep up**: the page you're on redraws itself when new prices come in (at most every 15 seconds), with
+  how fresh they are.
+
 ## Update 111 - Hotfix: secret chat
 
 - **No more error from chat**: Forever's client hides some chat details from addons (a sender's name, a message)

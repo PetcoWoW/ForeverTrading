@@ -16,7 +16,9 @@ FT.Radar = R
 -- Dates Blizzard has announced (Forever's roadmap). kinds: item classes:subclasses that tend to climb before it
 -- (0:1 potions, 0:2 elixirs, 0:3 flasks, 0:5 food); ids: items its fights are known to need.
 local CALENDAR = {
-    { t = time({ year = 2026, month = 12, day = 9, hour = 12 }), name = "Raids open: Barrow Deeps, Hyjal Summit, Onyxia's Lair",
+    -- (Update 112) the one opening time (Data/Futures.lua: 3 pm PST, worldwide); it was noon in the player's own
+    -- timezone here, a different hour for everyone
+    { t = (FT.FUTURES and FT.FUTURES.opens) or 1796857200, name = "Raids open: Barrow Deeps, Hyjal Summit, Onyxia's Lair",
       kinds = { ["0:1"] = true, ["0:2"] = true, ["0:3"] = true, ["0:5"] = true },
       ids = { [13457] = "Onyxia breathes fire", [6049] = "Onyxia breathes fire", [13461] = "fire resistance" } },
 }

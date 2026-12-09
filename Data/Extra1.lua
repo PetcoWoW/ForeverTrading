@@ -9,7 +9,7 @@ local _, FT = ...
 local RECIPES = { "RECIPE_DB", "ENCHANT_DB", "RECIPE_ITEMS" }
 
 -- what only the hourly file carries, kept when the Den's prices are the newer ones
-local KEEP = { "release", "companion", "intel", "web", "dial" }
+local KEEP = { "release", "companion", "intel", "web", "dial", "lab" }
 
 local function Usable(f)
     return type(f) == "table" and type(f.regions) == "table"

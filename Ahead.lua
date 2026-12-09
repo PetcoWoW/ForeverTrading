@@ -226,6 +226,8 @@ local function Stale(force)
 end
 FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end Stale(true) end)
 FT.On("FT_MARKET_READY", function() Stale(false) end)
+-- (Update 112) the game's calendar read (new or moved events): what they pull on, again
+FT.On("FT_CALENDAR_CHANGED", function() Stale(true) end)
 
 local function Row(id, kind, c, extra)
     local s = FT.An.Stats(id)

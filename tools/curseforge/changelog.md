@@ -1,3 +1,14 @@
+**Wolf - Update 112: raid night**
+
+- **Today as tiles**: your money, what happened while you were away, tonight's moves as cards, the days ahead, your
+  bags and your raid night at a glance.
+- **Invest as cases**: the raid consumables worth making to sell, each with why, how to get in and out, and what
+  if it's wrong - graded daily by Wolf's paper lab on real prices.
+- **Raids, your role first**: your kit (from Wowhead's Forever guides and stacking rules), what it costs, what you're
+  missing - then everyone else's.
+- **The in-game calendar**: raid resets, PvP weekends, holidays - Wolf plans around them.
+- **Holdings**: how you got it, what it cost, since when. **Pages refresh** when new prices land.
+
 **Wolf - Update 111: hotfix**
 
 - No more error from chat messages Forever's client keeps hidden from addons.

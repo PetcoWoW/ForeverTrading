@@ -517,10 +517,38 @@ local function HoldRows()
 end
 T.HoldRows = HoldRows
 
+-- (Update 112, the paper-trading study) Invest is cases: what passed the lab on honest prices (crafting what sells
+-- 15%+ over its materials after the cut; selling raid stock at the right point of the raids), each with why, how in,
+-- how out and what if it goes wrong. The buy-under rows, the leveling lane, Futures and Hold lost money once a buy
+-- cost what a visit pays (tools/study/lab: invest.py, the paper ledger); a route's materials stay (Level it up).
+local function CaseRows()
+    local out = {}
+    for _, c in ipairs(FT.Cases and FT.Cases.All() or {}) do
+        local reason
+        if c.kind == "CRAFT" then
+            reason = FT.C("up", string.format(L["Make %d"], c.make)) .. FT.C("dim", "  ·  ")
+                .. string.format(L["sells for %s after the cut, materials %s (+%d%%)"], FT.Money(math.floor(c.brings), "short"),
+                    FT.Money(math.floor(c.cost), "short"), math.floor(c.margin * 100 + 0.5))
+                .. FT.C("dim", "  ·  " .. c.who)
+        else
+            reason = FT.C("up", string.format(L["Sell %s of your %s"], FT.Num(c.qty), FT.Num(c.held))) .. FT.C("dim", "  ·  ")
+                .. string.format(L["at %s each after the cut"], FT.Money(math.floor(c.each), "short"))
+                .. FT.C("dim", "  ·  " .. string.format(L["sells %s a day"], FT.Num(math.floor(c.perDay + 0.5))))
+        end
+        out[#out + 1] = { id = c.id, fit = true, reason = reason, case = c,
+            value = FT.C("up", "+" .. FT.Money(math.floor(c.gold), "short")),
+            signal = c.kind, strength = 3, rank = 0,
+            why = { FT.C("accent", L["Why it pays"]) .. "  " .. c.why, FT.C("accent", L["Get in"]) .. "  " .. c.getIn,
+                FT.C("accent", L["Get out"]) .. "  " .. c.getOut, FT.C("accent", L["If it goes wrong"]) .. "  " .. c.ifWrong } }
+    end
+    return out
+end
+T.CaseRows = CaseRows
+
 local function MatRows()
     if matsShow == "level" then
-        if T.investLane == "hold" and not T.levelProf then return HoldRows() end
-        return (T.investLane == "futures" and not T.levelProf) and FutureRows() or LevelMatRows()
+        if T.levelProf then return LevelMatRows() end
+        return CaseRows()
     end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
@@ -590,20 +618,20 @@ function T.RefreshMats()
     local f = T.matsView
     if not (f and f:IsShown()) then return end
     local rows = MatRows()
-    f.list:SetEmptyText(T.investLane == "hold" and L["Nothing selling near its vendor floor right now."]
-        or T.investLane == "futures" and L["Nothing to hold for later right now: no recipe waiting to be found, nothing coming that moves a price."]
-        or matsShow == "level" and L["No prices for leveling materials yet: they come with the next price update."]
-        or L["No materials with prices yet."])
-    if f.lane then f.lane:SetValue(T.investLane or "level") end
-    f.hint:SetText(T.investLane == "hold" and L["Selling close to what a vendor pays: little room to fall. Stocks first."]
-        or T.investLane == "futures" and L["Worth holding for later: what a recipe nobody has found yet needs, and what's coming."]
-        or L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
-    -- (Update 85, Jay) BUY first, then SELL, CRAFT, KEEP, and the best not-yets under a thin line; the count is the
-    -- rows that show BUY
-    local now = FT.BuyCount(rows)
-    rows = FT.TagOrder(rows)
+    -- (Update 112) the cases: the market's phase on top, what Wolf watches beside it, the lab's record under
+    local ph = FT.Cal and FT.Cal.Phase()
+    local watching = FT.Cases and FT.Cases.Watching() or {}
+    f.list:SetEmptyText(FT.Craft and FT.Craft.ProfitCrafts and not FT.Craft.ProfitCrafts() and L["Working out what's worth crafting..."]
+        or L["No case right now: nothing your characters make sells for 15% over its materials, and nothing you hold is due to sell. I'll put one here the moment there is."])
+    f.hint:SetText(ph and (FT.C("accent", ph.name) .. "  " .. ph.text) or L["Each pick is a case: why it pays, how to get in and out, and what if it goes wrong. Hover one for all four."])
+    if T.levelProf then
+        rows = FT.TagOrder(rows)
+    end
     f.list:SetItems(rows, true)
-    f.count:SetText(now > 0 and FT.C("up", string.format(matsShow == "level" and L["%d to buy now"] or L["%d under their buy-below now"], now)) or "")
+    local rec = FT.Cases and FT.Cases.Record("craft")
+    f.count:SetText((#watching > 0 and FT.C("dim", string.format(L["Watching %d for the dump"], #watching)) or "")
+        .. (rec and rec.picks > 0 and FT.C("dim", "  ·  " .. string.format(L["crafting in the lab: %+dg per 1,000g, %d%% won"], rec.per1000, rec.won)) or "")
+        .. (FT.Live and FT.Live.Line() and FT.C("dim", "  ·  " .. FT.Live.Line()) or ""))
     -- (Update 77) the old line counting why each material wasn't a dip went with the dip-only list
     local line
     -- (Update 76) one route's materials (from Level it up)
@@ -1590,19 +1618,9 @@ function T.Build(p)
         f.hint:SetPoint("TOPLEFT", 190, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
         f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first, then the price to buy in at."])
-        -- (Update 84) Invest's two lanes: what the leveling routes burn now, and what's worth holding for later
-        f.lane = UI.Segmented(f, { { "level", L["Levelers"], tip = L["What the leveling routes use up now: the materials people buy to level their professions, each with Wolf's call."] },
-            { "futures", L["Futures"], tip = L["Worth holding for later: what a recipe nobody has found yet will need, and what's coming that moves a price."] },
-            -- (95.11) near the vendor floor: the measured Hold list
-            { "hold", L["Hold"], tip = L["Items selling close to what a vendor pays for them: little room to fall. On the price robot's record, 28% of these rose 10% or more within 3 days and 11% fell that much; oversupplied ones are left out."] } }, function(v)
-            T.investLane = v
-            T.RefreshMats()
-        end, 22)
-        f.lane:SetPoint("TOPLEFT", 0, -2)
-        f.lane:SetValue(T.investLane or "level")
-        -- (95.11) three lanes now: the hint starts after them
+        -- (Update 112) no lanes: Invest is the cases (Levelers, Futures and Hold lost money in the lab on honest prices)
         f.hint:ClearAllPoints()
-        f.hint:SetPoint("LEFT", f.lane, "RIGHT", 12, 0)
+        f.hint:SetPoint("TOPLEFT", 2, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
         f.box:ClearAllPoints()
         f.box:SetPoint("TOPLEFT", 0, -28)
@@ -1616,6 +1634,7 @@ function T.Build(p)
         end)
         f:HookScript("OnShow", function() T.RefreshMats() end)
         FT.On("FT_BRAIN_READY", function() if f:IsShown() then T.RefreshMats() end end)
+        FT.On("FT_CRAFTS_READY", function() if f:IsShown() then T.RefreshMats() end end)
     end
     craftView = BuildCraftView(p)
     -- (Update 75) Enchanting: its own page (investing / disenchanting), UI\Enchanting.lua

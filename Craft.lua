@@ -545,6 +545,8 @@ end
 
 FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end profitList = nil end)
 FT.On("FT_PRICES_CHANGED", function(source) if source ~= "live" then profitList = nil end end)
+-- (Update 112) a recipe learned (or forgotten) changes what you can make: worked out again, not at the next prices
+FT.On("FT_RECIPES_CHANGED", function() profitList = nil end)
 
 -- (Update 85.6, a Reddit post: 140 leatherworking blues a session, disenchanted to shards) how many a day a
 -- craft-and-disenchant is worth: a tenth of what its main material (the one most of the value is in) sells a day,
