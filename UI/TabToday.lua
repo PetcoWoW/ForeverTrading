@@ -1102,6 +1102,11 @@ local function TileRow(t, i)
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
     r.name:SetPoint("RIGHT", r.right, "LEFT", -8, 0)
     if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+    -- (Update 115) an item row: its tooltip on hover, its card on a click
+    r:EnableMouse(true)
+    r:SetScript("OnEnter", function(self) if self.id then UI.TipItem(self, self.id) end end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnMouseUp", function(self) if self.id and not UI.ItemClick(self.id) then FT.PeekItem(self.id) end end)
     t.rows[i] = r
     return r
 end
@@ -1110,6 +1115,7 @@ local function FillRows(t, rows, max)
         local x = rows[i]
         if x and i <= max then
             local r = TileRow(t, i)
+            r.id = x.id
             if x.id then r.icon:SetItem(x.id) end
             r.icon:SetShown(x.id ~= nil)
             UI.FitBits(r.name, x.name or (x.id and FT.ItemText(x.id, 28)) or "")

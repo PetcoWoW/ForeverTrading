@@ -598,3 +598,178 @@ function FT.RecipeShift.Entries()
     return list
 end
 FT.On("FT_PRICES_CHANGED", function() shiftAt = nil end)
+
+---------------------------------------------------------------------------
+-- (Update 115, Jay: "When they click make gold, they want to make gold... they instantly need suggestions on how to
+-- make gold, what to purchase, what to hold on to, where they can go") Best right now: every way to make gold Wolf
+-- can see this minute, in one list, ranked by the gold it should bring - each one doable now (a listing that's there,
+-- a cooldown that's ready, a craft this character knows), never a price to wait for. How sure each is comes from the
+-- lab's record for its kind of call (the paper ledger, FT.FEED.lab): the user sees the call, the lab grades it.
+---------------------------------------------------------------------------
+local Best = {}
+FT.Best = Best
+local Money = function(c) return FT.Money(math.floor(c or 0), "short") end
+
+-- a kind of call's word, from the lab's last two weeks: "sure" (nothing to go wrong), "likely" (won 60%+ and made
+-- gold), "maybe" (made gold, or no record yet), "risky" (lost gold)
+function Best.Sure(rule)
+    if rule == "sure" then return "sure", 1 end
+    local r = Cases.Record(rule)
+    if not r or (r.picks or 0) < 5 then return "maybe", 0.6 end
+    if (r.per1000 or 0) > 0 and (r.won or 0) >= 60 then return "likely", 0.85 end
+    if (r.per1000 or 0) > 0 then return "maybe", 0.6 end
+    return "risky", 0.3
+end
+
+-- what Wolf would hold: items with a reason to rise soon (the news, a recipe change, the raids), whose outlook beats
+-- the cut, bought now at today's price and sold by a date
+local ENCHANT_MATS = { 10940, 11083, 11137, 11176, 16204, 10938, 10939, 10998, 11082, 11134, 11135, 11174, 11175, 16202, 16203,
+    10978, 11084, 11138, 11139, 11177, 11178, 14343, 14344, 20725 }
+local function HoldCandidates()
+    local ids, why = {}, {}
+    local function Add(id, reason, untilDay)
+        if type(id) == "number" and not ids[id] then ids[id] = { reason = reason, untilDay = untilDay } end
+    end
+    if FT.Intel and FT.Intel.On("intel") then
+        local DATED = { rule = true, coming = true, discovery = true, meta = true }
+        for _, e in ipairs(FT.Intel.Entries()) do
+            -- (a recipe nobody has found yet is a bet, not a dated reason: off Hold)
+            if e.lean == "up" and DATED[e.kind or ""] then
+                for _, id in ipairs(e.items or {}) do Add(id, e.title or (FT.Tabs.today and FT.Tabs.today.Headline and FT.Tabs.today.Headline(e)) or e.text, e.untilDay) end
+            end
+        end
+    end
+    for _, c in ipairs(FT.FUTURES and FT.FUTURES.consumables or {}) do Add(c.id, nil) end
+    for _, id in ipairs(ENCHANT_MATS) do Add(id, nil) end
+    return ids, why
+end
+
+function Best.Holds(budget)
+    local out = {}
+    local cut = FT.Cut()
+    -- (the market's own drift is no reason: in the lab, holding through a rising week still lost after the cut and the
+    -- sellers' undercuts. What counts is how far the item's outlook beats the market's - 5% with news behind it, 8%
+    -- without)
+    local tide = FT.Outlook and FT.Outlook.Tide and FT.Outlook.Tide() or 0
+    for id, c in pairs(HoldCandidates()) do
+        local o = FT.Outlook and FT.Outlook.For(id)
+        local price = FT.Price(id)
+        local rate = FT.Sales.Rate(id)
+        local perDay = rate and rate.perDay or 0
+        local edge = o and (o.move or 0) - math.max(0, tide) or 0
+        if o and price and price > 0 and perDay >= 2 and edge >= (c.reason and 0.05 or 0.08) and (not FT.Tradeable or FT.Tradeable(id)) then
+            local net = (1 + edge) * (1 - cut) - 1
+            local qty = math.min(math.floor(perDay * 2), math.floor(budget * GOLD_SHARE / price), MAX_MAKE)
+            local gain = net * price * qty
+            if net >= 0.03 and qty >= 1 and gain >= 5000 then
+                local untilDay = c.untilDay and FT.Intel and FT.Intel.DayOf(c.untilDay)
+                local sellBy = untilDay and math.min(untilDay, FT.Day() + 7) or FT.Day() + 5
+                out[#out + 1] = { kind = "HOLD", id = id, qty = qty, each = price, gold = gain, rule = "hold",
+                    title = string.format(L["Buy up to %d %s at %s, sell by %s"], qty, FT.ItemText(id, 24), Money(price), date("%a", (sellBy - FT.Day()) * 86400 + time())),
+                    why = (c.reason and (c.reason .. ". ") or "") .. ((o.why and o.why[1]) or ""),
+                    mins = 5, days = sellBy - FT.Day() }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.gold > b.gold end)
+    for i = #out, 6, -1 do out[i] = nil end
+    return out
+end
+
+-- every way, ranked: { kind, id, title, why, gold (copper), sure, mins, click }
+function Best.Rows(filter)
+    local out = {}
+    local budget = (FT.Spendable and FT.Spendable()) or (GetMoney and GetMoney()) or 0
+    local me = FT.Tabs.today and FT.Tabs.today.MyName and FT.Tabs.today.MyName()
+    local function Add(x)
+        if filter and x.kind ~= filter then return end
+        local word, p = Best.Sure(x.rule or "sure")
+        x.sure, x.score = word, (x.gold or 0) * p
+        out[#out + 1] = x
+    end
+    -- cooldowns ready, on any character
+    for _, x in ipairs(FT.Craft and FT.Craft.ReadyCooldowns and FT.Craft.ReadyCooldowns() or {}) do
+        Add({ kind = "READY", id = x.recipe.output, gold = x.profit, rule = "sure", mins = 2,
+            title = string.format(L["%s on %s"], L[x.name] or x.name, x.who),
+            why = string.format(L["Your cooldown is ready: make it and sell it for about %s more than its materials."], Money(x.profit)) })
+    end
+    -- crafts: this character's, then the others' (named)
+    for _, c in ipairs(Cases.Crafts() or {}) do
+        local mine = not me or (c.recipe and c.recipe.knownBy and c.recipe.knownBy[me])
+        Add({ kind = "CRAFT", id = c.id, gold = c.gold * (mine and 1 or 0.8), shown = c.gold, rule = "craft", mins = 2 + c.make / 10, case = c,
+            title = string.format(mine and L["Make %d %s"] or L["Make %d %s on %s"], c.make, FT.ItemText(c.id, 24), c.who),
+            why = c.why })
+    end
+    -- selling raid stock in its week
+    for _, c in ipairs(Cases.Sells() or {}) do
+        Add({ kind = "SELL", id = c.id, gold = c.gold, rule = "sure", mins = 5, case = c,
+            title = string.format(L["Sell %s of your %s %s at %s"], FT.Num(c.qty), FT.Num(c.held), FT.ItemText(c.id, 22), Money(c.each)),
+            why = c.why })
+    end
+    -- what's in your bags that pays more at the auction house
+    local bags, total = {}, 0
+    if FT.Tabs.today and FT.Tabs.today.BagRows then bags, total = FT.Tabs.today.BagRows() end
+    if #bags > 0 and total >= 5000 then
+        Add({ kind = "SELL", gold = total * (1 - FT.Cut()), rule = "sure", mins = 5,
+            title = string.format(#bags == 1 and L["Sell %d item from your bags"] or L["Sell %d items from your bags"], #bags),
+            why = L["Worth more at the auction house than a vendor. Post them at the lowest price."],
+            click = function() FT.ShowSub("you", "portfolio"); local P = FT.Tabs.portfolio if P and P.SetView then P.SetView("sell") end end })
+    end
+    -- flips: the deals the auction house showed (fresh), else a pointer to finding them
+    local F = FT.Flip
+    local deals, at = {}, nil
+    if F and F.Deals then deals, at = F.Deals() end
+    if at and time() - at < 7200 and deals[1] then
+        for i = 1, math.min(4, #deals) do
+            local d = deals[i]
+            Add({ kind = "FLIP", id = d.id, gold = d.gain, rule = "flip", mins = 5,
+                title = string.format(L["Buy %d %s listed at %s, sell at %s"], d.qty, FT.ItemText(d.id, 22), Money(d.price), Money(d.post)),
+                why = d.why or L["Listed under what it sells for."] })
+        end
+    elseif not filter or filter == "FLIP" then
+        local rec = Cases.Record("flip")
+        if not rec or (rec.per1000 or 0) > 0 then
+            Add({ kind = "FLIP", gold = 0, rule = "flip", mins = 10, pointer = true,
+                title = L["Flip at the auction house"],
+                why = (rec and rec.picks > 0 and string.format(L["Open the auction house and press Snipe: Wolf finds listings under what they sell for. The lab's flips: %+dg per 1,000g over two weeks."], rec.per1000))
+                    or L["Open the auction house and press Snipe: Wolf finds listings under what they sell for, live."] })
+        end
+    end
+    -- holds
+    for _, h in ipairs(Best.Holds(budget)) do Add(h) end
+    table.sort(out, function(a, b)
+        if a.pointer ~= b.pointer then return not a.pointer end
+        return a.score > b.score
+    end)
+    -- the pointer row sits after the first three
+    for i, x in ipairs(out) do
+        if x.pointer and i < #out and i ~= math.min(4, #out) then
+            table.remove(out, i)
+            table.insert(out, math.min(4, #out + 1), x)
+            break
+        end
+    end
+    return out
+end
+
+-- the market this week, in plain English: where it is, what pays, what doesn't (the lab's record says which)
+function Best.Mood()
+    local bits = {}
+    local ph = Cal.Phase()
+    if ph and ph.text then bits[#bits + 1] = ph.text end
+    local t = FT.Outlook and FT.Outlook.Tide and FT.Outlook.Tide()
+    if t then
+        bits[#bits + 1] = t <= -0.03 and string.format(L["Prices are falling across the market this week (%d%%)."], math.floor(t * 100 - 0.5))
+            or t >= 0.03 and string.format(L["Prices are rising across the market this week (+%d%%)."], math.floor(t * 100 + 0.5))
+            or L["The market is steady this week."]
+    end
+    local hold, craft, flip = Cases.Record("hold") or Cases.Record("invest"), Cases.Record("craft"), Cases.Record("flip")
+    if hold and hold.picks >= 5 and (hold.per1000 or 0) < 0 then
+        bits[#bits + 1] = L["Buying to hold has lost money lately: only holds with a dated reason make the list."]
+    end
+    local good = {}
+    if craft and (craft.per1000 or 0) > 0 then good[#good + 1] = L["crafting"] end
+    if flip and (flip.per1000 or 0) > 0 then good[#good + 1] = L["flipping"] end
+    if #good > 0 then bits[#bits + 1] = string.format(L["What's paying best: %s."], table.concat(good, L[" and "])) end
+    return table.concat(bits, " ")
+end

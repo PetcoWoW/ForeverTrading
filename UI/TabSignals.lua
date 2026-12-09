@@ -521,6 +521,28 @@ T.HoldRows = HoldRows
 -- 15%+ over its materials after the cut; selling raid stock at the right point of the raids), each with why, how in,
 -- how out and what if it goes wrong. The buy-under rows, the leveling lane, Futures and Hold lost money once a buy
 -- cost what a visit pays (tools/study/lab: invest.py, the paper ledger); a route's materials stay (Level it up).
+-- (Update 115) Best right now: every way to make gold Wolf sees this minute (FT.Best, Extra\Logic12.lua), ranked;
+-- Hold: the holds alone
+local BEST_SIGNAL = { READY = "CRAFT", CRAFT = "CRAFT", SELL = "SELL", FLIP = "BUY", HOLD = "BUY" }
+local BEST_WORD = { READY = "Ready", CRAFT = "Craft", SELL = "Sell", FLIP = "Flip", HOLD = "Hold" }
+local SURE_COLOR = { sure = "up", likely = "up", maybe = "orange", risky = "down" }
+local function BestRows(filter)
+    local out = {}
+    for _, x in ipairs(FT.Best and FT.Best.Rows(filter) or {}) do
+        local bits = { FT.C("accent", L[BEST_WORD[x.kind] or x.kind]), x.title or "" }
+        local meta = FT.C(SURE_COLOR[x.sure] or "dim", L[x.sure or "maybe"])
+            .. (x.mins and FT.C("dim", "  ·  " .. (x.mins >= 60 and L["an hour"] or string.format(L["%d min"], math.floor(x.mins + 0.5)))) or "")
+            .. (x.days and x.days > 0 and FT.C("dim", "  ·  " .. string.format(x.days == 1 and L["%d day"] or L["%d days"], x.days)) or "")
+        out[#out + 1] = { id = x.id, fit = true, best = x,
+            reason = table.concat(bits, "  ") .. FT.C("dim", "  ·  ") .. meta,
+            value = x.pointer and FT.C("accent", L["at the AH"]) or FT.C("up", "+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short")),
+            signal = BEST_SIGNAL[x.kind] or "BUY", strength = x.sure == "sure" and 3 or x.sure == "likely" and 2 or 1, rank = 0,
+            why = { x.why or "" }, click = x.click }
+    end
+    return out
+end
+T.BestRows = BestRows
+
 local function CaseRows()
     local out = {}
     for _, c in ipairs(FT.Cases and FT.Cases.All() or {}) do
@@ -548,7 +570,7 @@ T.CaseRows = CaseRows
 local function MatRows()
     if matsShow == "level" then
         if T.levelProf then return LevelMatRows() end
-        return CaseRows()
+        return BestRows(T.bestFilter)
     end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
@@ -603,10 +625,14 @@ end
 function T.SetFlipMode(v)
     -- (Update 72) "level": Leveling mats, Flip's second section
     if v == "level" or v == "deals" then v = "mats" end -- (Update 84: Deals went; Invest takes its place)
+    -- (Update 115) Best right now (all of it) or Hold (the holds alone): the same list
+    T.bestFilter = v == "hold" and "HOLD" or nil
+    local key = v == "hold" and "hold" or nil
+    if v == "hold" then v = "mats" end
     matsShow = "level"
     T.levelProf = nil -- (Update 76) a section click: every route again
     T.flipMode = v
-    if FT.GroupShows then FT.GroupShows("make", (v == "mats" and "levelmats") or (v == "de" and "de") or (v == "crates" and "crates") or "levelmats") end
+    if FT.GroupShows then FT.GroupShows("make", key or (v == "mats" and "levelmats") or (v == "de" and "de") or (v == "crates" and "crates") or "levelmats") end
     if T.matsView and T.matsView.mode then T.matsView.mode:SetValue(v) end
     T.SetView("make")
     if v == "mats" then T.RefreshMats() elseif v == "de" then FT.EnchantView.Refresh()
@@ -622,8 +648,11 @@ function T.RefreshMats()
     local ph = FT.Cal and FT.Cal.Phase()
     local watching = FT.Cases and FT.Cases.Watching() or {}
     f.list:SetEmptyText(FT.Craft and FT.Craft.ProfitCrafts and not FT.Craft.ProfitCrafts() and L["Working out what's worth crafting..."]
-        or L["No case right now: nothing your characters make sells for 15% over its materials, and nothing you hold is due to sell. I'll put one here the moment there is."])
-    f.hint:SetText(ph and (FT.C("accent", ph.name) .. "  " .. ph.text) or L["Each pick is a case: why it pays, how to get in and out, and what if it goes wrong. Hover one for all four."])
+        or (T.bestFilter == "HOLD" and L["Nothing worth holding right now: nothing has a reason to rise that beats the auction house's cut. Best right now has what pays today."])
+        or L["Nothing yet: open the auction house (flips), a profession window (crafts and cooldowns) or your bags, and the list fills."])
+    -- (Update 115) this week's market, in plain English, on top
+    local mood = FT.Best and FT.Best.Mood() or ""
+    f.hint:SetText(mood ~= "" and (FT.C("accent", L["This week's market:"]) .. " " .. mood) or (ph and (FT.C("accent", ph.name) .. "  " .. ph.text) or ""))
     if T.levelProf then
         rows = FT.TagOrder(rows)
     end
@@ -1586,7 +1615,14 @@ function T.Build(p)
     T.farmView = farmView
     -- (v0.62) Flip it > Materials
     do
-        local f = ListView(p, function(x) if x.id then FT.PeekItem(x.id) end end, function(row, x)
+        local f = ListView(p, function(x)
+            -- (Update 115) a Best row does its own thing: a craft opens the recipe, a bag sale the Sell page
+            local b = x.best
+            if x.click then return x.click() end
+            if b and b.case and b.case.recipe and FT.Make and FT.Make.Open then return FT.Make.Open(b.case.recipe) end
+            if b and b.pointer then return FT.Print and FT.Print(L["Open the auction house: the Wolf tab there has Snipe."]) end
+            if x.id then FT.PeekItem(x.id) end
+        end, function(row, x)
             if x and x.id then
                 UI.TipItem(row, x.id)
                 -- (Update 77) the brain's reasons, short

@@ -588,6 +588,9 @@ function F.KitUses(k, raid)
 end
 function F.Kit(role, raid)
     if raid == "all" then raid = nil end
+    -- (Update 115, Jay: "a section that isn't filtered by anyone, and it literally just shows you everything") Everyone:
+    -- no kit, the whole list
+    if role == "all" then return {}, 0 end
     local kits = FT.FUTURES and FT.FUTURES.kits or {}
     local want = kits[role] or kits.melee or {}
     local known = {}

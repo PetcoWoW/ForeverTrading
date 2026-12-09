@@ -23,8 +23,9 @@ local list, matList, head, sub, seg, box, matBox, matTitle, raidDD, roleSeg, kit
 local MOVES = {
     CRAFT = { "CRAFT", "purple" }, HOLD = { "HOLD", "accent" }, SELL = { "SELL", "up" }, BUY = { "BUY", "blue" },
     DIP = { "BUY", "blue" }, STOCK = { "BUY", "blue" }, GATHER = { "GATHER", "orange" },
-    LATE = { "OVERPRICED", "down" }, NORECIPE = { "", "dim", true }, NONE = { "", "dim", true },
-    STEADY = { "", "dim", true }, FARM = { "FARM", "orange" }, STOCKUP = { "STOCK", "teal" },
+    -- (Update 115, Jay: "some of these don't have tags") every row says something: at its usual price, FAIR PRICE
+    LATE = { "OVERPRICED", "down" }, NORECIPE = { "FAIR PRICE", "muted" }, NONE = { "FAIR PRICE", "muted" },
+    STEADY = { "FAIR PRICE", "muted" }, FARM = { "FARM", "orange" }, STOCKUP = { "STOCK", "teal" },
 }
 -- a move's place in the tag order
 local MOVE_VERB = { CRAFT = "CRAFT", HOLD = "HOLD", SELL = "SELL", BUY = "BUY", DIP = "BUY", STOCK = "BUY", GATHER = "FARM",
@@ -180,8 +181,8 @@ function T.Build(p)
         function(v) state.raid = v; T.Refresh() end)
     raidDD:SetPoint("TOPRIGHT", -8, -8)
     raidDD:SetValue(state.raid)
-    roleSeg = UI.Segmented(p, { { "tank", L["Tank"] }, { "melee", L["Melee"] }, { "rogue", L["Rogue"] }, { "hunter", L["Hunter"] },
-        { "caster", L["Caster"] }, { "healer", L["Healer"] } }, function(v) state.role = v; FT.S.raidRole = v; T.Refresh() end, 22)
+    roleSeg = UI.Segmented(p, { { "all", L["Everyone"] }, { "tank", L["Tank"] }, { "melee", L["Melee"] }, { "rogue", L["Rogue"] },
+        { "hunter", L["Hunter"] }, { "caster", L["Caster"] }, { "healer", L["Healer"] } }, function(v) state.role = v; FT.S.raidRole = v; T.Refresh() end, 22)
     -- (Update 112, Jay's pick "Raid 2") the role is yours, kept: your kit on top of the list, everyone else's under it
     state.role = (FT.S and FT.S.raidRole) or state.role
     roleSeg:SetValue(state.role)
@@ -219,10 +220,11 @@ function T.Build(p)
                 UI.SetTextColor(row.line, "dim")
                 row.price:SetText("")
                 row.ch:SetText("")
-                row.chip:SetMove("NONE")
+                row.chip:Hide()
                 return
             end
             row.icon:Show()
+            row.chip:Show()
             row.icon:SetItem(x.id)
             local m = x.market
             if x.kit then

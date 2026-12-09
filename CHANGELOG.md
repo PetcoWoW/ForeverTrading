@@ -1,5 +1,20 @@
 # Wolf
 
+## Update 115 - Make gold, made to make gold
+
+- **Best right now**: Make gold opens on one list of every way to make gold Wolf sees this minute, ranked by what it
+  should bring: cooldowns ready on any character, crafts (this character's first, others named), selling raid stock
+  in its week, what's in your bags, flips, and holds. Each says what to do now, the gold, how sure, and how long.
+  Nothing to wait for: no "buy under" prices that never come.
+- **This week's market**, in plain English on top: where the market is, which way prices are going, and what's paying
+  best lately (Wolf's lab grades every kind of call each day; the record decides how sure each one is).
+- **Hold**: what's worth buying to hold - only when an item's outlook beats the market's own drift by enough to pay
+  the auction house's cut, each with how many, the price now and a sell-by day. Enchanting materials are in it.
+- **Raid & PvP**: an "Everyone" view, the whole list unfiltered; every row has a tag (FAIR PRICE when it's at its
+  usual price).
+- Off Make gold's bar: Enchanting (its materials are in Hold) and Dungeons.
+- Waylaid Crates checked against Blizzard's own item data: all 30 crates and every bundle match.
+
 ## Update 114 - Today, for the character you're on
 
 - **Your moves, this character's**: crafts only from recipes this character knows. A better craft on an alt is one

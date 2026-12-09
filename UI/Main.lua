@@ -28,13 +28,17 @@ FT.GROUPS = {
     -- (Update 84) Invest (was Deals and Sells to levelers): what the leveling routes burn, and what's worth holding
     -- for later; vendor flips went to the auction house's Buy list
     -- (Update 96) a guided start: Invest and Crates once you're on step 3 (FT.Ladder, Data/Extra5.lua)
-    make = { { "levelmats", "Invest", "signals", "make", flip = "level", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
-        -- (Update 75) Enchanting, for investors and enchanters alike (UI\Enchanting.lua)
-        { "de", "Enchanting", "signals", "make", flip = "de" },
+    -- (Update 115, Jay: "When they click make gold, they want to make gold") Best right now first: every way to make
+    -- gold Wolf sees, ranked; Hold: what's worth buying to hold. Enchanting's materials are in Hold now (Jay: "Enchanting
+    -- should just fall under invest if there is anything worth"); its page is off the bar (old links still open it)
+    make = { { "levelmats", "Best right now", "signals", "make", flip = "level", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
+        { "hold", "Hold", "signals", "make", flip = "hold", show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
+        { "de", "Enchanting", "signals", "make", flip = "de", nobar = true },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
         { "crates", "Crates", "signals", "make", flip = "crates", show = function() return not FT.Ladder or FT.Ladder.Open("crates") end },
         { "spots", "Farm", "signals", "farm", farm = "spots" },
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons" },
+        -- (Update 115, Jay: the dungeons "doesn't seem that useful in terms of practicality") off the bar
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons", nobar = true },
         -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle).
         -- (88.1, Jay: "too close to the start, inconvenient to click") last, after Dungeons
         { "mass", "Mass craft", "mass" } },
@@ -867,7 +871,8 @@ end
 function UI.GroupBar(parent, group)
     local opts = {}
     for _, e in ipairs(FT.GROUPS[group]) do
-        if not (e.show and not e.show()) then
+        -- (Update 115) nobar: reachable (links, item pages) but not on the bar
+        if not (e.show and not e.show()) and not e.nobar then
             if e.label then opts[#opts + 1] = { label = e.label ~= "" and L[e.label] or " " } end
             opts[#opts + 1] = { e[1], L[e[2]] }
         end

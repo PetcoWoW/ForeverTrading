@@ -8358,7 +8358,7 @@ step("v0.43", function()
     FT.ShowSub("make", e[1])
     -- (Update 75: Farm keeps its Show - spots or mob drops)
     if e.farm then local m = FT.Tabs.signals.FarmMode(); assert(m == e.farm or (e.farm == "spots" and m == "drops"), e[1] .. ": its farm mode") end
-    if e.flip then assert(FT.Tabs.signals.flipMode == (e.flip == "level" and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
+    if e.flip then assert(FT.Tabs.signals.flipMode == ((e.flip == "level" or e.flip == "hold") and "mats" or e.flip == "de" and "de" or e.flip == "crates" and "crates" or "deals"), e[1] .. ": its flip mode") end
   end
   -- the Craft tab: always there, on Level it up, the route for a character, each way
   FT.SelectTab("craft")
@@ -8785,7 +8785,8 @@ step("v0.51", function()
   for _, e in ipairs(FT.GROUPS.make) do keys[#keys + 1] = e[1] end
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
   -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
-  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 115) Best right now (levelmats) and Hold first; Enchanting and Dungeons off the bar, reachable by link
+  assert(table.concat(keys, ",") == "levelmats,hold,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -8957,6 +8958,26 @@ step("v0.51", function()
       for _, x in ipairs(TT.tonightMoves) do assert(x.id ~= 15994, "not another character's craft as a card") end
       assert(TT.tonight.alt:GetText():find("Someone Else", 1, true), "the alt's craft as one line")
       CR.ReadyCooldowns, FT.Cases.All = keepReady, keepCases
+    end
+    -- (Update 115) Make gold's Best right now: a ready cooldown first and sure; a hold needs an outlook that beats the
+    -- market's by enough to pay the cut; Hold is the holds alone; Everyone has no kit
+    do
+      local CR, O = FT.Craft, FT.Outlook
+      local keepReady, keepFor, keepTide = CR.ReadyCooldowns, O.For, O.Tide
+      CR.ReadyCooldowns = function() return { { who = "Aggrend", name = "Mooncloth", recipe = { output = 14342 }, profit = 61000, days = 4, at = time() - 50000 } } end
+      local rows = FT.Best.Rows()
+      assert(rows[1] and rows[1].kind == "READY" and rows[1].sure == "sure", "Best right now: the ready cooldown first, sure")
+      O.Tide = function() return 0.10 end
+      O.For = function(id) return { move = 0.12, why = { "test" } } end
+      for _, h in ipairs(FT.Best.Holds(1e9)) do error("a hold riding the market's own rise: " .. tostring(h.title)) end
+      O.For = function(id) return { move = 0.30, why = { "test" } } end
+      local holds = FT.Best.Holds(1e9)
+      for _, h in ipairs(holds) do assert(h.gold > 0 and h.qty >= 1 and h.days and h.days > 0, "a hold has a gain, a size and a sell-by day") end
+      for _, x in ipairs(FT.Best.Rows("HOLD")) do assert(x.kind == "HOLD", "Hold shows the holds alone") end
+      assert(type(FT.Best.Mood()) == "string", "the market's read")
+      CR.ReadyCooldowns, O.For, O.Tide = keepReady, keepFor, keepTide
+      local kit = FT.Futures.Kit("all", "all")
+      assert(#kit == 0, "Everyone: no kit, the whole list")
     end
     -- (Update 113) Blizzard's Dec 9 crafting cost cuts, before the API carries them: the built-in recipes read the new
     -- amounts, a second pass changes nothing, saved recipes from before are fixed, and the materials lean as they should
