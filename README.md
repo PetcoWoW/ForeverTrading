@@ -63,7 +63,7 @@ updated" in its tray menu. A copy made with git is never touched.
 ## The price feed
 
 Every release carries the prices of every WoW Forever auction house, built hourly from Blizzard Entertainment's Game
-Data API (`tools/feed/`): the lowest price, how many are listed, what sold over the last 7 days and the daily lows
+Data API by Wolf's price robot (kept in its own private repository): the lowest price, how many are listed, what sold over the last 7 days and the daily lows
 of the last 28 days.
 
 Auction data and recipes from Blizzard Entertainment's Game Data API. Not affiliated with or endorsed by Blizzard
