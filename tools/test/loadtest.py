@@ -115,15 +115,16 @@ for _, tab in ipairs({ "today", "market", "make", "you", "signals", "radar", "pv
   step("tab " .. tab, function() FT.Show(tab) end)
   mock.run(1)
 end
--- (Update 77) Wolf Lite's Full version tab (only in Lite)
-if FT.LITE then
-  step("tab full", function() assert(FT.Tabs.full, "Lite has the Full version page"); FT.Show("full") end)
-  mock.run(1)
-else
-  step("no Full version tab in the full Wolf", function()
-    for _, k in ipairs(FT.TAB_ORDER) do assert(k ~= "full", "the full Wolf has no Full version tab") end
-  end)
-end
+-- (Update 109, one Wolf) no Full version tab anywhere; the Support page: who to mail if you like, and CurseForge
+step("support page", function()
+  for _, k in ipairs(FT.TAB_ORDER) do assert(k ~= "full", "no Full version tab") end
+  local d = FT.ShowSupportPage()
+  assert(d:IsShown(), "it opens")
+  local all = table.concat(d.texts, " ")
+  assert(all:find("Petco Forever", 1, true) and all:find("Alliance", 1, true) and all:find("CurseForge", 1, true), "who, which side, CurseForge: " .. all)
+  assert(not all:find("Discord", 1, true) and not all:find("companion", 1, true) and not all:find("hourly", 1, true), "nothing asked, no companion")
+  d:Hide()
+end)
 -- (Wolf's Den) Wolf Beta's prices and recipes: the Den's daily prices or Wolf's own hourly ones, whichever is newer
 -- (what only the hourly file carries kept); Wolf's own recipes first, the Den's when it has none (Beta)
 step("wolfs den", function()
@@ -694,9 +695,9 @@ step("alerts", function()
   FT.Print = function(t) printed[#printed + 1] = t end
   FT.Ver.RemindAgain(); FT.Ver.RemindAgain()
   FT.Print = realPrint
-  -- (85.6) Wolf Beta is a hotfix behind on purpose: no "a newer one is out" in it
-  if FT.LITE then
-    assert(#printed == 0, "Wolf Beta: no reminder")
+  -- (85.6) the CurseForge build is behind on purpose: no "a newer one is out" in it
+  if FT.LITE or FT.PUBLIC then
+    assert(#printed == 0, "the CurseForge build: no reminder")
   else
   assert(#printed == 1 and printed[1]:find("Update 9", 1, true), "three days on: once more")
   FT.UpdateMinimapDot()
@@ -9789,49 +9790,9 @@ step("shopping list", function()
   end
 end)
 
--- (Update 85, Jay) Wolf Beta's invite. (Update 106, Jay) no roll any more: the full Wolf by a tip of gold with your
--- Discord name, mailed to Jay's character on your realm and side; anyone picked before keeps the link
-step("beta invite", function()
-  local B = FT.Tabs.full
-  local wasLite, wasInv, wasRand = FT.LITE, FT.db.invite, math.random
-  assert(B.Link():find("^https://github.com/PetcoWoW/Wolf/releases/download/companion/WolfPricesSetup.exe$"), "the link")
-  FT.LITE = true
-  FT.db.invite = nil
-  local rolls = 0
-  math.random = function(n) rolls = rolls + 1; return 1 end
-  assert(not B.Picked() and rolls == 0, "no roll: nobody picked by chance")
-  FT.db.invite = { picked = 2000, day = 2000 }
-  assert(B.Picked() and B.InviteWaiting(), "picked before: the link stays, the glow until seen")
-  FT.LITE = false
-  assert(not B.Picked(), "the full Wolf: never")
-  math.random, FT.LITE, FT.db.invite = wasRand, wasLite, wasInv
-  -- whom to mail: always Petco Forever, on any realm or side (Update 107: the game gives no realm name since Nov 20,
-  -- and the old realm check sent everyone to the comments)
-  local realRealm, realSide, realGUID = GetRealmName, UnitFactionGroup, UnitGUID
-  GetRealmName, UnitFactionGroup = function() return "" end, function() return "Horde" end
-  UnitGUID = function(u) return u == "player" and "Player-4401-0A1B2C3D" or nil end
-  assert(B.TipTo() == "Petco Forever", "no realm name, any server or side: Petco Forever")
-  assert(B.TIP_GOLD == 50 and B.TIP_SHOW == "Petco Forever" and B.TIP_WHERE:find("Alliance", 1, true) and B.TIP_WHERE:find("PvP", 1, true),
-    "a 50g tip, to Petco Forever, and where he plays")
-  UnitGUID = realGUID
-  -- at a mailbox: the letter filled in
-  GetRealmName, UnitFactionGroup = function() return "Forever" end, function() return "Alliance" end
-  MailFrame = MailFrame or CreateFrame("Frame", "MailFrame")
-  SendMailNameEditBox = SendMailNameEditBox or CreateFrame("EditBox", "SendMailNameEditBox")
-  SendMailSubjectEditBox = SendMailSubjectEditBox or CreateFrame("EditBox", "SendMailSubjectEditBox")
-  MailFrame:Hide()
-  assert(not B.FillMail(), "no mailbox open: nothing filled")
-  MailFrame:Show()
-  local copper
-  SendMailMoney = SendMailMoney or CreateFrame("Frame", "SendMailMoney")
-  local realSet = MoneyInputFrame_SetCopper
-  MoneyInputFrame_SetCopper = function(_, c) copper = c end
-  assert(B.FillMail() and SendMailNameEditBox:GetText() == "Petco Forever" and SendMailSubjectEditBox:GetText():find("Discord", 1, true),
-    "the mail to Petco, the subject asking for the Discord name")
-  assert(copper == 500000, "the 50g in the letter")
-  MoneyInputFrame_SetCopper = realSet
-  MailFrame:Hide()
-  GetRealmName, UnitFactionGroup = realRealm, realSide
+-- (Update 109, Jay) the tip and the invite are gone: Wolf is free, all of it (the Support page: "support page")
+step("no tip, no invite", function()
+  assert(FT.Tabs.full == nil and FT.SupportPage and FT.SupportPage.WHO == "Petco Forever", "the Support page, not a tip tab")
 end)
 
 -- (Update 85, Jay) Today on a leveling alt: the road, not the money desk

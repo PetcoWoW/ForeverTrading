@@ -710,14 +710,18 @@ local function BuildStatus()
 
     statusRight = UI.Text(status, 10, "dim", "RIGHT")
     statusRight:SetPoint("RIGHT", -12, 0)
-    statusRight:SetText((FT.LITE and (L["Wolf Beta"] .. " ") or "") .. FT.VERSION_NAME .. "   /wolf") -- (v0.64; Update 81: Beta)
+    statusRight:SetText(FT.VERSION_NAME .. "   /wolf")
     local function Home() FT.ShowGitHub() end
-    local page = StatusLink(status, FT.LITE and "CurseForge" or "GitHub", "muted", Home)
+    local page = StatusLink(status, FT.PUBLIC and "CurseForge" or "GitHub", "muted", Home)
     page:SetPoint("RIGHT", statusRight, "LEFT", -12, 0)
+    -- (Update 109, Jay) Support: who Wolf's maker is, and the CurseForge page (nothing to buy, nothing asked)
+    local support = StatusLink(status, L["Support"], "muted", function() FT.ShowSupportPage() end)
+    support:SetPoint("RIGHT", page, "LEFT", -12, 0)
     local newer = StatusLink(status, "", "up", Home)
-    newer:SetPoint("RIGHT", page, "LEFT", -8, 0)
+    newer:SetPoint("RIGHT", support, "LEFT", -8, 0)
     local function ShowNewer()
-        local v = FT.Ver.Newest()
+        -- (Update 109) the CurseForge build: the CurseForge app brings its updates, a few hours after others hear of them
+        local v = not FT.PUBLIC and FT.Ver.Newest()
         newer:SetShown(v ~= nil)
         if v then newer:Say(string.format(L["%s is out"], FT.UpdateName(v))) end
     end

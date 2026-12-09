@@ -21,7 +21,7 @@ fire FT_AH_BOUGHT 14047 20 520
 live search 14047
 busy: false
 -- dearer than the book, then the price changes, then it fails
-asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cDearer than the order book showed (20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each): some lots were bought meanwhile.|r | ok Buy
+asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cDearer than the listings showed (20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each): some were bought meanwhile.|r | ok Buy
 asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t? / 31|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cThe price changed: it was 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t, now 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t.|r | ok Buy after 1.2
 tell: The purchase didn't go through.
 live search 14047
@@ -32,14 +32,14 @@ the window closed
 the window closed
 tell: The price isn't available any more: the lots changed. Try again.
 live search 14047
-asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cDearer than the order book showed (20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each): some lots were bought meanwhile.|r | ok Buy
+asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cDearer than the listings showed (20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each): some were bought meanwhile.|r | ok Buy
 tell: The server's price ran out: press Buy again.
 the window closed
 busy: true
 kept: busy false
 -- gear: its cheapest buyout, not yours, one item
 asked the server for 15215
-asked [Buy] Buy out [Sword] for 11|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t? / Its cheapest auction with a buyout right now. /  / |cDearer than the order book showed (10|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t each): some lots were bought meanwhile.|r | ok Buy
+asked [Buy] Buy out [Sword] for 11|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t? / Its cheapest auction with a buyout right now. /  / |cDearer than the listings showed (10|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t each): some were bought meanwhile.|r | ok Buy
 another's completed: busy true
 print: Bought out: |cItem 15215|r for 11|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t.
 fire FT_AH_BOUGHT 15215 1 110000

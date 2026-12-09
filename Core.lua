@@ -14,6 +14,10 @@ FT.HOTFIX = HOTFIX
 -- only, and leaves the farm study out of it). The full Wolf comes with the prices companion.
 local LITE = false
 FT.LITE = LITE
+-- (Update 109, Jay: "one singular Wolf") the CurseForge build: every feature, its prices from Wolf's Den; it never
+-- points to the companion, and its updates come through the CurseForge app (tools/study/lite.py sets this)
+local PUBLIC = false
+FT.PUBLIC = PUBLIC
 -- the TOC's version (the packager writes the tag there); a copy straight from the repository has none, or the
 -- packager's placeholder, and says RELEASE
 local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -1445,7 +1449,8 @@ Command("scan", function(rest)
     if rest == "mine" or rest == "my" then return FT.Scanner.AskMine() end
     FT.Scanner.StartFull()
 end)
-Command("credits support", function() FT.ShowSupport() end)
+Command("credits", function() FT.ShowSupport() end)
+Command("support tip", function() FT.ShowSupportPage() end)
 Command("github git", function() FT.ShowGitHub() end)
 Command("curseforge cf update", function() FT.ShowCurseForge() end)
 Command("stop", function() FT.Scanner.Stop("user") end)
