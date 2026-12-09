@@ -596,6 +596,7 @@ end
 
 -- far over what's usual: `more` times it, and at least `atLeast` more (two listed where one is usual is no flood)
 local function Over(now, usual, more, atLeast)
+    now, usual = tonumber(now), tonumber(usual)
     if not (now and usual and usual > 0) then return false end
     return now >= usual * more and now - usual >= atLeast
 end

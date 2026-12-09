@@ -58,7 +58,7 @@ Auctionator = {
 # WOLF_LOOK=dark: the dark look (the default is classic)
 # WOLF_TEXT=2: the largest text size
 if os.environ.get('WOLF_LOOK') or os.environ.get('WOLF_TEXT'):
-    lua.execute('WolfOfBootyBayDB = { settings = { look = "%s", textSize = %s, shareAsk = false } }' % (os.environ.get('WOLF_LOOK', 'classic'), os.environ.get('WOLF_TEXT', 'nil')))
+    lua.execute('WolfOfBootyBayDB = { settings = { look = "%s", textSize = %s } }' % (os.environ.get('WOLF_LOOK', 'classic'), os.environ.get('WOLF_TEXT', 'nil')))
 # WOLF_PRE / WOLF_POST=<file.lua>: extra Lua before the addon loads and after the run (e.g. drawing the windows as
 # laid out, to compare with a mock-up); WOLF_POST gets the addon's table as its ...
 if os.environ.get('WOLF_PRE'): lua.execute(open(os.environ['WOLF_PRE']).read())
@@ -68,6 +68,8 @@ mem1 = lua.eval('function() collectgarbage("collect") return collectgarbage("cou
 print("memory: the addon's files %d KB" % (mem1 - mem0))
 lua.execute('''
 mock.fire("ADDON_LOADED", "WolfOfBootyBay")
+-- (Update 109) the test world asks for prices only when a step does (asking by itself is on for players)
+WolfOfBootyBayDB.settings.shareAsk = false
 mock.fire("PLAYER_LOGIN")
 mock.fire("PLAYER_ENTERING_WORLD", true, false)
 
@@ -10409,6 +10411,8 @@ ns = lua.eval('{}')
 load_all()
 lua.execute('''
 mock.fire("ADDON_LOADED", "WolfOfBootyBay")
+-- (Update 109) the test world asks for prices only when a step does (asking by itself is on for players)
+WolfOfBootyBayDB.settings.shareAsk = false
 mock.fire("PLAYER_LOGIN")
 mock.fire("PLAYER_ENTERING_WORLD", false, true)
 mock.run(200, 0.25)
