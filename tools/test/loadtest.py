@@ -4701,9 +4701,15 @@ end) end
 step("ms test", function()
   local function T(f) local t0 = os.clock(); f(); return (os.clock() - t0) * 1000 end
   -- the usual cost: the middle of five (one run can catch the computer busy, or the garbage collector)
+  -- (the cleanup) one full collection before the five, and the collector paused while they run: the same clean
+  -- timings, without five collections of a 100 MB test world per check (most of this step's time went there)
   local function Worst(f)
     local t = {}
-    for i = 1, 5 do collectgarbage("collect"); t[i] = T(f) end
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local ok, err = pcall(function() for i = 1, 5 do t[i] = T(f) end end)
+    collectgarbage("restart")
+    if not ok then error(err, 0) end
     table.sort(t)
     return t[3]
   end

@@ -134,7 +134,11 @@ local SCREEN = { 0, 1920, 1080, 0 }
 local function H(point) if point:find("LEFT") then return "l" elseif point:find("RIGHT") then return "r" else return "c" end end
 local function V(point) if point:find("TOP") then return "t" elseif point:find("BOTTOM") then return "b" else return "m" end end
 
-local cache, caching, depth = {}, false, 0
+-- (the cleanup) sizes and places remembered between changes, always (WOLF_NOCACHE=1: worked out every time, as
+-- before): any setter that can move or resize something forgets them all - most of the layout check's time went to
+-- working the same frames out again and again
+local ALWAYS = not (os and os.getenv and os.getenv("WOLF_NOCACHE"))
+local cache, caching, depth = {}, ALWAYS, 0
 function M.Rect(f)
     if f == UIParent or f == nil then return SCREEN end
     if caching and cache[f] then return cache[f] end
@@ -173,7 +177,7 @@ end
 function M.Reset() cache = {} end
 -- like the game: sizes remembered until something moves (the ms test - it measures the addon, not this solver)
 local live = false
-function M.Live(on) live, caching, cache = on, on, {} end
+function M.Live(on) live, caching, cache = on, on or ALWAYS, {} end
 for _, k in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints", "SetWidth", "SetHeight", "SetSize", "SetParent", "SetText", "SetFormattedText", "Show", "Hide" }) do
     local fn = M[k]
     if fn then M[k] = function(...) if live then cache = {} end return fn(...) end end
@@ -284,7 +288,7 @@ function M.Texts(root)
         for _, k in ipairs(f.__kids or {}) do walk(k, clip) end
     end
     walk(root)
-    caching = false
+    caching = ALWAYS
     return out
 end
 
@@ -314,4 +318,32 @@ function M.Where(f)
         p = p.__parent
     end
     return table.concat(parts, " < ")
+end
+
+-- (the cleanup) what forgets the remembered sizes: every setter but those that only paint (colour, texture, alpha,
+-- scripts, layers), and ClearAllPoints, Show, Hide
+local PAINT = {}
+for _, k in ipairs({ "SetTextColor", "SetVertexColor", "SetColorTexture", "SetTexture", "SetTexCoord", "SetAlpha", "SetScript",
+    "SetDrawLayer", "SetFrameStrata", "SetFrameLevel", "SetAtlas", "SetDesaturated", "SetBlendMode", "SetGradient", "SetEnabled",
+    "SetChecked", "SetCursorPosition", "SetFocus", "SetMovable", "SetClampedToScreen", "SetBackdropColor", "SetBackdropBorderColor",
+    "SetShadowColor", "SetShadowOffset", "SetHighlightTexture", "SetNormalTexture", "SetPushedTexture", "SetDisabledTexture",
+    "SetToplevel", "SetUserPlaced", "SetHitRectInsets", "SetMotionScriptsWhileDisabled", "SetAutoFocus", "SetNumeric",
+    "SetMaxLetters", "SetID", "SetAttribute", "SetPropagateKeyboardInput", "SetIgnoreParentAlpha", "SetHyperlinksEnabled",
+    "SetValue", "SetMinMaxValues", "SetStatusBarColor", "SetStatusBarTexture", "SetVertexOffset" }) do PAINT[k] = true end
+if ALWAYS then
+    local forgetting = {}
+    local idx3 = Frame.__index
+    Frame.__index = function(self, k)
+        local v = idx3(self, k)
+        if type(v) == "function" and type(k) == "string" and not PAINT[k]
+            and (k:sub(1, 3) == "Set" or k == "ClearAllPoints" or k == "Show" or k == "Hide") then
+            local w = forgetting[v]
+            if not w then
+                w = function(...) cache = {} return v(...) end
+                forgetting[v] = w
+            end
+            return w
+        end
+        return v
+    end
 end
