@@ -1,3 +1,11 @@
+**Wolf - Update 117: one brain**
+
+- Today and Make gold are one list, every move scored by the whole brain (outlook, the item's call, Wolf's record on
+  your server, the raid weeks). Hover a move for its reasons and how sure Wolf is.
+- **Keep it**: what you hold that's still climbing says so, with how far it's come.
+- Cooldowns start when you craft them; Coming up shows when each character's comes back.
+- Every page and open card redraws on new prices, scans and your own changes.
+
 **Wolf - Update 116: Coming up and the news, redone; Hold fixed**
 
 - Coming up: each day's own event, week-long ones said once, the next big thing in plain words.

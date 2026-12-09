@@ -1212,33 +1212,10 @@ local function NightCard(parent)
 end
 
 -- the cases (crafting the spread, selling raid stock at the right time) as tonight's moves: the lab's winners first
--- (Update 114, Jay: "It says craft those two. I don't have engineering on this character") the character you're on:
--- its own recipes only; the best of an alt's is kept for one line under the cards (T.altMove)
+-- the character you're on, by name
 function T.MyName()
     local c = FT.db and FT.db.chars and FT.charKey and FT.db.chars[FT.charKey]
     return c and c.name or (UnitName and UnitName("player")) or nil
-end
-function T.CaseMoves(max)
-    local out = {}
-    local me = T.MyName()
-    T.altMove = nil
-    for _, c in ipairs(FT.Cases and FT.Cases.All() or {}) do
-        if #out >= (max or 2) then break end
-        local mine = c.kind ~= "CRAFT" or not (c.recipe and c.recipe.knownBy) or not me or c.recipe.knownBy[me]
-        if not mine then
-            if not T.altMove then T.altMove = c end
-        elseif c.kind == "CRAFT" then
-            out[#out + 1] = { id = c.id, kind = "CRAFT", label = L["CRAFT IT"], case = c, amount = 2e9 + c.gold,
-                price = string.format(L["Make %d · %s each"], c.make, FT.Money(math.floor(c.cost), "short")),
-                gold = "+" .. FT.Money(math.floor(c.gold), "short"), go = L["Make it"], mins = 2 + c.make / 10,
-                click = function() if FT.Make and FT.Make.Open then FT.Make.Open(c.recipe) else FT.PeekItem(c.id) end end }
-        else
-            out[#out + 1] = { id = c.id, kind = "SELL", label = L["SELL INTO THE RAIDS"], case = c, amount = 2e9 + c.gold,
-                price = string.format(L["%s of your %s, at %s"], FT.Num(c.qty), FT.Num(c.held), FT.Money(math.floor(c.each), "short")),
-                gold = "+" .. FT.Money(math.floor(c.gold), "short"), go = L["Show me"], mins = 5 }
-        end
-    end
-    return out
 end
 
 -- the days coming up: three day cells, and the next event with what it pulls on
@@ -1562,6 +1539,17 @@ local function FillComing2()
             if e.t < today + n * 86400 and (e.ends or e.t) > now and not long then long = e end
         end
     end
+    -- (Update 117) your characters' cooldowns, on the day each comes back
+    for key, list in pairs(FT.db and FT.db.cooldowns or {}) do
+        local c = FT.db.chars and FT.db.chars[key]
+        if c and FT.SameSide(c.side) and type(list) == "table" then
+            for name, at in pairs(list) do
+                if type(at) == "number" and at > now and at < today + n * 86400 then
+                    oneDay[#oneDay + 1] = { t = at, text = (L[name] or name):gsub("^Transmute: ", ""), name = string.format(L["%s ready on %s"], L[name] or name, c.name or "?"), kind = "cooldown" }
+                end
+            end
+        end
+    end
     for _, e in ipairs(resets) do
         local dup = false
         for _, o in ipairs(oneDay) do if math.abs(o.t - e.t) < 3600 then dup = true end end
@@ -1772,22 +1760,32 @@ local function FillBags()
 end
 
 
--- (Update 114, Jay: "my Aggrend rogue had a Mooncloth cooldown I completely forgot about") every cooldown that's
--- ready, on any of your characters, as the first cards: the gold that's free if you remember it
-function T.CooldownMoves(max)
+-- (Update 117, Jay: "Everything should be connected") Today's cards are the brain's best moves: the same scored list
+-- as Make gold's Best right now (FT.Best), this character's, the top three - one brain, so the two pages agree
+local CARD = { READY = { "CRAFT", "READY", "Make it" }, CRAFT = { "CRAFT", "CRAFT IT", "Make it" }, SELL = { "SELL", "SELL", "Sell it" },
+    FLIP = { "BUY", "FLIP IT", "Show me" }, HOLD = { "BUY", "HOLD", "Show me" }, BUY = { "BUY", "BUY", "Show me" }, FARM = { "FARM", "FARM", "Show me" },
+    KEEP = { "HOLD", "KEEP IT", "Show me" } }
+function T.BestMoves(n)
     local out = {}
-    for _, x in ipairs(FT.Craft and FT.Craft.ReadyCooldowns and FT.Craft.ReadyCooldowns() or {}) do
-        if #out >= (max or 2) then break end
-        local r = x.recipe
-        local since = x.at and time() - x.at or 0
-        local ago = since >= 86400 and string.format(L["%d days"], math.floor(since / 86400))
-            or since >= 3600 and string.format(L["%dh"], math.floor(since / 3600)) or nil
-        out[#out + 1] = { id = r.output, kind = "CRAFT", label = L["READY"], amount = 3e9 + x.profit,
-            name = string.format(L["%s on %s"], L[x.name] or x.name, x.who),
-            price = ago and string.format(L["Ready for %s"], ago) or L["Ready now"],
-            gold = "+" .. FT.Money(math.floor(x.profit), "short"), go = L["Make it"], mins = 2,
-            what = string.format(L["A cooldown: once every %s. What it makes sells for more than its materials at today's prices."],
-                x.days >= 1.5 and string.format(L["%d days"], math.floor(x.days + 0.5)) or L["day"]) }
+    for _, x in ipairs(FT.Best and FT.Best.Rows() or {}) do
+        if #out >= n then break end
+        if not x.pointer then
+            local c = CARD[x.kind] or CARD.BUY
+            local item = x.id and FT.ItemText(x.id, 30) or nil
+            out[#out + 1] = { id = x.id, kind = c[1], label = L[c[2]], best = x, case = x.case, amount = x.score,
+                name = (x.kind == "READY" or not item) and x.title or item,
+                price = (x.kind == "READY" or not item) and nil or x.title,
+                what = (x.reasons and x.reasons[1]) and table.concat(x.reasons, ". ") or x.why,
+                gold = "+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short"), go = L[c[3]], mins = x.mins,
+                sure = L[x.sure or "maybe"],
+                click = x.click or (x.case and x.case.recipe and FT.Make and FT.Make.Open and function() FT.Make.Open(x.case.recipe) end) or nil }
+        end
+    end
+    -- an alt's better craft: the line under the cards
+    T.altMove = nil
+    local me = T.MyName()
+    for _, c in ipairs(FT.Cases and FT.Cases.Crafts() or {}) do
+        if me and c.recipe and c.recipe.knownBy and not c.recipe.knownBy[me] then T.altMove = c break end
     end
     return out
 end
@@ -1796,10 +1794,10 @@ function T.FillSimple()
     local away = FillAway()
     local auc = FillAuctions()
     T.LayoutTop(away, auc)
-    local moves = T.CooldownMoves(2)
-    for _, x in ipairs(T.CaseMoves(3 - #moves)) do moves[#moves + 1] = x end
+    local moves = T.BestMoves(3)
     local seen = {}
     for _, x in ipairs(moves) do if x.id then seen[x.id] = true end end
+    -- room left: Wolf's other moves (a crate to fill, a listing to post)
     for _, x in ipairs(T.Tonight()) do
         if #moves >= 3 then break end
         -- (the cooldown cards are made above, every one of them)

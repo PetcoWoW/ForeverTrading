@@ -8946,19 +8946,19 @@ step("v0.51", function()
       local TT = FT.Tabs.today
       FT.Show("today")
       local CR = FT.Craft
-      local keepReady, keepCases = CR.ReadyCooldowns, FT.Cases.All
+      local keepReady, keepCases = CR.ReadyCooldowns, FT.Cases.Crafts
       CR.ReadyCooldowns = function() return { { who = "Aggrend", name = "Mooncloth", recipe = { output = 14342 }, profit = 61000, days = 4, at = time() - 50000 } } end
       local me = TT.MyName()
-      FT.Cases.All = function() return {
-        { kind = "CRAFT", id = 15994, recipe = { knownBy = { ["Someone Else"] = true } }, make = 3, cost = 7800, gold = 33000, who = "Someone Else" },
-        { kind = "CRAFT", id = 13444, recipe = { knownBy = { [me or "?"] = true } }, make = 12, cost = 14000, gold = 68000, who = me } } end
+      FT.Cases.Crafts = function() return {
+        { kind = "CRAFT", id = 15994, recipe = { knownBy = { ["Someone Else"] = true } }, make = 3, cost = 7800, gold = 33000, who = "Someone Else", why = "x" },
+        { kind = "CRAFT", id = 13444, recipe = { knownBy = { [me or "?"] = true } }, make = 12, cost = 14000, gold = 68000, who = me, why = "x" } } end
       TT.FillSimple()
       local c1, c2 = TT.tonightMoves[1], TT.tonightMoves[2]
       assert(c1 and c1.label == "READY" and c1.name:find("Aggrend", 1, true), "the ready cooldown leads, on its character")
       assert(c2 and c2.id == 13444, "then this character's own craft")
       for _, x in ipairs(TT.tonightMoves) do assert(x.id ~= 15994, "not another character's craft as a card") end
       assert(TT.tonight.alt:GetText():find("Someone Else", 1, true), "the alt's craft as one line")
-      CR.ReadyCooldowns, FT.Cases.All = keepReady, keepCases
+      CR.ReadyCooldowns, FT.Cases.Crafts = keepReady, keepCases
     end
     -- (Update 115) Make gold's Best right now: a ready cooldown first and sure; a hold needs an outlook that beats the
     -- market's by enough to pay the cut; Hold is the holds alone; Everyone has no kit
@@ -8967,14 +8967,16 @@ step("v0.51", function()
       local keepReady, keepFor, keepTide = CR.ReadyCooldowns, O.For, O.Tide
       CR.ReadyCooldowns = function() return { { who = "Aggrend", name = "Mooncloth", recipe = { output = 14342 }, profit = 61000, days = 4, at = time() - 50000 } } end
       local rows = FT.Best.Rows()
-      assert(rows[1] and rows[1].kind == "READY" and rows[1].sure == "sure", "Best right now: the ready cooldown first, sure")
+      assert(rows[1] and rows[1].kind == "READY" and rows[1].p >= 0.75, "Best right now: the ready cooldown first, near sure (" .. tostring(rows[1] and rows[1].p) .. ")")
+      -- (Update 117) every row is scored by the brain: a chance, a score, and its reasons
+      for _, x in ipairs(rows) do assert(x.p and x.score and x.reasons and x.sure, "a row scored by the brain") end
       O.Tide = function() return 0.10 end
       O.For = function(id) return { move = 0.12, why = { "test" } } end
       for _, h in ipairs(FT.Best.Holds(1e9)) do error("a hold riding the market's own rise: " .. tostring(h.title)) end
       O.For = function(id) return { move = 0.30, why = { "test" } } end
       local holds = FT.Best.Holds(1e9)
       for _, h in ipairs(holds) do assert(h.gold > 0 and h.qty >= 1 and h.days and h.days > 0, "a hold has a gain, a size and a sell-by day") end
-      for _, x in ipairs(FT.Best.Rows("HOLD")) do assert(x.kind == "HOLD", "Hold shows the holds alone") end
+      for _, x in ipairs(FT.Best.Rows("HOLD")) do assert(x.kind == "HOLD" or x.kind == "KEEP", "Hold shows the holds (and keeps) alone") end
       assert(type(FT.Best.Mood()) == "string", "the market's read")
       CR.ReadyCooldowns, O.For, O.Tide = keepReady, keepFor, keepTide
       local kit = FT.Futures.Kit("all", "all")
@@ -8982,7 +8984,8 @@ step("v0.51", function()
       -- (Update 116) the Hold section shows the holds alone, and stays on Hold
       FT.ShowSub("make", "hold")
       assert(FT.Tabs.signals.bestFilter == "HOLD", "Hold: its filter holds (" .. tostring(FT.Tabs.signals.bestFilter) .. ")")
-      for _, x in ipairs(FT.Tabs.signals.matsView.list.items or {}) do assert(not x.best or x.best.kind == "HOLD", "Hold: holds only, not " .. tostring(x.best and x.best.kind)) end
+      -- (Update 117) and what you hold that's still climbing (KEEP)
+      for _, x in ipairs(FT.Tabs.signals.matsView.list.items or {}) do assert(not x.best or x.best.kind == "HOLD" or x.best.kind == "KEEP", "Hold: holds only, not " .. tostring(x.best and x.best.kind)) end
       FT.ShowSub("make", "levelmats")
       assert(FT.Tabs.signals.bestFilter == nil, "Best right now: everything")
       -- crafts: two of this character's at most, the rest one line
@@ -9000,6 +9003,33 @@ step("v0.51", function()
       assert(crafts == 2 and pointer == 1, "Best right now: two crafts and one line for the rest (" .. crafts .. ", " .. pointer .. ")")
       FT.Cases.Crafts = keepCrafts
       assert(#FT.Best.MoodShort() < 120, "the market's line is short")
+      -- (Update 117) what you hold that's still climbing: KEEP IT (one call per item: keep or sell, the higher)
+      do
+        local keepFor, keepHold = FT.Outlook.For, FT.Port.Holdings
+        FT.Port.Holdings = function() return { [13931] = { id = 13931, total = 40, chars = {} } } end
+        FT.Outlook.For = function(id) return { move = id == 13931 and 0.25 or 0, why = { "raiders are buying it" } } end
+        local keep
+        for _, x in ipairs(FT.Best.Rows()) do if x.kind == "KEEP" and x.id == 13931 then keep = x end end
+        assert(keep and keep.title:find("Keep your", 1, true) and keep.gold > 0, "a riser you hold: KEEP IT")
+        local both = 0
+        for _, x in ipairs(FT.Best.Rows()) do if x.id == 13931 and (x.kind == "KEEP" or x.kind == "SELL") then both = both + 1 end end
+        assert(both <= 1, "one call per item you hold")
+        FT.Outlook.For, FT.Port.Holdings = keepFor, keepHold
+      end
+      -- (Update 117) a cooldown starts when you craft it: "You create: Mooncloth" and its 4 days run from now
+      do
+        local C = FT.Craft
+        local keepBy = C.ByOutput
+        local me = FT.db.chars[FT.charKey]
+        C.ByOutput = function(id) if id == 14342 then return { { name = "Mooncloth", output = 14342, knownBy = { [me.name] = true } } } end end
+        FT.db.cooldowns = FT.db.cooldowns or {}
+        FT.db.cooldowns[FT.charKey] = {}
+        FT.Fire("CHAT_MSG_LOOT", "You create: |cffffffff|Hitem:14342::::::::60:::::::|h[Mooncloth]|h|r.")
+        local at = FT.db.cooldowns[FT.charKey]["Mooncloth"]
+        assert(at and at > time() + 3.9 * 86400 and at < time() + 4.1 * 86400, "Mooncloth crafted: ready again in 4 days (" .. tostring(at and (at - time()) / 86400) .. ")")
+        FT.db.cooldowns[FT.charKey] = nil
+        C.ByOutput = keepBy
+      end
     end
     -- (Update 113) Blizzard's Dec 9 crafting cost cuts, before the API carries them: the built-in recipes read the new
     -- amounts, a second pass changes nothing, saved recipes from before are fixed, and the materials lean as they should

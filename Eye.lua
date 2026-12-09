@@ -510,7 +510,8 @@ end
 -- the overview draws often: the moves kept until something they're made from changes
 local movesCache = {}
 for _, ev in ipairs({ "FT_MARKET_READY", "FT_OWNED_CHANGED", "FT_INVENTORY_CHANGED", "FT_WATCH_CHANGED", "FT_DEALS_READY",
-    "FT_CRAFTS_READY", "FT_RECIPES_CHANGED", "FT_SCAN_DONE", "FT_HOUSE_CHANGED", "FT_SETTINGS_CHANGED", "FT_LIVE_UPDATED" }) do
+    "FT_CRAFTS_READY", "FT_RECIPES_CHANGED", "FT_SCAN_DONE", "FT_HOUSE_CHANGED", "FT_SETTINGS_CHANGED", "FT_LIVE_UPDATED",
+    "FT_PRICES_CHANGED", "FT_INTEL_CHANGED" }) do
     FT.On(ev, function() movesCache = {} end)
 end
 function E.Moves(n)

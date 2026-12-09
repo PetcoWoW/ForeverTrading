@@ -1,5 +1,24 @@
 # Wolf
 
+## Update 117 - One brain
+
+- **Every suggestion scored by the whole brain**: Today's cards and Make gold's Best right now are one list now,
+  each move scored from every pathway together - the item's outlook (the market's week, the item's own week, its
+  vendor floor, the calendar, the web of what moves it, the news, the phase playbook), the item's own call, Wolf's
+  record on your server (its calls graded against real prices), and the raid weeks. Nothing switches a kind of move
+  off; a weak case just needs more behind it. Hover a move for its two strongest reasons and how sure Wolf is.
+- **Replayed on the last 10 days of real prices**: the brain's top buys rose 19.7% on average within three days after
+  the cut (72% made money), against 16.3% (64%) for the old ranking and 1.8% (37%) for the market as a whole.
+- **Keep it**: what you hold that's still climbing gets a KEEP card - how far it's come since you got it and why the
+  brain says it isn't done - so a riser isn't sold early. One call per item you own: keep or sell, whichever the
+  brain scores higher.
+- **The Eye's moves are in it**: your holdings, your watchlist, your crafts and gathering, the deals, the raids ahead.
+- **Cooldowns start when you craft**: make a Mooncloth and Wolf knows that character's next one is 4 days off, no
+  profession window needed. Coming up shows the day each character's cooldown comes back.
+- **Alive**: every page, and an open item card, redraws when new prices land, after a scan, and when your bags,
+  auctions, cooldowns or the news change (spaced out so it never lags). The brain's memory clears on new prices.
+- Wolf's paper lab is out of the addon: it's for testing changes before they ship, never for scoring your moves.
+
 ## Update 116 - Coming up and the news, redone; Hold fixed
 
 - **Coming up**: four days (three when narrow), each with its own event - the raids opening, a reset, a holiday's

@@ -131,6 +131,10 @@ local function P(v) return string.format("%+d%%", math.floor(v * 100 + 0.5)) end
 O.P = P
 
 local cache, cacheDay = {}, nil
+-- (Update 117, Jay: "it should feel like it's alive") new prices: every item's outlook worked out again
+function O.Forget() wipe(cache) end
+FT.On("FT_PRICES_CHANGED", function(src) if src ~= "vendor" then wipe(cache) end end)
+FT.On("FT_SCAN_DONE", function() wipe(cache) end)
 local record -- forward
 
 ---------------------------------------------------------------------------

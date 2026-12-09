@@ -1016,6 +1016,20 @@ function C.History() return history end
 
 function C.Hide() if card then card:Hide() end; if dim then dim:Hide() end end
 function C.Shown() return card ~= nil and card:IsShown() end
+-- (Update 117, Jay: "make sure the cards are dynamically updated as well") an open card redraws when what it shows
+-- changes: new prices, a scan, your bags, the news - at most every 10 seconds, so it never flickers
+local cardDue
+local function Redraw(delay)
+    if cardDue then return end
+    cardDue = true
+    C_Timer.After(delay, function()
+        cardDue = nil
+        if card and card:IsShown() and card.kind and card.key ~= nil then pcall(FillAny, card.kind, card.key) end
+    end)
+end
+for ev, wait in pairs({ FT_PRICES_CHANGED = 10, FT_SCAN_DONE = 2, FT_LIVE_UPDATED = 5, FT_INTEL_CHANGED = 5, FT_INVENTORY_CHANGED = 20 }) do
+    FT.On(ev, function() Redraw(wait) end)
+end
 function C.Frame() return card end
 function C.Dim() return dim end
 

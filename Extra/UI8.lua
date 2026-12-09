@@ -170,6 +170,9 @@ end
 
 -- (Update 88) forget what was worked out (new weights, or a test)
 function W.Forget() wipe(sigCache); wipe(lowCache) end
+-- (Update 117) the web reads prices: new ones, worked out again
+FT.On("FT_PRICES_CHANGED", function(src) if src ~= "vendor" then W.Forget() end end)
+FT.On("FT_SCAN_DONE", function() W.Forget() end)
 
 -- (Update 88) the groups an item is in: { kind = "farmrush" | "coloot" | "levelroute", name, items } - a farm
 -- spot's top drops (and skins), a dungeon's top loot, the two steps before it on a leveling route. Once.

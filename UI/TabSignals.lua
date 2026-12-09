@@ -523,8 +523,8 @@ T.HoldRows = HoldRows
 -- cost what a visit pays (tools/study/lab: invest.py, the paper ledger); a route's materials stay (Level it up).
 -- (Update 115) Best right now: every way to make gold Wolf sees this minute (FT.Best, Extra\Logic12.lua), ranked;
 -- Hold: the holds alone
-local BEST_SIGNAL = { READY = "CRAFT", CRAFT = "CRAFT", SELL = "SELL", FLIP = "BUY", HOLD = "BUY" }
-local BEST_WORD = { READY = "Ready", CRAFT = "Craft", SELL = "Sell", FLIP = "Flip", HOLD = "Hold" }
+local BEST_SIGNAL = { READY = "CRAFT", CRAFT = "CRAFT", SELL = "SELL", FLIP = "BUY", HOLD = "BUY", BUY = "BUY", FARM = "FARM", KEEP = "HOLD" }
+local BEST_WORD = { READY = "Ready", CRAFT = "Craft", SELL = "Sell", FLIP = "Flip", HOLD = "Hold", BUY = "Buy", FARM = "Farm", KEEP = "Keep" }
 local SURE_COLOR = { sure = "up", likely = "up", maybe = "orange", risky = "down" }
 local function BestRows(filter)
     local out = {}
@@ -537,7 +537,13 @@ local function BestRows(filter)
             reason = table.concat(bits, "  ") .. FT.C("dim", "  ·  ") .. meta,
             value = x.pointer and FT.C("accent", x.kind == "FLIP" and L["at the AH"] or L["Craft tab"]) or FT.C("up", "+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short")),
             signal = BEST_SIGNAL[x.kind] or "BUY", strength = x.sure == "sure" and 3 or x.sure == "likely" and 2 or 1, rank = 0,
-            why = { x.why or "" }, click = x.click }
+            why = (function()
+                local w = {}
+                for _, r in ipairs(x.reasons or {}) do w[#w + 1] = FT.C("accent", L["Why"]) .. "  " .. r end
+                if x.why and x.why ~= "" then w[#w + 1] = x.why end
+                w[#w + 1] = FT.C("dim", string.format(L["How sure: %d%%"], math.floor((x.p or 0.5) * 100 + 0.5)))
+                return w
+            end)(), click = x.click }
     end
     return out
 end
@@ -671,9 +677,8 @@ function T.RefreshMats()
         rows = FT.TagOrder(rows)
     end
     f.list:SetItems(rows, true)
-    local rec = FT.Cases and FT.Cases.Record("craft")
+    -- (Update 117) no paper-lab record on the page: players see what real prices say
     f.count:SetText((#watching > 0 and FT.C("dim", string.format(L["Watching %d for the dump"], #watching)) or "")
-        .. (rec and rec.picks > 0 and FT.C("dim", "  ·  " .. string.format(L["crafting in the lab: %+dg per 1,000g, %d%% won"], rec.per1000, rec.won)) or "")
         .. (FT.Live and FT.Live.Line() and FT.C("dim", "  ·  " .. FT.Live.Line()) or ""))
     -- (Update 77) the old line counting why each material wasn't a dip went with the dip-only list
     local line
