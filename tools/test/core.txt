@@ -178,7 +178,7 @@ seen x: 0.05 here, 0.15 at Blackwater
 "errors clear":
   Print(Error list emptied.)
 "signups":
-  Signup.Print()
+  Toggle()
 "intel":
   Intel.Print()
 "web":

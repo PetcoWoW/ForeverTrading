@@ -25,7 +25,13 @@ debugprofilestop = function() return (os.clock() - clock0) * 1000 end
 
 -- timers
 C_Timer = {}
-function C_Timer.After(sec, fn) mock.timers[#mock.timers + 1] = { at = mock.now + sec, fn = fn } end
+-- (the cleanup) every timer goes through here: the soonest is kept, so a step with nothing due skips the list
+mock.nextAt = math.huge
+function mock.addTimer(t)
+    mock.timers[#mock.timers + 1] = t
+    if t.at < mock.nextAt then mock.nextAt = t.at end
+end
+function C_Timer.After(sec, fn) mock.addTimer({ at = mock.now + sec, fn = fn }) end
 function C_Timer.NewTicker(sec, fn, n)
     local t = { cancelled = false }
     function t:Cancel() self.cancelled = true end
@@ -36,14 +42,27 @@ function C_Timer.NewTicker(sec, fn, n)
         count = count + 1
         mock.call("ticker", fn, t)
         if not t.cancelled and (not n or count < n) then
-            mock.timers[#mock.timers + 1] = { at = mock.now + math.max(sec, 0.01), fn = tick }
+            mock.addTimer({ at = mock.now + math.max(sec, 0.01), fn = tick })
         end
     end
-    mock.timers[#mock.timers + 1] = { at = mock.now + math.max(sec, 0.01), fn = tick }
+    mock.addTimer({ at = mock.now + math.max(sec, 0.01), fn = tick })
     return t
 end
 C_Timer.NewTimer = function(sec, fn) return C_Timer.NewTicker(sec, fn, 1) end
 -- run timers and OnUpdate scripts for `seconds` of game time, in steps
+-- (the cleanup) the frames with an OnUpdate, in the order they were made: a step looks at these, not every frame
+-- ever made (tens of thousands by the second pass - most of a long run's time went there)
+mock.updaters, mock.updatersDirty = {}, true
+local updaterList = {}
+local function Updaters()
+    if mock.updatersDirty then
+        updaterList = {}
+        for f in pairs(mock.updaters) do updaterList[#updaterList + 1] = f end
+        table.sort(updaterList, function(a, b) return a.__idx < b.__idx end)
+        mock.updatersDirty = false
+    end
+    return updaterList
+end
 function mock.run(seconds, step)
     step = step or 0.05
     local stop = mock.now + seconds
@@ -51,14 +70,18 @@ function mock.run(seconds, step)
     while mock.now < stop do
         mock.now = mock.now + step
         guard = guard + 1
-        local due = {}
-        local keep = {}
-        for _, t in ipairs(mock.timers) do
-            if t.at <= mock.now then due[#due + 1] = t else keep[#keep + 1] = t end
+        if mock.nextAt <= mock.now then
+            local due = {}
+            local keep = {}
+            local soonest = math.huge
+            for _, t in ipairs(mock.timers) do
+                if t.at <= mock.now then due[#due + 1] = t else keep[#keep + 1] = t; if t.at < soonest then soonest = t.at end end
+            end
+            mock.timers = keep
+            mock.nextAt = soonest
+            for _, t in ipairs(due) do mock.call("timer", t.fn) end
         end
-        mock.timers = keep
-        for _, t in ipairs(due) do mock.call("timer", t.fn) end
-        for _, f in ipairs(mock.frames) do
+        for _, f in ipairs(Updaters()) do
             local u = f.__scripts.OnUpdate
             -- (Dec 6) as in the game: OnUpdate runs only while the frame is visible (its parents shown too)
             if u and f.__shown and f:IsVisible() then mock.call("OnUpdate", u, f, step) end
@@ -82,12 +105,21 @@ Frame.__index = function(self, k)
     if type(k) == "string" and k:match("^%u") then return function() return nil end end
     return nil
 end
-function methods:SetScript(s, fn) self.__scripts[s] = fn end
+local function NoteUpdater(self)
+    if not self.__idx then return end
+    if self.__scripts.OnUpdate then
+        if not mock.updaters[self] then mock.updaters[self] = true; mock.updatersDirty = true end
+    elseif mock.updaters[self] then
+        mock.updaters[self] = nil; mock.updatersDirty = true
+    end
+end
+function methods:SetScript(s, fn) self.__scripts[s] = fn; if s == "OnUpdate" then NoteUpdater(self) end end
 function methods:SetHyperlinksEnabled(v) self.__hyper = v and true or false end
 function methods:GetScript(s) return self.__scripts[s] end
 function methods:HookScript(s, fn)
     local old = self.__scripts[s]
     self.__scripts[s] = function(...) if old then old(...) end fn(...) end
+    if s == "OnUpdate" then NoteUpdater(self) end
 end
 function methods:HasScript() return true end
 function methods:RegisterEvent(e) self.__events[e] = true end
@@ -225,6 +257,7 @@ function CreateFrame(kind, name, parent, template)
         f.SetBackdrop = function() end
     end
     mock.frames[#mock.frames + 1] = f
+    f.__idx = #mock.frames
     if name then _G[name] = f end
     return f
 end
