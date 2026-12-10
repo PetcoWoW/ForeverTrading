@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.120"
+local RELEASE = "v0.121"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. (Dec 7, Jay: "let's not do point updates anymore... even a hotfix will just go to the next whole number") every
 -- release, a hotfix too, is the next whole update (RELEASE and the TOC's version); this stays 0
@@ -308,6 +308,10 @@ FT.DEFAULTS = {
     dealBelow = 30,         -- percent under the fair price that makes a lot a resale deal
     dealMin = 2000,         -- copper: deals that bring less aren't shown
     goldFloor = 0,          -- copper: (Update 109) no suggested buy takes your gold under it (0: none)
+    enchantTip = "auto",    -- (Update 121) the tip asked of an enchanting customer: "auto" (about a tenth of the mats),
+    enchantTipAmount = 50000, -- "fixed" (this much, copper) or "none"
+    enchantMsg = "",        -- (Update 121) the Whisper link's offer, your words ({enchant} {tip} {price}); empty: Wolf's
+    enchantMsgAny = "",     -- the same for someone after any enchanter
     undercutAlert = true,   -- at the auction house: a line in chat when an auction of yours is undercut
     spikeGuard = true,      -- a price blown up by a buyout (few lots far above the fair price) isn't counted on
     spikeAbove = 50,        -- percent above the fair price that counts as a jump (a buyout)

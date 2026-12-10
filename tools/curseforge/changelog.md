@@ -1,3 +1,8 @@
+**Wolf - Update 121: your tip, your words**
+
+- Enchanting customers: pick your tip (worked out, your amount, or none) and write your own offer, with {enchant},
+  {tip} and {price} filled in (Settings > General).
+
 **Wolf - Update 120: lighter**
 
 - What Wolf keeps in memory, rebuilt: about 20% less held, and a lower peak (about 83 MB on a full price file,

@@ -45,7 +45,7 @@ local function DayOptions(list)
 end
 
 ---------------------------------------------------------------------------
--- The settings. kind: check, choice (options: { value, words }), money, number (suffix, min, max); tip: its hover;
+-- The settings. kind: check, choice (options: { value, words }), money, number (suffix, min, max), text (placeholder, max); tip: its hover;
 -- after: what else a change does; when: shown only if it says so.
 ---------------------------------------------------------------------------
 local SETTINGS = {
@@ -81,6 +81,16 @@ local SETTINGS = {
     -- (Update 109, full Wolf) someone asking for an enchant you know: a line with what to charge and [Whisper]
     enchantCustomers = { "check", "Tell me about enchanting customers",
         tip = "Someone in trade, general or a whisper asks for an enchant you know: one line from Wolf with what to charge, and a Whisper link with the offer written for you. /wolf customers lists the last ones." },
+    -- (Update 121, Jay) the tip and the offer, the player's own
+    enchantTip = { "choice", "Enchanting: the tip I ask", options = { { "auto", "Worked out" }, { "fixed", "My amount" }, { "none", "No tip" } },
+        tip = "What the offer asks on top when the customer brings the mats. Worked out: about a tenth of what the mats cost, 50s at least, 25g at most. My amount: the amount below." },
+    enchantTipAmount = { "money", "Enchanting: my tip amount", tip = "The tip when \"My amount\" is picked above." },
+    enchantMsg = { "text", "Enchanting: my offer",
+        placeholder = "I can do {enchant}: bring the mats and a {tip} tip, or {price} with my mats.",
+        tip = "What the Whisper link writes to someone who asks for an enchant you know. {enchant} is the enchant, {tip} the tip, {price} the price with your mats. Empty: Wolf's own words (shown greyed)." },
+    enchantMsgAny = { "text", "Enchanting: my reply to \"LF enchanter\"",
+        placeholder = "I'm an enchanter: what do you need?",
+        tip = "What the Whisper link writes to someone after any enchanter. Empty: Wolf's own words (shown greyed)." },
     -- (Update 109) WolfAPI, and Auctionator's price lookup answered by Wolf when Auctionator isn't installed
     shareAPI = { "check", "Share Wolf's prices with other addons",
         tip = "Addons that ask Auctionator for a price (crafting helpers, loot appraisers) get Wolf's when Auctionator isn't installed, so you don't need it just for that. Turning it off takes effect at your next login." },
@@ -307,6 +317,23 @@ local MAKE = {
         m:SetPoint("TOPRIGHT", -14, s.y)
         return function() if not m:HasFocus() then m:SetValue(FT.S[key]) end end
     end,
+    -- (Update 121) words of the player's own: the label, the box under it the width of the section
+    text = function(s, key, def, text, tip)
+        Label(s, text, tip)
+        s.y = s.y - 24
+        local e
+        local function Apply()
+            local v = (e:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, def.max or 200)
+            if v ~= (FT.S[key] or "") then Save(key, def, v) end
+        end
+        e = UI.Input(s, 200, 24, def.placeholder and L[def.placeholder] or "", nil, function() Apply(); e:ClearFocus() end)
+        e:SetMaxLetters(def.max or 200)
+        e:ClearAllPoints()
+        e:SetPoint("TOPLEFT", 14, s.y)
+        e:SetPoint("TOPRIGHT", -14, s.y)
+        e:HookScript("OnEditFocusLost", Apply)
+        return function() if not e:HasFocus() then e:SetText(FT.S[key] or "") end end
+    end,
     number = function(s, key, def, text, tip)
         Label(s, text, tip)
         local e, Show = NumberBox(s, key, def, tonumber, tostring)
@@ -433,7 +460,7 @@ local SECTIONS = {
         GoalRow, "mandate", "goldFloor", "dockAH", "meme", "tooltip", "ticker", "tickerMove", "showAdvanced" } },
     { "General", "left", rows = { "look", "autoLearn", "festive", "words", "font", "textSize", "windowSize", "scale", "ticker",
         "tickerMove", "minimap", "ahButton", "replaceAH",
-        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "errands", "enchantCustomers", "shareAPI", "versionCheck" } },
+        { "tooltip", tip = "Price change, RSI, the signal and the craft profit of the item." }, "questPick", "errands", "enchantCustomers", "enchantTip", "enchantTipAmount", "enchantMsg", "enchantMsgAny", "shareAPI", "versionCheck" } },
     { "Scanning", "left", rows = { "autoScan", "undercut", "deepFull", "scanPages" } },
     { "Sources", "left", rows = { "useFeed", "scanWithAuctionator", "useAuctionator" } },
     { "Prices", "left", rows = { "cheapestWay" } },

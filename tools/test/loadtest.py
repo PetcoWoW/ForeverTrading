@@ -495,9 +495,30 @@ step("enchanting customers", function()
   -- the whisper: written, not sent
   local opened
   local realOpen = ChatFrame_OpenChat
+  FT.S.enchantTip, FT.S.enchantMsg, FT.S.enchantMsgAny = "auto", "", ""
   ChatFrame_OpenChat = function(t) opened = t end
   SetItemRef("addon:WolfOfBootyBay:cust:" .. c.n)
   assert(opened and opened:find("^/w Buyer ") and opened:find("Crusader", 1, true) and not opened:find("|T", 1, true), "the whisper, ready: " .. tostring(opened))
+  -- (Update 121, Jay) the player's own tip and words
+  FT.S.enchantTip, FT.S.enchantTipAmount = "fixed", 30000
+  local mine3 = CU.Charge(11394)
+  if mine3 then assert(mine3.tip == 30000 and mine3.whole == mine3.mats + 30000, "my tip amount: " .. tostring(mine3.tip)) end
+  FT.S.enchantTip = "none"
+  local none = CU.Charge(11394)
+  if none and none.mats > 0 then
+    assert(none.tip == 0 and CU.ChargeLine(11394):find("no tip", 1, true), "no tip: " .. tostring(CU.ChargeLine(11394)))
+    SetItemRef("addon:WolfOfBootyBay:cust:" .. c.n)
+    assert(not opened:find(" tip", 1, true) and opened:find("%dg"), "no tip in the offer, the price in gold: " .. tostring(opened))
+  end
+  FT.S.enchantTip = "fixed"
+  FT.S.enchantMsg = "Hey! {enchant} for a {tip} tip, or {price} all in. Meet me in {town}"
+  SetItemRef("addon:WolfOfBootyBay:cust:" .. c.n)
+  assert(opened:find("^/w Buyer Hey! ") and opened:find("Crusader", 1, true) and opened:find("3g", 1, true) and opened:find("{town}", 1, true),
+    "my own offer: " .. tostring(opened))
+  FT.S.enchantMsgAny = "Enchanter here, what do you need?"
+  CU.Whisper("Someone", nil)
+  assert(opened == "/w Someone Enchanter here, what do you need?", "my reply to LF enchanter: " .. tostring(opened))
+  FT.S.enchantTip, FT.S.enchantTipAmount, FT.S.enchantMsg, FT.S.enchantMsgAny = "auto", 50000, "", ""
   ChatFrame_OpenChat = realOpen
   mine.Enchanting = was
   if not hadMine then FT.db.recipes[FT.charKey] = nil end
@@ -10277,7 +10298,7 @@ end)
 -- kind of control one the builder makes, and each section as tall as its rows
 step("settings as data", function()
   local spec = FT.Tabs.settings.Spec
-  local kinds = { check = true, choice = true, money = true, number = true }
+  local kinds = { check = true, choice = true, money = true, number = true, text = true }
   for key, def in pairs(spec.settings) do
     assert(kinds[def[1]], "a control the builder makes: " .. key)
     assert(type(def[2]) == "string" and def[2] ~= "", "its words: " .. key)

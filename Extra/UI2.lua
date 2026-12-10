@@ -679,15 +679,44 @@ function CU.Charge(rid)
         local p = id and FT.Price(id)
         if p then mats = mats + p * n else known = false end
     end
-    local tip = math.max(5000, math.min(250000, mats * 0.1))
-    tip = tip < 100000 and math.floor(tip / 5000 + 0.5) * 5000 or math.floor(tip / 10000 + 0.5) * 10000
+    -- (Update 121, Jay) the player's own tip, or none, when Settings says so
+    local mode = FT.S and FT.S.enchantTip or "auto"
+    local tip
+    if mode == "none" then
+        tip = 0
+    elseif mode == "fixed" then
+        tip = math.max(0, math.floor(tonumber(FT.S.enchantTipAmount) or 0))
+    else
+        tip = math.max(5000, math.min(250000, mats * 0.1))
+        tip = tip < 100000 and math.floor(tip / 5000 + 0.5) * 5000 or math.floor(tip / 10000 + 0.5) * 10000
+    end
     return { mats = mats, tip = tip, whole = mats + tip, complete = known }
 end
 function CU.ChargeLine(rid)
     local c = CU.Charge(rid)
     if not c or c.mats <= 0 then return nil end
+    if c.tip <= 0 then return string.format(L["Your mats: no tip  ·  mine: %s"], FT.Money(math.floor(c.whole), "short")), c end
     return string.format(L["Your mats: a %s tip  ·  mine: %s"], FT.Money(c.tip, "short"), FT.Money(math.floor(c.whole), "short")), c
 end
+
+-- (Update 121) money as a whisper says it: "28g 5s" to the silver (chat shows no coin icons: they were stripped, and
+-- "a 3 tip" went out with no g)
+local function ChatMoney(v)
+    local sv = math.floor((v or 0) / 100 + 0.5)
+    local g, si = math.floor(sv / 100), sv % 100
+    if g > 0 then return g .. "g" .. (si > 0 and (" " .. si .. "s") or "") end
+    return si .. "s"
+end
+CU.ChatMoney = ChatMoney
+
+-- (Update 121, Jay) the player's own words, with {enchant} {tip} {price} filled in (nil: none set)
+local function Own(template, short, c)
+    if type(template) ~= "string" or not template:find("%S") then return nil end
+    local money = ChatMoney
+    local fill = { enchant = short or L["enchants"], tip = c and money(c.tip) or "?", price = c and money(c.whole) or "?" }
+    return (template:gsub("{(%a+)}", function(k) return fill[k:lower()] end))
+end
+CU.Own = Own
 
 local function Whisper(who, x)
     if not who then return end
@@ -695,10 +724,12 @@ local function Whisper(who, x)
     if x and x.name then
         local c = CU.Charge(x.rid)
         local short = x.name:gsub("^Enchant%s+", "")
-        text = c and string.format(L["I can do %s: bring the mats and a %s tip, or %s with my mats."], short, FT.Money(c.tip, "short"), FT.Money(math.floor(c.whole), "short"))
+        text = Own(FT.S and FT.S.enchantMsg, short, c)
+            or (c and c.tip <= 0 and string.format(L["I can do %s: bring the mats, or %s with my mats."], short, ChatMoney(c.whole)))
+            or (c and string.format(L["I can do %s: bring the mats and a %s tip, or %s with my mats."], short, ChatMoney(c.tip), ChatMoney(c.whole)))
             or string.format(L["I can do %s."], short)
     else
-        text = L["I'm an enchanter: what do you need?"]
+        text = Own(FT.S and FT.S.enchantMsgAny, nil, nil) or L["I'm an enchanter: what do you need?"]
     end
     -- (chat money is plain text: no icons in a whisper)
     text = text:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")

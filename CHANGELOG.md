@@ -1,5 +1,12 @@
 # Wolf
 
+## Update 121 - Your tip, your words
+
+- **Enchanting customers: your own tip and message** (Settings > General). The tip: worked out (about a tenth of the
+  mats, as before), your own amount, or none. The offer the Whisper link writes: your own words, with {enchant},
+  {tip} and {price} filled in; a second one for someone after any enchanter. Empty: Wolf's words.
+- Whispers say their money properly now ("3g 50s"): the coin icons were stripped and left "a 3 tip".
+
 ## Update 120 - Lighter: what Wolf keeps, rebuilt
 
 - **What Wolf holds after login: about 64 MB down to about 52 MB**, on a full-size price file. Its peak (what memory
