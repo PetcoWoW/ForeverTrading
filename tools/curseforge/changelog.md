@@ -1,3 +1,8 @@
+**Wolf - Update 119: smoother**
+
+- Half the throwaway memory at login (the game's sweeping of it was the stutter), a lower memory peak, and no long
+  frames: the heavy work is spread a few items a frame.
+
 **Wolf - Update 118: Invest is back**
 
 - Make gold > Invest again: Levelers, Futures and Hold. Items only, each with Wolf's call at today's price.

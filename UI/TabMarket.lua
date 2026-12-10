@@ -273,17 +273,35 @@ end
 -- Names the game hasn't loaded yet: a search can only find a name it knows. While you search, 80 every quarter
 -- second; in the background after login (background), 20 a second until every item on the market has its name -
 -- they're kept between sessions, so a search finds "thor" the first time after that.
-local loader, loaderQuiet
+local loader, loaderQuiet, collecting
 function T.LoadMissingNames(background)
     if loader then
         -- a search while the quiet one runs: faster from now on
         if not background and loaderQuiet then loader:Cancel(); loader = nil else return end
     end
     if not background then FT.LoudItems() end
+    -- (Update 119, the lag) in the background the items without a name are found a few a frame: 7,000 name lookups
+    -- in one frame, 90 seconds after login, were an 80 ms hitch
+    if background then
+        if collecting then return end
+        collecting = true
+        local all, missing = FT.Market.Rows() or {}, {}
+        FT.Job("names:missing", #all, function(k)
+            local r = all[k]
+            if r and not FT.Name(r.id) then missing[#missing + 1] = r.id end
+        end, function()
+            collecting = false
+            if not loader then T.AskNames(missing, true) end
+        end)
+        return
+    end
     local missing = {}
     for _, r in ipairs(FT.Market.Rows() or {}) do
         if not FT.Name(r.id) then missing[#missing + 1] = r.id end
     end
+    T.AskNames(missing, false)
+end
+function T.AskNames(missing, background)
     if #missing == 0 then return end
     local i = 1
     local per, every = background and 10 or 80, background and 0.5 or 0.25

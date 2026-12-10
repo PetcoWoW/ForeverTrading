@@ -7477,6 +7477,8 @@ step("the market's rows", function()
     H.MarkChanged = function(_, id) if not changed.ids[id] then changed.ids[id], changed.n = true, changed.n + 1 end end
     H.Closes = function(id, n, days, closes)
       local o = OWN[id]
+      -- (Update 119) a row's spark reads its closes here too: an item with no days of its own has none
+      if not o then for k in pairs(days) do days[k] = nil end return 0 end
       if o.err then error("a broken record") end
       for k in pairs(days) do days[k] = nil end
       for k in pairs(closes) do closes[k] = nil end

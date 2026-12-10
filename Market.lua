@@ -31,6 +31,7 @@ local function AuctionatorDay(e, dayKey)
     return (e.l or NONE)[dayKey] or (e.h or NONE)[dayKey]
 end
 
+local sparkDays, sparkCloses = {}, {}
 function M.SparkOf(r)
     local today, spark = r.sd or FT.Day(), {}
     local first = today - SPARK_DAYS
@@ -41,8 +42,11 @@ function M.SparkOf(r)
             for day = first, today do spark[#spark + 1] = AuctionatorDay(e, tostring(day)) end
         end
     else
-        for _, d in ipairs(FT.Hist.Recent(r.id, SPARK_DAYS + 1)) do
-            if d.day >= first then spark[#spark + 1] = d.c end
+        -- (Update 119, the lag) the closes into two arrays used again and again: H.Recent made a table a day (~21 KB an
+        -- item), and the deal finder reads every item's spark at login
+        local n = FT.Hist.Closes(r.id, SPARK_DAYS + 1, sparkDays, sparkCloses)
+        for i = 1, n do
+            if sparkDays[i] >= first then spark[#spark + 1] = sparkCloses[i] end
         end
     end
     -- (today's price is the newest point)
@@ -386,12 +390,37 @@ function M.PrepareMovers()
     if preparing then again = true return end
     again = false
     local forRows = rows
+    preparing = true
+    -- (Update 119, the lag) the four lists picked in the background, one row a step and each row's checks once: four
+    -- passes over every item in one frame (quality, liquidity, the sort) were a 40 ms hitch after each market build
     local sets = {}
     for _, spec in ipairs({ { "ch1", true }, { "ch1", false }, { "ch7", true }, { "ch7", false } }) do
-        sets[#sets + 1] = { key = spec[1] .. (spec[2] and "+" or "-"), list = Candidates(spec[1], spec[2]), top = {}, i = 1 }
+        sets[#sets + 1] = { key = spec[1] .. (spec[2] and "+" or "-"), field = spec[1], up = spec[2], list = {}, top = {}, i = 1 }
     end
-    preparing = true
-    -- one item's check per step, across the four lists, until each has its 40 (or runs out)
+    FT.Job("movers:pick", #forRows, function(k)
+        local r = forRows[k]
+        if not (r and Liquid(r) and (r.qty or 0) >= 5) then return end
+        local ok
+        for _, set in ipairs(sets) do
+            local v = r[set.field]
+            if v and ((set.up and v > 0) or (not set.up and v < 0)) and Plausible(v) then
+                if ok == nil then ok = not Junk(r) end
+                if ok then set.list[#set.list + 1] = r end
+            end
+        end
+    end, function()
+        for _, set in ipairs(sets) do
+            local f, up = set.field, set.up
+            table.sort(set.list, function(a, b)
+                if up then return a[f] > b[f] end
+                return a[f] < b[f]
+            end)
+        end
+        M.RunMovers(sets, forRows)
+    end)
+end
+
+function M.RunMovers(sets, forRows)
     local total = 0
     for _, set in ipairs(sets) do total = total + #set.list end
     local si = 1

@@ -43,6 +43,22 @@ local function Dec(s)
     if s == nil or s == "" then return nil end
     return tonumber(s, 36)
 end
+-- (Update 119, the lag) the base-36 number at s[i..j] without making a string of it (nil: empty or not a number):
+-- reading an item's 30 daily lows made 30 little strings for the game to sweep up
+local byte = string.byte
+local function DecAt(s, i, j)
+    if j < i then return nil end
+    local v = 0
+    for k = i, j do
+        local b = byte(s, k)
+        if b >= 48 and b <= 57 then v = v * 36 + b - 48
+        elseif b >= 97 and b <= 122 then v = v * 36 + b - 87
+        elseif b >= 65 and b <= 90 then v = v * 36 + b - 55
+        else return nil end
+    end
+    return v
+end
+F.DecAt = DecAt
 
 function F.Loaded()
     return type(FT.FEED) == "table" and type(FT.FEED.regions) == "table"
@@ -83,7 +99,19 @@ end
 -- this realm's ruleset: "pvp", "normal", "roleplay" or "roleplay-pvp" (nil: not told), and how it was told.
 -- In order: your choice (Settings > Basics > Realm type), the realm's name, its id, Auctionator's name for its
 -- price list ("PvP Alliance"), and last: the one ruleset the feed carries a house of your side for.
+-- (Update 119, the lag) asked ~90,000 times in the first minute (every feed read asks which house): worked out once,
+-- again when the settings change or a new character loads
+local rulesetMemo, rulesetHow
+local Ruleset
 function F.Ruleset()
+    if rulesetMemo then return rulesetMemo, rulesetHow end
+    local rs, how = Ruleset()
+    if rs then rulesetMemo, rulesetHow = rs, how end
+    return rs, how
+end
+FT.On("FT_SETTINGS_CHANGED", function() rulesetMemo = nil end)
+FT.On("PLAYER_ENTERING_WORLD", function() rulesetMemo = nil end)
+Ruleset = function()
     local pick = FT.S and FT.S.realmType
     if pick and pick ~= "auto" and HOUSE_IDS[pick] then return pick, "setting" end
     local name = FT.RealmName and FT.RealmName() or (GetRealmName and GetRealmName()) or ""
@@ -289,6 +317,43 @@ function F.Hourly(itemID, house)
     return out
 end
 
+-- (Update 119, the lag) an item's hourly lows alone, no tables: the last 24 hours' into `a`, the hours before into `b`
+-- (both emptied first). The brain wants only these two medians; F.Hourly built 48 tables an item for them (~16 KB).
+-- false: no hourly lows for it
+function F.HourLowsInto(itemID, a, b, house)
+    for k = #a, 1, -1 do a[k] = nil end
+    for k = #b, 1, -1 do b[k] = nil end
+    local h = F.House(house)
+    local text, at = h and h.text and h.text.hourly, h and h.hourRaw and h.hourRaw[itemID]
+    if not (at and h.hourFirst) then return false end
+    if type(at) ~= "number" then text, at = at, 1 end -- (a part put in by hand: the tests)
+    if type(text) ~= "string" then return false end
+    local stop = text:find(";", at, true)
+    stop = (stop or #text + 1) - 1
+    local s1 = text:find("/", at, true)
+    if not s1 or s1 > stop then return false end
+    local s2 = text:find("/", s1 + 1, true)
+    if not s2 or s2 > stop then return false end
+    local s3 = text:find("/", s2 + 1, true)
+    local pEnd = (s3 and s3 <= stop) and s3 - 1 or stop
+    if s2 + 1 > pEnd then return false end
+    local n = 1
+    for k = at, s1 - 1 do if byte(text, k) == 44 then n = n + 1 end end
+    local pos, i = s2 + 1, 0
+    while true do
+        i = i + 1
+        local c = text:find(",", pos, true)
+        if not c or c > pEnd then c = pEnd + 1 end
+        local p = DecAt(text, pos, c - 1)
+        if p then
+            if i > n - 24 then a[#a + 1] = p else b[#b + 1] = p end
+        end
+        if c > pEnd then break end
+        pos = c + 1
+    end
+    return true
+end
+
 -- (Dec 6) supply pressure on the robot's last whole day: "down" (5x or more expired unsold than sold: the price fell
 -- over the next 3 days 65% of the time), "up" (under half as much expired as sold: rose 58%), nil (neither, or a
 -- feed from before)
@@ -458,7 +523,7 @@ function F.LowsInto(itemID, fromDay, map, house)
         local c = s:find(",", pos, true)
         local d = math.floor(((h.firstDay + k - 1) * 86400 + 43200 - day0) / 86400)
         if d >= fromDay and not map[d] then
-            local low = tonumber(s:sub(pos, (c or 0) - 1), 36)
+            local low = DecAt(s, pos, (c or #s + 1) - 1)
             if low then map[d], any = low, true end
         end
         if not c then break end
@@ -466,19 +531,30 @@ function F.LowsInto(itemID, fromDay, map, house)
     end
     return any
 end
+-- (Update 119, the lag) no joined copy of the text, no day worked out through FT.Day, and one { low = x } row per price
+-- shared by every item and day that has it (rows are only read): ~9 KB of garbage an item before, at every read
+local lowRow = setmetatable({}, WEAK_V)
 function F.DailyBuild(e, h, fromDay)
-    local out, any, k = {}, false, 0
-    for v in (e.lowsRaw .. ","):gmatch("([^,]*),") do
+    local s = e.lowsRaw
+    if not (s and s ~= "") then return nil end
+    local out, any, k, pos = {}, false, 0, 1
+    local day0 = FT.Day0()
+    while true do
         k = k + 1
-        local low = Dec(v)
+        local c = s:find(",", pos, true)
+        local low = DecAt(s, pos, (c or #s + 1) - 1)
         if low then
             -- the feed's days are UTC days: each counts for the day its middle falls on here
-            local d = FT.Day((h.firstDay + k - 1) * 86400 + 43200)
+            local d = math.floor(((h.firstDay + k - 1) * 86400 + 43200 - day0) / 86400)
             if not fromDay or d >= fromDay then
-                out[d] = { low = low }
+                local row = lowRow[low]
+                if not row then row = { low = low }; lowRow[low] = row end
+                out[d] = row
                 any = true
             end
         end
+        if not c then break end
+        pos = c + 1
     end
     return any and out or nil
 end
@@ -493,17 +569,26 @@ function F.Days(house)
 end
 
 -- What sold over the feed's 7 days, in the shape FT.Sales.Rate gives (nil: watched under an hour)
+-- (Update 119, the lag) one table per item while anything holds it: the brain asked ~20,000 times in its first pass,
+-- a new table each time (callers only read it)
+local rateMemo = setmetatable({}, { __mode = "k" })
 function F.Rate(itemID, house)
     local h = F.House(house)
     local e = h and h.items[itemID]
     if not e or (e.hours or 0) < 1 then return nil end
+    local memo = rateMemo[h]
+    if not memo then memo = setmetatable({}, WEAK_V); rateMemo[h] = memo end
+    local kept = memo[itemID]
+    if kept then return kept end
     -- (Update 69) under a day watched: what sold, not stretched to a day. A house new to the feed has its first
     -- days started from a similar house's sales (h.est hours of them): marked, so the pages say "est."
-    return {
+    local r = {
         perDay = e.sold / (math.max(e.hours, 24) / 24), sold = e.sold, avgPrice = e.sold > 0 and e.value / e.sold or nil,
         hours = e.hours, relisted = 0, expired = e.expired, added = 0, feed = true,
         short = e.hours < 24, est = (h.est or 0) > 0 or nil,
     }
+    memo[itemID] = r
+    return r
 end
 
 -- (Update 69) an item with no sale this week but some this month (gear, patterns): what they sold for on

@@ -1,5 +1,16 @@
 # Wolf
 
+## Update 119 - Smoother: less lag, less memory
+
+- **Half the throwaway memory at login**: Wolf's first two minutes made about 276 MB of garbage for the game to
+  sweep up; now about 132 MB. That sweeping is what made the game stutter.
+- **Lower peak**: on a full-size price file, Wolf's peak memory (what memory lists show) went from about 148 MB to
+  about 105 MB in testing.
+- **No long frames**: the longest single frame Wolf takes went from about 52 ms to about 30 ms. The deal finder reads
+  each item's last two weeks without building a table per day; the brain reads the items a call needs before the
+  calls, a few each frame; the biggest movers and the names still missing are worked out a few each frame.
+- Price lows, hourly lows and sales are read straight from the price text, with nothing copied.
+
 ## Update 118 - Invest is back
 
 - **Make gold > Invest** again, with its three lanes: **Levelers** (what the leveling routes burn, each with Wolf's

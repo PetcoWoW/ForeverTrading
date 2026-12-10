@@ -452,8 +452,11 @@ local function BuildUses()
             end
         end
     end
+    -- (Update 119, the lag) output -> name -> true: a joined "output:name" key for 2,300 recipes was 2,300 strings to sweep
+    local function Has(o, n) local t = outputs[o]; return t ~= nil and t[tostring(n)] == true end
     for _, r in ipairs(C.List()) do
-        outputs[r.output .. ":" .. tostring(r.name)] = true
+        outputs[r.output] = outputs[r.output] or {}
+        outputs[r.output][tostring(r.name)] = true
         Index(r)
     end
     byOutputAll = {}
@@ -463,7 +466,7 @@ local function BuildUses()
         -- (v0.50: a recipe whose items aren't in Forever - Season of Discovery leftovers - is no recipe at all)
         local dead = FT.Where and FT.Where.Dead(id)
         if not dead then byOutputAll[output] = true end
-        if not dead and not outputs[output .. ":" .. tostring(name)] then
+        if not dead and not Has(output, name) then
             local reagents = {}
             for k = 5, #d - 1, 2 do reagents[#reagents + 1] = { itemID = d[k], qty = d[k + 1] } end
             Index({ key = "db:" .. id, id = id, name = name, prof = PROF_NAMES[prof] or "?", output = output,

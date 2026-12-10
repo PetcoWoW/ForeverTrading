@@ -114,20 +114,23 @@ end
 -- The market read
 ---------------------------------------------------------------------------
 local hourCache = {}
+-- the middle of a list sorted where it is (the lists here are used again and again)
+local function MedSorted(t)
+    local n = #t
+    if n == 0 then return nil end
+    table.sort(t)
+    if n % 2 == 1 then return t[(n + 1) / 2] end
+    return (t[n / 2] + t[n / 2 + 1]) / 2
+end
+local hourA, hourB = {}, {}
 -- the lowest listing's median over the last 24 hours, and over the 24 before (nil: no hourly prices)
 local function Typical(id)
     local c = hourCache[id]
     if c == nil then
         c = false
-        local hr = FT.Feed and FT.Feed.Hourly and FT.Feed.Hourly(id)
-        if hr and hr.hours then
-            local a, b = {}, {}
-            local n = #hr.hours
-            for i = 1, n do
-                local p = hr.hours[i].p
-                if p then if i > n - 24 then a[#a + 1] = p else b[#b + 1] = p end end
-            end
-            c = { Med(a), Med(b) }
+        -- (Update 119, the lag) the hourly lows read straight into two lists used again and again
+        if FT.Feed and FT.Feed.HourLowsInto and FT.Feed.HourLowsInto(id, hourA, hourB) then
+            c = { MedSorted(hourA), MedSorted(hourB) }
         end
         hourCache[id] = c
     end
@@ -618,6 +621,26 @@ local function Warm()
         FT.Job("brain", #ids, function(k) local id = ids[k]; B.Call(id, FT.An.Stats(id)) end,
             function() warming = false; FT.Fire("FT_BRAIN_READY") end, 2)
     end
+    -- (Update 119, the lag) one call reads dozens of other items (what it goes into, what it's made of): read
+    -- each of those first, one a step, so no call does that reading in a single frame (calls of 30-100 ms)
+    local function Prime()
+        -- (a new day's first call would wipe what's read here: the day is set now)
+        local today = FT.Day()
+        if callDay ~= today then Invalidate(); callDay = today end
+        local ids, seen = {}, {}
+        local function Add(x) if x and not seen[x] then seen[x] = true; ids[#ids + 1] = x end end
+        local function AddMats(x)
+            local rec = madeFrom[x]
+            if rec then for _, m in ipairs(rec.mats) do Add(m[1]) end end
+        end
+        for _, id in ipairs(B.Candidates()) do
+            Add(id)
+            AddMats(id)
+            for _, g in ipairs(goesInto[id] or {}) do Add(g.item); AddMats(g.item) end
+        end
+        FT.Job("brain:read", #ids, function(k) local x = ids[k]; Lows(x); Typical(x); Rate(x) end,
+            function() C_Timer.After(0, Calls) end, 2)
+    end
     -- (95.14, Jay: "smooth it all") what the candidates are made from, ahead of them a little each frame: which
     -- recipes nobody has found yet (every recipe asked once, ~60 ms in one frame 12 s after login), then the
     -- recipe tables in a frame of their own
@@ -625,7 +648,7 @@ local function Warm()
     FT.Job("brain:prep", #recipes, function(k) FT.Intel.Unfound(recipes[k]) end, function()
         C_Timer.After(0, function()
             if not madeFrom then Build() end
-            C_Timer.After(0, Calls)
+            C_Timer.After(0, Prime)
         end)
     end, 2)
 end

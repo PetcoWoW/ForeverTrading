@@ -24,6 +24,9 @@ ap.add_argument("--where", action="store_true", help="with --made: which lines m
 ap.add_argument("--save", help="write the saved data after the run to this file (to reuse with the saved argument)")
 ap.add_argument("--budget-held", type=int, default=0, help="KB Wolf may hold after login (0: report only)")
 ap.add_argument("--budget-frame", type=float, default=0, help="ms the slowest frame may take (0: report only)")
+# (Update 119, Jay: "the peak is very much real") what the game's memory list shows is the peak with garbage, not the
+# held number after a forced collect: budgeted too
+ap.add_argument("--budget-peak", type=int, default=0, help="KB Wolf may reach while running, garbage included (0: report only)")
 a = ap.parse_args()
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -312,6 +315,7 @@ if errs:
     print("ERRORS:", len(errs)); print(errs[0][:800])
 bad = []
 if a.budget_held and m_after - m0 > a.budget_held: bad.append("held %d KB > %d" % (m_after - m0, a.budget_held))
+if a.budget_peak and peak - m0 > a.budget_peak: bad.append("peak %d KB > %d" % (peak - m0, a.budget_peak))
 if a.budget_frame and slow[0][0] > a.budget_frame: bad.append("slowest frame %.0f ms > %.0f" % (slow[0][0], a.budget_frame))
 if bad:
     print("OVER BUDGET: " + "; ".join(bad)); sys.exit(1)
