@@ -1,1 +1,2 @@
-# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 0
+# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 1
+15410	Scale of Onyxia	class 7.6
