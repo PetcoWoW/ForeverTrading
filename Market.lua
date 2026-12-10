@@ -33,7 +33,7 @@ end
 
 local sparkDays, sparkCloses = {}, {}
 function M.SparkOf(r)
-    local today, spark = r.sd or FT.Day(), {}
+    local today, spark = FT.Day(), {}
     local first = today - SPARK_DAYS
     if r.atr then
         local db = FT.Atr and FT.Atr.DB and FT.Atr.DB()
@@ -55,7 +55,19 @@ function M.SparkOf(r)
 end
 
 local sparks = setmetatable({}, { __mode = "kv" })
+-- (Update 120, the memory) a row keeps 7 fields (8 slots): its class and subclass (one number an item) and quality
+-- live beside the rows, read through the row by name - a row of 11 took 16 slots, twice the memory, 7,000 times
+local classOf, qualityOf = {}, {}
 local Row = { __index = function(r, k)
+    if k == "cls" or k == "sub" then
+        local cs = classOf[rawget(r, "id")]
+        if not cs then return nil end
+        if k == "cls" then return math.floor(cs / 1000) end
+        local sub = cs % 1000
+        return sub ~= 999 and sub or nil
+    end
+    if k == "q" then return qualityOf[rawget(r, "id")] end
+    if k == "sd" then return nil end
     if k ~= "spark" then return nil end
     local spark = sparks[r]
     if not spark then
@@ -64,6 +76,12 @@ local Row = { __index = function(r, k)
     end
     return spark
 end }
+
+-- an item's class and subclass as one number (class x 1000 + subclass; 999: no subclass)
+local function NoteClass(id)
+    local cls, sub = FT.ItemClass(id)
+    classOf[id] = cls and (cls * 1000 + (sub or 999)) or nil
+end
 
 local function Change(price, from) return from and (price / from - 1) or nil end
 
@@ -95,9 +113,9 @@ local function FromOurs(id, today)
     local opened = (lastDay == base and open and high ~= low) and open or nil
     dayBefore = dayBefore or opened
     weekBefore = weekBefore or weekStart or opened
-    local cls, sub = FT.ItemClass(id)
+    NoteClass(id)
     return setmetatable({ id = id, price = price, ch1 = Change(price, dayBefore), ch7 = Change(price, weekBefore),
-        qty = listed, days = days, lastDay = lastDay, cls = cls, sub = sub, gone = gone, sd = today }, Row)
+        qty = listed, days = days, lastDay = lastDay, gone = gone }, Row)
 end
 
 ---------------------------------------------------------------------------
@@ -121,10 +139,9 @@ local function FromAuctionator(id, e, today)
     local ours = FT.Hist.Latest(id)
     local itsTime = lastDay and math.min(time(), FT.DayStart(lastDay) + 43200) or 0
     if ours and ours.p and (ours.t or 0) >= itsTime then price = ours.p end
-    local cls, sub = FT.ItemClass(id)
+    NoteClass(id)
     return setmetatable({ id = id, price = price, ch1 = Change(price, dayBefore), ch7 = Change(price, weekBefore),
-        qty = e.a and lastDay and e.a[tostring(lastDay)] or nil, days = days, lastDay = lastDay, cls = cls, sub = sub,
-        sd = today, atr = true }, Row)
+        qty = e.a and lastDay and e.a[tostring(lastDay)] or nil, days = days, lastDay = lastDay, atr = true }, Row)
 end
 
 ---------------------------------------------------------------------------
@@ -277,10 +294,11 @@ function M.Quality(r)
     -- (Update 71) not asked of the server for an item the game hasn't loaded (that's FT.RequestItem's, paced)
     if r.q == nil and FT.Cached(r.id) then
         local ok, q = pcall(GetQuality, r.id)
-        if ok and type(q) == "number" then r.q = q end
+        if ok and type(q) == "number" then qualityOf[r.id] = q end
     end
     return r.q
 end
+function M.NoteQuality(id, q) if id and type(q) == "number" then qualityOf[id] = q end end
 function M.Junk(r)
     local q = M.Quality(r)
     if q == 0 then return true end

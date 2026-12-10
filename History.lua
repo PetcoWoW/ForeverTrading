@@ -103,12 +103,22 @@ local function CandleText(t)
 end
 local function DayText(t) return CandleText(t) .. (t.f and ",f" or "") end
 local function TodayText(t) return CandleText(t) .. "," .. Enc(t.m) .. (t.f and ",f" or "") end
+-- (Update 120, the memory) today's candle of every item on the market is kept (7,000+): as a 9-slot array (~200 bytes)
+-- read and written by name through its metatable, not a table of 9 named fields (~700 bytes)
+local TODAY_KEYS = { d = 1, o = 2, h = 3, l = 4, c = 5, q = 6, n = 7, m = 8, f = 9 }
+local TODAY_MT = {
+    __index = function(t, k) local i = TODAY_KEYS[k]; if i then return rawget(t, i) end end,
+    __newindex = function(t, k, v) local i = TODAY_KEYS[k]; if i then rawset(t, i, v) else rawset(t, k, v) end end,
+}
+local function NewToday(d, o, h, l, c, q, n, m, f)
+    return setmetatable({ d, o, h, l, c, q, n, m, f }, TODAY_MT)
+end
+H.NewToday = NewToday
 local function ReadToday(str)
     if not IsText(str) then return nil end
     local d, o, h, l, c, q, n, m, f = str:match("^(%w+),(%w+),(%w+),(%w+),(%w+),(%w*),(%w*),(%w*),?(%w*)$")
     if not d then return nil end
-    return { d = Dec(d), o = Dec(o), h = Dec(h), l = Dec(l), c = Dec(c), q = Dec(q), n = Dec(n), m = Dec(m) or 0,
-        f = (f == "f") or nil }
+    return NewToday(Dec(d), Dec(o), Dec(h), Dec(l), Dec(c), Dec(q), Dec(n), Dec(m) or 0, (f == "f") or nil)
 end
 
 -- intraday looks: parallel arrays { t, p, q, n, sl }
@@ -362,7 +372,7 @@ local function DayLook(id, p, q, n, t, feed)
             end
             if #(r.days[id] or "") + #add > ((FT.S.keepDaily or 90) + 10) * 30 then TrimDays(id) end
         end
-        cur = { d = day, o = p, h = p, l = p, c = p, q = q, n = n, m = minute, f = feed or nil }
+        cur = NewToday(day, p, p, p, p, q, n, minute, feed or nil)
         st.today[id] = cur
     end
     if r.today[id] == nil then

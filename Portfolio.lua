@@ -586,7 +586,7 @@ function FT.IsGray(itemID)
     if q == nil then
         local ok, x = pcall(GetQ, itemID)
         q = ok and x or nil
-        if r and type(q) == "number" then r.q = q end
+        if r and type(q) == "number" and FT.Market.NoteQuality then FT.Market.NoteQuality(itemID, q) end
     end
     if q == 0 and FT.db then
         FT.db.gray = FT.db.gray or {}

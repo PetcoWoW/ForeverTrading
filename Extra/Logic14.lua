@@ -87,7 +87,8 @@ function BT.For(id)
         local score = math.min(1, ratio) * (repeats and 1 or 0.6) * (atFloor and 1 or 0.4) * trust * fade
         local name = FT.Name(waits[1].r.output) or waits[1].r.name or "?"
         local why = string.format(L["goes into %s: nobody has found its recipe yet"], name)
-        c = { waits = waits, expect = expect, perDay = perDay, ratio = ratio, repeats = repeats, price = price, floor = floor,
+        -- (Update 120, the memory) the waiting recipes themselves aren't kept: nothing reads them after this
+        c = { expect = expect, perDay = perDay, ratio = ratio, repeats = repeats, price = price, floor = floor,
             atFloor = atFloor, falling = falling, fade = fade, score = score, name = name, why = why,
             cap = math.floor(math.min(expect, math.max(perDay, 1)) * CAP_DAYS), act = floor and math.floor(floor * FLOOR_ROOM) or price,
             buy = atFloor and score >= MIN_SCORE }

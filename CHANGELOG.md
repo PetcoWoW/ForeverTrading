@@ -1,5 +1,15 @@
 # Wolf
 
+## Update 120 - Lighter: what Wolf keeps, rebuilt
+
+- **What Wolf holds after login: about 64 MB down to about 52 MB**, on a full-size price file. Its peak (what memory
+  lists show) went from about 107 MB to about 83 MB - about 148 MB two updates ago.
+- Today's price of every item (7,000+) is kept as a small list instead of a table of named fields; each item's stats
+  leave out the flags that are off; a market row keeps 7 fields, with each item's class and quality kept beside it.
+- The brain keeps each item's three weeks of lows as one short list; the item search keeps its names as three
+  lists side by side; the price feed keeps fewer leftover lookups.
+- Throwaway memory in the first two minutes: about 127 MB (276 MB two updates ago).
+
 ## Update 119 - Smoother: less lag, less memory
 
 - **Half the throwaway memory at login**: Wolf's first two minutes made about 276 MB of garbage for the game to

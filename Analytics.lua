@@ -719,8 +719,12 @@ function An.Stats(itemID)
     -- (Update 88.1, Jay: "Wolf loads at 200 MB") the 60 days of candles it was worked out from aren't kept: thousands
     -- of items each held 60 little tables (the biggest part of Wolf's memory). An.Daily(id) reads them when needed
     s.daily, s.closes = nil, nil
-    cache[itemID] = s
-    return s
+    -- (Update 120, the memory) kept as a fresh table with only what's true or set: the flags that are false (most of
+    -- them, for most items) are left out, so ~40 fields become ~30 and the table half the size (thousands are kept)
+    local kept = {}
+    for k, v in pairs(s) do if v ~= false then kept[k] = v end end
+    cache[itemID] = kept
+    return kept
 end
 
 local function Usually(x) return FT.Num(math.floor(x + 0.5)) end

@@ -25,12 +25,12 @@ done
 # (Update 119) login memory and frames, as the game's memory list sees them: the peak with garbage, the slowest frame
 if [[ -z "$1" ]]; then
   ( python3 "$T/W/tools/test/memtest.py" "$T/W" "$T/hourly.lua" --seconds 120 --top 0 \
-      --budget-peak 100000 --budget-frame 60 > "$T/outM" 2>&1; echo "exit $?" >> "$T/outM" ) &
+      --budget-held 56000 --budget-peak 100000 --budget-frame 60 > "$T/outM" 2>&1; echo "exit $?" >> "$T/outM" ) &
 fi
 wait
 fail=0
 if [[ -f "$T/outM" ]]; then
-  echo "Memory at login: $(grep -E 'peak while running' "$T/outM" | sed 's/^ *//'); $(grep -E 'slowest frames' "$T/outM" | cut -d, -f1 | sed 's/^ *//')"
+  echo "Memory at login: $(grep -E "held after login" "$T/outM" | sed "s/^ *//"); $(grep -E "peak while running" "$T/outM" | sed "s/^ *//"); $(grep -E 'slowest frames' "$T/outM" | cut -d, -f1 | sed 's/^ *//')"
   grep -E "OVER BUDGET|ERRORS" "$T/outM" && fail=1
 fi
 for v in W B; do

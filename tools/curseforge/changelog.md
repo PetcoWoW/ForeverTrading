@@ -1,3 +1,8 @@
+**Wolf - Update 120: lighter**
+
+- What Wolf keeps in memory, rebuilt: about 20% less held, and a lower peak (about 83 MB on a full price file,
+  down from 148 MB two updates ago).
+
 **Wolf - Update 119: smoother**
 
 - Half the throwaway memory at login (the game's sweeping of it was the stutter), a lower memory peak, and no long

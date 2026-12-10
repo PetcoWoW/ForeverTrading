@@ -42,15 +42,20 @@ T.FindItem = FindItem
 -- (v0.54) what the item box suggests as you type: up to 8 items on the market with every word of it in their name,
 -- those whose name starts with it first, then the busiest
 -- (v0.61) every market item's folded name, kept per market build (folding 7,000 names a keystroke was ~50 ms)
+-- (Update 120, the memory) three lists side by side (id, folded name, listed), not a table an item: 7,000 tables
 local names, namesFor = nil, nil
+local function NewNames() return { id = {}, name = {}, v = {} } end
+local function AddName(set, r)
+    local n = r and r.id and FT.Name(r.id)
+    if not n then return end
+    local i = #set.id + 1
+    set.id[i], set.name[i], set.v[i] = r.id, FT.Fold(n), r.qty or 0
+end
 local function Names()
     local rows = FT.Market.Rows() or {}
     if namesFor ~= rows or not names then
-        names, namesFor = {}, rows
-        for _, r in ipairs(rows) do
-            local n = r.id and FT.Name(r.id)
-            if n then names[#names + 1] = { id = r.id, name = FT.Fold(n), v = r.qty or 0 } end
-        end
+        names, namesFor = NewNames(), rows
+        for _, r in ipairs(rows) do AddName(names, r) end
     end
     return names
 end
@@ -58,12 +63,8 @@ end
 -- built in the background a few hundred names a frame after new prices, so a keystroke never waits for it
 local function Warm()
     local rows = FT.Market.Rows() or {}
-    local fresh = {}
-    FT.Job("searchNames", #rows, function(k)
-        local r = rows[k]
-        local n = r and r.id and FT.Name(r.id)
-        if n then fresh[#fresh + 1] = { id = r.id, name = FT.Fold(n), v = r.qty or 0 } end
-    end, function() names, namesFor = fresh, rows end)
+    local fresh = NewNames()
+    FT.Job("searchNames", #rows, function(k) AddName(fresh, rows[k]) end, function() names, namesFor = fresh, rows end)
 end
 FT.On("FT_MARKET_READY", function() FT.Debounce("searchNames", 3, Warm) end)
 FT.On("FT_ITEMS_LOADED", function() FT.Debounce("searchNames", 3, Warm) end)
@@ -82,8 +83,10 @@ local function Suggest(text)
         return a.name < b.name
     end
     local w1, nw = words[1], #words
-    for _, x in ipairs(Names()) do
-        local name = x.name
+    local all = Names()
+    local ids, folded, listed = all.id, all.name, all.v
+    for i = 1, #ids do
+        local name = folded[i]
         if name:find(w1, 1, true) then
             local ok = true
             for k = 2, nw do if not name:find(words[k], 1, true) then ok = false break end end
@@ -91,11 +94,12 @@ local function Suggest(text)
                 local starts = name:find(q, 1, true) == 1
                 local last = best[8]
                 -- (a table only for one that gets in)
-                if not last or (starts and not last.starts) or (starts == last.starts and (x.v > last.v or (x.v == last.v and name < last.name))) then
-                    local c = { id = x.id, starts = starts, v = x.v, name = name }
-                    local i = math.min(#best + 1, 8)
-                    while i > 1 and Better(c, best[i - 1]) do best[i] = best[i - 1]; i = i - 1 end
-                    best[i] = c
+                local v = listed[i]
+                if not last or (starts and not last.starts) or (starts == last.starts and (v > last.v or (v == last.v and name < last.name))) then
+                    local c = { id = ids[i], starts = starts, v = v, name = name }
+                    local at = math.min(#best + 1, 8)
+                    while at > 1 and Better(c, best[at - 1]) do best[at] = best[at - 1]; at = at - 1 end
+                    best[at] = c
                 end
             end
         end

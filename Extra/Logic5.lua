@@ -39,6 +39,10 @@ local function Listed(id)
     return h and h.raw and h.raw[id] ~= nil
 end
 
+-- (Update 120, the memory) a use of an item ({ item, n, prof }) as a 3-slot list read by name: 8,500 of them
+local USE_KEYS = { item = 1, n = 2, prof = 3 }
+local USE_MT = { __index = function(t, k) local i = USE_KEYS[k]; if i then return rawget(t, i) end end }
+
 local function Build()
     madeFrom, goesInto, raid, gear, pressure, feeds, raidish = {}, {}, {}, {}, {}, {}, {}
     burn, burnProf, byproduct = {}, {}, {}
@@ -53,7 +57,7 @@ local function Build()
             for _, m in ipairs(mats) do
                 local g = goesInto[m[1]] or {}
                 goesInto[m[1]] = g
-                g[#g + 1] = { item = out, n = m[2] / n, prof = prof }
+                g[#g + 1] = setmetatable({ out, m[2] / n, prof }, USE_MT)
             end
         end
     end
@@ -139,19 +143,42 @@ local function Typical(id)
 end
 B.Typical = Typical
 
+-- (Update 120, the memory) an item's last three weeks of lows, kept as a list from its first day ({ first = day,
+-- low, low, false, ... }), not a table of day tables: the brain keeps ~2,600 of them
 local lowCache = {}
+local scratch = {}
+local EMPTY_LOWS = { first = 0 }
 local function Lows(id)
     local c = lowCache[id]
     if c == nil then
-        c = FT.Feed and FT.Feed.Daily and FT.Feed.Daily(id, FT.Day() - 21) or false
+        c = false
+        for k in pairs(scratch) do scratch[k] = nil end
+        local from = FT.Day() - 21
+        if FT.Feed and FT.Feed.LowsInto and FT.Feed.LowsInto(id, from, scratch) then
+            local lo, hi
+            for d in pairs(scratch) do
+                if not lo or d < lo then lo = d end
+                if not hi or d > hi then hi = d end
+            end
+            c = { first = lo }
+            for d = lo, hi do c[d - lo + 1] = scratch[d] or false end
+        end
         lowCache[id] = c
     end
     return c or nil
 end
+-- an item's low on a day (nil: none that day)
+local function LowAt(lows, d)
+    local v = lows and lows[d - lows.first + 1]
+    return v or nil
+end
 
 local function LowsIn(lows, from, to)
     local t = {}
-    for d = from, to do if lows[d] and lows[d].low then t[#t + 1] = lows[d].low end end
+    for d = from, to do
+        local v = LowAt(lows, d)
+        if v then t[#t + 1] = v end
+    end
     return t
 end
 
@@ -174,7 +201,7 @@ function B.Market(id, s)
     local normal = rate and rate.sold >= 7 and rate.avgPrice or (s and s.avg)
     if not (now and normal and normal > 0) then return nil end
     local today = FT.Day()
-    local lows = Lows(id) or {}
+    local lows = Lows(id) or EMPTY_LOWS
     local trend = Trend(id)
     -- buyers: the last three days' sales against the four before
     local vol
@@ -193,7 +220,7 @@ function B.Market(id, s)
     -- a normal day's swing, so a dip is a dip for this item
     local rets = {}
     for d = today - 10, today do
-        local x, y = lows[d] and lows[d].low, lows[d - 1] and lows[d - 1].low
+        local x, y = LowAt(lows, d), LowAt(lows, d - 1)
         if x and y and x > 0 and y > 0 then rets[#rets + 1] = abs(math.log(x / y)) end
     end
     local noise = #rets >= 4 and min(0.6, Med(rets) * 1.4) or 0.15

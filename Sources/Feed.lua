@@ -500,7 +500,14 @@ function F.Daily(itemID, fromDay, house)
     end
     if not fromDay then return all end
     local byDay = memo.from[fromDay]
-    if not byDay then byDay = setmetatable({}, WEAK_V); memo.from[fromDay] = byDay end
+    if not byDay then
+        -- (Update 120, the memory) a few start days kept at once: each kept map holds a slot for every item it ever
+        -- held (thousands), long after the items themselves are let go
+        memo.fromN = (memo.fromN or 0) + 1
+        if memo.fromN > 4 then memo.from, memo.fromN = {}, 1 end
+        byDay = setmetatable({}, WEAK_V)
+        memo.from[fromDay] = byDay
+    end
     local m = byDay[itemID]
     if m then return m end
     local out, any = {}, false
