@@ -1,3 +1,9 @@
+**Wolf - Update 122: prices every hour**
+
+- Wolf's Den now brings new prices every hour (it was every 6 hours). Keep it updated in the CurseForge app.
+- New Wolf versions reach CurseForge right away.
+- About 3 MB lighter after login: the Craft tab, Wolf's calls and the raid lists share one copy of the recipes.
+
 **Wolf - Update 121: your tip, your words**
 
 - Enchanting customers: pick your tip (worked out, your amount, or none) and write your own offer, with {enchant},

@@ -7,9 +7,8 @@ It does nothing on its own. Install it beside Wolf (the CurseForge app does that
 
 ## What's inside
 
-- **Prices for every US WoW Forever auction house, refreshed every 6 hours:** Alliance, Horde and the neutral
-  houses, every ruleset. Each price is the middle of the last day's hourly prices from Blizzard, so one odd listing
-  can't skew it.
+- **Prices for every US WoW Forever auction house, refreshed every hour:** Alliance, Horde and the neutral
+  houses, every ruleset, straight from Blizzard.
 - **What actually sold, and at what price:** so Wolf can tell you whether an item really sells at the price you want.
 - **Two weeks of history:** Wolf's charts and calls have something to go on from day one.
 - **Every crafting recipe in WoW Forever,** shared with Wolf so Wolf itself stays light.
@@ -18,7 +17,7 @@ Wolf only loads your own auction house, so the Den stays light in game too.
 
 ## How it works
 
-- **Updated every 6 hours.** Keep it updated like any other addon and your prices stay fresh.
+- **Updated every hour.** Keep it updated like any other addon and your prices stay fresh.
 - **Your own scans come first.** Scan the auction house and Wolf uses what you saw whenever it's newer.
 - **Old prices retire.** Prices older than 28 days are never used.
 

@@ -1,5 +1,13 @@
 # Wolf
 
+## Update 122 - Prices every hour, for everyone
+
+- **Wolf's Den brings new prices every hour** (it was every 6 hours): every US WoW Forever auction house, this
+  hour's prices. Keep it updated in the CurseForge app.
+- **New Wolf versions reach CurseForge right away**, with no hour's wait.
+- **Lighter again: about 3 MB less held after login** (about 53 MB to 50 MB on a full price file; peak about 84 MB to
+  82 MB). The Craft tab, Wolf's calls and the raid lists each kept their own copy of every recipe; now they share one.
+
 ## Update 121 - Your tip, your words
 
 - **Enchanting customers: your own tip and message** (Settings > General). The tip: worked out (about a tenth of the

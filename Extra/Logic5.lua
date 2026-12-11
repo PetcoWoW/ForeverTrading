@@ -29,9 +29,7 @@ B.Med = Med
 ---------------------------------------------------------------------------
 -- The cards' groundwork: built once (recipes, raid lists, leveling routes), the first time a call is asked for
 ---------------------------------------------------------------------------
-local madeFrom, goesInto, raid, gear, pressure, feeds, burn, burnProf, byproduct, raidish
-local PROF = { [171] = "Alchemy", [164] = "Blacksmithing", [202] = "Engineering", [165] = "Leatherworking",
-    [197] = "Tailoring", [333] = "Enchanting", [185] = "Cooking", [129] = "First Aid", [186] = "Mining", [755] = "Jewelcrafting" }
+local raid, gear, pressure, feeds, burn, burnProf, byproduct, raidish
 local CONF_WORD = { confirmed = 1, likely = 0.6, unknown = 0.3 }
 
 local function Listed(id)
@@ -39,28 +37,19 @@ local function Listed(id)
     return h and h.raw and h.raw[id] ~= nil
 end
 
--- (Update 120, the memory) a use of an item ({ item, n, prof }) as a 3-slot list read by name: 8,500 of them
-local USE_KEYS = { item = 1, n = 2, prof = 3 }
-local USE_MT = { __index = function(t, k) local i = USE_KEYS[k]; if i then return rawget(t, i) end end }
+-- (Update 122, the memory) what an item is made of and what it goes into: Craft's one recipe index (the brain kept
+-- its own copy, about 3.5 MB). The recipe that makes it (one of yours if known: prof, outputQty, reagents
+-- { itemID, qty }), and the recipes it goes into (a list, maybe empty)
+local NONE = {}
+local function MadeFrom(id) return FT.Craft and FT.Craft.RecipeFor(id) end
+local function UsedIn(id) return FT.Craft and FT.Craft.UsedIn(id) or NONE end
+-- how many of it one of the recipe's product eats
+local function PerOne(r, id) return FT.Craft.QtyIn(r, id) / max(r.outputQty or 1, 1) end
 
 local function Build()
-    madeFrom, goesInto, raid, gear, pressure, feeds, raidish = {}, {}, {}, {}, {}, {}, {}
+    raid, gear, pressure, feeds, raidish = {}, {}, {}, {}, {}
     burn, burnProf, byproduct = {}, {}, {}
     local VR = FT.VENDOR_REAGENTS or {}
-    for rid, d in pairs(FT.RECIPE_DB or {}) do
-        local dead = FT.Where and FT.Where.Dead and FT.Where.Dead(rid)
-        if not dead then
-            local prof, out, n = PROF[d[1]] or "?", d[2], (d[3] and d[3] > 0) and d[3] or 1
-            local mats = {}
-            for k = 5, #d - 1, 2 do mats[#mats + 1] = { d[k], d[k + 1] } end
-            if not madeFrom[out] then madeFrom[out] = { prof = prof, n = n, mats = mats } end
-            for _, m in ipairs(mats) do
-                local g = goesInto[m[1]] or {}
-                goesInto[m[1]] = g
-                g[#g + 1] = setmetatable({ out, m[2] / n, prof }, USE_MT)
-            end
-        end
-    end
     local FUT = FT.FUTURES or {}
     for _, c in ipairs(FUT.consumables or {}) do
         raid[c.id] = { w = (35 - c.rank) / 34 * c.uses / 2, conf = CONF_WORD[c.conf] or 0.3, rank = c.rank, raids = c.raids }
@@ -73,12 +62,12 @@ local function Build()
     -- raid pressure: a consumable's weight shared out over what it's made of, one and two steps down; a consumable
     -- nobody can make yet (none on the market) puts little demand on its parts
     local function Push(item, w, via, depth)
-        local rec = madeFrom[item]
+        local rec = MadeFrom(item)
         if not rec then return end
-        for _, m in ipairs(rec.mats) do
-            local id, n = m[1], m[2]
-            if not VR[id] then
-                pressure[id] = (pressure[id] or 0) + w * min(n, 4) / max(rec.n, 1) * (depth > 0 and 0.6 or 1)
+        for _, m in ipairs(rec.reagents) do
+            local id, n = m.itemID, m.qty or 1
+            if id and not VR[id] then
+                pressure[id] = (pressure[id] or 0) + w * min(n, 4) / max(rec.outputQty or 1, 1) * (depth > 0 and 0.6 or 1)
                 local f = feeds[id] or {}
                 feeds[id] = f
                 f[via] = true
@@ -249,14 +238,15 @@ function B.Econ(id)
     local c = econCache[id]
     if c ~= nil then return c or nil end
     c = false
-    local rec = madeFrom[id]
+    local rec = MadeFrom(id)
     if rec and rec.prof ~= "Mining" and rec.prof ~= "Enchanting" then
         local parts, tot, ok = {}, 0, true
-        for _, m in ipairs(rec.mats) do
-            local p = BuyPrice(m[1])
+        local on = max(rec.outputQty or 1, 1)
+        for _, m in ipairs(rec.reagents) do
+            local p = m.itemID and BuyPrice(m.itemID)
             if not p then ok = false break end
-            local cost = p * m[2] / rec.n
-            parts[#parts + 1] = { m[1], m[2], cost }
+            local cost = p * (m.qty or 1) / on
+            parts[#parts + 1] = { m.itemID, m.qty or 1, cost }
             tot = tot + cost
         end
         local sell = Typical(id) or FT.Price(id)
@@ -265,12 +255,12 @@ function B.Econ(id)
             for _, p in ipairs(parts) do if p[3] > big[3] then big = p end end
             -- last week's cost (its parts at last week's average sale)
             local wk, wok = 0, true
-            for _, m in ipairs(rec.mats) do
-                local v = FT.VendorBuy and FT.VendorBuy(m[1])
-                local r = Rate(m[1])
+            for _, m in ipairs(rec.reagents) do
+                local v = FT.VendorBuy and FT.VendorBuy(m.itemID)
+                local r = Rate(m.itemID)
                 local p = v or (r and r.avgPrice)
                 if not p then wok = false break end
-                wk = wk + p * m[2] / rec.n
+                wk = wk + p * (m.qty or 1) / on
             end
             c = { cost = tot, sell = sell, margin = sell - tot, pct = sell / tot - 1, parts = parts, big = big,
                 week = wok and wk or nil }
@@ -298,14 +288,14 @@ function B.Web(id)
     local c = webCache[id]
     if c then return c end
     local out, seen = {}, {}
-    for _, g in ipairs(goesInto[id] or {}) do
-        local pid = g.item
+    for _, g in ipairs(UsedIn(id)) do
+        local pid = g.output
         if not seen[pid] and pid ~= id then
             seen[pid] = true
             local r = Rate(pid)
             if r and r.sold >= 7 then
                 local t = Trend(pid)
-                out[#out + 1] = { id = pid, prof = g.prof, perDay = r.perDay * g.n, trend = t,
+                out[#out + 1] = { id = pid, prof = g.prof, perDay = r.perDay * PerOne(g, id), trend = t,
                     dir = t >= 0.07 and "up" or t <= -0.07 and "down" or "flat" }
             elseif not Listed(pid) and pid >= 200000 then
                 local nm = FT.Name(pid) or ""
@@ -348,7 +338,7 @@ function B.Importance(id, mk)
 end
 function B.ForgetImportance() impCache = {} end
 Importance = function(id, mk)
-    if not madeFrom then Build() end -- (asked before any call: Wolf Beta has no calls)
+    if not raid then Build() end -- (asked before any call: Wolf Beta has no calls)
     local KB = FT.BRAIN_KB or {}
     local why, tags = {}, {}
     local score, steady, conf = 0, 0, 0
@@ -488,10 +478,10 @@ Importance = function(id, mk)
             why[#why + 1] = L["cheap for a reason: few want the weaker one"]
         elseif ec.pct < -0.05 then
             local good = 0
-            for _, g in ipairs(goesInto[ec.big[1]] or {}) do
-                if g.item ~= id then
-                    local r2 = Rate(g.item)
-                    local e2 = r2 and r2.sold >= 14 and B.Econ(g.item)
+            for _, g in ipairs(UsedIn(ec.big[1])) do
+                if g.output ~= id then
+                    local r2 = Rate(g.output)
+                    local e2 = r2 and r2.sold >= 14 and B.Econ(g.output)
                     if e2 and e2.pct > 0 then good = good + 1 end
                 end
             end
@@ -657,13 +647,13 @@ local function Warm()
         local ids, seen = {}, {}
         local function Add(x) if x and not seen[x] then seen[x] = true; ids[#ids + 1] = x end end
         local function AddMats(x)
-            local rec = madeFrom[x]
-            if rec then for _, m in ipairs(rec.mats) do Add(m[1]) end end
+            local rec = MadeFrom(x)
+            if rec then for _, m in ipairs(rec.reagents) do Add(m.itemID) end end
         end
         for _, id in ipairs(B.Candidates()) do
             Add(id)
             AddMats(id)
-            for _, g in ipairs(goesInto[id] or {}) do Add(g.item); AddMats(g.item) end
+            for _, g in ipairs(UsedIn(id)) do Add(g.output); AddMats(g.output) end
         end
         FT.Job("brain:read", #ids, function(k) local x = ids[k]; Lows(x); Typical(x); Rate(x) end,
             function() C_Timer.After(0, Calls) end, 2)
@@ -674,7 +664,7 @@ local function Warm()
     local recipes = FT.Intel and FT.Intel.On and FT.Intel.On("bets") and FT.Craft and FT.Craft.AllRecipes and FT.Craft.AllRecipes() or {}
     FT.Job("brain:prep", #recipes, function(k) FT.Intel.Unfound(recipes[k]) end, function()
         C_Timer.After(0, function()
-            if not madeFrom then Build() end
+            if not raid then Build() end
             C_Timer.After(0, Prime)
         end)
     end, 2)
@@ -696,7 +686,7 @@ function B.Call(id, s)
     if callDay ~= today then Invalidate(); callDay = today end
     local c = callCache[id]
     if c ~= nil then return c or nil end
-    if not madeFrom then Build() end
+    if not raid then Build() end
     c = false
     if FT.VendorItem and FT.VendorItem(id) then
         c = { verdict = "SKIP", tag = "vendor", say = L["Sold by vendors"], why = {}, have = L["Sell"], none = L["Skip"] }
@@ -868,7 +858,7 @@ end
 -- (Update 77) what's worth a look for an investor: every material the leveling routes burn, what raid potions and
 -- flasks are made of, turn-ins and smelting skill-ups (ids)
 function B.Candidates()
-    if not madeFrom then Build() end
+    if not raid then Build() end
     local out, seen = {}, {}
     local function Add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
     for id, n in pairs(burn) do if n >= 10 then Add(id) end end
@@ -882,7 +872,7 @@ end
 
 -- the professions whose leveling routes use it ({ name = true })
 function B.Profs(id)
-    if not madeFrom then Build() end
+    if not raid then Build() end
     return burnProf[id] or {}
 end
 

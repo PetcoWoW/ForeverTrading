@@ -13,19 +13,8 @@ local CONF = { confirmed = 1.5, likely = 1, unknown = 0.7 }
 local RAID_WEEK = 3 -- days before the raids open: sell what you held
 local DIP = -0.1    -- down this much this week, with raid demand ahead: a dip worth buying
 
--- the recipe that makes an item: one of yours if a character knows it, else the game's
-local byOutput
-FT.On("FT_RECIPES_CHANGED", function() byOutput = nil end)
-local function Recipe(id)
-    if not byOutput then
-        byOutput = {}
-        for _, r in ipairs(FT.Craft.AllRecipes() or {}) do
-            local cur = byOutput[r.output]
-            if not cur or (next(r.knownBy or {}) and not next(cur.knownBy or {})) then byOutput[r.output] = r end
-        end
-    end
-    return byOutput[id]
-end
+-- the recipe that makes an item: one of yours if a character knows it, else the game's (Update 122: Craft's index)
+local function Recipe(id) return FT.Craft.RecipeFor(id) end
 F.Recipe = Recipe
 
 local function Known(r) return r and next(r.knownBy or {}) ~= nil end

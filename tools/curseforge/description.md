@@ -12,7 +12,7 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 
 1. **Install Wolf** with the CurseForge app (or WowUp), then **restart the game fully** the first time. New
    addons load at launch, not on `/reload`. Wolf's Den (its prices and recipes) and Wolf Data come with it.
-2. **Prices from day one.** Wolf's Den brings every US WoW Forever auction house's prices, refreshed every 6 hours.
+2. **Prices from day one.** Wolf's Den brings every US WoW Forever auction house's prices, refreshed every hour.
 3. **Scan when you want.** Wolf never scans by itself: press **Scan** on Wolf's panel beside the auction house.
    Your own scans always win when they're newer. Have Auctionator? Wolf reads its scans too.
 4. **Play with your guild.** Wolf users in the same guild quietly share prices, so everyone's stay fresh.

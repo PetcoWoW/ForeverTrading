@@ -429,21 +429,25 @@ end
 ---------------------------------------------------------------------------
 local PROF_NAMES = {
     [129] = "First Aid", [164] = "Blacksmithing", [165] = "Leatherworking", [171] = "Alchemy", [185] = "Cooking",
-    [186] = "Mining", [197] = "Tailoring", [202] = "Engineering", [333] = "Enchanting",
+    [186] = "Mining", [197] = "Tailoring", [202] = "Engineering", [333] = "Enchanting", [755] = "Jewelcrafting",
 }
 C.PROF_NAMES = PROF_NAMES
 
+-- (Update 122, the memory) Wolf's one recipe index: Craft, the brain (Extra/Logic5) and Futures each built their
+-- own (about 6 MB between them on a full price file); now all three read these
 local byReagent -- [materialID] = { recipe, ... } (recipes shaped like C.List()'s)
 local allRecipes -- every recipe once: the ones your characters know, then the rest of WoW Forever's
+local recipeFor -- [itemID] = the recipe that makes it: one your characters know if any, else the game's
 
-local byOutputAll
 local function BuildUses()
     byReagent = {}
     allRecipes = {}
+    recipeFor = {}
     local outputs = {} -- output:name of the known ones, so a recipe in both lists counts once (the known one)
     local function Index(r)
         local seen = {}
         allRecipes[#allRecipes + 1] = r
+        if not recipeFor[r.output] then recipeFor[r.output] = r end
         for _, rg in ipairs(r.reagents) do
             if rg.itemID and not seen[rg.itemID] then
                 seen[rg.itemID] = true
@@ -459,13 +463,10 @@ local function BuildUses()
         outputs[r.output][tostring(r.name)] = true
         Index(r)
     end
-    byOutputAll = {}
-    for _, r in ipairs(C.List()) do byOutputAll[r.output] = true end
     for id, d in pairs(FT.RECIPE_DB or {}) do
         local prof, output, qty, name = d[1], d[2], d[3], d[4]
         -- (v0.50: a recipe whose items aren't in Forever - Season of Discovery leftovers - is no recipe at all)
         local dead = FT.Where and FT.Where.Dead(id)
-        if not dead then byOutputAll[output] = true end
         if not dead and not Has(output, name) then
             local reagents = {}
             for k = 5, #d - 1, 2 do reagents[#reagents + 1] = { itemID = d[k], qty = d[k + 1] } end
@@ -474,12 +475,24 @@ local function BuildUses()
         end
     end
 end
-FT.On("FT_RECIPES_CHANGED", function() byReagent = nil; allRecipes = nil; byOutputAll = nil end)
+FT.On("FT_RECIPES_CHANGED", function() byReagent = nil; allRecipes = nil; recipeFor = nil end)
 
 -- true when some recipe (yours or the game's) makes it
 function C.ByOutputAll(id)
-    if not byOutputAll then BuildUses() end
-    return id and byOutputAll[id] or false
+    if not recipeFor then BuildUses() end
+    return id ~= nil and recipeFor[id] ~= nil
+end
+
+-- the recipe that makes an item: one of yours if a character knows it, else the game's (nil: none)
+function C.RecipeFor(id)
+    if not recipeFor then BuildUses() end
+    return id and recipeFor[id] or nil
+end
+
+-- how many of a material one craft of a recipe takes (0: none)
+function C.QtyIn(r, itemID)
+    for _, rg in ipairs(r.reagents) do if rg.itemID == itemID then return rg.qty or 1 end end
+    return 0
 end
 
 function C.AllRecipes()
