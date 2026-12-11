@@ -426,20 +426,7 @@ function P.BuyNext(max)
             end
         end
     end
-    -- 8. (Update 78) the raid night kit you looked at last (Raids): one night of it, what you don't hold yet
-    local radar = FT.Tabs and FT.Tabs.radar
-    if radar and radar.kitRole and FT.Futures and FT.Futures.Kit then
-        for _, k in ipairs((FT.Futures.Kit(radar.kitRole, radar.kitRaid))) do
-            local want = (k.uses or 1) - Has(k.id)
-            if k.price and want > 0 and not k.craft then
-                Add({ id = k.id, kind = "KIT", qty = want, max = math.floor(k.price * 1.1), price = k.price,
-                    gain = k.price * want * 0.05 + 1,
-                    why = string.format(L["your raid night kit (%s)"], L[(radar.kitRole:gsub("^%l", string.upper))]) .. FT.C("dim", "  ·  ")
-                        .. string.format(L["%d a night"], k.uses or 1),
-                    tip = L["The raid night kit you looked at last (Raids): one night of it, up to a tenth over today's price."] })
-            end
-        end
-    end
+    -- (Update 126) 8. the raid night kit went with the Raid & PvP tab (tools/archive/update-126)
     -- 10. (Update 80) crates filling again: each crate's cheapest fill with room to rise, five crates' worth
     if FT.Crates and FT.Crates.SignalOn() then
         for _, c in ipairs(FT.Crates.Rows()) do

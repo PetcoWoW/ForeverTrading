@@ -26,7 +26,8 @@ function D.Me()
     local me = { level = (UnitLevel and UnitLevel("player")) or 60, gold = (GetMoney and GetMoney()) or 0 }
     -- (the cleanup) what a suggested buy may use: the gold above your floor (Update 109's rule; these plans missed it)
     me.spend = FT.Spendable()
-    local _, classFile = UnitClass and UnitClass("player")
+    local classFile
+    if UnitClass then classFile = select(2, UnitClass("player")) end
     me.class = UnitClass and (UnitClass("player")) or nil
     me.classFile = classFile
     me.race = UnitRace and (UnitRace("player")) or nil

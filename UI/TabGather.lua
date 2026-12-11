@@ -127,13 +127,13 @@ local function BuildDetail(p)
     d.right:SetPoint("TOPLEFT", d, "CENTER", 6, 0)
     d.right:SetPoint("TOP", d.left, "TOP")
     d.right:SetPoint("RIGHT", -14, 0)
-    d.right:SetHeight(120)
+    d.right:SetHeight(150)
     d.lh = Line(d.left, 12, "muted")
     d.lh:SetPoint("TOPLEFT")
     d.lh:SetText(L["What an hour brings, today"])
     d.rh = Line(d.right, 12, "muted")
     d.rh:SetPoint("TOPLEFT")
-    d.rh:SetText(L["What I'd do with it after"])
+    d.rh:SetText(L["Best use"])
     d.lrows, d.rrows = {}, {}
     for i = 1, 4 do
         local a = CreateFrame("Frame", nil, d.left)
@@ -146,8 +146,9 @@ local function BuildDetail(p)
         a.r:SetPoint("RIGHT")
         a.l:SetPoint("RIGHT", a.r, "LEFT", -8, 0)
         d.lrows[i] = a
-        -- (Update 125) what to do, then why, on a line of its own (it was cut off on one)
-        if i <= 3 then
+        -- (Update 125) what to do, then why, on a line of its own (it was cut off on one); (Update 126) all four of
+        -- what an hour brings, not three
+        do
             local b = Line(d.right, 12, "text")
             b:SetPoint("TOPLEFT", 0, -20 - (i - 1) * 32)
             b:SetPoint("RIGHT")
@@ -210,8 +211,17 @@ function T.Build(p)
             -- (Update 125) out of reach: what it brings once you can pick it, dimmed (it said "no prices")
             local show = e
             if e.share == 0 then show = FT.Gather.Eval(r, FT.Gather.TopSkill(r)) end
-            row.gold:SetText(show.perHour > 0 and FT.C(e.share == 0 and "dim" or "accent", FT.Money(math.floor(show.perHour), "short") .. L["/h"]) or FT.C("dim", L["no prices yet"]))
-            UI.FitBits(row.what, TopNames(show, 3))
+            -- (Update 126) its best use: sold raw, or made into what your recipes pay more for
+            local best = x.ok and FT.Gather.BestUse(r, e)
+            local made = best and best.into and best.perHour > best.raw * 1.05
+            local hour = made and best.perHour or show.perHour
+            row.gold:SetText(hour > 0 and FT.C(e.share == 0 and "dim" or "accent", FT.Money(math.floor(hour), "short") .. L["/h"]) or FT.C("dim", L["no prices yet"]))
+            if made then
+                UI.FitBits(row.what, string.format(L["%s it into %s (raw: %s/h)"], best.call == "SMELT" and L["Smelt"] or L["Make"],
+                    FT.ItemText(best.into, 24), FT.Money(math.floor(best.raw), "short")))
+            else
+                UI.FitBits(row.what, TopNames(show, 3))
+            end
             if not x.ok and e.need then
                 -- (Update 125, the finish check) said once in the line above the list: your skill; here, what it takes
                 row.runs:SetText(FT.C("orange", string.format(L["Needs %s %d"], L[FT.Gather.SKILL[r.kind]], e.need)))
@@ -276,7 +286,7 @@ function T.ShowDetail()
     local COLOR = { SELL = "up", HOLD = "teal", CRAFT = "orange", SMELT = "orange" }
     for i, fs in ipairs(detail.rrows) do
         local it = e.items[i]
-        if it and i <= 3 then
+        if it then
             local c = FT.Gather.CallFor(it.id)
             fs:SetText(FT.C(COLOR[c.call] or "text", L[c.call]) .. "  " .. FT.ItemText(it.id, 26))
             fs.why:SetText(c.why or "")
@@ -321,9 +331,21 @@ function T.Refresh()
     T.kind:SetValue(state.kind)
     -- (Update 125, the finish check) your skill said once, here; no profession: what to learn, once
     local skill = state.kind == "ore" and m or h
-    T.who:SetText(skill == 0 and string.format(L["Learn %s to pick these. Here's what each route brings once you can."], L[state.kind == "ore" and "Mining" or "Herbalism"])
-        or string.format(L["For you: level %d · Herbalism %d · Mining %d"], FT.Gather.Level(), h, m))
     local rows = FT.Gather.List(state.kind)
+    -- (Update 126) the best for you, in one line: the route and what to do with it
+    local bestLine
+    local top = rows and rows[1]
+    if skill > 0 and top and top.ok then
+        local b = FT.Gather.BestUse(top.r, top.e)
+        if b.into and b.perHour > b.raw * 1.05 then
+            bestLine = string.format(L["Your best: %s, made into %s: about %s an hour."], top.r.zone, FT.ItemText(b.into, 24), FT.Money(math.floor(b.perHour), "short"))
+        elseif b.raw > 0 then
+            bestLine = string.format(L["Your best: %s, sold as you pick it: about %s an hour."], top.r.zone, FT.Money(math.floor(b.raw), "short"))
+        end
+    end
+    T.who:SetText(skill == 0 and string.format(L["Learn %s to pick these. Here's what each route brings once you can."], L[state.kind == "ore" and "Mining" or "Herbalism"])
+        or bestLine and FT.C("text", bestLine)
+        or string.format(L["For you: level %d · Herbalism %d · Mining %d"], FT.Gather.Level(), h, m))
     list:SetItems(rows, true)
     if not state.picked or not FT.Gather.Route(state.picked) then state.picked = rows[1] and rows[1].r.key or nil end
     T.ShowDetail()

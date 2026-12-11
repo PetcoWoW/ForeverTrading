@@ -121,7 +121,8 @@ function P.HeldCall(id, s, total)
     -- (Update 84) the auction house is the wrong place for it (gray, a vendor's goods, quest, conjured): no call
     if FT.Tradeable and not FT.Tradeable(id) then return nil, 0, nil, nil end
     -- (Update 83) Wolf's own buy: its exit (Extra\UI9.lua)
-    local ex, exS, exR, exL = FT.Trust and FT.Trust.Exit(id)
+    local ex, exS, exR, exL
+    if FT.Trust then ex, exS, exR, exL = FT.Trust.Exit(id) end
     if ex then return ex, exS, exR, exL end
     local signal, strength, reason = FT.An.SellSignal(s)
     total = total or P.Count(id)

@@ -47,7 +47,7 @@ end
 
 function T.Build(p)
     page = p
-    T.bar = UI.GroupBar(p, "make")
+    T.bar = UI.GroupBar(p, "invest")
     T.bar:SetPoint("TOPLEFT", 12, -8)
     -- what's coming
     line = UI.Panel(p, "bg1", "line")
@@ -164,19 +164,20 @@ local function EventCard(c, e)
     c.when:SetText((e.on and L["ON NOW"] or (e.days <= 1 and L["TOMORROW"] or string.format(L["IN %d DAYS"], e.days))) .. "  ·  " .. date("%b %d", e.t))
     c.name:SetText(e.kind == "raid" and L["The raids open"] or e.name)
     if e.kind == "raid" then
-        local pos, look = FT.Events.RaidPositions()
-        c.head:SetText(#pos > 0 and string.format(L["%d of your positions are timed for it."], #pos) or L["Raid week: what raiders buy goes up."])
+        -- (Update 126) Invest's raid picks: what raiders buy that's under its usual price now
+        local picks = FT.Events.RaidPicks()
+        c.head:SetText(#picks > 0 and string.format(L["%d things raiders buy are under their usual price."], #picks) or L["Raid week: what raiders buy goes up."])
         local names = {}
-        for i, x in ipairs(pos) do if i <= 4 then names[#names + 1] = FT.ItemText(x.id, 22) end end
+        for i, x in ipairs(picks) do if i <= 4 then names[#names + 1] = FT.ItemText(x.id, 22) end end
         local raids = (e.name or ""):match(":%s*(.+)$")
-        c.body:SetText((raids and (raids .. ". ") or "") .. (#names > 0 and (table.concat(names, ", ") .. ".") or L["Buy Invest's raid picks before then."]))
-        c.buy:SetText(#look > 0 and FT.C("orange", string.format(L["%s needs a look."], FT.ItemText(look[1].id, 24))) or "")
+        c.body:SetText((raids and (raids .. ". ") or "") .. (#names > 0 and (table.concat(names, ", ") .. ".") or ""))
+        c.buy:SetText("")
         c.worst:SetText("")
         c.go:SetTip(nil)
-        c.go:SetLabel(L["Open Invest"])
+        c.go:SetLabel(L["See the raid picks"])
         c.go:FitText(18)
         c.go:Show()
-        c.fn = function() FT.ShowSub("make", "invest") end
+        c.fn = function() FT.ShowSub("invest", "raidpicks") end
         return
     end
     c.head:SetText(L[K.head or "What it moves"])
@@ -185,12 +186,12 @@ local function EventCard(c, e)
     local first = e.items[1]
     c.body:SetText((#names > 0 and (table.concat(names, ", ") .. ". ") or L["Nothing priced for it yet."])
         .. (first and first.why and (" " .. L[first.why]) or "") .. (K.out and ("  " .. L[K.out]) or ""))
-    local idea = first and FT.Invest and FT.Invest.Idea(first.id, "event", { size = "half", say = first.why })
+    local idea = first and FT.Invest and FT.Invest.Idea(first.id)
     if idea then
         idea.out = L[K.out or "Sell while it runs."]
         idea.why = string.format(L["%s: %s"], e.short or e.name, first.why or L[K.head or ""])
         UI.FitBits(c.buy, string.format(L["Buy %s %s at %s each"], FT.Num(idea.qty), FT.ItemText(first.id, 22), FT.Money(math.floor(idea.price), "short")))
-        UI.FitBits(c.worst, string.format(L["Worst case: %s back from a vendor"], FT.Money(math.floor(idea.worst), "short")))
+        UI.FitBits(c.worst, string.format(L["Worst case: a vendor pays %s"], FT.Money(math.floor(idea.worst), "short")))
         -- (Update 125, Jay: "I add Darkmoon Faire to invest... it doesn't pop up") straight onto the auction house
         -- tab's Buy list, and the button says so
         local listed = FT.Shop.Has(first.id)

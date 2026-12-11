@@ -82,7 +82,7 @@ local function News()
         },
         ["v0.90"] = {
             { L["Level it up, like the guide"], L["Each rank its own section: before you start, the trainer to go to (your side's) and the vendor goods it takes; then a card a step with what it needs - what you have, what's missing, what to make - and the guide's tips. Everything is still the list."], function() FT.SelectTab("craft"); if FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("level") end end },
-            { L["Raid night"], L["Raid & PvP has a Raid night view: your role's kit as a plan - what to buy, what's cheaper to craft (and what that takes), what you have."], function() FT.SelectTab("radar"); FT.Tabs.radar.SetSection("night") end },
+            { L["Raid night"], L["Raid & PvP has a Raid night view: your role's kit as a plan - what to buy, what's cheaper to craft (and what that takes), what you have."], function() FT.ShowSub("invest", "raidpicks") end },
             { L["Mass craft's plan"], L["The plan: what's in Mass craft as buy, craft and sell - what's missing, how many crafts, what it sells for and how long that takes."], function() FT.ShowSub("make", "mass"); FT.Tabs.craft.SetMassView("plan") end },
             { L["Your next moves, as cards"], L["Each move's why in full, its first step, the gold and its button."], function() FT.SelectTab("today") end },
         },
@@ -149,7 +149,7 @@ local function News()
             { L["Mass craft"], L["Make gold > Mass craft: how many you can make, what it costs and brings, what crafting adds over selling the materials, and the batch the market takes. Your Wolf Pack's materials count too."], function() FT.ShowSub("make", "mass") end },
             { L["Compare and the web"], L["An item's page compares it with its kind, and its Web shows what it goes into, what it's made from and the crates it fills."], function() FT.Show("market") end },
             { L["Waylaid Crates"], L["Make gold > Crates: every crate's cheapest fill and how far crate fillers can push it."], function() FT.ShowSub("make", "crates") end },
-            { L["Raid crafts"], L["Raid & PvP > Gear > Raid crafts: every tier piece and raid epic needs Malleable Essence from the raids. What they cost to make, and their materials to stock before Dec 9."], function() FT.SelectTab("radar"); FT.Tabs.radar.SetSection("gear"); FT.Tabs.radar.SetGear("tier") end },
+            { L["Raid crafts"], L["Raid & PvP > Gear > Raid crafts: every tier piece and raid epic needs Malleable Essence from the raids. What they cost to make, and their materials to stock before Dec 9."], function() FT.ShowSub("invest", "raidpicks") end },
         },
         ["v0.79"] = {
             { L["Buy as much as you like"], L["25, 50, 75 or 100% of what Wolf would buy, or your own number, beside Next. The bar shows the gold you'll have left."], nil },
@@ -185,7 +185,7 @@ local function News()
             { L["More ways to make gold"], L["Disenchant in Make gold, your cooldowns and Waylaid Crates as next moves on Today, and items reputation grinders or crates buy say so."], function() FT.ShowSub("make", "de") end },
         },
         ["v0.73"] = {
-            { L["Raids and PvP: tabs of their own"], L["Raids: consumables by raid, Onyxia's fire, a raid night kit by role with one shopping list, the phase and the basket. PvP: the kit by level, twinks, holiday weeks, engineering."], function() FT.SelectTab("radar") end },
+            { L["Raids and PvP: tabs of their own"], L["Raids: consumables by raid, Onyxia's fire, a raid night kit by role with one shopping list, the phase and the basket. PvP: the kit by level, twinks, holiday weeks, engineering."], function() FT.ShowSub("invest", "raidpicks") end },
             { L["Sales over listings"], L["Nothing is a buy unless it sells. What you don't hold says BUY, WAIT or PASS; SELL and HOLD are for what you hold. Vendor mats stay out."], nil },
             { L["Your AH tab, two tabs"], L["Yours: what you hold beside your watchlist. Buy next: its own tab, with your watched dips, leveling-mat dips and raid demand."], nil },
             { L["Leveling mats: the best dips"], L["Only what's under its usual price and selling, best first, 15 at most. The line on top says why the rest aren't there."], function() FT.ShowSub("make", "levelmats") end },

@@ -14,10 +14,13 @@ FT.Tabs = {}
 -- (Update 75) Raids and PvP are one tab, Raid & PvP, with the two as its sections
 -- (Update 86, the Advisor update) The Desk, right after Today; (Update 89, Jay: "the Desk and Today should just get
 -- merged") its list is Today's middle now, and the tab is gone (an old link to it opens Today)
-local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
+-- (Update 126, Jay: "today, the market, invest, farm and craft together... and then maybe holdings after") five tabs,
+-- one word each: Today · Market · Invest · Make · Holdings. Raid & PvP is gone (its old code is in
+-- tools/archive/update-126); Craft and the farms are Make's sections.
+local TAB_ORDER = { "today", "market", "invest", "make", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
-local TAB_LABELS = { today = "Today", desk = "The Desk", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
-    calc = "Calculator", mass = "Make gold", gather = "Make gold", invest = "Make gold", services = "Make gold", events = "Make gold", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
+local TAB_LABELS = { today = "Today", desk = "The Desk", market = "Market", craft = "Make", make = "Make", you = "Holdings", signals = "Make",
+    calc = "Calculator", mass = "Make", gather = "Make", invest = "Invest", money = "Invest", services = "Make", events = "Invest", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
     full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
@@ -35,39 +38,42 @@ FT.GROUPS = {
     -- lanes; Best right now's list stays on Today
     -- (Update 124) Invest as a fund (UI/TabFund.lua): ideas with a reason, positions, the record by reason; the old lanes
     -- stay a click away (off the bar)
-    make = { { "invest", "Invest", "invest", show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
-        { "levelmats", "Invest lanes", "signals", "make", flip = "level", full = true, nobar = true },
-        -- (Update 124) Services: enchants, transmutes, portals, lockboxes, crafting for others; the old Enchanting page
-        -- stays for old links (off the bar)
-        { "services", "Services", "services" },
-        { "de", "Enchanting", "signals", "make", flip = "de", nobar = true },
-        -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
-        -- (Update 124) Events: what's coming and what each moves; the crates are one of its cards (their page off the bar)
+    -- (Update 126) Invest, the money manager (UI/TabFund.lua): Picks (what's worth buying for your spare gold), Raid
+    -- (the picks raiders buy), Yours (what you hold, judged), Events. The old lanes, Enchanting and Crates pages stay
+    -- for old links (off the bar).
+    invest = { { "picks", "Picks", "money", "picks", show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
+        { "raidpicks", "Raid", "money", "raid" },
+        { "yours", "Yours", "money", "yours" },
         { "events", "Events", "events", show = function() return not FT.Ladder or FT.Ladder.Open("crates") end },
-        { "crates", "Crates", "signals", "make", flip = "crates", nobar = true },
-        -- (Update 124) Gathering: routes, the run, the run card; mob farms and dungeons are linked from it (off the bar)
-        { "gather", "Gathering", "gather" },
-        { "spots", "Farm", "signals", "farm", farm = "spots", nobar = true },
-        -- (Update 115, Jay: the dungeons "doesn't seem that useful in terms of practicality") off the bar
-        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons", nobar = true },
-        -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle).
-        -- (88.1, Jay: "too close to the start, inconvenient to click") last, after Dungeons
-        { "mass", "Mass craft", "mass" } },
+        { "levelmats", "Invest lanes", "signals", "make", flip = "level", full = true, nobar = true },
+        { "de", "Enchanting", "signals", "make", flip = "de", nobar = true },
+        { "crates", "Crates", "signals", "make", flip = "crates", nobar = true } },
+    -- (Update 126) Make: farm it, craft it. Farm (Gathering: routes, mob farms and dungeons a link away), Craft (recipes
+    -- that pay), Level (a profession's cheapest route), Batch (Mass craft), Services.
+    make = { { "gather", "Farm", "gather" },
+        { "craft", "Craft", "craft", "recipes" },
+        { "level", "Level", "craft", "level" },
+        { "mass", "Batch", "mass" },
+        { "services", "Services", "services" },
+        { "spots", "Farm spots", "signals", "farm", farm = "spots", nobar = true },
+        { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons", nobar = true } },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     -- (Update 75) what to buy for raid night or PvP
-    raidpvp = { { "raid", "Raid", "radar" }, { "pvp", "PvP", "pvp" } },
     -- (Update 84) Your runs back with what you own - shown once you've recorded a run (most players never do)
     -- (Update 96) the Book: what you hold as a fund sees it (full Wolf; on a guided start, from step 4)
+    -- (Update 126) the Book (your mandate and loss guard) is off the bar: Invest reads it, Settings sets it
     you = { { "portfolio", "Holdings", "portfolio", "portfolio" }, { "journal", "Trades", "portfolio", "journal" },
-        { "fund", "The Book", "portfolio", "fund", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("fund") end },
+        { "fund", "The Book", "portfolio", "fund", full = true, nobar = true },
         { "sessions", "Your runs", "sessions", show = function() return FT.Session and FT.Session.List and #FT.Session.List() > 0 end } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", mass = "make", gather = "make", invest = "make", services = "make", events = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
-local groupBars = { make = {}, you = {}, raidpvp = {} }
-local groupLast = { make = "invest", you = "portfolio", raidpvp = "raid" }
+local GROUP_OF = { signals = "invest", craft = "make", mass = "make", gather = "make", money = "invest", services = "make", events = "invest", portfolio = "you", sessions = "you", sell = "you" }
+local groupBars = { invest = {}, make = {}, you = {} }
+-- (Update 126) a page two groups share (signals): the group it was last opened from
+local pageGroup = {}
+local groupLast = { invest = "picks", make = "gather", you = "portfolio" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
-local OLD_MAKE = { make = "invest", dips = "invest", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops" }
+local OLD_MAKE = { make = "picks", dips = "picks", farm = "spots", drops = "drops" }
 local FARM_KEY = { spots = "spots", drops = "spots", dungeons = "dungeons", all = "spots" }
 FT.FARM_KEY = FARM_KEY
 
@@ -564,12 +570,10 @@ end
 -- (Update 75) each tab says what it's for, on its hover: one line, so nobody has to open a tab to learn it
 local function TabPurposes()
     local purpose = {
-        today = L["Your gold, what changed and your next three moves."],
-        desk = L["Wolf runs your fund: where to go and what to do with the time you have."],
+        today = L["Your best move right now, and the way into the rest."],
         market = L["Any item: its price, whether to buy, how it's made and where it comes from."],
-        make = L["Ways to make gold: cheap buys to resell, enchanting, farms and dungeons."],
-        craft = L["Level a profession for less, and the crafts that pay."],
-        raidpvp = L["What to buy for raid night or PvP, and what it costs."],
+        invest = L["What's worth buying for your spare gold, and how your own stuff is doing."],
+        make = L["Farm it, craft it: routes, recipes that pay, leveling a profession, services."],
         you = L["What you own and what you traded."],
     }
     for _, b in ipairs(nav.tabs or {}) do
@@ -822,11 +826,22 @@ local function ShowOnly(name)
 end
 
 -- a section of a group: its page, then its view; every bar of the group shows it
+-- (Update 126) a section's old address: "invest" was Make gold's Invest (now Invest's Picks), Raid & PvP is gone
+-- (Today), Craft is Make's Craft
+local OLD_SUB = { invest = { "invest", "picks" }, raid = { "invest", "raidpicks" }, pvp = { "today" }, raidpvp = { "today" },
+    radar = { "invest", "raidpicks" }, levelmats = { "invest", "levelmats" }, de = { "invest", "de" },
+    crates = { "invest", "crates" }, events = { "invest", "events" }, craft = { "make", "craft" } }
 function FT.ShowSub(group, key)
+    if group == "raidpvp" then return FT.SelectTab("today") end
+    -- a key that lives in another group now: that group
+    local inGroup = false
+    for _, e in ipairs(FT.GROUPS[group] or {}) do if e[1] == key then inGroup = true end end
+    if not inGroup and OLD_SUB[key] then
+        local to = OLD_SUB[key]
+        if to[1] == "today" then return FT.SelectTab("today") end
+        if to[1] ~= group or to[2] ~= key then return FT.ShowSub(to[1], to[2]) end
+    end
     if group == "make" and OLD_MAKE[key] then
-        if key == "craft" then FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end return end
-        -- (Update 73) Raids and PvP: tabs of their own
-        if key == "raid" or key == "pvp" then FT.SelectTab(key == "raid" and "radar" or "pvp") return end
         -- (Update 75) Drops: Farm, its Show on mob drops (Update 124: Gathering is a section of its own again)
         if key == "drops" then
             FT.ShowSub("make", "spots")
@@ -837,8 +852,8 @@ function FT.ShowSub(group, key)
         if key == "farm" then
             local m = FT.Tabs.signals and FT.Tabs.signals.FarmMode and FT.Tabs.signals.FarmMode()
             key = FARM_KEY[m or ""] or "spots"
-        elseif key == "make" then
-            key = "invest"
+        elseif key == "make" or key == "dips" then
+            return FT.ShowSub("invest", "picks")
         end
     end
     -- (Update 84) a section that isn't there (Deals went; Wolf Beta has no Invest): the group's first one
@@ -863,6 +878,9 @@ function FT.ShowSub(group, key)
             groupLast[group] = key
             if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.groupLast = groupLast end
             FT.SelectTab(e[3])
+            -- (Update 126) a page two groups share (signals: Invest's old lanes, Make's farm spots): the tab lit is this one
+            pageGroup[e[3]] = group
+            if nav then nav:SetValue(group) end
             local tab = FT.Tabs[e[3]]
             if e[4] and tab and tab.SetView then tab.SetView(e[4]) end
             -- (Update 72) the section is a mode of its page: Flip's Dips or Leveling mats, Farm's four
@@ -902,7 +920,7 @@ function FT.Place(evenHidden)
     if not (win and (evenHidden or win:IsShown()) and FT.currentTab) then return nil end
     local tab = FT.currentTab
     local p = { tab = tab }
-    local g = GROUP_OF[tab]
+    local g = pageGroup[tab] or GROUP_OF[tab]
     if g then p.group, p.sub = g, groupLast[g] end
     if tab == "market" and FT.Tabs.market and FT.Tabs.market.CurrentItem then p.item = FT.Tabs.market.CurrentItem() end
 
@@ -943,10 +961,10 @@ function FT.SelectTabNow(name)
         local saved = FT.db and FT.db.ui and FT.db.ui.groupLast
         -- (v0.51: Coming up came apart - its farms are Farm it's Next week, its raids Raids)
         if saved then for g, k in pairs(saved) do groupLast[g] = (k == "coming") and "raid" or k end end
-        -- (Update 72) a section from before: its new name
-        if name == "make" and (OLD_MAKE[groupLast.make or ""] or groupLast.make == "raid" or groupLast.make == "pvp") then
-            groupLast.make = groupLast.make == "farm" and "gather" or "invest"
-        end
+        -- (Update 72) a section from before: its new name; (Update 126) one that moved to another group: Make's first
+        local ok = false
+        for _, e in ipairs(FT.GROUPS[name]) do if e[1] == groupLast[name] then ok = true end end
+        if not ok then groupLast[name] = FT.GROUPS[name][1][1] end
         return FT.ShowSub(name, groupLast[name])
     end
     if not FT.Tabs[name] or name == "desk" then name = "today" end
@@ -957,7 +975,7 @@ function FT.SelectTabNow(name)
         lastPage = name
         if FT.db then FT.db.ui = FT.db.ui or {}; FT.db.ui.lastTab = name end
     end
-    nav:SetValue(GROUP_OF[name] or name)
+    nav:SetValue(pageGroup[name] or GROUP_OF[name] or name)
     -- (Update 74) the one search filters the page it was typed on: a new page starts unfiltered
     if FT.currentTabWas ~= name then
         if FT.ClearPageFilter then FT.ClearPageFilter() end

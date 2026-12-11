@@ -523,7 +523,7 @@ function B.List(mode)
     -- (Update 74's first flip, from Today's old middle) someone who has never sold: one small, safe flip first, until
     -- the first sale
     local T = FT.Tabs.today
-    local okF, ff, bought, posted = pcall(function() return T and T.FirstFlip and T.FirstFlip() end)
+    local okF, ff, bought, posted = pcall(function() if T and T.FirstFlip then return T.FirstFlip() end end)
     if okF and ff and not ff.done and ff.id then
         local keep = Keep()
         out[#out + 1] = { kind = "FLIP", group = "first", gold = (ff.postAt * keep - ff.buyAt) * (ff.qty or 5), conf = 3, id = ff.id,

@@ -20,6 +20,7 @@ node tools/test/audit.js . >"$T/au.txt" 2>&1 && line "audit" ok || { line "audit
 # formatted message's values
 node tools/test/dead.js . >"$T/dd.txt" 2>&1 && line "no dead code" ok || { line "no dead code" FAIL; cat "$T/dd.txt"; fail=1; }
 node tools/test/formats.js . >"$T/fm.txt" 2>&1 && line "message values" ok || { line "message values" FAIL; cat "$T/fm.txt"; fail=1; }
+node tools/test/multret.js . >"$T/mr.txt" 2>&1 && line "second returns" ok || { line "second returns" FAIL; cat "$T/mr.txt"; fail=1; }
 # (the price robot and its tests live in the private PetcoWoW/WolfRobot since Dec 8, 2026)
 # every item that trades has a source (tools/sources/build.py writes the list of the ones it can't place)
 g=$(head -1 tools/sources/gaps.txt 2>/dev/null | grep -oE "[0-9]+$")

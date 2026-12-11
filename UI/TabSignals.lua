@@ -704,10 +704,15 @@ function T.SetView(view)
     end
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
+    if T.makeSeg then
+        T.makeSeg:SetShown(view == "farm")
+        T.investSeg:SetShown(view ~= "farm")
+        T.viewSeg = view == "farm" and T.makeSeg or T.investSeg
+    end
     if T.viewSeg then T.viewSeg:SetValue(view) end
     -- (Update 116, Jay: "best right now and hold have the exact same information") Hold keeps its own button: setting the
     -- bar back to Best right now ran Best's click and undid the filter
-    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
+    if FT.GroupShows and view == "make" then FT.GroupShows("invest", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if dealsView then
@@ -1630,8 +1635,13 @@ function T.Build(p)
     end)
     -- one way to make gold per view; Signals: the four columns
     T.view = T.view or "make"
-    T.viewSeg = UI.GroupBar(head, "make")
-    T.viewSeg:SetPoint("TOPLEFT", head, "TOPLEFT", 4, 0)
+    -- (Update 126) this page serves two tabs: Invest's old lanes (Enchanting, Crates) and Make's farm spots. Each has
+    -- its bar; the one for what's shown
+    T.makeSeg = UI.GroupBar(head, "make")
+    T.makeSeg:SetPoint("TOPLEFT", head, "TOPLEFT", 4, 0)
+    T.investSeg = UI.GroupBar(head, "invest")
+    T.investSeg:SetPoint("TOPLEFT", head, "TOPLEFT", 4, 0)
+    T.viewSeg = T.investSeg
     T.viewSeg:SetValue(T.view)
     dealsView = BuildDeals(p)
     farmView = BuildFarmView(p)

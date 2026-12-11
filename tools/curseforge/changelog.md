@@ -1,3 +1,15 @@
+**Wolf - Update 126: five tabs, and Invest as your money manager**
+
+- Five tabs: Today · Market · Invest · Make · Holdings, each opening into its own sections.
+- Today: your best move in one big card, then four doors with live numbers (this week's riser, what's worth
+  investing in, your best gold an hour, what you hold that needs watching).
+- Invest is a money manager, not a forecaster. A health line, then "Worth investing in": what's under its own normal
+  price and sells, safest first, sized to your spare gold. Raid and Yours sections judge what raiders buy and what you
+  hold. No price predictions.
+- Make puts farming and crafting together. Each route shows its best use, sold raw or made into something.
+- Raid & PvP is gone (Invest's Raid section has what raiders buy). Plus a few fixes, including the first flip and
+  your items' worth on Today.
+
 **Wolf - Update 125: fixes to Make gold and Today**
 
 - Gathering: clearer route panel, sell-side advice for what you pick (no "Buy under"), routes you can't pick yet show

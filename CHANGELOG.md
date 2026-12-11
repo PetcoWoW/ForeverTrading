@@ -1,5 +1,35 @@
 # Wolf
 
+## Update 126 - Five tabs, and Invest as your money manager
+
+- **Five tabs**: Today · Market · Invest · Make · Holdings. Each one opens into its own sections.
+  - Invest: Picks · Raid · Yours · Events.
+  - Make: Farm · Craft · Level · Batch · Services.
+- **Today**:
+  - One big card, your best move right now.
+  - Under it, four doors (Market, Invest, Make, Holdings), each with a live number: this week's biggest riser, how
+    many things are worth investing in, your best gold an hour, and how many things you hold need watching.
+  - A line for what happened while you were away.
+  - Your money is one small line at the top. It now counts your items too (it always said 0 in items).
+- **Invest is a money manager, not a forecaster**: only facts you can check, meaning today's price, the item's own
+  normal price over 30 days, how many sell a day, and what a vendor pays.
+  - A health line tells you whether your gold is mostly in your bags, slow to sell, or healthy, with a bar.
+  - "Worth investing in" lists items under their normal price that sell, safest first. Each comes with a size: a
+    share of your gold above 100g, no more than four days of sales and half of what's listed.
+  - Filters: Low risk, Leveling, Crafting. Raid has its own section.
+  - Yours judges what you hold: too much of it, down a lot this month, high (a good time to sell), under its normal
+    price (keep it), or not sold in a week (a vendor pays this much).
+- **Make**: Farm and Craft are together. Each farm route shows its best use, sold raw or made into something your
+  recipes pay more for ("Smelt it into X, raw: Y an hour"), and Best use covers all four things a route brings.
+  Level it up's materials read plainly: "84 X to make: they take 336 Y to buy, 42 Z at a vendor".
+- **Raid & PvP is gone**. What raiders buy is Invest's Raid section. The old code is kept safe in the project.
+- **Fixes**:
+  - A first flip that you've bought or posted says so (it always said "buy").
+  - A held item's own exit call shows in full, and a disenchant shows the skill it needs.
+  - Wolf knows your class.
+  - A sell call's price line has its colour.
+- A /reload is enough for this one.
+
 ## Update 125 - Fixes to Make gold and Today
 
 - **Gathering**: nothing is written over the route's drawing any more; the top line is two short ones (gold an hour,

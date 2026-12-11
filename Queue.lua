@@ -256,7 +256,7 @@ local function From(part, need)
     local held = FT.Port and FT.Port.Count(id) or 0
     if held >= need then
         local why
-        if FT.Invest and FT.Invest.DB().pos[id] then why = L["from Invest"]
+        if FT.Invest and FT.Invest.PickOf(id) then why = L["one of Invest's picks"]
         elseif FT.Gather and FT.Gather.FromRun and FT.Gather.FromRun(id) then why = string.format(L["from your %s run"], FT.Gather.FromRun(id)) end
         return "yours", string.format(L["your %s"], FT.ItemText(id, 22)) .. (why and (" (" .. why .. ")") or "")
     end

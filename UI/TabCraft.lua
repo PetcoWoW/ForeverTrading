@@ -121,6 +121,9 @@ local function BuildToolbar(p)
     T.bar = Bar(p, -8)
     profChips = {}
     local bar2 = Bar(p, -38)
+    -- (Update 126) Craft and Level are Make's sections: its bar where the Profit crafts / Level it up switch was
+    T.makeBar = UI.GroupBar(bar2, "make")
+    T.makeBar:SetPoint("LEFT")
 
     T.profitable = UI.Check(bar2, L["Profitable only"], function(on)
         state.profitable = on
@@ -141,11 +144,13 @@ local function BuildToolbar(p)
         function(v) T.SetView(v == "recipes" and state.knowView == "all" and "learn" or v) end, 22)
     T.viewSeg:SetPoint("LEFT")
     T.viewSeg:SetValue(state.view == "learn" and "recipes" or state.view)
+    -- (Update 126) Make's bar picks Craft or Level: this one stays for the code that reads it, out of sight
+    T.viewSeg:Hide()
     T.knowSeg = UI.Segmented(bar2, { { "known", L["Recipes I know"] }, { "all", L["All recipes"] } }, function(v)
         state.knowView = v
         T.SetView(v == "all" and "learn" or "recipes")
     end, 22)
-    T.knowSeg:SetPoint("LEFT", T.viewSeg, "RIGHT", 12, 0)
+    T.knowSeg:SetPoint("LEFT", T.makeBar, "RIGHT", 12, 0)
     T.knowSeg:SetValue("known")
 
     summary = UI.Text(bar2, 11, "muted")
@@ -1734,21 +1739,23 @@ end
 -- trainer still ahead, your side's; the vendor materials it takes), a card a step (what it takes - have, missing,
 -- make - the guide's tip and its alternative), the recipes to learn and the notes between
 local function MatText(m)
+    -- (the finish check) "84 X: make them, they take 336 Y to buy and 42 Z at a vendor", not "84 X make 84 · (for them)
+    -- 336 Y missing 336 · 42 Z missing 42 vendor" - the count once, and plain words for what to do
     local name = FT.Num(m.need) .. " " .. FT.ItemText(m.id, 24)
+    local vendor = (m.via == "vendor" or m.via == "vendor~")
     if m.make and m.make > 0 then
         local had = (m.have or 0) + (m.got or 0)
-        local bits = { name .. (had > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(had))) or "")
-            .. FT.C("accent", " " .. string.format(L["make %s"], FT.Num(m.make))) }
-        for _, pt in ipairs(m.parts or {}) do
-            bits[#bits + 1] = FT.C("dim", "(" .. L["for them"] .. ") ") .. MatText(pt)
-        end
-        return table.concat(bits, FT.C("dim", "  ·  "))
+        local head = name .. FT.C("accent", " " .. (had > 0 and string.format(L["(have %s, make %s)"], FT.Num(had), FT.Num(m.make))
+            or L["to make"]))
+        local parts = {}
+        for _, pt in ipairs(m.parts or {}) do parts[#parts + 1] = MatText(pt) end
+        if parts[1] then head = head .. FT.C("dim", ": " .. L["they take"] .. " ") .. table.concat(parts, FT.C("dim", ", ")) end
+        return head
     end
     if m.made then return name .. FT.C("dim", " " .. L["made earlier in the route"]) end
-    if (m.buy or 0) == 0 then return name .. FT.C("up", " " .. L["have them"]) end
-    return name .. ((m.have or 0) > 0 and FT.C("dim", " " .. string.format(L["have %s,"], FT.Num(m.have))) or "")
-        .. FT.C("down", " " .. string.format(L["missing %s"], FT.Num(m.buy)))
-        .. ((m.via == "vendor" or m.via == "vendor~") and FT.C("dim", " " .. L["vendor"]) or "")
+    if (m.buy or 0) == 0 then return name .. FT.C("up", " " .. L["(you have them)"]) end
+    local where = vendor and L["at a vendor"] or L["to buy"]
+    return name .. " " .. FT.C("down", (m.have or 0) > 0 and string.format(L["(have %s, %s more %s)"], FT.Num(m.have), FT.Num(m.buy), where) or where)
         .. ((m.away or 0) > 0 and FT.C("dim", " " .. string.format(L["(%s on your other characters)"], FT.Num(m.away))) or "")
 end
 local RANK = { Apprentice = L["Apprentice"], Journeyman = L["Journeyman"], Expert = L["Expert"], Artisan = L["Artisan"] }
@@ -1766,14 +1773,15 @@ function T.GuideBlocks(plan, check, route)
         if sec.buy[1] then
             local bits = {}
             for _, b in ipairs(sec.buy) do
-                bits[#bits + 1] = FT.ItemText(b.id, 22) .. " " .. (b.buy > 0 and FT.C("down", string.format(L["missing %s"], FT.Num(b.buy)))
-                    or FT.C("up", string.format(L["have %s"], FT.Num(b.need))))
+                -- (the finish check) "117 Mountain Black Lotus", not "Mountain Black Lotus missing 117"
+                bits[#bits + 1] = b.buy > 0 and (FT.C("down", FT.Num(b.buy)) .. " " .. FT.ItemText(b.id, 22))
+                    or (FT.ItemText(b.id, 22) .. " " .. FT.C("up", L["(you have them)"]))
             end
             lines[#lines + 1] = FT.C("muted", L["Buy at a vendor for this part:"] .. " ") .. table.concat(bits, FT.C("dim", "  ·  "))
         end
         if sec.train or lines[1] then
             blocks[#blocks + 1] = { kind = "box", icon = MAP,
-                title = sec.train and (FT.C("accent", L["Before you start"]) .. "  " .. (L[sec.train.what] or sec.train.what))
+                title = sec.train and (FT.C("accent", L["Before you start"]) .. "  " .. ((L[sec.train.what] or sec.train.what):gsub(" only from these", " only from the trainer below")))
                     or FT.C("accent", L["Before you start"]),
                 lines = lines }
         end
@@ -2275,11 +2283,17 @@ function T.SetView(view)
     if view == "queue" then return FT.ShowSub("make", "mass") end
     state.view = view
     if T.viewSeg then T.viewSeg:SetValue(view == "learn" and "recipes" or view) end
+    -- (Update 126) Make's bar follows: Level, or Craft
+    if FT.GroupShows then FT.GroupShows("make", view == "level" and "level" or "craft") end
     local profit = view == "recipes" or view == "learn"
     if T.knowSeg then
         T.knowSeg:SetShown(profit)
         T.knowSeg:SetValue(view == "learn" and "all" or "known")
-        if summary then summary:SetPoint("LEFT", profit and T.knowSeg or T.viewSeg, "RIGHT", 14, 0) end
+        if summary then
+            summary:ClearAllPoints()
+            summary:SetPoint("LEFT", profit and T.knowSeg or T.makeBar, "RIGHT", 14, 0)
+            summary:SetPoint("RIGHT", charDD, "LEFT", -16, 0)
+        end
     end
     local q = view == "queue"
     local plan = view == "level" or view == "learn"

@@ -607,7 +607,9 @@ end
 
 -- can one of your characters make it (a recipe known, or its profession)? and has it anything to bring along
 local function YoursToCraft(id)
-    local r, known = FT.UI and FT.UI.RecipeOf and FT.UI.RecipeOf(id)
+    -- ("a and f()" keeps only f's first return: call it on its own line so the second comes through)
+    local r, known
+    if FT.UI and FT.UI.RecipeOf then r, known = FT.UI.RecipeOf(id) end
     if not r then return false end
     local mats = false
     for _, rg in ipairs(r.reagents or {}) do

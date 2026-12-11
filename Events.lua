@@ -76,16 +76,9 @@ function EV.Stock(now)
     return out
 end
 
--- the raid card: your Invest positions timed for raid week
-function EV.RaidPositions()
-    local out, look = {}, {}
-    for _, p in ipairs(FT.Invest and FT.Invest.Positions() or {}) do
-        if p.reason == "raid" and not p.waiting then
-            out[#out + 1] = p
-            if p.status == "look" then look[#look + 1] = p end
-        end
-    end
-    return out, look
+-- the raid card: Invest's picks that raiders buy (under their usual price now)
+function EV.RaidPicks()
+    return FT.Invest and FT.Invest.Picks("raid") or {}
 end
 
 -- the crates card: the cheapest fill today

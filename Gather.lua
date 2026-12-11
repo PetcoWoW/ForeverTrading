@@ -89,6 +89,27 @@ function G.Eval(r, skill)
     return e
 end
 
+-- (Update 126, Jay: "farming and crafting kind of go hand in hand") a route's best use: what an hour brings with
+-- each item sold raw or made into what your recipes pay more for (Gathering's own after-run advice, CallFor).
+-- { perHour, raw (an hour sold raw), into (the item it's best made into, or nil), call ("SMELT" / "CRAFT") }
+local bestCache, bestAt = {}, 0
+function G.BestUse(r, e)
+    e = e or G.Eval(r)
+    if GetTime() - bestAt > 60 then wipe(bestCache); bestAt = GetTime() end
+    local ck = r.key .. ":" .. math.floor(e.perHour)
+    if bestCache[ck] then return bestCache[ck] end
+    local per, into, call, most = 0, nil, nil, 0
+    for _, it in ipairs(e.items) do
+        local c = G.CallFor(it.id)
+        local extra = (c.call == "SMELT" or c.call == "CRAFT") and (c.gain or 0) * it.perHour or 0
+        per = per + it.value + extra
+        if extra > most then most, into, call = extra, c.into, c.call end
+    end
+    local b = { perHour = per, raw = e.perHour, into = into, call = call }
+    bestCache[ck] = b
+    return b
+end
+
 -- the highest skill any of its nodes needs (what picking it all takes)
 function G.TopSkill(r)
     local top = 0

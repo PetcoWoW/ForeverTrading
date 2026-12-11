@@ -616,7 +616,8 @@ function C.ProfitCrafts(done)
         end
         -- 2) disenchant it: its dust and essences sell whatever the product does
         local de
-        local v, skill = FT.Enchant and FT.Enchant.Value(r.output)
+        local v, skill
+        if FT.Enchant then v, skill = FT.Enchant.Value(r.output) end
         if v and v * qty > e.cost then
             local crafts, mat, matPerDay = C.DECrafts(r.output, qty)
             de = { profit = v * qty - e.cost, crafts = crafts, skill = skill, mat = mat, matPerDay = matPerDay }

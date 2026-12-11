@@ -193,8 +193,8 @@ end
 local function Jump(c, d)
     local e = d.events and d.events[1]
     if not e then return end
-    if e.kind == "bg" then return FT.ShowSub("make", "pvp") end
-    if e.kind == "raid" then return FT.ShowSub("make", "raid") end
+    -- (Update 126: Raid & PvP is gone) the raids: Invest's raid picks
+    if e.kind == "raid" then return FT.ShowSub("invest", "raidpicks") end
     c.weeks = 1
     c.from = d.t
     c.picked = d.t
@@ -1214,6 +1214,202 @@ end
 
 -- the cases (crafting the spread, selling raid stock at the right time) as tonight's moves: the lab's winners first
 -- the character you're on, by name
+-- (Update 126, Jay: "If the number one thing someone's eyes gravitate to is their holdings on the today page, but
+-- nothing else, and they don't interact with anything else, I feel like we've kind of failed") Today, the front door:
+-- your money in one small line, your best move right now (one card, the biggest thing on the page), four doors into
+-- the rest of Wolf - each with one live number - and one line for while you were away. The tiles from before stay
+-- built under it (hidden) for what still reads them.
+local DOORS = {
+    { "market", "Market", "Interface\\Icons\\INV_Misc_Coin_02" },
+    { "invest", "Invest", "Interface\\Icons\\INV_Misc_Bag_10" },
+    { "make", "Make", "Interface\\Icons\\Trade_Herbalism" },
+    { "you", "Holdings", "Interface\\Icons\\INV_Misc_Book_09" },
+}
+function T.BuildFront(p)
+    local f = CreateFrame("Frame", nil, p)
+    f:SetPoint("TOPLEFT", PAD, -PAD)
+    f:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+    T.front = f
+    -- your money: one small line
+    f.money = UI.Text(f, 12, "muted")
+    f.money:SetPoint("TOPLEFT", 2, 0)
+    f.money:SetPoint("RIGHT", -2, 0)
+    if f.money.SetWordWrap then f.money:SetWordWrap(false) end
+    -- the one move
+    f.heroHead = UI.Text(f, 11, "accent")
+    f.heroHead:SetPoint("TOPLEFT", 2, -26)
+    f.heroHead:SetText(L["YOUR BEST MOVE RIGHT NOW"])
+    f.hero = NightCard(f)
+    f.hero:SetPoint("TOPLEFT", 0, -42)
+    f.hero:SetPoint("RIGHT", 0, 0)
+    f.hero:SetHeight(UI.RowH(150))
+    f.hero.name:SetFont(UI.FONT, UI.Size(17), "")
+    f.hero.gold:SetFont(UI.FONT, UI.Size(22), "")
+    f.quiet = UI.Panel(f, "bg1", "line")
+    f.quiet:SetAllPoints(f.hero)
+    f.quiet.head = UI.Text(f.quiet, 15, "text")
+    f.quiet.head:SetPoint("TOPLEFT", 18, -20)
+    f.quiet.head:SetPoint("RIGHT", -18, 0)
+    f.quiet.head:SetText(L["Nothing needs you right now. Your money's fine."])
+    f.quiet.body = UI.Text(f.quiet, 12, "muted")
+    f.quiet.body:SetPoint("TOPLEFT", f.quiet.head, "BOTTOMLEFT", 0, -8)
+    f.quiet.body:SetPoint("RIGHT", -18, 0)
+    -- the four doors
+    f.doors = {}
+    for i, d in ipairs(DOORS) do
+        local t = Tile(f, L[d[2]], d[3])
+        t.key = d[1]
+        t.big:SetFont(UI.FONT, UI.Size(19), "")
+        t.line = UI.Wrap(UI.Text(t, 12, "muted"))
+        t.line:SetPoint("TOPLEFT", t.big, "BOTTOMLEFT", 0, -6)
+        t.line:SetPoint("RIGHT", -12, 0)
+        f.doors[i] = t
+    end
+    -- while you were away: one line
+    f.away = CreateFrame("Button", nil, f)
+    f.away.bg = UI.Fill(f.away, "bg1")
+    f.away.edge = UI.Border(f.away, "line")
+    f.away:SetPoint("BOTTOMLEFT", 0, 0)
+    f.away:SetPoint("RIGHT", 0, 0)
+    f.away:SetHeight(UI.RowH(30))
+    f.away.text = UI.Text(f.away, 12, "muted")
+    f.away.text:SetPoint("LEFT", 14, 0)
+    f.away.text:SetPoint("RIGHT", -14, 0)
+    if f.away.text.SetWordWrap then f.away.text:SetWordWrap(false) end
+    f.away:SetScript("OnClick", function() FT.ShowSub("you", "portfolio") end)
+    -- the doors fill the room between the move and the away line
+    local function Lay()
+        local w = f:GetWidth() or 0
+        local n = #f.doors
+        local cw = math.floor((w - (n - 1) * GAP) / n)
+        for i, t in ipairs(f.doors) do
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", f.hero, "BOTTOMLEFT", (i - 1) * (cw + GAP), -GAP)
+            if f.away:IsShown() then t:SetPoint("BOTTOM", f.away, "TOP", 0, GAP) else t:SetPoint("BOTTOM", f, "BOTTOM", 0, 0) end
+            t:SetWidth(cw)
+        end
+    end
+    f.Lay = Lay
+    UI.OnSize(f, Lay)
+    Lay()
+end
+
+-- the doors' live numbers: { big, line, go, click }
+function T.DoorFacts(key)
+    if key == "market" then
+        local M = FT.Market
+        local up = M and M.Movers and M.Movers(1, "ch7", true) or {}
+        local x = up[1]
+        local mt = FT.MarketIndex and FT.MarketIndex.Text and FT.MarketIndex.Text()
+        -- (the finish check) one item's week and the whole market's numbers side by side read as one contradiction:
+        -- the door says the riser, and only that
+        if x then
+            return { big = string.format("%s %+d%%", FT.ItemText(x.id, 18), math.floor(x.ch7 * 100 + 0.5)),
+                line = L["The biggest riser this week, of things that sell."], go = L["See what moved"],
+                click = function() FT.SelectTab("market") end }
+        end
+        return { big = L["Prices"], line = mt or L["Every item's price, and whether to buy."], go = L["Open the market"],
+            click = function() FT.SelectTab("market") end }
+    elseif key == "invest" then
+        local I = FT.Invest
+        local picks = I and I.Picks()
+        local click = function() FT.ShowSub("invest", "picks") end
+        if not picks then return { big = L["Working it out"], line = L["What's worth buying for your spare gold."], go = L["Open the list"], click = click } end
+        if FT.Spendable() < I.MIN_SPARE then
+            return { big = L["Keep your gold"], line = L["Under 100g free: Wolf keeps it for repairs, training and the next level."], go = L["Open Invest"], click = click }
+        end
+        local first = picks[1]
+        return { big = #picks == 0 and L["Nothing now"] or string.format(L["%d worth investing in"], I.Count()),
+            line = first and string.format(L["Safest right now: %s, under its usual and %s sell a day."], FT.ItemText(first.id, 24), FT.Num(math.floor(first.perDay + 0.5)))
+                or L["Nothing's under its usual price and selling well right now."],
+            go = L["Open the list"], click = click }
+    elseif key == "make" then
+        local G = FT.Gather
+        local kind = G and G.MyKind and G.MyKind()
+        local rows = G and G.List and G.List(kind) or {}
+        local top = rows[1]
+        local pays = 0
+        for _, c in ipairs(FT.Craft and FT.Craft.ProfitCrafts and FT.Craft.ProfitCrafts() or {}) do
+            if c.known and (c.profit or 0) > 0 then pays = pays + 1 end
+        end
+        local recipes = pays > 0 and string.format(L["%d of your recipes pay today."], pays) or ""
+        if top and top.ok then
+            local b = G.BestUse(top.r, top.e)
+            return { big = string.format(L["%s an hour"], FT.Money(math.floor(b.perHour), "short")),
+                line = string.format(L["Your best route: %s."], top.r.zone) .. (recipes ~= "" and ("  " .. recipes) or ""),
+                go = L["Plan a run"], click = function() FT.ShowSub("make", "gather") end }
+        end
+        -- no gathering skill yet: the best route anyway, and the skill it takes (a number, not a label)
+        if top and not top.ok and G.TopSkill and G.Eval then
+            local skill = G.TopSkill(top.r)
+            local e = G.Eval(top.r, skill)
+            if e and (e.perHour or 0) > 0 then
+                return { big = string.format(L["%s an hour"], FT.Money(math.floor(e.perHour), "short")),
+                    line = string.format(L["%s, once you have %s %d."], top.r.zone, L[top.r.kind == "ore" and "Mining" or "Herbalism"], skill)
+                        .. (recipes ~= "" and ("  " .. recipes) or ""),
+                    go = L["Open Make"], click = function() FT.ShowSub("make", "gather") end }
+            end
+        end
+        return { big = pays > 0 and string.format(L["%d recipes pay"], pays) or L["Farm and craft"],
+            line = pays > 0 and L["What you can make that sells for more than it costs today."] or L["Routes for your skill, recipes that pay, leveling a profession."],
+            go = pays > 0 and L["See them"] or L["Open Make"],
+            click = function() FT.ShowSub("make", pays > 0 and "craft" or "gather") end }
+    else
+        local I = FT.Invest
+        local yours = I and I.Yours() or {}
+        local h = I and I.Health(yours)
+        local first = yours[1]
+        return { big = h and (h.watch > 0 and (h.watch == 1 and L["1 thing to watch"] or string.format(L["%d things to watch"], h.watch)) or h.word) or L["Holdings"],
+            line = first and first.title or L["Nothing you hold needs you right now."],
+            go = L["See your stuff"], click = function() FT.ShowSub("you", "portfolio") end }
+    end
+end
+
+function T.FillFront(moves)
+    local f = T.front
+    if not f then return end
+    -- your money: gold, items, and today's change
+    local P = FT.Port
+    local gold = P and P.Gold and P.Gold() or 0
+    -- ("P and P.Rows and P.Rows()" keeps only the first return: the rows, never the worth - items always read 0)
+    local items = 0
+    if P and P.Rows then local _, w = P.Rows(); items = w or 0 end
+    local moneyText = string.format(L["Your money: %s in gold, %s in items"], FT.Money(gold, "gold"), FT.Money(math.floor(items or 0), "gold"))
+    UI.FitBits(f.money, moneyText)
+    -- the one move
+    local x = moves and moves[1]
+    T.frontMove = x
+    f.hero:SetShown(x ~= nil)
+    f.quiet:SetShown(x == nil)
+    if x then f.hero:Fill(x)
+    else
+        local e = FT.Ahead and FT.Ahead.Events(7)
+        e = e and e[1]
+        f.quiet.body:SetText(e and string.format(L["Next on my radar: %s, %s."], e.name or e.short or "?", date("%A", e.t))
+            or L["Go play: the moment something's worth doing, it's here."])
+    end
+    -- the doors
+    for _, t in ipairs(f.doors) do
+        local ok, d = pcall(T.DoorFacts, t.key)
+        if ok and d then
+            UI.FitBits(t.big, d.big or "")
+            t.line:SetText(d.line or "")
+            t.go:SetText(d.go and (d.go .. " >") or "")
+            t.click = d.click
+        end
+    end
+    -- while you were away
+    local bits = {}
+    local away = T.away
+    if away and away.has then bits[#bits + 1] = (away.big:GetText() or "") .. " " .. (away.sub:GetText() or "") end
+    local auc = T.auctions
+    if auc and auc.has then bits[#bits + 1] = (auc.big:GetText() or "") .. " " .. (auc.sub:GetText() or "") end
+    f.away:SetShown(#bits > 0)
+    UI.FitBits(f.away.text, #bits > 0 and (FT.C("dim", L["While you were away:"] .. " ") .. table.concat(bits, FT.C("dim", "  ·  "))) or "")
+    -- the doors reach down to the away line, or the bottom when there's none
+    f.Lay()
+end
+
 function T.MyName()
     local c = FT.db and FT.db.chars and FT.charKey and FT.db.chars[FT.charKey]
     return c and c.name or (UnitName and UnitName("player")) or nil
@@ -1285,16 +1481,14 @@ function T.BuildSimple(p, own)
 
     -- bottom: your bags and your raid night
     local row3 = CreateFrame("Frame", nil, p)
+    T.row3 = row3
     row3:SetPoint("TOPLEFT", tonight, "BOTTOMLEFT", 0, -GAP)
     row3:SetPoint("BOTTOMRIGHT", -PAD, PAD + 16)
     local bags = Tile(row3, L["Sell from your bags"], ICONS.bags)
     bags.click = function() FT.ShowSub("you", "portfolio") end
     T.bagsTile = bags
     local raid = Tile(row3, L["Raid night"], "Interface\\Icons\\INV_Misc_Head_Dragon_01")
-    raid.click = function()
-        FT.SelectTab("radar")
-        if FT.Tabs.radar and FT.Tabs.radar.SetSection then FT.Tabs.radar.SetSection("night") end
-    end
+    raid.click = function() FT.ShowSub("invest", "raidpicks") end
     T.raidTile = raid
     -- (Update 113, Jay: "stuff like this can shake up the market... have this information out for users in the Today
     -- tab") the week's news that moves prices: Wolf's Intel (Wowhead, Blizzard, MaxDPS), what it touches and how
@@ -1389,6 +1583,8 @@ function T.BuildSimple(p, own)
     T.record:SetScript("OnEnter", function(self) self:SetAlpha(0.85) end)
     T.record:SetScript("OnLeave", function(self) self:SetAlpha(1) end)
     T.record:Hide()
+    T.BuildFront(p)
+
 end
 
 -- what each tile says
@@ -1680,6 +1876,10 @@ function T.FillSimple()
         end
     end
     T.tonightMoves = moves
+    -- (Update 126) the front door over the tiles from before
+    if T.front then
+        for _, fr in ipairs({ T.own, T.row1, T.tonight, T.row3 }) do if fr then fr:Hide() end end
+    end
     -- an alt's better craft: one line, not a card
     local a = T.altMove
     T.tonight.alt:SetText(a and string.format(L["On %s: make %d %s (+%s)  ·  switch to them to see their moves"], a.who or "?", a.make,
@@ -1703,6 +1903,7 @@ function T.FillSimple()
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
     -- (Update 125, the finish check) no second "prices updated" line: the header says how fresh they are
     T.tonight.floor:SetText(floorLine or "")
+    T.FillFront(moves)
     -- (Update 125, Jay: "My calls last week... is completely pointless") not on Today any more
     T.record:Hide()
     if T.marketLine then
