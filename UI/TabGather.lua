@@ -238,8 +238,18 @@ function T.ShowDetail()
     detail:Show()
     local e = FT.Gather.Eval(r)
     detail.title:SetText(r.zone .. FT.C("dim", "  " .. L[KIND_WORD[r.kind]]))
-    detail.sub:SetText(string.format(L["About %s an hour at today's prices · %d nodes an hour you can pick · a lap of %s yards"],
-        FT.Money(math.floor(e.perHour), "short"), math.floor(e.nodes + 0.5), FT.Num(r.len)))
+    -- (the finishing pass) nothing you can pick here yet: what it brings once you can, and the skill that takes
+    local ahead = e.share == 0
+    if ahead then
+        local top = 0
+        for _, t in ipairs(r.types) do top = math.max(top, t.skill or 0) end
+        e = FT.Gather.Eval(r, top)
+        detail.sub:SetText(string.format(L["Once you can pick it all (%s %d): about %s an hour at today's prices · a lap of %s yards"],
+            L[r.kind == "ore" and "Mining" or "Herbalism"], top, FT.Money(math.floor(e.perHour), "short"), FT.Num(r.len)))
+    else
+        detail.sub:SetText(string.format(L["About %s an hour at today's prices · %d nodes an hour you can pick · a lap of %s yards"],
+            FT.Money(math.floor(e.perHour), "short"), math.floor(e.nodes + 0.5), FT.Num(r.len)))
+    end
     DrawRoute(detail.canvas, r)
     for i, row in ipairs(detail.lrows) do
         local it = e.items[i]

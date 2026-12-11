@@ -1047,6 +1047,163 @@ local function LayoutQueue(f, w)
     end
 end
 
+-- (Update 124) This week's order book: what to make, only as far as it sells, and where each material comes from; the
+-- cooldowns of all your characters beside it. "Make it all" puts the book in Mass craft and what's to buy on the
+-- Wolf tab's Buy list.
+function T.BuildBook(f)
+    local b = CreateFrame("Frame", nil, f)
+    b:SetAllPoints()
+    b:Hide()
+    f.book = b
+    local function Line(parent, size, color, justify)
+        local fs = UI.Text(parent, size or 12, color or "text", justify)
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        return fs
+    end
+    -- the strip: if it all sells, materials to buy, cooldowns ready
+    b.top = UI.Panel(b, "bg1", "line")
+    b.top:SetPoint("TOPLEFT")
+    b.top:SetPoint("TOPRIGHT")
+    b.top:SetHeight(44)
+    b.stats = {}
+    for i, k in ipairs({ "If it all sells", "Materials to buy", "Cooldowns ready" }) do
+        local t = Line(b.top, 10, "dim")
+        t:SetPoint("TOPLEFT", 14 + (i - 1) * 150, -7)
+        t:SetText(L[k])
+        local v = Line(b.top, 14, "text")
+        v:SetPoint("TOPLEFT", 14 + (i - 1) * 150, -21)
+        b.stats[i] = v
+    end
+    b.take = UI.Button(b.top, L["Make it all"], 10, 24, "primary", function()
+        local n, buy = FT.Queue.TakeBook(b.data)
+        if n > 0 then
+            b.take:SetLabel(buy > 0 and L["In Mass craft, mats on the Buy list"] or L["In Mass craft"])
+            b.take:FitText(20)
+        end
+    end)
+    b.take:FitText(20)
+    b.take:SetPoint("RIGHT", -12, 0)
+    b.take:SetTip(L["Make it all"], L["Puts this week's book in Mass craft and what's to buy on the auction house tab's Buy list. Nothing is bought for you."])
+    -- the cooldowns
+    b.cd = UI.Panel(b, "bg1", "line")
+    b.cd:SetPoint("TOPRIGHT", b.top, "BOTTOMRIGHT", 0, -8)
+    b.cd:SetPoint("BOTTOMRIGHT", 0, 28)
+    b.cd:SetWidth(260)
+    b.cd.head = Line(b.cd, 13, "muted")
+    b.cd.head:SetPoint("TOPLEFT", 12, -10)
+    b.cd.head:SetText(L["Cooldowns, all your characters"])
+    b.cd.rows = {}
+    for i = 1, 8 do
+        local n = Line(b.cd, 12, "text")
+        n:SetPoint("TOPLEFT", 12, -14 - i * 22)
+        n:SetPoint("RIGHT", -96, 0)
+        local w = Line(b.cd, 11, "dim", "RIGHT")
+        w:SetPoint("TOPRIGHT", -12, -14 - i * 22)
+        b.cd.rows[i] = { n = n, w = w }
+    end
+    b.cd.none = UI.Wrap(UI.Text(b.cd, 11, "dim"))
+    b.cd.none:SetPoint("TOPLEFT", 12, -36)
+    b.cd.none:SetPoint("RIGHT", -12, 0)
+    b.cd.none:SetText(L["Open each character's profession window once and Wolf keeps their cooldowns (Mooncloth, transmutes, salt)."])
+    -- the book
+    b.left = UI.Panel(b, "bg1", "line")
+    b.left:SetPoint("TOPLEFT", b.top, "BOTTOMLEFT", 0, -8)
+    b.left:SetPoint("BOTTOMRIGHT", b.cd, "BOTTOMLEFT", -8, 0)
+    b.head = {}
+    local COLS = { { "Total", 70 }, { "Profit each", 76 }, { "Make", 54 }, { "Sells a day", 70 } }
+    local x = -12
+    for i, c in ipairs(COLS) do
+        local h = Line(b.left, 10, "dim", "RIGHT")
+        h:SetPoint("TOPRIGHT", x, -10)
+        h:SetWidth(c[2])
+        h:SetText(L[c[1]])
+        b.head[i] = h
+        x = x - c[2] - 6
+    end
+    local nameHead = Line(b.left, 13, "muted")
+    nameHead:SetPoint("TOPLEFT", 12, -8)
+    nameHead:SetText(L["Make only what sells"])
+    b.list = UI.List(b.left, {
+        rowHeight = 42,
+        setup = function(row)
+            row.cols = {}
+            local cx = -12
+            for i, c in ipairs(COLS) do
+                local v = Line(row, 12, i == 1 and "up" or "text", "RIGHT")
+                v:SetPoint("TOPRIGHT", cx, -6)
+                v:SetWidth(c[2])
+                row.cols[i] = v
+                cx = cx - c[2] - 6
+            end
+            row.name = Line(row, 12, "text")
+            row.name:SetPoint("TOPLEFT", 10, -6)
+            row.name:SetPoint("RIGHT", row.cols[4], "LEFT", -8, 0)
+            row.from = Line(row, 11, "dim")
+            row.from:SetPoint("TOPLEFT", 10, -24)
+            row.from:SetPoint("RIGHT", -12, 0)
+        end,
+        update = function(row, x)
+            row.name:SetText(FT.ItemText(x.r.output, 30) .. (x.cooldown and FT.C("dim", "  " .. L["cooldown"]) or ""))
+            row.cols[1]:SetText(FT.Money(math.floor(x.total), "short"))
+            row.cols[2]:SetText(FT.Money(math.floor(x.each), "short"))
+            row.cols[3]:SetText(FT.Num(x.make))
+            row.cols[4]:SetText(FT.Num(math.floor(x.perDay)))
+            UI.FitBits(row.from, FT.C("dim", L["from"] .. " ") .. table.concat(x.from, FT.C("dim", ", ")))
+        end,
+        onEnter = function(row, x)
+            UI.TipItem(row, x.r.output)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(string.format(L["%s sell a day: %s is under half of that, so your batch doesn't push the price down."],
+                FT.Num(math.floor(x.perDay)), FT.Num(x.make)), 0.8, 0.8, 0.8, true)
+            if x.buy > 0 then GameTooltip:AddLine(string.format(L["To buy for it: %s"], FT.Money(math.floor(x.buy), "short")), 0.87, 0.75, 0.42, true) end
+            GameTooltip:Show()
+        end,
+        onClick = function(x) T.prodSel = x.r.key; FT.Queue.Set(x.r.key, x.crafts); T.SetMassView("queue") end,
+    })
+    b.list:SetPoint("TOPLEFT", 1, -30)
+    b.list:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.note = Line(b, 11, "dim")
+    b.note:SetPoint("BOTTOMLEFT", 4, 8)
+    b.note:SetPoint("RIGHT", 0, 0)
+    b.note:SetText(L["Your recipes that pay, made only as far as they sell. A click puts one in Mass craft. Your own materials count at their auction price, so a profit here beats selling them raw."])
+end
+
+function T.FillBook(b)
+    local data = FT.Queue.Book()
+    b.data = data
+    if not data then
+        b.list:SetEmptyText(L["Working out what pays..."])
+        b.list:SetItems({}, true)
+        for _, v in ipairs(b.stats) do v:SetText(FT.C("dim", "-")) end
+        return
+    end
+    b.list:SetEmptyText(L["None of your recipes pays and sells today. Wolf learns them when you open your profession windows."])
+    b.list:SetItems(data.rows, true)
+    b.stats[1]:SetText(data.total > 0 and FT.C("up", "+" .. FT.Money(math.floor(data.total), "short")) or FT.C("dim", "-"))
+    b.stats[2]:SetText(FT.Money(math.floor(data.buy), "short"))
+    local ready = 0
+    for _, c in ipairs(data.cooldowns) do if c.ready then ready = ready + 1 end end
+    b.stats[3]:SetText(ready > 0 and FT.C("up", string.format(L["%d now"], ready)) or (#data.cooldowns > 0 and L["none now"] or FT.C("dim", "-")))
+    b.take:SetUsable(#data.rows > 0)
+    b.take:SetLabel(L["Make it all"])
+    b.take:FitText(20)
+    local now = time()
+    for i, r in ipairs(b.cd.rows) do
+        local c = data.cooldowns[i]
+        if c then
+            r.n:SetText(c.name .. FT.C("dim", " · " .. c.who))
+            r.w:SetText(c.ready and FT.C("up", L["ready now"]) or FT.C("dim", FT.Duration and FT.Duration(c.at - now) or string.format(L["in %d h"], math.ceil((c.at - now) / 3600))))
+        else
+            r.n:SetText("")
+            r.w:SetText("")
+        end
+    end
+    b.cd.none:SetShown(#data.cooldowns == 0)
+end
+FT.On("FT_CRAFTS_READY", function()
+    if queueView and queueView.book and queueView.book:IsVisible() then T.FillBook(queueView.book) end
+end)
+
 local function BuildQueue(p, top)
     local f = CreateFrame("Frame", nil, p)
     f:SetPoint("TOPLEFT", 8, top or -70)
@@ -1055,7 +1212,8 @@ local function BuildQueue(p, top)
     queueView = f
     -- (88.1, Jay: "a small sub tab for my own recipes") what's in Mass craft, your recipes that pay, your Wolf Pack's
     -- (not in Wolf Beta); (Update 90, Jay) the plan: what's in Mass craft as a guide - buy, craft, sell
-    local views = { { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
+    -- (Update 124) This week's order book first: the production line
+    local views = { { "book", L["This week"] }, { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
     views[3] = { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] }
     views[#views + 1] = { "plan", L["The plan"] }
     f.views = UI.Segmented(f, views, T.SetMassView, 22)
@@ -1066,6 +1224,7 @@ local function BuildQueue(p, top)
     QueueFooter(f)
     -- (Update 80.1) any recipe of any profession, by its name: type, pick, it's in production
     T.BuildRecipeFind(f)
+    T.BuildBook(f)
     f.guide = UI.Guide(f)
     f.guide:SetPoint("TOPLEFT")
     f.guide:SetPoint("BOTTOMRIGHT", 0, 40)
@@ -1329,16 +1488,20 @@ function T.RefreshQueue()
         end
         return out
     end
-    local view = T.massView or (FT.db.ui and FT.db.ui.massView) or "queue"
+    local view = T.massView or (FT.db.ui and FT.db.ui.massView) or "book"
     T.massView = view
     if f.views then f.views:SetValue(view) end
-    -- (Update 90) The plan: the guide in the lists' place
+    -- (Update 90) The plan: the guide in the lists' place; (Update 124) the order book: its own page
     local plan = view == "plan"
+    local book = view == "book"
     f.guide:SetShown(plan)
-    f.left:SetShown(not plan)
-    f.right:SetShown(not plan)
-    if f.list.guideSwitch then f.list.guideSwitch:SetShown(not plan) end
-    f.card:SetShown(not plan)
+    f.book:SetShown(book)
+    f.left:SetShown(not plan and not book)
+    f.right:SetShown(not plan and not book)
+    if f.list.guideSwitch then f.list.guideSwitch:SetShown(not plan and not book) end
+    f.card:SetShown(not plan and not book)
+    for _, x in ipairs({ f.total, f.shop, f.clear }) do x:SetShown(not book) end
+    if book then T.FillBook(f.book) end
     if plan then f.guide:SetBlocks(T.MassBlocks(rows, mats, tot), T.massWas == "plan") end
     T.massWas = view
     local shown = view == "mine" and Adds(yours) or (view == "pack" and Adds(packs)) or rows
@@ -1351,7 +1514,7 @@ function T.RefreshQueue()
     -- whole of Mass craft's shopping stays in the line under the list (to buy ...)
     f.mats:SetItems(sel and FT.Queue.MatsFor(sel) or mats, true)
     T.FillCard(f.card, sel)
-    if view == "plan" then f.card:Hide() end
+    if view == "plan" or view == "book" then f.card:Hide() end
     local parts = {}
     if #rows > 0 then
         parts[#parts + 1] = string.format(L["%d crafts"], tot.crafts)

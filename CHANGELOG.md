@@ -1,5 +1,36 @@
 # Wolf
 
+## Update 124 - Make gold, rebuilt: from lists to loops
+
+**Restart the game for this one** (not just /reload): it adds new files.
+
+- **Invest is a fund now.** "What I'd add this week": each idea is a position with a reason (raid week, leveling
+  wave, enchant demand, rising demand, under its cost, a recipe bet, near the vendor floor, an event), how many to
+  buy at today's price, the way out, the worst case (what a vendor pays), and how often calls like it were right.
+  Take it puts it on the Wolf tab's Buy list; Not for me hides it. Sizes follow your mandate from The Book (Steady,
+  Balanced, Aggressive), never more than about four days of sales or half of what's listed, and nothing new while
+  your loss guard is on. "Your positions": each with one status (needs a look, ready to sell, on plan) and one line;
+  a click opens its story: paid, worth, its price since, what Wolf is watching, Sell some now. Along the bottom, the
+  record by reason. The old Levelers, Futures and Hold lanes are a click away.
+- **Gathering**: 75 herb and mining routes, every zone, drawn from the game's own node spawns, each a loop with what
+  an hour brings at today's prices for your skill, and what to do with it after (sell, hold, smelt or craft). Start
+  run counts what you pick; a quiet line under the minimap follows the run (right-click it: a line, the old panel or
+  off; minimap and world map dots on or off; how faint), and the session tracker is part of it. When it ends, a run
+  card: what you got, what each is worth, what to do with each. Mob farms and dungeons are a link at the top.
+- **Services** (it was Enchanting): what trade asks for this week, counted while you're online - any enchant,
+  transmutes, portals, opening lockboxes, "LF tailor" and other crafters - with who on your side can do each, the
+  mats and the tip. Your customers and tips (a trade with their item in the "will not be traded" slot). For an
+  enchanter, the disenchant loop: greens listed under what they break into, to the Buy list in one click. Learn
+  next: the most-asked enchant nobody on your side knows.
+- **Events** (it was Crates): the next month on one line - the Faire, holiday weeks, Winter Veil, the raids, the
+  crates - and a card for each with what it moves and what to do now; Add to Invest takes an event's item as a
+  position. The raid card lists your positions timed for it; the crates card shows today's cheapest fill.
+- **Mass craft opens on This week**: an order book of your recipes that pay, each made only as far as it sells
+  (under half a day's sales), with where every material comes from (yours from Invest, a gathering run, one you
+  make, the auction house), the cooldowns of all your characters, and Make it all: the book into Mass craft and
+  what's to buy onto the Buy list.
+- Memory on a full price file: about 50 MB held after login, peak about 81 MB.
+
 ## Update 123 - One Scan button, shared with everyone
 
 - **Scan, on the auction house window itself**: a slim bar on top of the game's window, whichever tab is open, with

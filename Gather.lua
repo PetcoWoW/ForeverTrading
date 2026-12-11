@@ -104,6 +104,19 @@ function G.Runs(key)
     return { n = n, usual = sum / n, best = best, last = last }
 end
 
+-- (Update 124) the route whose last two weeks of runs brought this item (Mass craft says where a material came
+-- from): its name, or nil
+function G.FromRun(id)
+    local best, at
+    local cut = time() - 14 * 86400
+    for _, s in ipairs(FT.Session and FT.Session.List() or {}) do
+        if s.route and (s.start or 0) >= cut and s.items and (s.items[id] or 0) > 0 and (not at or s.start > at) then
+            best, at = s.routeName or s.route, s.start
+        end
+    end
+    return best
+end
+
 -- the list for a kind ("herb", "ore" or "both"): what pays this character most first, out of reach last
 function G.List(kind)
     local out = {}

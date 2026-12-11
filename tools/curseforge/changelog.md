@@ -1,3 +1,17 @@
+**Wolf - Update 124: Make gold, rebuilt**
+
+Restart the game for this one (not just /reload): it adds new files.
+
+- Invest is a fund: ideas with a reason, a size, the way out and the worst case; your positions with one status
+  each and their story; the record by reason. Sizes follow your mandate from The Book.
+- Gathering: 75 herb and mining routes in every zone, what an hour brings for your skill, a quiet run line under the
+  minimap you control, and a run card at the end.
+- Services (was Enchanting): what trade asks for (enchants, transmutes, portals, lockboxes, crafters), who on your
+  side can do it, your customers and tips, the disenchant loop, and what to learn next.
+- Events (was Crates): the next month on one line, a card per event with what to stock, and the crates' cheapest fill.
+- Mass craft opens on This week: an order book that makes only what sells, where each material comes from, every
+  character's cooldowns, and Make it all.
+
 **Wolf - Update 123: one Scan button, shared with everyone**
 
 - A Scan button on top of the auction house window, whichever tab is open: a progress bar with the items read and

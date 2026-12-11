@@ -31,7 +31,10 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 - **A gold floor:** set the gold you always want to keep, and no buy Wolf suggests ever dips under it.
 - **Search that forgives typos,** and finds recipes and enchants too: what an enchant does, where to learn it, its
   materials, the cheapest way to get them, and what to charge for it.
-- **Make gold:** flips, investing, farm spots, dungeon runs, crafting for profit and disenchanting deals.
+- **Make gold, five ways:** Invest (a fund: ideas with a reason, a size, the way out and the worst case, and your
+  positions watched by their reason), Services (what trade asks for: enchants, transmutes, portals, lockboxes,
+  crafting), Events (the next month and what each event moves), Gathering (herb and mining routes for your skill,
+  with a quiet run line under the minimap) and Mass craft (an order book that makes only what sells).
 - **Level it up, every profession, 1 to 300:** the trainer before each rank, the vendor goods to bring, and one
   click to craft each step.
 - **Mass craft, the Buy list, undercut alerts and posting:** the Wolf tab at the auction house, one Next button.

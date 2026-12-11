@@ -5,6 +5,7 @@
 -- from what you hold and what runs out first, what each brings after the cut and the listing, what crafting adds
 -- over selling the materials raw, and the batch the market takes in three days. Kept per server and side.
 local ADDON, FT = ...
+local L = FT.L
 
 local Q = {}
 FT.Queue = Q
@@ -238,3 +239,92 @@ FT.On("FT_RECIPES_CHANGED", function()
         if gone then Said() end
     end)
 end)
+
+---------------------------------------------------------------------------
+-- (Update 124) Mass craft as a production line: this week's order book. Your recipes that pay, each made only as
+-- far as it sells (under half a day's sales, so your own batch doesn't push the price down; a cooldown's crafts in
+-- a week at most), with where each material comes from - what you hold (an Invest position, a gathering run's take),
+-- what you make, the auction house - and the cooldowns of all your characters.
+---------------------------------------------------------------------------
+Q.BOOK_ROWS = 8
+local BOOK_SHARE = 0.4 -- of a day's sales, at most
+
+-- where one material comes from: "yours" (held: how many), "make" (you make it), "ah", "vendor"; and the word for it
+local function From(part, need)
+    local id = part.itemID
+    local held = FT.Port and FT.Port.Count(id) or 0
+    if held >= need then
+        local why
+        if FT.Invest and FT.Invest.DB().pos[id] then why = L["from Invest"]
+        elseif FT.Gather and FT.Gather.FromRun and FT.Gather.FromRun(id) then why = string.format(L["from your %s run"], FT.Gather.FromRun(id)) end
+        return "yours", string.format(L["your %s"], FT.ItemText(id, 22)) .. (why and (" (" .. why .. ")") or "")
+    end
+    local r = FT.Craft.RecipeFor and FT.Craft.RecipeFor(id)
+    if r and next(r.knownBy or {}) and part.source == "craft" then return "make", string.format(L["%s you make"], FT.ItemText(id, 22)) end
+    if part.source == "vendor" then return "vendor", string.format(L["%s from a vendor"], FT.ItemText(id, 22)) end
+    return "ah", (held > 0 and string.format(L["%d %s from the auction house"], need - held, FT.ItemText(id, 22)))
+        or string.format(L["%s from the auction house"], FT.ItemText(id, 22))
+end
+Q.From = From
+
+-- { rows = { { r, e, perDay, make (items), crafts, each (profit an item), total, from = { word, ... }, buy (copper) } },
+--   total, buy, cooldowns = { { who, name, at, ready } } }; nil while Wolf works out what pays (FT_CRAFTS_READY)
+function Q.Book()
+    local list = FT.Craft.ProfitCrafts()
+    if not list then return nil end
+    local rows = {}
+    for _, c in ipairs(list) do
+        if c.known and c.mode == "sell" and c.perDay and c.perDay >= 1 and (c.profit or 0) > 0 then
+            local r, e = c.recipe, c.eval or {}
+            local qty = r.outputQty or 1
+            local make = math.floor(c.perDay * BOOK_SHARE)
+            if c.cooldown then make = math.min(make, math.floor(7 / c.cooldown) * qty) end
+            local crafts = math.max(1, math.floor(make / qty))
+            make = crafts * qty
+            local x = { r = r, e = e, perDay = c.perDay, make = make, crafts = crafts, each = c.profit / qty,
+                total = c.profit * crafts, from = {}, buy = 0, cooldown = c.cooldown }
+            for _, part in ipairs(e.parts or {}) do
+                local need = crafts * (part.qty or 1)
+                local kind, word = From(part, need)
+                x.from[#x.from + 1] = word
+                if kind == "ah" or kind == "vendor" then
+                    local held = FT.Port and FT.Port.Count(part.itemID) or 0
+                    local n = math.max(0, need - held)
+                    local cost = n > 0 and ((part.source == "ah" and FT.Hist.CostToBuy(part.itemID, n)) or (part.unit and part.unit * n)) or 0
+                    x.buy = x.buy + (cost or 0)
+                end
+            end
+            rows[#rows + 1] = x
+        end
+    end
+    table.sort(rows, function(a, b) return a.total > b.total end)
+    for i = #rows, Q.BOOK_ROWS + 1, -1 do rows[i] = nil end
+    local total, buy = 0, 0
+    for _, x in ipairs(rows) do total, buy = total + x.total, buy + x.buy end
+    -- the cooldowns, every character on your side: ready now first, then the soonest
+    local cds, now = {}, time()
+    for key, cl in pairs(FT.db.cooldowns or {}) do
+        local ch = FT.db.chars and FT.db.chars[key]
+        if ch and FT.SameSide(ch.side) then
+            for name, at in pairs(cl) do
+                cds[#cds + 1] = { who = key == FT.charKey and L["you"] or ch.name or "?", name = name, at = at, ready = at <= now }
+            end
+        end
+    end
+    table.sort(cds, function(a, b) return a.at < b.at end)
+    return { rows = rows, total = total, buy = buy, cooldowns = cds }
+end
+
+-- the whole book into Mass craft, and what's to buy onto the Wolf tab's Buy list
+function Q.TakeBook(book)
+    book = book or Q.Book()
+    if not book then return 0 end
+    for _, x in ipairs(book.rows) do Q.Set(x.r.key, x.crafts) end
+    local _, mats = Q.Plan()
+    local items = {}
+    for _, m in ipairs(mats) do
+        if m.buy > 0 and m.source ~= "vendor" then items[#items + 1] = { id = m.id, qty = m.buy, max = m.unit and math.floor(m.unit * 1.15) or nil } end
+    end
+    if #items > 0 then FT.Shop.Set(L["This week's order book"], items) end
+    return #book.rows, #items
+end
