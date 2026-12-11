@@ -12,7 +12,8 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 
 1. **Install Wolf** with the CurseForge app (or WowUp), then **restart the game fully** the first time. New
    addons load at launch, not on `/reload`. Wolf's Den (its prices and recipes) and Wolf Data come with it.
-2. **Prices from day one.** Wolf's Den brings every US WoW Forever auction house's prices, refreshed every hour.
+2. **Prices from day one, refreshed every hour.** Wolf's Den brings every US WoW Forever auction house's prices,
+   free. Keep it updated in the CurseForge app and your prices stay fresh.
 3. **Scan when you want.** Wolf never scans by itself: press **Scan** on Wolf's panel beside the auction house.
    Your own scans always win when they're newer. Have Auctionator? Wolf reads its scans too.
 4. **Play with your guild.** Wolf users in the same guild quietly share prices, so everyone's stay fresh.
@@ -37,6 +38,22 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 - **Little helpers:** the quest reward worth the most gets a gold mark, enchanters hear about customers asking in
   trade, and Wolf's keys (Escape > Key Bindings > Wolf) open any item's card from its tooltip.
 - **Where items come from:** every item's drops, vendors and quests, from Wolf Data.
+
+---
+
+## Even fresher prices: Wolf prices (Windows)
+
+The Den is fresh whenever the CurseForge app updates it. For prices the moment Blizzard posts them, add
+**Wolf prices**, a tiny free helper that sits by your clock:
+
+- **Every 15 minutes** it checks for Blizzard's newest prices and puts them in Wolf's folder. At the auction house,
+  Wolf tells you when they're ready, and one click loads them.
+- **It keeps Wolf itself up to date** too, while you play.
+- **Nothing in your way:** no windows, no notifications, no sounds. It installs for your Windows user only, with no
+  admin rights.
+
+**[Download Wolf prices](https://github.com/PetcoWoW/Wolf/releases/download/companion/WolfPricesSetup.exe)** and run
+it. It finds World of Warcraft and Wolf by itself.
 
 ---
 
