@@ -767,6 +767,84 @@ end)
 -- (v0.57) the farming tracker: a gather starts it quietly, quiet minutes pause it (not counted), loot goes on, paused
 -- long ends and keeps it; a tiny one isn't kept; your own session takes over. (Update 72) the pause fits your pace,
 -- one stray loot doesn't wake it, town / a flight / the hearthstone end it, another zone starts a new one
+-- (Update 124) Gathering: routes priced for your skill, a run with a route, its line under the minimap, the card
+step("gathering", function()
+  local G, S = FT.Gather, FT.Session
+  if S.Current() then S.Stop() end
+  local keepRoutes = FT.ROUTES
+  if not FT.ROUTES or #FT.ROUTES == 0 then
+    FT.ROUTES = { { z = 1423, zn = "Eastern Plaguelands", k = "herb", len = 11453, rate = 45, pts = 400, t = "13466:200:285,13463:100:270,8836:100:220", w = "341,600;303,722;400,700;450,500" } }
+  end
+  G.ResetStop()
+  local c = FT.db.chars[FT.charKey]
+  local profsWas = c.profs
+  c.profs = { Herbalism = 300, Mining = 0 }
+  local rows = G.List("herb")
+  assert(#rows > 0, "routes listed")
+  local epl
+  for _, x in ipairs(rows) do if x.r.zone == "Eastern Plaguelands" then epl = x end end
+  assert(epl and epl.ok and epl.e.nodes > 0, "Eastern Plaguelands: yours to gather")
+  c.profs = { Herbalism = 100 }
+  local low = G.Eval(epl.r, 100)
+  assert(low.share == 0 and low.need, "too low a skill: none of it, and what it needs: " .. tostring(low.need))
+  c.profs = { Herbalism = 300, Mining = 0 }
+  -- the page
+  FT.Show()
+  FT.ShowSub("make", "gather")
+  local T = FT.Tabs.gather
+  T.Refresh()
+  assert(T.kind and FT.currentTab == "gather", "the Gathering page")
+  -- a run: quiet, its route on it, nodes counted, the line under the minimap
+  local said0 = #mock.prints
+  assert(G.Start(epl.r.key), "run started")
+  assert(#mock.prints == said0, "nothing said in chat")
+  local s = S.Current()
+  assert(s and s.route == epl.r.key and s.plan, "a session with its route")
+  LOOT_ITEM_SELF_MULTIPLE = LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d."
+  local herb = "|cffffffff|Hitem:13466::::::::60:::::|h[Plaguebloom]|h|r"
+  mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF_MULTIPLE, herb, 2))
+  mock.run(3, 0.5)
+  mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF_MULTIPLE, herb, 1))
+  mock.run(1, 0.5)
+  assert((s.nodes or 0) == 2, "two loots, two nodes: " .. tostring(s.nodes))
+  local line = _G.WolfOfBootyBayRunLine
+  assert(line and line:IsShown() and (line.text:GetText() or ""):find("2 nodes", 1, true), "the line: " .. tostring(line and line.text:GetText()))
+  local hud = _G["WolfOfBootyBaySession"]
+  assert(not (hud and hud:IsShown()), "the old panel stays away")
+  -- the next stop, in the route's zone
+  local realBest, realPos, realWorld = C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_Map.GetWorldPosFromMapPos
+  C_Map.GetBestMapForUnit = function() return epl.r.map end
+  C_Map.GetPlayerMapPosition = function() return { x = 0.30, y = 0.60 } end
+  C_Map.GetWorldPosFromMapPos = function(_, v) return 0, { x = -v.y * 3000, y = -v.x * 4000 } end
+  CreateVector2D = CreateVector2D or function(x, y) return { x = x, y = y } end
+  local nx = G.Next()
+  assert(nx and nx.yards and nx.dir, "the next stop: how far and which way")
+  FT.RunLine.Update()
+  assert((line.text:GetText() or ""):find("next", 1, true), "the line says the next stop: " .. tostring(line.text:GetText()))
+  FT.RunLine.DrawMini()
+  -- the menu: how it shows
+  FT.RunLine.SetOption("show", "off")
+  assert(not line:IsShown(), "off: nothing")
+  FT.RunLine.SetOption("show", "line")
+  FT.RunLine.SetOption("alpha", 0.3)
+  -- the end: the card
+  S.Stop()
+  assert(G.lastRun and G.lastRun.route == epl.r.key, "the run kept")
+  FT.RunLine.Card(G.lastRun)
+  local card = _G.WolfOfBootyBayRunCard
+  assert(card and card:IsShown() and card.rows[1]:IsShown(), "the run card, its items")
+  mock.layout.Settle(card)
+  local found, texts = mock.layout.Overlaps(card)
+  for _, o in ipairs(found) do print(string.format("OVERLAP [run card] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
+  local cut = 0
+  for _, t in ipairs(texts) do if t.cut then cut = cut + 1 print(string.format("CUT [run card] %q", t.text:sub(1, 60))) end end
+  assert(#found == 0, "the card lays out")
+  card:Hide()
+  C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_Map.GetWorldPosFromMapPos = realBest, realPos, realWorld
+  FT.db.ui.runLine = nil
+  c.profs = profsWas
+  FT.ROUTES = keepRoutes
+end)
 step("auto session", function()
   LOOT_ITEM_SELF = LOOT_ITEM_SELF or "You receive loot: %s."
   LOOT_ITEM_SELF_MULTIPLE = LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d."
@@ -8397,8 +8475,11 @@ step("v0.51", function()
     d:Hide()
   end
 
-  -- the folded session tracker: no "Session", pause and stop on it, narrower
+  -- the folded session tracker: no "Session", pause and stop on it, narrower (Update 124: the run line's Panel)
   FT.S.sessionPanel = true
+  FT.db.ui = FT.db.ui or {}
+  local lineWas = FT.db.ui.runLine
+  FT.db.ui.runLine = { show = "panel" }
   FT.Session.Start()
   FT.db.ui = FT.db.ui or {}
   FT.db.ui.hudFolded = true
@@ -8419,6 +8500,7 @@ step("v0.51", function()
   FT.UpdateHUD()
   assert(not h.miniPause:IsShown() and h:GetWidth() == 260, "unfolded: as before")
   FT.Session.Stop()
+  FT.db.ui.runLine = lineWas
 
   -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
@@ -8426,7 +8508,7 @@ step("v0.51", function()
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
   -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
   -- (Update 118) Invest (levelmats) first; Enchanting and Dungeons off the bar, reachable by link
-  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "levelmats,de,crates,gather,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -9730,12 +9812,12 @@ step("one big batch", function()
   EV.SetSide("de", inv[1].id)
   mock.run(60, 0.25)
   print("disenchanting rows: " .. #EV.DERows())
-  -- Farm: mob drops are a Show of it, Gathering's old link lands on Farm
+  -- Farm: mob drops are a Show of it; (Update 124) Gathering is its own section again
   FT.ShowSub("make", "drops")
   local place = FT.Place()
   assert(FT.Tabs.signals.FarmMode() == "drops" and place and place.sub == "spots", "Drops: Farm's Show (" .. tostring(place and place.sub) .. ")")
   FT.ShowSub("make", "gather")
-  assert(FT.Tabs.signals.FarmMode() == "spots", "Gathering's old link: Farm")
+  assert(FT.currentTab == "gather", "Gathering: its own page")
 end)
 
 -- (Update 74) the UI study: Today shows your gold first, a first flip for newcomers, one search, a calm header

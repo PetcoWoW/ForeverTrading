@@ -52,6 +52,10 @@ Futures.lua
 Companion.lua
 AHSession.lua
 Farm.lua
+Gather.lua
+Fund.lua
+Services.lua
+Events.lua
 Where.lua
 Me.lua
 Calc.lua
@@ -84,6 +88,10 @@ Extra\Logic18.lua
 Extra\Logic19.lua
 Extra\Logic20.lua
 Extra\Logic21.lua
+Extra\Logic22.lua
+Extra\Logic23.lua
+Extra\Logic24.lua
+Extra\Logic25.lua
 UI\Theme.lua
 UI\Widgets.lua
 UI\Chart.lua
@@ -104,6 +112,11 @@ UI\TabCalc.lua
 UI\Farm.lua
 UI\Snipe.lua
 UI\News.lua
+UI\TabGather.lua
+UI\RunLine.lua
+UI\TabFund.lua
+UI\TabServices.lua
+UI\TabEvents.lua
 Extra\UI1.lua
 Extra\UI2.lua
 Extra\UI3.lua
@@ -121,3 +134,7 @@ Extra\UI14.lua
 Extra\UI15.lua
 Extra\UI16.lua
 Extra\UI17.lua
+Extra\UI18.lua
+Extra\UI19.lua
+Extra\UI20.lua
+Extra\UI21.lua

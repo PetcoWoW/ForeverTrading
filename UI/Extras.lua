@@ -1864,7 +1864,9 @@ function FT.UpdateHUD()
     local s = S.Current()
     -- (v0.57) a farming session (it ran by itself) shows nothing on screen; (v0.61) unless it's pinned from the
     -- minimap's session card - and a session of yours can be taken off the screen there too
-    if not s or not FT.Session.OnScreen(s) then
+    -- (Update 124) the run line (UI/RunLine.lua) is how a session shows; this panel only when it's picked there
+    local mode = FT.RunLine and FT.RunLine.Option("show") or "panel"
+    if not s or not (mode == "panel" and FT.Session.OnScreen(s) or s.pinned) then
         if hud then hud:Hide() end
         return
     end

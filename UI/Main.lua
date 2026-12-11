@@ -17,7 +17,7 @@ FT.Tabs = {}
 local TAB_ORDER = { "today", "market", "make", "craft", "raidpvp", "you", "settings" }
 FT.TAB_ORDER = TAB_ORDER
 local TAB_LABELS = { today = "Today", desk = "The Desk", market = "Market", craft = "Craft", make = "Make gold", you = "Holdings", signals = "Make gold",
-    calc = "Calculator", mass = "Make gold", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
+    calc = "Calculator", mass = "Make gold", gather = "Make gold", radar = "Raid & PvP", pvp = "Raid & PvP", raidpvp = "Raid & PvP", portfolio = "Holdings", sell = "Sell", sessions = "Your runs", settings = "Settings",
     full = "Closed beta" } -- (Update 77) Wolf Lite's last tab (Extra/UI3.lua); (Update 81) Wolf Beta's
 
 -- the groups: their sections in order { key, label, page, view (the page's own view, if it has views) }
@@ -37,7 +37,9 @@ FT.GROUPS = {
         { "de", "Enchanting", "signals", "make", flip = "de", nobar = true },
         -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
         { "crates", "Crates", "signals", "make", flip = "crates", show = function() return not FT.Ladder or FT.Ladder.Open("crates") end },
-        { "spots", "Farm", "signals", "farm", farm = "spots" },
+        -- (Update 124) Gathering: routes, the run, the run card; mob farms and dungeons are linked from it (off the bar)
+        { "gather", "Gathering", "gather" },
+        { "spots", "Farm", "signals", "farm", farm = "spots", nobar = true },
         -- (Update 115, Jay: the dungeons "doesn't seem that useful in terms of practicality") off the bar
         { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons", nobar = true },
         -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle).
@@ -53,11 +55,11 @@ FT.GROUPS = {
         { "sessions", "Your runs", "sessions", show = function() return FT.Session and FT.Session.List and #FT.Session.List() > 0 end } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", mass = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
+local GROUP_OF = { signals = "make", mass = "make", gather = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
 local groupBars = { make = {}, you = {}, raidpvp = {} }
 local groupLast = { make = "levelmats", you = "portfolio", raidpvp = "raid" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
-local OLD_MAKE = { make = "levelmats", dips = "levelmats", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops", gather = "gather" }
+local OLD_MAKE = { make = "levelmats", dips = "levelmats", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops" }
 local FARM_KEY = { spots = "spots", drops = "spots", dungeons = "dungeons", all = "spots" }
 FT.FARM_KEY = FARM_KEY
 
@@ -818,11 +820,11 @@ function FT.ShowSub(group, key)
         if key == "craft" then FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end return end
         -- (Update 73) Raids and PvP: tabs of their own
         if key == "raid" or key == "pvp" then FT.SelectTab(key == "raid" and "radar" or "pvp") return end
-        -- (Update 75) Drops and Gathering: Farm, its Show on mob drops / everything
-        if key == "drops" or key == "gather" then
+        -- (Update 75) Drops: Farm, its Show on mob drops (Update 124: Gathering is a section of its own again)
+        if key == "drops" then
             FT.ShowSub("make", "spots")
             local S = FT.Tabs.signals
-            if S and S.SetFarmMode then S.SetFarmMode(key == "drops" and "drops" or "spots") end
+            if S and S.SetFarmMode then S.SetFarmMode("drops") end
             return
         end
         if key == "farm" then
