@@ -151,11 +151,8 @@ local SETTINGS = {
 
     -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house... put auto scans in the options")
     autoScan = { "check", "Scan by itself at the auction house",
-        tip = function()
-            return FT.Flip and "Off (the usual, like Auctionator): Wolf reads the auction house only when you press Snipe or Scan. On: it checks prices as you arrive when they're over an hour old, keeps the item you have open fresh, and starts sniping when the shelf opens. Everything pauses while you search, buy or post."
-                or "Off (the usual, like Auctionator): Wolf reads the auction house only when you press Scan, on its panel beside the auction house. On: it checks prices as you arrive when they're over an hour old and keeps the item you have open fresh. Everything pauses while you search, buy or post."
-        end },
-    undercut = { "check", "Undercut by a copper", when = function() return FT.Flip ~= nil end,
+        tip = "Off (the usual, like Auctionator): Wolf reads the auction house only when you press Scan, on the bar over the auction house window. On: it checks prices as you arrive when they're over an hour old and keeps the item you have open fresh. Everything pauses while you search, buy or post." },
+    undercut = { "check", "Undercut by a copper",
         tip = "Off (the usual): post at the lowest listing - on Forever the newest at a price sells first, so matching sells as fast and keeps prices up. On: a copper under it." },
     deepFull = { "check", "Deep full scan (every auction)",
         tip = "Reads every single auction (the game allows it once every 15 minutes): order books and auction counts of every item, not only the lowest price. The game freezes for a few seconds while it is read. In between, the quick full scan runs." },
@@ -204,9 +201,6 @@ local SETTINGS = {
     -- (95.9) the Outlook's measured signals (full Wolf only: Wolf Beta has no Outlook)
     outlookAnchors = { "check", "Outlook: floor, craft cost, supply, chart",
         tip = "Where an item is headed also reads what a vendor pays for it, what it costs to make, whether yesterday more expired unsold than sold, and its last 12 hours. Each was tested on the price robot's record. Off: the Outlook as before, and Coming up's calls go back to their own rule." },
-    -- (95.12, from Goonberg) Flip's risk flags: shown with an "!" on the deal; on, those deals are left out
-    flipHideFlagged = { "check", "Flip: hide flagged deals",
-        tip = "A flip gets an \"!\" when its price is falling, swings a lot from day to day, has few days of prices, sells under 1 a day or looks odd. On: those deals are left out. Off: they show, flagged." },
     spikeGuard = { "check", "Don't trust buyouts",
         tip = "Someone bought out the cheap lots and listed them far higher: the lowest price then says little. The fair price is the median of the prices of the last days up to an hour ago, each weighted by how many were listed at it and how recent it is. When the price is far above it, profits and signals count the fair price." },
     spikeAbove = { "choice", "Jump: above the fair price by", options = PctOptions({ 30, 50, 100, 200 }) },
@@ -468,7 +462,7 @@ local SECTIONS = {
         { "meme", tip = "TO THE MOON and RUG PULL names on the Terminal, WHALE ALERT when one seller holds most of an item, APE IN on the strongest buys." },
         "watchLive", "watchMaterials", "farmTips", "undercutAlert" } },
     { "Signals", "right", rows = { "minProfit", "minMargin", "sellAbove", "buyBelow", "avgDays", "holdTrends", "outlookAnchors",
-        "flipHideFlagged", "spikeGuard", "spikeAbove", "fallBelow", "floodAbove", "dealBelow", "dealMin" } },
+        "spikeGuard", "spikeAbove", "fallBelow", "floodAbove", "dealBelow", "dealMin" } },
     { "Exchange", "right", rows = { "sharePrices", "netDeals", "shareUsage", AskRow } },
     { "Data", "right", rows = { "keepDaily", "trackAll", "keepDays", FootprintRow, UnseenRow, ReloadRow } },
     { "About", "right", basic = true, rows = { AboutRows } },

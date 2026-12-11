@@ -258,8 +258,6 @@ function S.AddBrowse(sum, results)
         local key = row.itemKey
         local id, p, q = key and key.itemID, row.minPrice, row.totalQuantity
         if Positive(id, p, q) then
-            -- each version of a piece of gear keeps its own lowest price (Flip judges by it)
-            if key.itemSuffix and key.itemSuffix ~= 0 and FT.Flip and FT.Flip.NoteSuffix then FT.Flip.NoteSuffix(key, p) end
             local e = sum.items[id]
             if not e then
                 sum.items[id] = { p = p, q = q, key = key, r = sum.read }
@@ -357,9 +355,8 @@ S.mode = nil -- nil, "full" or "mine"
 local function Reset()
     if S.ticker then S.ticker:Cancel() end
     if S.timeoutTimer then S.timeoutTimer:Cancel() end
-    S.wasSnipe = S.snipe
     for _, f in ipairs({ "ticker", "timeoutTimer", "mode", "phase", "current", "sum" }) do S[f] = nil end
-    for _, f in ipairs({ "waiting", "wantMore", "asked", "deep", "auto", "snipe" }) do S[f] = false end
+    for _, f in ipairs({ "waiting", "wantMore", "asked", "deep", "auto" }) do S[f] = false end
     FT.scanning = false
 end
 
@@ -415,8 +412,11 @@ function S.Progress()
         local phase = S.phase
         if phase == "wait" then return 0.03, L["Full scan: waiting for the server..."] end
         if phase == "browse" then
+            -- (Update 123) against the last full scan's count when there's one: a bar that fills like the real thing
             local n = S.sum and S.sum.count or 0
-            return math.min(0.9, 0.05 + 0.85 * n / (n + 3000)), string.format(L["Full scan: %s items"], FT.Num(n))
+            local last = FT.db and tonumber(FT.db.lastFullCount)
+            local f = last and last > 0 and 0.05 + 0.85 * math.min(1, n / last) or 0.05 + 0.85 * n / (n + 3000)
+            return math.min(0.9, f), string.format(L["Full scan: %s items"], FT.Num(n))
         end
         if phase == "read" then
             local all = S.total or 0
@@ -455,7 +455,7 @@ local function AskDeep()
     return true
 end
 
--- the browse list is in (or as much as will come): saved, or kept for the sniper
+-- the browse list is in (or as much as will come): saved
 local function BrowseIn()
     if S.ticker then
         S.ticker:Cancel()
@@ -464,14 +464,8 @@ local function BrowseIn()
     local sum = S.sum
     S.Sweep(sum)
     S.lastBrowse = { items = sum.items, t = time(), count = sum.count }
-    -- the sniper's reads go into the history once an hour at most (each save redoes every list in Wolf)
-    if S.snipe and not S.snipeSave then
-        S.snipePool = sum
-        Reset()
-        FT.Fire("FT_SNIPE_READ")
-        return
-    end
-    if S.snipe then S.snipeSaved, S.snipePool = time(), nil end
+    -- (Update 123) how many items it read: the next scan's progress bar counts against it
+    if FT.db and (sum.count or 0) > 0 then FT.db.lastFullCount = sum.count end
     local function Said(items) Done("full", string.format(L["Full scan done: %s items."], FT.Num(items))) end
     S.SaveSummary(sum, time(), "full", Said)
 end
@@ -495,9 +489,10 @@ local function BrowseTick()
     end
 end
 
--- a full scan begins (the sniper's too)
+-- a full scan begins
 local function BeginFull()
     S.mode, S.phase = "full", "wait"
+    S.startedAt = GetTime() -- (Update 123: the Scan bar's clock)
     S.done, S.total = 0, 0
     FT.scanning = true
 end
@@ -534,10 +529,6 @@ function S.StartFull(quiet)
     return true
 end
 
--- Wolf Flip's sniper: a quiet read of the browse list, giving way to anything you do. Saved into the history when
--- no whole-house read is newer than an hour (a Scan you press: 15 minutes).
-S.SNIPE_SAVE = 60 * 60
-
 -- the browse list came while our full scan reads it (true: it was ours)
 local BrowseWhole
 local function TakeBrowse(added)
@@ -550,7 +541,7 @@ local function TakeBrowse(added)
     end
     local rows = added
     if not rows then -- the whole list (again): read from the start
-        S.sum = S.NewSummary(S.snipe and not S.snipeSave and S.sum or nil)
+        S.sum = S.NewSummary(nil)
         rows = AH.GetBrowseResults()
     end
     S.AddBrowse(S.sum, rows)
@@ -586,6 +577,7 @@ local function ReadDeep()
     local function Read(acc, t)
         S.ticker = nil
         local function Said(items)
+            if FT.db and (items or 0) > 0 then FT.db.lastFullCount = items end
             Done("full", string.format(L["Full scan done: %s items, %s auctions."], FT.Num(items), FT.Num(acc.auctions)))
         end
         S.SaveFull(acc, t, "full", Said)
@@ -827,23 +819,10 @@ local function LookUpByName(id)
 end
 S.otherAt = 0
 
--- what's on screen, all taking turns: Flip's hits to confirm first; else the item window's, the open page's, the
+-- what's on screen, all taking turns: the item window's, the open page's, the
 -- auction house tab's next rows, and when nothing else your watchlist
 local function OnScreen()
-    local F = FT.Flip
-    if F and F.ToConfirm and (F.Sniping() or F.Shown()) then
-        local ids = F.ToConfirm(true)
-        if ids[1] then return ids end
-    end
-    if not FT.S.autoScan then return nil end
-    if not FT.S.liveRefresh then -- (live prices off: Flip's own confirmations still run)
-        local P = FT.SnipePanel
-        if FT.Flip and P and P.view == "flip" and P.LiveItems then
-            local ids = P.LiveItems()
-            return ids and ids[1] and ids or nil
-        end
-        return nil
-    end
+    if not (FT.S.autoScan and FT.S.liveRefresh) then return nil end
     local list, seen = {}, {}
     local function Add(id)
         if id and not seen[id] then
@@ -967,8 +946,6 @@ function S.LiveNow(id)
     if not id then live.sentAt = 0 end
     LiveRound()
 end
--- a live search just went (the sniper waits on it)
-function S.LiveBusy() return live.waiting and GetTime() - (live.sentAt or 0) < 2 end
 function S.LiveState()
     local ids = {}
     for i, id in ipairs(live.list or {}) do ids[i] = tostring(id) end
@@ -1046,7 +1023,6 @@ end
 function BrowseWhole() return not AH.HasFullBrowseResults or AH.HasFullBrowseResults() end
 
 local function OnBrowse(added)
-    if FT.Flip and FT.Flip.Owns and FT.Flip.Owns() then return end -- (the sniper reads its own answers)
     if TakeBrowse(added) then return end
     local rows = added or (AH.GetBrowseResults and AH.GetBrowseResults()) or {}
     -- Live's search by name: the cheapest version's key is searched next
@@ -1121,7 +1097,6 @@ S.BROWSE_KINDS, S.REPLAY = BROWSE_KINDS, REPLAY
 -- search asked again - or, with none, the game's first view (your favorites) - so the list comes back as it was.
 function S.Restore()
     if not (S.dirty and FT.ahOpen and not S.mode) then return false end
-    if FT.Flip and FT.Flip.Sniping and FT.Flip.Sniping() then return false end -- (the sniper's rounds own the list)
     local f = AuctionHouseFrame
     if not (f and f:IsVisible()) then return false end
     if not CanAsk() then
@@ -1140,7 +1115,7 @@ function S.Restore()
     S.restoring = false
     return ok
 end
-for _, ev in ipairs({ "FT_SCAN_DONE", "FT_SNIPE_READ", "FT_SCAN_FAILED" }) do
+for _, ev in ipairs({ "FT_SCAN_DONE", "FT_SCAN_FAILED" }) do
     FT.On(ev, function() C_Timer.After(0.5, S.Restore) end)
 end
 
@@ -1221,7 +1196,7 @@ function S.SetOnline(on)
     FT.Fire("FT_AH_CHANGED")
 end
 
--- What arriving checks (only when you chose it: Settings, autoScan). The full Wolf: the items Today and Flip act on,
+-- What arriving checks (only when you chose it: Settings, autoScan). The full Wolf: the items Today acts on,
 -- searched one by one (a dozen at most, every 10 minutes). Wolf Beta: a quick full scan when the newest prices are
 -- over an hour old (once an hour at most). Either gives way to anything you do.
 S.BOOK_EVERY, S.BOOK_MAX = 600, 12
@@ -1236,9 +1211,6 @@ function S.BookIds()
     local T = FT.Tabs and FT.Tabs.desk
     local ok, list = pcall(function() return T and T.list or (FT.Desk and FT.Desk.List and (FT.Desk.List())) end)
     for _, x in ipairs(ok and list or {}) do Add(x.id) end
-    for _, d in ipairs(FT.Flip and FT.Flip.Deals() or {}) do Add(d.id) end
-    local P = FT.SnipePanel
-    for _, x in ipairs(P and P.rows and P.rows.flip or {}) do Add(x.id) end
     return ids
 end
 
@@ -1278,10 +1250,11 @@ FT.On("FT_HOUSE_CHANGED", function()
     live.answered = {}
 end)
 
--- the Scan button: Flip's read of the house (the full Wolf), a quick full scan (Wolf Beta)
+-- the Scan button (Update 123: on the game's auction house window, UI/Extras.lua): a full scan, when you press it.
+-- What "My items" or an arrival check was reading gives way to it
 function S.ScanNow()
-    if not FT.ahOpen or S.mode then return false end
-    if FT.Flip and FT.Flip.ScanNow then return FT.Flip.ScanNow() end
+    if not FT.ahOpen or S.mode == "full" then return false end
+    if S.mode then S.Stop("user", true) end
     local ok = S.StartFull(true)
     if ok then S.auto = false end
     return ok

@@ -811,21 +811,6 @@ function Best.Rows(filter)
             why = L["Worth more at the auction house than a vendor. Post them at the lowest price."],
             click = function() FT.ShowSub("you", "portfolio"); local P = FT.Tabs.portfolio if P and P.SetView then P.SetView("sell") end end })
     end
-    -- flips: the deals the auction house showed (fresh), else a pointer to finding them
-    local F = FT.Flip
-    local deals, at = {}, nil
-    if F and F.Deals then deals, at = F.Deals() end
-    if at and time() - at < 7200 and deals[1] then
-        for i = 1, math.min(4, #deals) do
-            local d = deals[i]
-            Add({ kind = "FLIP", id = d.id, gold = d.gain, mins = 5,
-                title = string.format(L["Buy %d %s listed at %s, sell at %s"], d.qty, FT.ItemText(d.id, 22), Money(d.price), Money(d.post)),
-                why = d.why or L["Listed under what it sells for."] })
-        end
-    elseif not filter or filter == "FLIP" then
-        Add({ kind = "FLIP", gold = 0, mins = 10, pointer = true, title = L["Flip at the auction house"],
-            why = L["Open the auction house and press Snipe: Wolf finds listings under what they sell for, live."] })
-    end
     -- (Update 117) the Eye's moves (Eye.lua: your holdings, your watchlist, your crafts and gathering, the deals, the
     -- raids ahead): the brain's personal ones, scored like the rest
     local have = {}

@@ -53,12 +53,11 @@ function T.Go(step)
         -- the spot itself, picked out on the page (its name in the header's search)
         if go.spot and FT.FilterPage then FT.FilterPage(L[go.spot.n] or go.spot.n) end
     elseif go.page == "ah" then
-        -- (Update 89) the auction house tab is Wolf Flip: the line's item is the one Next acts on there
+        -- the auction house tab, on the line's job (Buy, Sell or Your auctions)
         local P = FT.SnipePanel
         if FT.ahOpen and P and P.SetView then
             if FT.OpenAHPanel then FT.OpenAHPanel() end
-            P.SetView(FT.Flip and "flip" or go.view)
-            if FT.Flip and go.id and P.PickItem then P.PickItem(go.id) end
+            P.SetView(go.view)
         end
     elseif go.page == "craft" and go.recipe and FT.ShowCraft then
         FT.ShowCraft(go.recipe)

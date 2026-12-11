@@ -1,5 +1,19 @@
 # Wolf
 
+## Update 123 - One Scan button, shared with everyone
+
+- **Scan, on the auction house window itself**: a slim bar on top of the game's window, whichever tab is open, with
+  how fresh your prices are and a Scan button. No tab to open first. Pressed, it fills in gold as the house is read:
+  the items so far, the time, and how far along. Done, it says how many items in how long. Press it again while it
+  runs to stop. Wolf still never scans unless you press it (Settings > Scanning to change that).
+- **Your scan goes to every Wolf user**: when it's done, Wolf tells your guild, your group and the Wolf users it has
+  met on your server and side, and anyone whose prices are older takes yours right away. Each one who takes it
+  passes the word on. The 3-hour wait CurseForge players had on others' scans is gone.
+- **The shelf and the sniper are gone**, with Wolf Flip, its Snipe button and its settings. The Wolf tab at the
+  auction house is Buy, Sell and Your auctions again, with one Next.
+- **No more mailbox buttons**: "Take your auction house mail" and "Take all mail" are gone; the game's Open All does
+  it. The warning when a character's mail is about to run out, and Today's mailbox gold, stay.
+
 ## Update 122 - Prices every hour, for everyone
 
 - **Wolf's Den brings new prices every hour** (it was every 6 hours): every US WoW Forever auction house, this

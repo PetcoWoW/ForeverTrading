@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.122"
+local RELEASE = "v0.123"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. (Dec 7, Jay: "let's not do point updates anymore... even a hotfix will just go to the next whole number") every
 -- release, a hotfix too, is the next whole update (RELEASE and the TOC's version); this stays 0
@@ -277,7 +277,6 @@ FT.DEFAULTS = {
     useFeed = true,         -- the price feed shipped with the addon (Sources/Feed.lua)
     scanWithAuctionator = true, -- Full scan runs Auctionator's scan when it's installed (one scan feeds both)
     holdTrends = true,      -- a steady climb is held (HODL / sell half) rather than sold the day it's above average
-    flipHideFlagged = false, -- (95.12) Flip's deals with a risk flag (falling, swings, thin, slow, odd): shown with an "!"; on, left out
     outlookAnchors = true,  -- (95.9) the Outlook reads the vendor floor, the craft cost, supply and the last 12 hours; Coming up's calls are the Outlook's (off: both as before)
     net = true,             -- the Wolf network: live prices, sales, farm rates and deal calls with guild and group
     netDeals = true,        -- deal calls of other Wolf users in chat
@@ -294,10 +293,8 @@ FT.DEFAULTS = {
     sharePrices = true,     -- (Update 109) the one switch: the network - our scans out, others' in, guild, group and beyond
     -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
     -- Auctionator") off: Wolf reads the auction house only when you press Scan. On: the arrival check (freshScan),
-    -- the open item's live price (liveRefresh) and Flip's read once a minute (flipSnipe), as before 89.9
+    -- the open item's live price (liveRefresh), as before 89.9
     autoScan = false,
-    flipSnipe = true,       -- (Update 89) Wolf Flip's sniper, while Flip is open at the auction house
-    flipShare = 50,         -- (Update 89) Flip's one setting: the share of your gold flipping may tie up
     freshScan = true,       -- (Update 79) a quick full scan at the auction house when prices are over an hour old (79.1)
     deepFull = false,       -- full scan reads every auction (ReplicateItems, once every 15 minutes)
     scanPages = 2,          -- pages (50 auctions each, cheapest first) read per item in "my items"

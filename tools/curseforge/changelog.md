@@ -1,3 +1,11 @@
+**Wolf - Update 123: one Scan button, shared with everyone**
+
+- A Scan button on top of the auction house window, whichever tab is open: a progress bar with the items read and
+  the time, then how many items in how long. It only scans when you press it.
+- Your scan goes to every Wolf user on your server and side, and theirs to you, right away.
+- The shelf, the sniper and Wolf Flip are gone; the Wolf tab is Buy, Sell and Your auctions again.
+- The mailbox buttons are gone: the game's Open All does it.
+
 **Wolf - Update 122: prices every hour**
 
 - Wolf's Den now brings new prices every hour (it was every 6 hours). Keep it updated in the CurseForge app.

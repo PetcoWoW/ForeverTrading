@@ -14,9 +14,11 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
    addons load at launch, not on `/reload`. Wolf's Den (its prices and recipes) and Wolf Data come with it.
 2. **Prices from day one, refreshed every hour.** Wolf's Den brings every US WoW Forever auction house's prices,
    free. Keep it updated in the CurseForge app and your prices stay fresh.
-3. **Scan when you want.** Wolf never scans by itself: press **Scan** on Wolf's panel beside the auction house.
-   Your own scans always win when they're newer. Have Auctionator? Wolf reads its scans too.
-4. **Play with your guild.** Wolf users in the same guild quietly share prices, so everyone's stay fresh.
+3. **Scan when you want.** Wolf never scans by itself: press **Scan** on the bar over the auction house window, and
+   watch it count the items as it reads. Your own scans always win when they're newer. Have Auctionator? Wolf reads
+   its scans too.
+4. **Everyone's scans, shared.** When any Wolf user on your server and side scans, Wolf passes it round, so
+   everyone's prices stay fresh.
 
 ---
 
@@ -32,7 +34,7 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 - **Make gold:** flips, investing, farm spots, dungeon runs, crafting for profit and disenchanting deals.
 - **Level it up, every profession, 1 to 300:** the trainer before each rank, the vendor goods to bring, and one
   click to craft each step.
-- **Mass craft, the Buy list, undercut alerts and posting** right beside the auction house.
+- **Mass craft, the Buy list, undercut alerts and posting:** the Wolf tab at the auction house, one Next button.
 - **Raid & PvP:** your role's raid kit as a plan: what to buy, what's cheaper to craft, what you already have.
 - **Holdings:** what everything you own is worth across all your characters.
 - **Little helpers:** the quest reward worth the most gets a gold mark, enchanters hear about customers asking in

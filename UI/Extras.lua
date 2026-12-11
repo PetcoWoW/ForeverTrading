@@ -259,7 +259,7 @@ local function AHFrame()
     return AuctionFrame or AuctionHouseFrame
 end
 
--- the auction house's Wolf tab is Snipe now: without a tab library, the panel docks beside the auction house
+-- the auction house's Wolf tab: without a tab library, the panel docks beside the auction house
 local function ToggleFromAH()
     local ah = AHFrame()
     local p = FT.SnipePanel.Get(UIParent)
@@ -270,11 +270,9 @@ local function ToggleFromAH()
     p:SetSize(660, 440)
     p:SetFrameStrata("HIGH")
     p:Show()
-    -- (Update 89) Wolf Flip: its own size, usual or pulled out wide
-    if FT.SnipePanel.ApplySize then FT.SnipePanel.ApplySize(); FT.SnipePanel.Layout() end
 end
 
--- (Update 89) open Wolf Flip beside the auction house (a line on Today acting on something there)
+-- open the Wolf tab's panel beside the auction house (a line on Today acting on something there)
 function FT.OpenAHPanel()
     local p = FT.SnipePanel.Panel()
     if not (p and p:IsShown()) then ToggleFromAH() end
@@ -283,18 +281,13 @@ end
 local function TipAH(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(FT.C("accent", "Wolf"))
-    local what = FT.Flip and L["Wolf Flip: deals under their usual price, your goods to post and repost, one Next button, one press at a time."]
-        or L["Buy, Sell and Your auctions: one Next button does each, one press at a time."]
+    local what = L["Buy, Sell and Your auctions: one Next button does each, one press at a time."]
     GameTooltip:AddLine(what, 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
 end
 
--- the text of the tab: Wolf, and how far a scan got while one runs (Update 71: no count - the tab itself says)
-local function AHLabel()
-    local frac = FT.Scanner.Running() and not FT.Scanner.snipe and FT.Scanner.Progress()
-    if not frac then return L["Wolf"] end
-    return ("%s  %d%%"):format(L["Wolf"], math.floor(frac * 100))
-end
+-- the text of the tab: Wolf (Update 123: a scan's progress is the Scan bar's, on top of the window)
+local function AHLabel() return L["Wolf"] end
 
 -- With Auctionator, its tab library: our tab after its own, the Snipe panel inside the auction house when picked
 local function LibraryTab(ah)
@@ -394,10 +387,8 @@ end
 FT.On("AUCTION_HOUSE_SHOW", function()
     -- a moment later: Auctionator adds its tabs first, ours goes after them
     C_Timer.After(0.4, function()
-        -- (91.1, Jay: "you can probably just remove the wolf tab") the full Wolf's shelf is its place at the auction
-        -- house now: no tab beside it (Wolf Beta, with no shelf, keeps its tab)
-        local shelf = FT.Flip and FT.S.shelf ~= false and FT.SnipePanel and FT.SnipePanel.Shelf
-        if not FT.S.ahButton or shelf then
+        -- (Update 123) the shelf is gone: the Wolf tab is back (Buy, Sell, Your auctions)
+        if not FT.S.ahButton then
             if ahButton then ahButton:Hide() end
             return
         end

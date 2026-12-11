@@ -292,23 +292,58 @@ step("price network", function()
   X.SendNames("Bea")
   assert(#sent == 1, "half a minute between lists")
   C_ChatInfo.SendAddonMessage = realSend
-  -- the hold: the CurseForge build takes others' scans 3 hours old, its guild's at once
-  local keepPublic = FT.PUBLIC
-  FT.PUBLIC = true
-  local cut = X.Cut("W:Ann")
-  assert(cut and math.abs(cut - (time() - 3 * 3600)) <= 1, "a whisper: 3 hours back")
-  assert(X.Cut("GUILD") == nil, "its guild: at once")
-  FT.PUBLIC = false
-  assert(X.Cut("W:Ann") == nil, "the full Wolf: at once")
-  FT.PUBLIC = keepPublic
+  -- (Update 123) no hold any more: everyone takes everyone's scans at once
+  assert(X.Cut == nil, "no 3-hour hold")
+  -- a scan, told: the guild by its channel, the Wolf users we know (not in the guild) by whisper, once a scan
+  sent = {}
+  C_ChatInfo.SendAddonMessage = function(prefix, text, kind, target) sent[#sent + 1] = { text = text, kind = kind, target = target } return true end
+  local t0 = time() - 30
+  assert(X.Announce(t0, 6000), "told")
+  mock.run(1, 0.25)
+  local whispers, other = {}, 0
+  for _, m in ipairs(sent) do
+    if m.text:find("^A\t") then
+      if m.kind == "WHISPER" then whispers[m.target] = true else other = other + 1 end
+    end
+  end
+  assert(whispers.Ann and whispers.Bea and whispers.Cid, "every Wolf user we know, by whisper")
+  local n = X.Announced()
+  assert(n == 3, "three told: " .. tostring(n))
+  X.NotTold("Bea")
+  assert(X.Announced() == 2, "one wasn't online: two told")
+  local count = #sent
+  assert(not X.Announce(t0, 6000) and #sent == count, "the same scan: told once")
+  C_ChatInfo.SendAddonMessage = realSend
+  -- told of a fresher scan than ours: we ask the one who told us, at once
+  local asked = {}
+  C_ChatInfo.SendAddonMessage = function(prefix, text, kind, target) if text:find("^Q\t") then asked[#asked + 1] = target end return true end
+  local Enc = FT.Hist.Enc
+  local gap = GetServerTime and (GetServerTime() - time()) or 0
+  local realMT = FT.Hist.MarketTime
+  FT.Hist.MarketTime = function() return time() - 7200 end -- (ours two hours old)
+  X.OnAnnounce("W:Dee", "Dee-Doomhowl", FT.houseKey, Enc(time() - 10 + gap), Enc(5000))
+  mock.run(6, 0.25)
+  assert(asked[1] == "Dee", "asked the one who told: " .. tostring(asked[1]))
+  X.Stop()
+  -- an older scan than ours, or another house's: nothing asked
+  asked = {}
+  X.OnAnnounce("W:Eve", "Eve-Doomhowl", "another-house", Enc(time() + gap), Enc(5000))
+  mock.run(6, 0.25)
+  assert(#asked == 0, "another house: not asked")
+  FT.Hist.MarketTime = realMT
+  X.OnAnnounce("W:Eve", "Eve-Doomhowl", FT.houseKey, Enc(time() - 3 * 86400 + gap), Enc(5000))
+  mock.run(6, 0.25)
+  assert(#asked == 0, "older than ours: not asked")
+  C_ChatInfo.SendAddonMessage = realSend
   FT.Side().peers = keepPeers
 end)
--- (Update 109, automation) the mail: take it all, when each character's mail runs out, its gold waiting
+-- (Update 109, automation) the mail: when each character's mail runs out, its gold waiting
 step("mail tools", function()
   local M = FT.FlipMail
   local was = mock.inbox
   mock.inbox = { { sender = "Bob", subject = "thanks for the help", money = 50000, days = 2 } }
-  assert(#M.Pending() == 0 and #M.Pending(true) == 1, "a friend's gold: not the auction house's, but in all of it")
+  -- (Update 123) no buttons at the mailbox any more: the game's Open All does it
+  assert(M.Take == nil and M.button == nil, "no mailbox buttons")
   M.ReadExpiry()
   local inv = FT.db.inv[FT.charKey]
   assert(inv.mailExpire and inv.mailExpire - time() <= 2 * 86400 + 5, "its expiry read")
@@ -416,7 +451,6 @@ step("gold floor", function()
   assert(FT.Spendable() == money and FT.FloorWarn(1) == "", "no floor: all of it, nothing said")
   FT.S.goldFloor = math.floor(money * 0.75)
   assert(FT.Spendable() == money - FT.S.goldFloor, "the gold above it")
-  if FT.Flip and FT.Flip.Budget then assert(FT.Flip.Budget() <= FT.Spendable(), "flips: a share of the gold above it") end
   local words, over = FT.Tabs.signals.Budget({ cost = math.floor(money * 0.5) })
   assert(over and words:find("floor", 1, true), "the Buy list: past the floor, flagged: " .. tostring(words))
   local fine = select(2, FT.Tabs.signals.Budget({ cost = math.floor(money * 0.1) }))
@@ -2219,163 +2253,19 @@ step("ah next", function()
   if FT.Scanner.mode then FT.Scanner.Stop("user", true) end
   FT.S.freshScan = freshAtStart
 end)
--- (Update 89, Jay: "a TSM terminal, but the Wolf version... simplify the hell out of just that singular setting")
--- Wolf Flip is the auction house tab: one setting (the gold share), the deals from the sniper's read, yours to post
--- and repost, Next across all three, pulled out wide or at its usual size
-step("wolf flip", function()
-  -- (89.5, Jay: "strip it down to the very basics and make sure the functions actually work") one loop: a deal is a few
-  -- listed far under the next seller on something that sells, confirmed by an exact search; bought, Wolf keeps the
-  -- price to post it at; it waits in the mail until collected (one button at the mailbox); then Next posts it
-  local F, P, S = FT.Flip, FT.SnipePanel, FT.Scanner
-  local realMoney, realFresh = GetMoney, FT.S.freshScan
-  GetMoney = function() return 100000000 end
-  FT.S.freshScan = false
-  if S.mode then S.Stop("user", true) end
-  -- an item that sells, with a real price
-  local id, real, per
-  for _, r in ipairs(FT.Market.Rows()) do
-    local pr = FT.Price(r.id)
-    local rt = FT.Sales.Rate(r.id)
-    if pr and pr >= 5000 and rt and rt.perDay >= 20 and (not FT.Tradeable or FT.Tradeable(r.id)) and not FT.VendorSkip(r.id, math.floor(pr * 0.5)) then
-      id, real, per = r.id, pr, rt.perDay break
-    end
-  end
-  assert(id, "an item that sells in the test market")
-  local low = math.floor(real * 0.5)
-  -- (95.5) the most to pay, worked out once; a row of the sniper's read at or under it is a hit at once, at the real
-  -- price none
-  local cap, how = F.Cap(id)
-  assert(cap and how == "resale" and cap >= low and cap < real, "the most to pay: under the real price: " .. tostring(cap))
-  local function Row(p, q) return { itemKey = { itemID = id, itemLevel = 0, itemSuffix = 0 }, minPrice = p, totalQuantity = q } end
-  F.hits, F.round = {}, 1
-  F.Row(Row(low, 3))
-  assert(F.hits[id], "a hit from the sniper's read")
-  F.round = 2
-  F.Row(Row(real, 3))
-  assert(F.hits[id] == nil, "at its real price: no hit")
-  F.Row(Row(low, 3))
-  -- a deal from the row itself, before any search: the exact search only says how many are there
-  local realBook = FT.Hist.Book(id)
-  FT.Hist.SetBook(id, { t = time() - 3600, levels = { { low, 1, 1 }, { real, 200, 12 } }, auctions = 13, qty = 201, sellers = 12, source = "live" })
-  local d = F.Deal(F.hits[id], 10000000)
-  assert(d and d.price == low and d.qty >= 1 and d.qty <= 3 and d.max == cap and d.gain >= F.HIT_GAIN, "a deal at once, from the row")
-  FT.Hist.SetBook(id, { t = time(), levels = { { low, 3, 1 }, { real, 200, 12 } }, auctions = 13, qty = 203, sellers = 12, source = "live" })
-  d = F.Deal(F.hits[id], 10000000)
-  assert(d and d.post == math.floor(real) and d.qty <= 3 and d.max >= low and d.max < real, "searched: buy the cheap ones, post at the next seller")
-  assert(d.conf == 2, "(Update 91, the lab) Likely: Sure isn't earned by selling a lot")
-  FT.Hist.SetBook(id, { t = time(), levels = { { real, 200, 12 } }, auctions = 12, qty = 200, sellers = 12, source = "live" })
-  local none, gone = F.Deal(F.hits[id], 10000000)
-  assert(none == nil and gone, "bought out by someone else: gone")
-  FT.Hist.SetBook(id, { t = time(), levels = { { low, 3, 1 }, { real, 200, 12 } }, auctions = 13, qty = 203, sellers = 12, source = "live" })
-  F.Build()
-  assert(F.Deals()[1] and F.Deals()[1].id == id, "the deals")
-  assert(P.LiveItems == nil or true, "")
-  -- the tab: one list; the deal's row is the whole trade
-  local f = P.Get(UIParent)
-  f:SetParent(UIParent); f:Show()
-  FT.ahOpen = true
-  P.SetView("flip")
-  assert(f.views.flipall:IsShown() and not f.pull, "one list, no Pull out")
-  local found
-  for _, x in ipairs(P.rows.flip) do if x.job == "buy" and x.id == id then found = x end end
-  assert(found and found.post == d.post, "the deal on the list, with its post price")
-  -- the candidates are searched exactly while Flip is open
-  local live = P.LiveItems() or {}
-  local inLive = false
-  for _, x in ipairs(live) do if x == id then inLive = true end end
-  assert(inLive, "the candidate is searched")
-  -- bought: Wolf keeps the price to post it at; until it's in your bags, it's in the mail
-  local inv = FT.db.inv[FT.charKey]
-  local held = inv.bags[id]
-  inv.bags[id] = nil
-  FT.Fire("FT_AH_BOUGHT", id, 3, low * 3)
-  local r = F.Flips()[id]
-  assert(r and r.post == d.post and r.qty == 3 and r.paid == low, "kept: post at the next seller's price")
-  assert(F.PostFor(id) == d.post, "the post price")
-  local mail = F.InMail()
-  assert(mail[1] and mail[1].id == id, "in the mail")
-  P.Refresh()
-  local mailRow
-  for _, x in ipairs(P.rows.flip) do if x.job == "mail" and x.id == id then mailRow = x end end
-  assert(mailRow, "the IN MAIL row")
-  local cur = P.Current("flip")
-  assert(not cur or cur.job ~= "mail", "Next passes over what's in the mail")
-  for _, x in ipairs(F.Deals()) do assert(x.id ~= id, "bought: off the deals") end
-  inv.bags[id] = 3
-  assert(#F.InMail() == 0, "in your bags: not in the mail")
-  inv.bags[id] = held
-  -- posted: not in the mail any more; sold: forgotten
-  inv.bags[id] = nil
-  FT.Fire("FT_AH_POSTED", id, 3, d.post)
-  assert(#F.InMail() == 0, "posted")
-  FT.Journal.Add("S", id, 3, d.post * 3, 0, time() + 5)
-  FT.Fire("FT_JOURNAL_CHANGED")
-  assert(F.Flips()[id] == nil, "sold: forgotten")
-  FT.Fire("FT_JOURNAL_CHANGED")
-  inv.bags[id] = held
-  -- the mailbox: one button takes the auction house's mail, a letter at a time; never COD, never GM mail
-  local M = FT.FlipMail
-  local realHeader, realLoot, realMoneyT, realNum = GetInboxHeaderInfo, AutoLootMailItem, TakeInboxMoney, GetInboxNumItems
-  local box = {
-    { subject = "Auction won: Linen Cloth", money = 0, items = 1 },
-    { subject = "Auction successful: Wool Cloth", money = 5000, items = 0 },
-    { subject = "Auction won: Silk Cloth", money = 0, items = 1, cod = 100 },
-    { subject = "Hello there", money = 0, items = 1 },
-  }
-  GetInboxNumItems = function() return #box, #box end
-  GetInboxHeaderInfo = function(i) local m = box[i] if m then return nil, nil, "x", m.subject, m.money, m.cod or 0, 3, m.items, false, false, false, false, false end end
-  local took = {}
-  AutoLootMailItem = function(i) took[#took + 1] = box[i].subject table.remove(box, i) end
-  TakeInboxMoney = function(i) took[#took + 1] = box[i].subject table.remove(box, i) end
-  assert(#M.Pending() == 2, "two of the auction house's: " .. #M.Pending())
-  local realFree = C_Container.GetContainerNumFreeSlots
-  C_Container.GetContainerNumFreeSlots = function() return 4 end
-  MailFrame = MailFrame or CreateFrame("Frame")
-  MailFrame:Show()
-  mock.fire("MAIL_SHOW"); mock.run(0.5, 0.1)
-  assert(M.button and M.button:IsShown(), "the button at the mailbox")
-  M.Take(); mock.run(2, 0.1)
-  assert(#took == 2 and not M.running, "both taken, then it stops: " .. table.concat(took, ", "))
-  assert(#M.Pending() == 0 and #box == 2, "the COD and the letter from a player stay")
-  M.Draw()
-  assert(not M.button:IsShown(), "nothing left: no button")
-  mock.fire("MAIL_CLOSED")
-  GetInboxHeaderInfo, AutoLootMailItem, TakeInboxMoney, GetInboxNumItems = realHeader, realLoot, realMoneyT, realNum
-  C_Container.GetContainerNumFreeSlots = realFree
-  -- it lays out
-  P.ApplySize(); P.Layout(); P.Refresh()
-  mock.layout.Settle(f)
-  local found2, texts = mock.layout.Overlaps(f)
-  local cut = 0
-  for _, o in ipairs(found2) do print(string.format("OVERLAP [flip] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
-  for _, t in ipairs(texts) do if t.cut then cut = cut + 1 print(string.format("CUT [flip] %q", t.text:sub(1, 60))) end end
-  assert(#found2 == 0 and cut == 0, "Flip lays out")
-  -- the share is the budget
-  F.SetShare(25)
-  assert(F.Budget() == math.floor(GetMoney() * 0.25), "the share is the budget")
-  F.SetShare(50)
-  -- the sniper gives way to a search of yours
-  S.searchAt = GetTime()
-  assert(F.Waiting() == FT.L["paused while you search"], "it waits for you")
-  S.searchAt = 0
-  FT.ahOpen = false; S.SetOnline(true)
-  local realReady = C_AuctionHouse.IsThrottledMessageSystemReady
-  C_AuctionHouse.IsThrottledMessageSystemReady = realReady
-  S.SetOnline(false)
-  FT.ahOpen = false
-  F.hits, F.deals = {}, nil
-  FT.Hist.SetBook(id, realBook)
-  P.SetView("buy")
-  GetMoney, FT.S.freshScan = realMoney, realFresh
-end)
 
 -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
 -- Auctionator... put auto scans in the options") off by default: arriving starts nothing, Flip doesn't read by
 -- itself, the open item isn't searched; Scan reads the house once and searches what it found once each
 step("scan when you choose", function()
   assert(FT.DEFAULTS.autoScan == false, "off by default")
-  local S, F = FT.Scanner, FT.Flip
-  local ah0 = FT.ahOpen
+  local S = FT.Scanner
+  local ah0, realAH = FT.ahOpen, AuctionHouseFrame
+  if not AuctionHouseFrame then
+    AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
+    AuctionHouseFrame:SetSize(800, 440); AuctionHouseFrame:SetPoint("CENTER"); AuctionHouseFrame.Tabs = {}
+  end
+  AuctionHouseFrame:Show()
   FT.S.autoScan = false
   if S.mode then S.Stop("user", true) end
   mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1)
@@ -2383,36 +2273,24 @@ step("scan when you choose", function()
   FT.db.freshTried = 0
   mock.fire("AUCTION_HOUSE_SHOW"); mock.run(6, 0.5)
   assert(S.mode == nil, "arriving: no scan by itself: " .. tostring(S.mode))
-  local P = FT.SnipePanel
-  local view0, parent0, shown0 = P.view, nil, nil
-  local f = P.Get(UIParent)
-  parent0, shown0 = f:GetParent(), f:IsShown()
-  f:SetParent(UIParent); f:Show()
-  if F then P.SetView("flip") end
   local read = S.lastBrowse
   mock.run(150, 1)
   assert(S.mode == nil and S.lastBrowse == read, "no read by itself")
-  assert(not (F and F.Sniping()), "no sniping by itself")
-  assert(f.scan and f.scan:IsShown(), "the Scan button")
-  f.scan:GetScript("OnClick")(f.scan, "LeftButton")
-  if F then
-    -- (95.5) Snipe: on until you stop it
-    assert(F.Sniping() and S.mode == nil, "Snipe: the sniper's loop, not a scan")
-    f.scan:GetScript("OnClick")(f.scan, "LeftButton")
-    assert(not F.Sniping(), "pressed again: stopped")
-  else
-    assert(S.mode == "full", "Scan: a read of the house")
-    S.Stop("user", true)
-  end
+  -- (Update 123) the Scan button: on the game's window, no tab to open first
+  local bar = _G.WolfOfBootyBayScanBar
+  assert(bar and bar:IsShown() and bar.button, "the Scan bar on the auction house window")
+  assert(bar.button.label:GetText() == FT.L["Scan"], "it says Scan: " .. tostring(bar.button.label:GetText()))
+  bar.button:GetScript("OnClick")(bar.button, "LeftButton")
+  assert(S.mode == "full", "Scan: a read of the house")
+  assert(bar.button.label:GetText() == FT.L["Stop"], "while it reads: Stop")
+  bar.button:GetScript("OnClick")(bar.button, "LeftButton")
+  assert(S.mode == nil, "Stop: stopped")
   mock.run(150, 1)
   assert(S.mode == nil, "still nothing by itself")
   FT.S.autoScan = true
   FT.db.freshTried = tried
-  -- as it was
-  f:SetShown(shown0)
-  if parent0 then f:SetParent(parent0) end
-  P.view = view0
   if not ah0 then mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1) end
+  AuctionHouseFrame = realAH
 end)
 
 -- (89.10, Jay: "every item should be something I can shift-click and link into any chat... the tooltip shows, but I
@@ -2581,51 +2459,6 @@ step("guide everywhere", function()
   FT.Show("make"); mock.run(0.3)
   -- Wolf Beta: the guide keeps the taste (the list's first few and its line)
 end)
--- (Update 91) the Wolf shelf: on the auction house's right edge while it's open, in the loop's order; a click
--- searches the row's item in the game's window and lights what Wolf would buy there (full Wolf)
-step("the shelf", function()
-  local Sh = FT.SnipePanel.Shelf
-  local realAH, searched = AuctionHouseFrame, nil
-  AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
-  AuctionHouseFrame:SetSize(800, 440); AuctionHouseFrame:SetPoint("CENTER"); AuctionHouseFrame.Tabs = {}
-  local box = CreateFrame("EditBox", nil, AuctionHouseFrame)
-  AuctionHouseFrame.SearchBar = { SearchBox = box, StartSearch = function() searched = box:GetText() end }
-  local deals = FT.Flip.deals
-  mock.fire("AUCTION_HOUSE_SHOW"); mock.run(2, 0.5)
-  local f = Sh.Frame()
-  assert(f and f:IsShown() and f:GetWidth() == Sh.W, "the shelf beside the auction house")
-  assert(not (FT.AHButton and FT.AHButton() and FT.AHButton():IsShown()), "no Wolf tab: the shelf is its place")
-  FT.Flip.deals = { { id = 2589, kind = "FLIP", qty = 20, max = 20, price = 18, post = 30, gain = 1500, perDay = 100, conf = 2 } }
-  Sh.Refresh()
-  local stage = Sh.Stage(FT.SnipePanel.rows.flip)
-  assert(stage <= 2, "a deal: Buy (or Post first)")
-  local row
-  for i = 1, f.rows.used do if f.rows.items[i].x and f.rows.items[i].x.id == 2589 then row = f.rows.items[i] end end
-  assert(row, "the deal on the shelf")
-  Sh.Click(row, "LeftButton"); mock.run(1)
-  assert(searched == FT.Name(2589), "a click searches it in the game's window")
-  local frames = {}
-  for i, u in ipairs({ 17, 20, 24, 30 }) do
-    local fr = CreateFrame("Button", nil, AuctionHouseFrame); fr:SetSize(400, 20); fr:SetPoint("TOPLEFT", 0, -20 * i)
-    fr.rowData = { unitPrice = u, quantity = 5 }
-    frames[i] = fr
-  end
-  AuctionHouseFrame.CommoditiesBuyFrame = { ItemList = { ScrollBox = { ForEachFrame = function(_, fn) for _, fr in ipairs(frames) do fn(fr) end end } } }
-  Sh.Light()
-  assert(frames[1].wolfGlow:IsShown() and frames[2].wolfGlow:IsShown() and not (frames[3].wolfGlow and frames[3].wolfGlow:IsShown()),
-    "what Wolf would buy is lit, what's over its price isn't")
-  assert(frames[4].wolfTag:GetText() == FT.L["Wolf posts at"], "where Wolf posts")
-  Sh.Fold(true); assert(not f.scroll:IsShown(), "folded"); Sh.Fold(false)
-  -- nothing to do: when to come back
-  FT.Flip.deals = {}
-  Sh.Refresh()
-  local s2 = Sh.Stage(FT.SnipePanel.rows.flip)
-  if s2 == 4 then assert(f.heads.items[1].title:GetText() == FT.L["Check back later"], "nothing to do: check back") end
-  mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1)
-  assert(not f:IsShown(), "gone with the auction house")
-  AuctionHouseFrame = realAH
-  FT.Flip.deals = deals
-end)
 -- (91.1, Jay: players' complaints) what you hold here vs on your other characters, and letters that say 0
 step("91.1 counts", function()
   local J = FT.Journal
@@ -2651,35 +2484,39 @@ end)
 -- (91.1, Jay: "it doesn't show a progress bar of the scan... I don't even know if it's working") a Scan says what
 -- it's doing from start to end: reading the house, checking what it found, what came of it
 step("scan progress", function()
-  local P, S, F = FT.SnipePanel, FT.Scanner, FT.Flip
-  if not F then return end
-  local was = { S.mode, S.phase, S.sum, nil, nil, F.deals, P.scanReadAt }
-  S.mode, S.phase, S.sum = "full", "browse", { count = 1500 }
-  local f, words = P.ScanState()
-  assert(f and f > 0 and f < 0.8 and words:find(FT.L["Scanning the auction house: %d%%"]:sub(1, 20), 1, true), "reading: how far " .. tostring(words))
-  assert(P.PriceAge():find("Scanning", 1, true), "said where the price age was")
+  -- (Update 123) the Scan bar: items read, the time, how far along (against the last scan's count); then the result
+  local S, SB = FT.Scanner, FT.ScanBar
+  local ah0, realAH = FT.ahOpen, AuctionHouseFrame
+  if not AuctionHouseFrame then
+    AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
+    AuctionHouseFrame:SetSize(800, 440); AuctionHouseFrame:SetPoint("CENTER"); AuctionHouseFrame.Tabs = {}
+  end
+  AuctionHouseFrame:Show()
+  FT.ahOpen = true
+  local was = { S.mode, S.phase, S.sum, S.startedAt, FT.db.lastFullCount }
+  FT.db.lastFullCount = 3000
+  S.mode, S.phase, S.sum, S.startedAt = "full", "browse", { count = 1500 }, GetTime() - 12
+  SB.Draw()
+  local bar = _G.WolfOfBootyBayScanBar
+  local text = bar.text:GetText() or ""
+  assert(text:find(FT.Num(1500), 1, true) and text:find("0:12", 1, true) and text:find("47%", 1, true), "reading: items, time, how far: " .. text)
+  local f = S.Progress()
+  assert(f > 0.4 and f < 0.5, "half the last scan's items: about half way: " .. f)
+  assert(FT.SnipePanel.PriceAge():find("Scanning", 1, true), "the Wolf tab says it too")
+  -- done: how many in how long
   S.mode, S.phase, S.sum = nil, nil, nil
-  -- (95.5) sniping: how far its round is, and what it has found
-  local loop = F.loop
-  local wasLoop = { loop.on, loop.state, loop.kind, loop.rows, loop.last, loop.rounds }
-  local ah0, search0 = FT.ahOpen, S.searchAt
-  FT.ahOpen, S.searchAt = true, 0
-  loop.on, loop.state, loop.kind, loop.rows, loop.last, loop.rounds = true, "more", "browse", 2000, { rows = 8000, took = 8.4, t = time() }, 3
-  F.deals = {}
-  f, words = P.ScanState()
-  assert(f and math.abs(f - 0.25) < 0.01 and words:find("25%", 1, true) and words:find("8.4", 1, true), "reading the house: " .. tostring(words))
-  loop.state = "idle"
-  F.deals = { { id = 2589, kind = "FLIP", qty = 1, max = 1, price = 1, post = 2, gain = 1 } }
-  f, words = P.ScanState()
-  assert(not f and words:find("1 deals", 1, true), "between rounds: the deals found " .. tostring(words))
-  loop.on, loop.state, loop.kind, loop.rows, loop.last, loop.rounds = wasLoop[1], wasLoop[2], wasLoop[3], wasLoop[4], wasLoop[5], wasLoop[6]
-  FT.ahOpen, S.searchAt = ah0, search0
-  P.snipeStoppedAt = time()
-  f, words = P.ScanState()
-  assert(not f and words:find("stopped", 1, true), "stopped: what it left " .. tostring(words))
-  P.snipeStoppedAt = time() - P.SCAN_SHOW - 1
-  assert(P.ScanState() == nil, "two minutes on: the prices' age again")
-  S.mode, S.phase, S.sum, F.deals, P.scanReadAt = was[1], was[2], was[3], was[6], was[7]
+  FT.db.lastFullCount = 3100
+  FT.Fire("FT_SCAN_DONE", "full")
+  text = bar.text:GetText() or ""
+  assert(text:find(FT.Num(3100), 1, true) and text:find("0:12", 1, true), "done: items and time: " .. text)
+  assert(bar.button.label:GetText() == FT.L["Scan"], "Scan again")
+  mock.run(SB.DONE_SHOW + 2, 1)
+  SB.Draw()
+  text = bar.text:GetText() or ""
+  assert(not text:find(FT.Num(3100), 1, true), "a while on: the prices' age again: " .. text)
+  S.mode, S.phase, S.sum, S.startedAt, FT.db.lastFullCount = was[1], was[2], was[3], was[4], was[5]
+  FT.ahOpen = ah0
+  AuctionHouseFrame = realAH
 end)
 -- (91.1, Jay: "running at 300 MB while the auction house is up... really laggy") the guard: standing at the
 -- auction house for two minutes, and walking away, Wolf makes little garbage (a rebuild of everything on reading your
@@ -2705,158 +2542,6 @@ step("light at the auction house", function()
   assert(mock.reloaded or made < 150 * 800, "at the auction house: " .. math.floor(made) .. " KB in 150 s")
   FT.S.autoScan = auto
   AuctionHouseFrame = realAH
-end)
--- (95.5, Jay: "nothing we're doing in terms of the sniper is actively working... the wheel already works fine") the
--- sniper on the loop the working snipers run, against a fake auction house of a couple of thousand items: Snipe on,
--- the house read again and again; a deal shows the moment its row is under the most to pay, its exact search follows;
--- gone when it's bought out; it gives way to your search and to the server; nothing is rebuilt or saved each round;
--- Stop brings your list back
-step("the sniper", function()
-  local F, S, P = FT.Flip, FT.Scanner, FT.SnipePanel
-  if not F or mock.reloaded then return end -- (the first pass only, as "light at the auction house")
-  local AH = C_AuctionHouse
-  local keep = {}
-  for _, k in ipairs({ "SendBrowseQuery", "RequestMoreBrowseResults", "GetBrowseResults", "HasFullBrowseResults",
-    "SearchForItemKeys", "SendSearchQuery", "IsThrottledMessageSystemReady" }) do keep[k] = AH[k] end
-  local realAH, realMoney = AuctionHouseFrame, GetMoney
-  local auto, ah0 = FT.S.autoScan, FT.ahOpen
-  local scans, counting, realFav = 0, true, AH.SearchForFavorites
-  local lastFull = FT.R().meta.lastFull
-  local ok, err = pcall(function()
-  GetMoney = function() return 100000000 end
-  AuctionHouseFrame = CreateFrame("Frame", nil, UIParent)
-  AuctionHouseFrame:SetSize(800, 440); AuctionHouseFrame:SetPoint("CENTER"); AuctionHouseFrame.Tabs = {}
-  AuctionHouseFrame.BrowseResultsFrame = CreateFrame("Frame", nil, AuctionHouseFrame)
-  AuctionHouseFrame.BrowseResultsFrame:SetAllPoints()
-  FT.S.autoScan = false
-  F.Stop()
-  if S.mode then S.Stop("user", true) end
-  mock.fire("AUCTION_HOUSE_SHOW"); mock.run(2, 0.25)
-  if S.mode then S.Stop("user", true) end
-  -- a search you type (the game's own call, hooked): the sniper gives way to it for a while
-  S.searchAt = 0
-  AH.SendBrowseQuery({ searchString = "Linen Cloth", sorts = {}, filters = {}, itemClassFilters = {} })
-  assert(S.searchAt > 0, "your search is seen")
-  S.searchAt = 0
-  -- the house: every market item a little over its price, two thousand others, and one deal
-  local plant, real
-  local house = {}
-  for _, r in ipairs(FT.Market.Rows()) do
-    local pr, rt = FT.Price(r.id), FT.Sales.Rate(r.id)
-    if not plant and pr and pr >= 5000 and rt and rt.perDay >= 2 and (not FT.Tradeable or FT.Tradeable(r.id))
-        and not FT.VendorSkip(r.id, math.floor(pr * 0.4)) and select(2, F.Cap(r.id)) == "resale" then
-      plant, real = r.id, pr
-    end
-    house[#house + 1] = { itemKey = { itemID = r.id, itemLevel = 0, itemSuffix = 0 }, minPrice = math.floor((pr or 1000000) * 1.3) + 1, totalQuantity = 5 }
-  end
-  assert(plant, "an item that sells")
-  local plantRow
-  for _, r in ipairs(house) do if r.itemKey.itemID == plant then plantRow = r end end
-  plantRow.minPrice, plantRow.totalQuantity = math.floor(real * 0.4), 3
-  for i = 1, 2000 do house[#house + 1] = { itemKey = { itemID = 990000 + i, itemLevel = 0, itemSuffix = 0 }, minPrice = 1000 + i, totalQuantity = 1 } end
-  local PAGE, list, page = 500, {}, 0
-  local sent = { browse = 0, more = 0, keys = 0, searched = {} }
-  local function Page(k) local out = {} for i = (k - 1) * PAGE + 1, math.min(#house, k * PAGE) do out[#out + 1] = house[i] end return out end
-  AH.SendBrowseQuery = function() sent.browse = sent.browse + 1; page = 1; list = Page(1); C_Timer.After(0.3, function() mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end) end
-  AH.RequestMoreBrowseResults = function()
-    sent.more = sent.more + 1; page = page + 1
-    local add = Page(page)
-    for _, r in ipairs(add) do list[#list + 1] = r end
-    C_Timer.After(0.3, function() mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", add) end)
-  end
-  AH.GetBrowseResults = function() local out = {} for i, r in ipairs(list) do out[i] = r end return out end -- (a new table each time, as the game's)
-  AH.HasFullBrowseResults = function() return #list >= #house end
-  AH.SearchForItemKeys = function(keys)
-    sent.keys, sent.lastKeys = sent.keys + 1, #keys
-    local want = {}
-    for _, k in ipairs(keys) do want[k.itemID] = true end
-    list = {}
-    for _, r in ipairs(house) do if want[r.itemKey.itemID] then list[#list + 1] = r end end
-    C_Timer.After(0.3, function() mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end)
-  end
-  AH.SendSearchQuery = function(key, ...) if key and key.itemID then sent.searched[key.itemID] = true end return keep.SendSearchQuery(key, ...) end
-  AH.IsThrottledMessageSystemReady = function() return true end
-  FT.On("FT_SCAN_DONE", function() if counting then scans = scans + 1 end end)
-  local logged = #(FT.R().scans or {})
-  FT.R().meta.lastFull = time() -- (a whole-house read this hour: the rounds save nothing)
-  -- Snipe
-  F.hits, F.deals = {}, nil
-  assert(F.Start() and F.Sniping(), "Snipe: on")
-  mock.run(30, 0.05)
-  print(string.format("sniper: %d rounds, %d browses, %d pages more, %d key requests (%s keys), last round %.1fs, %d rows",
-    F.loop.rounds or 0, sent.browse, sent.more, sent.keys, tostring(sent.lastKeys), F.loop.last and F.loop.last.took or -1, F.loop.last and F.loop.last.rows or -1))
-  assert((F.loop.rounds or 0) >= 2 and sent.browse >= 2, "the house read again and again: " .. tostring(F.loop.rounds))
-  assert(F.loop.last and F.loop.last.rows == #house, "a round reads every row: " .. tostring(F.loop.last and F.loop.last.rows) .. " of " .. #house)
-  assert(F.hits[plant], "the deal is a hit")
-  local found
-  for _, d in ipairs(F.Deals()) do if d.id == plant then found = d end end
-  local mine = F.Deal(F.hits[plant], F.Budget())
-  assert(mine and mine.price == plantRow.minPrice and mine.how == "resale", "the deal")
-  -- on the list, or the list is full of deals that make more (the most gold first, F.MAX_HITS of them)
-  if not found then
-    assert(#F.Deals() >= F.MAX_HITS, "the deal on the list")
-    for _, d in ipairs(F.Deals()) do assert(d.gain >= mine.gain, "the most gold first") end
-  end
-  for _, d in ipairs(F.Deals()) do
-    assert(d.price <= d.max and d.gain >= F.HIT_GAIN, "every deal at or under its most to pay: " .. d.id)
-    if d.how == "vendor" then assert(d.post == FT.SellPriceKnown(d.id) and d.price < d.post, "a vendor snipe: under what a vendor pays") end
-  end
-  assert(sent.keys >= 1 and sent.lastKeys <= F.KEYS, "between rounds: the hits and your lists, 100 a request at most")
-  -- the top hits searched exactly (F.CHECK of them, the most gold first)
-  local top = F.Deals()[1]
-  assert(top and sent.searched[top.id], "the top hit's exact search")
-  assert(scans == 0 and #(FT.R().scans or {}) == logged, "nothing saved, nothing counted as a scan")
-  -- the shelf says what it's doing; the game's list is veiled
-  local f, words = P.ScanState()
-  assert(words and (words:find("Sniping", 1, true)), "the shelf says it's sniping: " .. tostring(words))
-  P.DrawVeil()
-  assert(P.Veil() and P.Veil():IsShown(), "the game's list veiled while Wolf snipes")
-  -- bought out by someone else: gone at the next round (and sniping, its prices worked out, stays light: measured on
-  -- the first pass - after the reload the first Wolf's frames still hear the game in this test, not in the game)
-  plantRow.minPrice = math.floor(real * 1.3)
-  collectgarbage("collect")
-  local mem0 = collectgarbage("count")
-  mock.run(20, 0.05)
-  assert(F.hits[plant] == nil, "gone over its most to pay: off the hits")
-  for _, d in ipairs(F.Deals()) do assert(d.id ~= plant, "off the deals") end
-  local made = collectgarbage("count") - mem0
-  print(string.format("sniper: %.0f KB made in 20 s of sniping", made))
-  assert(mock.reloaded or made < 20 * 400, "sniping stays light: " .. math.floor(made) .. " KB in 20 s")
-  -- your search: it waits (and the veil lifts), then goes on
-  S.searchAt = GetTime()
-  local before = sent.browse
-  mock.run(10, 0.05)
-  assert(F.Waiting() and sent.browse <= before + 1, "it waits for your search")
-  P.DrawVeil()
-  assert(not P.Veil():IsShown(), "your search: no veil")
-  S.searchAt = 0
-  -- the server drops a request: the pause doubles
-  mock.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
-  assert(F.loop.pause == F.PAUSE * 2, "dropped: a longer pause " .. tostring(F.loop.pause))
-  -- Stop: your list comes back
-  local fav = 0
-  AH.SearchForFavorites = function() fav = fav + 1 end
-  S.userQ = nil
-  F.Stop()
-  mock.run(2, 0.1)
-  assert(not F.Sniping() and fav == 1 and not S.dirty, "stopped: the game's list back (" .. fav .. ")")
-  P.DrawVeil()
-  assert(not P.Veil():IsShown(), "stopped: no veil")
-  -- leaving the auction house stops it too
-  F.Start()
-  mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(1, 0.1)
-  assert(not F.Sniping(), "the auction house closed: stopped")
-  end)
-  F.Stop()
-  counting = false
-  AH.SearchForFavorites = realFav
-  for k, v in pairs(keep) do AH[k] = v end
-  FT.R().meta.lastFull = lastFull
-  F.hits, F.deals = {}, nil
-  AuctionHouseFrame, GetMoney = realAH, realMoney
-  FT.S.autoScan = auto
-  if FT.ahOpen and not ah0 then mock.fire("AUCTION_HOUSE_CLOSED"); mock.run(0.5, 0.1) end
-  if not ok then error(err, 0) end
 end)
 -- (Update 78.1) an item not loaded yet: its kind says whether it's a stack, no "still loading"
 step("buy: not loaded yet", function()
@@ -4096,51 +3781,6 @@ step("invest hold", function()
   T.investLane = "level"
 end)
 
--- (95.12, from Goonberg Terminal) Flip's risk flags, each with its numbers; Settings can leave flagged deals out
-step("flip risk flags", function()
-  local F = FT.Flip
-  if not (F and F.Risks) then return end -- (Wolf Beta has no Flip)
-  local realRecent, realPrice = FT.Hist.Recent, FT.Price
-  local today = FT.Day()
-  local function days(list) return function() local out = {} for i, c in ipairs(list) do out[i] = { day = today - #list + i, c = c } end return out end end
-  local function flags(id)
-    local out = {}
-    for _, r in ipairs(F.Risks(id)) do out[r.k] = r.text end
-    return out
-  end
-  -- steady, plenty of days: no flag but maybe slow
-  FT.Hist.Recent = days({ 100, 101, 99, 100, 102, 100, 101, 100, 99, 100 })
-  FT.Price = function() return 100 end
-  local x = flags(9990001)
-  assert(not x.falling and not x.swings and not x.thin and not x.odd, "steady: no flags")
-  -- falling 30% this week
-  FT.Hist.Recent = days({ 100, 100, 100, 100, 100, 100, 100, 90, 85, 80, 75, 72, 70 })
-  FT.Price = function() return 70 end
-  assert(flags(9990002).falling, "falling")
-  -- swings: 40% day to day
-  FT.Hist.Recent = days({ 100, 140, 100, 140, 100, 140, 100, 140, 100 })
-  FT.Price = function() return 100 end
-  assert(flags(9990003).swings, "swings")
-  -- thin: 3 days
-  FT.Hist.Recent = days({ 100, 100, 100 })
-  assert(flags(9990004).thin, "thin")
-  -- odd: today 10x its days
-  FT.Hist.Recent = days({ 100, 100, 100, 100, 100, 100 })
-  FT.Price = function() return 1000 end
-  assert(flags(9990005).odd, "odd")
-  FT.Hist.Recent, FT.Price = realRecent, realPrice
-  -- the setting: a flagged resale hit isn't a deal
-  FT.S.flipHideFlagged = true
-  local realRisks = F.Risks
-  F.Risks = function() return { { k = "thin", text = "thin" } } end
-  local d = F.Deal({ id = 2589, p = 100, q = 50, cap = 200, post = 300, how = "resale", at = 0 }, 1e9)
-  assert(not d, "hidden when flagged")
-  FT.S.flipHideFlagged = false
-  d = F.Deal({ id = 2589, p = 100, q = 50, cap = 200, post = 300, how = "resale", at = 0 }, 1e9)
-  assert(d and d.risks and d.risks[1] and d.listed, "shown, flagged, with how many are listed")
-  F.Risks = realRisks
-  print("flip risk flags: " .. (d and (d.qty .. " of " .. d.listed) or "-"))
-end)
 
 -- (95.12, from Goonberg Terminal) disenchant odds learned from your own disenchants: watched from the cast to the
 -- loot lines, kept per table row, blended in (the table counts as 20 disenchants)
@@ -4177,33 +3817,6 @@ step("disenchant odds learned", function()
   FT.db.deLearn = was
 end)
 
--- (95.12, from Goonberg Terminal) suffix gear judged by its own suffix: unknown, no resale flip; known, its price
-step("flip by suffix", function()
-  local F = FT.Flip
-  if not (F and F.NoteSuffix) then return end
-  local realCap = F.Cap
-  local id = 15218
-  F.Cap = function(i) if i == id then return 8000, "resale", 10000 end return realCap(i) end
-  local round = F.round
-  -- an "of the Owl" (suffix 900) never seen before, listed at 5000 under the item's 8000: no flip
-  local k = { itemID = id, itemSuffix = 900, itemLevel = 40 }
-  F.hits[id] = nil
-  F.Row({ itemKey = k, minPrice = 5000, totalQuantity = 1 })
-  assert(not F.hits[id], "a suffix not seen long enough: no resale flip")
-  -- its last days: 4000 each (this suffix is cheap): 5000 isn't a deal for it
-  local r = FT.R()
-  r.sfx = r.sfx or {}
-  r.sfx[id] = { [900] = { [FT.Day() - 1] = 4000, [FT.Day() - 2] = 4000, [FT.Day() - 3] = 4100 } }
-  assert(F.SuffixUsual(id, 900) == 4000, "its usual price")
-  F.Row({ itemKey = k, minPrice = 5000, totalQuantity = 1 })
-  assert(not F.hits[id], "over its own suffix's price: no flip")
-  -- at 2500: a flip, posted at its own price
-  F.Row({ itemKey = k, minPrice = 2500, totalQuantity = 1 })
-  assert(F.hits[id] and F.hits[id].post <= 4000, "under its own suffix's price: a flip at that suffix's price")
-  F.hits[id] = nil
-  r.sfx[id] = nil
-  F.Cap = realCap
-end)
 
 -- (95.12, from Goonberg Terminal) Holdings > Trades > Share: one line in guild chat, only when pressed
 step("share my trades", function()
@@ -5747,6 +5360,9 @@ step("price exchange: the wire", function()
   FT.S.shareSend, FT.S.shareAuto, FT.db.shareOldFormat = true, false, nil
   FT.Side().peers = {}
   FT.Share.SendNames = function() end
+  -- (Update 123: telling of a scan has its own step, "price network": not on this wire)
+  keep.announce = FT.Share.Announce
+  FT.Share.Announce = function() end
   -- (the exchange itself: asked by hand only, as the full Wolf - the CurseForge build's hold has its own step)
   keep.noAuto = FT.Share.noAuto
   FT.Share.noAuto = true
@@ -5905,7 +5521,7 @@ step("price exchange: the wire", function()
   H.OwnMarketTime, H.MarketTime, H.EachSince, H.Latest, H.Observe = keep.own, keep.market, keep.each, keep.latest, keep.observe
   H.MarkScan, H.HasScan, H.LogScan, FT.Price, FT.Print, FT.Tell = keep.mark, keep.has, keep.logScan, keep.price, keep.print, keep.tell
   FT.S.shareSend, FT.S.shareAuto, FT.db.shareOldFormat, FT.Fire = keep.sendOn, keep.auto, keep.old, keep.fire
-  FT.Side().peers, FT.Share.SendNames = keep.peers, keep.names
+  FT.Side().peers, FT.Share.SendNames, FT.Share.Announce = keep.peers, keep.names, keep.announce
   FT.Share.noAuto, FT.PUBLIC = keep.noAuto, keep.public
   local peers = FT.Side().peers or {}
   for _, n in ipairs({ "Alice", "Bob", "Carol", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kim", "Lee", "Mo", "Ned" }) do

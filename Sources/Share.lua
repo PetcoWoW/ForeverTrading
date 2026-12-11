@@ -33,9 +33,14 @@
 -- network: one switch, Settings "Share prices" (on). Beyond the guild and group, Wolf users met anywhere are asked
 -- too, by hidden whisper, and they pass each other the names of the Wolf users they know ("H": proto, house, names),
 -- so every scan on a server reaches the others. Only first-hand scans travel, never the price feed (EachOfOurs).
--- The CurseForge build (FT.PUBLIC) takes others' scans once they're 3 hours old (PUBLIC_DELAY; its guild's at
--- once): its ask says up to when ("Q" field 7), and those who offer send their prices up to then. Its own scans are
--- its at once, and go to everyone.
+-- (Update 109-122 the CurseForge build took others' scans 3 hours late; an ask from one of those still says up to
+-- when, "Q" field 7, and gets prices up to then.)
+--
+-- (Update 123, Jay: "make sure when people do scan, it goes to every single Wolf user") a scan, told: when your full
+-- scan is done, "A" (proto, house, the scan's time, how many items) goes to the guild, the group and by hidden
+-- whisper to the Wolf users met on this server and side (ANNOUNCE_MAX, most recent first). Whoever's prices are
+-- older asks the one who told them, at once, instead of waiting for the hourly ask. And whoever takes a scan tells
+-- the ones they know in turn (once a scan), so it goes round the server.
 local ADDON, FT = ...
 local L = FT.L
 
@@ -65,18 +70,14 @@ local WHISPER_GAP = 1.1
 local WHISPER_MAX = 25        -- players whispered when Exchange is pressed
 local WHISPER_AUTO = 6        -- asking by itself: the group and Wolf users met before only
 local PEER_DAYS = 60          -- a Wolf user not heard from this long is forgotten
-local PUBLIC_DELAY = 3 * 3600 -- (Update 109) the CurseForge build takes scans this old from outside its guild
+local ANNOUNCE_MAX = 40       -- (Update 123) Wolf users told of a new scan by whisper, most recent first
+local ANNOUNCE_JITTER = 4     -- seconds a told Wolf waits at most before asking (so not all ask in one moment)
 local GOSSIP_MAX = 12         -- names passed in one "H"
 local GOSSIP_EVERY = 6 * 3600 -- a Wolf user gets our list at most this often
 local NET_WHISPERS = 10       -- asking by itself: Wolf users met anywhere, at most this many
 
 -- (Update 109) the one switch: Settings "Share prices" (on)
 function X.On() return not (FT.S and FT.S.sharePrices == false) end
--- the newest scan this build takes from a channel (the CurseForge build: 3 hours back, but its guild's at once)
-function X.Cut(channel)
-    if not FT.PUBLIC or channel == "GUILD" then return nil end
-    return time() - PUBLIC_DELAY
-end
 
 local LANE_OF = {}
 for lane, prefix in ipairs(LANE_PREFIX) do LANE_OF[prefix] = lane end
@@ -472,16 +473,8 @@ end
 -- the question, the same every way
 local function AskOn(channel)
     local have = FT.Hist.MarketTime()
-    local cut = X.Cut(channel)
-    -- (the cut only when there is one: the full Wolf's ask is as it always was)
-    local ok, code
-    if cut then
-        ok, code = Say(channel, "Q", PROTO, FT.houseKey or "", Enc(have > 0 and ToWire(have) or 0),
-            ask.manual and "m" or "-", tostring(LANES), Enc(ToWire(cut)))
-    else
-        ok, code = Say(channel, "Q", PROTO, FT.houseKey or "", Enc(have > 0 and ToWire(have) or 0),
-            ask.manual and "m" or "-", tostring(LANES))
-    end
+    local ok, code = Say(channel, "Q", PROTO, FT.houseKey or "", Enc(have > 0 and ToWire(have) or 0),
+        ask.manual and "m" or "-", tostring(LANES))
     if ok then ask.sentAny = true end
     return ok, code, have
 end
@@ -712,8 +705,6 @@ local function OnOffer(channel, sender, house, tWire, countText)
     if offer and offer.channel == channel and t >= offer.t - 60 then offer.beaten = true end
     if not Answers(channel) then return end
     if not IsWhisper(channel) then ask.heardBroadcast = true end
-    local cut = X.Cut(channel)
-    if cut and t > cut + 60 then Log("offer from", Short(sender), "- newer than this build takes yet") return end
     if not ask.picked and Fresh(t) then
         ask.offers[sender] = { name = sender, t = t, wire = w, count = count, channel = channel }
     end
@@ -738,8 +729,6 @@ local function OnBegin(channel, sender, house, tWire, countText, dense)
     if not w or count <= 0 or count > MAX_ITEMS then return end
     local t = math.min(FromWire(w), time())
     if not Fresh(t) then return end
-    local cut = X.Cut(channel)
-    if cut and t > cut + 60 then Log(Short(sender), "begins - newer than this build takes yet") return end
     -- the one we picked: the ask is over
     local manual = false
     if Answers(channel) and Short(ask.picked) == Short(sender) then
@@ -841,6 +830,8 @@ local function Finish(sender, ended)
     end
     FT.Print(L["Received %s prices from %s (their scan: %s)."]:format(FT.Num(st.taken), st.from, FT.Ago(st.t)))
     FT.Fire("FT_SCAN_DONE", "peer")
+    -- (Update 123) passed on: the Wolf users we know hear of it from us too
+    if ended or st.got >= st.count * 0.9 then C_Timer.After(2 + math.random() * 3, function() X.Announce(st.t, st.got) end) end
 end
 
 -- Exchange pressed while it runs: it stops. Asking ends; what came in stays (it's in the history), the rest of
@@ -874,12 +865,78 @@ FT.On("FT_HOUSE_CHANGED", function()
 end)
 
 ---------------------------------------------------------------------------
+-- (Update 123) A scan, told: to the guild, the group and the Wolf users we know - once a scan
+---------------------------------------------------------------------------
+local told = { t = 0, names = {}, guild = false } -- the last scan we told of, and who heard it by whisper
+function X.Announced()
+    if told.t == 0 then return nil end
+    return Size(told.names), told.guild
+end
+function X.Announce(t, count)
+    if not X.On() or FT.S.shareSend == false or not t or t <= 0 or t == told.t or not FT.houseKey then return false end
+    if Fighting() then C_Timer.After(10, function() X.Announce(t, count) end) return false end
+    told = { t = t, names = {}, guild = false }
+    local fields = { "A", PROTO, FT.houseKey, Enc(ToWire(t)), Enc(math.min(count or 0, MAX_ITEMS)) }
+    local inGuild = {}
+    for _, channel in ipairs(Broadcasts()) do
+        if Say(channel, unpack(fields)) and channel == "GUILD" then told.guild = true end
+    end
+    if told.guild then EachGuildMember(function(name) inGuild[Short(name)] = true end) end
+    -- the rest by whisper: the ones heard from most lately first
+    local list = {}
+    for _, p in pairs(Peers()) do
+        if type(p) == "table" and p.n and (not p.house or p.house == FT.houseKey) and not inGuild[p.n] and not IsMe(p.n) then
+            list[#list + 1] = p
+        end
+    end
+    table.sort(list, function(a, b) if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end return a.n < b.n end)
+    for i = 1, math.min(ANNOUNCE_MAX, #list) do
+        local name = list[i].n
+        C_Timer.After(i <= WHISPER_BURST and 0 or (i - WHISPER_BURST) * WHISPER_GAP, function()
+            if told.t ~= t then return end
+            if Say("W:" .. name, unpack(fields)) then
+                told.names[name] = true
+                FT.Fire("FT_SHARE_ANNOUNCED")
+            end
+        end)
+    end
+    Log("told of our scan of", FT.Ago(t), "- guild:", tostring(told.guild), "- whispers:", math.min(ANNOUNCE_MAX, #list))
+    FT.Fire("FT_SHARE_ANNOUNCED")
+    return true
+end
+-- "no such player": not told after all
+function X.NotTold(name)
+    if told.names[name] then
+        told.names[name] = nil
+        FT.Fire("FT_SHARE_ANNOUNCED")
+    end
+end
+
+-- someone tells of a scan: fresher than ours, we ask them (and whoever else is on that channel) at once
+function X.OnAnnounce(channel, sender, house, tWire, countText)
+    if not X.On() or house ~= FT.houseKey or IsMe(sender) then return end
+    local w = Dec(tWire)
+    if not w then return end
+    local t = math.min(FromWire(w), time())
+    Log(Short(sender), "tells of a scan of", FT.Ago(t), "on", channel, "-", Dec(countText) or 0, "items")
+    if not Fresh(t) or t < FT.Hist.MarketTime() + NEWER_BY then return end
+    C_Timer.After(0.5 + math.random() * ANNOUNCE_JITTER, function()
+        if ask or out or Receiving() or Fighting() or Scanning() then return end
+        if t < FT.Hist.MarketTime() + NEWER_BY then return end -- (someone else's came first)
+        ReadRoster()
+        ask = { ways = { channel }, at = 0, manual = false, replies = {} }
+        TryNextWay()
+    end)
+end
+
+---------------------------------------------------------------------------
 -- What's heard
 ---------------------------------------------------------------------------
 -- the kinds that carry proto first, and what each does with the fields after it
 local ASKED = {
     Q = function(channel, sender, f) OnAsk(channel, sender, f[3], f[4], f[5], f[7]) end,
     H = function(channel, sender, f) X.OnNames(sender, f[3], f[4]) end,
+    A = function(channel, sender, f) X.OnAnnounce(channel, sender, f[3], f[4], f[5]) end,
     O = function(channel, sender, f) OnOffer(channel, sender, f[3], f[4], f[5]) end,
     N = function(channel, sender, f) OnNo(channel, sender, f[3], f[4], f[5], f[6]) end,
     P = function(channel, _, f) OnPick(channel, f[3], f[5], f[6]) end,
@@ -993,6 +1050,7 @@ local function HideNotFound(_, _, msg)
     local at = name and whisperedAt[name]
     if not at or GetTime() - at > 10 then return false end
     if test and test.self == name then test.notFound = true end
+    X.NotTold(name)
     Log("whisper to", name, "- the game says there is no such player")
     return true
 end
@@ -1013,6 +1071,8 @@ end
 -- the prices just read are the freshest there are
 FT.On("FT_SCAN_DONE", function(kind)
     if kind == "peer" then return end
+    -- (Update 123) a whole-house scan of ours: every Wolf user we can reach hears of it
+    if kind == "full" then C_Timer.After(1, function() X.Announce(FT.Hist.OwnMarketTime(), FT.db and FT.db.lastFullCount) end) end
     local mine = FT.Hist.MarketTime()
     for sender, st in pairs(ins) do
         if st.t < mine + NEWER_BY then
