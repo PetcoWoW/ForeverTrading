@@ -704,15 +704,10 @@ function T.SetView(view)
     end
     if view == "deals" or view == "HOUSES" or view == "RESELL" or view == "VENDOR" or view == "signals" then view = "make" end
     T.view = view
-    if T.makeSeg then
-        T.makeSeg:SetShown(view == "farm")
-        T.investSeg:SetShown(view ~= "farm")
-        T.viewSeg = view == "farm" and T.makeSeg or T.investSeg
-    end
     if T.viewSeg then T.viewSeg:SetValue(view) end
     -- (Update 116, Jay: "best right now and hold have the exact same information") Hold keeps its own button: setting the
     -- bar back to Best right now ran Best's click and undid the filter
-    if FT.GroupShows and view == "make" then FT.GroupShows("invest", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
+    if FT.GroupShows and view == "make" then FT.GroupShows("make", (T.flipMode == "mats" and "levelmats") or (T.flipMode == "de" and "de") or (T.flipMode == "crates" and "crates") or "levelmats") end
     if FT.GroupShows and view == "farm" and FT.FARM_KEY then FT.GroupShows("make", FT.FARM_KEY[T.FarmMode and T.FarmMode() or "all"] or "spots") end
     local deals = DEAL_VIEWS[view]
     if dealsView then
@@ -888,8 +883,7 @@ local function FarmWords(e)
     local rate, ch7 = e.rate, e.ch7
     local bits = {}
     if rate then bits[#bits + 1] = FT.Sales.PerDayText(rate) else bits[#bits + 1] = L["sales not seen yet"] end
-    -- (Update 125, the finish check) a move past +300% is one odd listing, not the market: left out
-    if ch7 and ch7 <= 3 and ch7 >= -0.9 then bits[#bits + 1] = FT.Pct(ch7) .. " " .. L["this week"] end
+    if ch7 then bits[#bits + 1] = FT.Pct(ch7) .. " " .. L["this week"] end
     if e.yours > 0 then bits[#bits + 1] = string.format(L["you could sell %s a day"], FT.Money(math.floor(e.yours), "short")) end
     e.reason = table.concat(bits, FT.C("dim", "  ·  "))
     e.value = FT.C("up", FT.Money(e.price, "short")) .. FT.C("dim", " " .. L["each"])
@@ -1024,10 +1018,10 @@ function T.RefreshCraft()
             local qty = c.recipe.outputQty or 1
             local how
             if c.mode == "de" then
-                how = string.format(L["Costs %s, disenchants for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
+                how = string.format(L["Costs %s to make, disenchants for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
                 -- (Update 85.6) into what, and how many a day it's worth making: a tenth of what that sells a day
                 if c.deMat then
-                    how = how .. FT.C("dim", "  ·  " .. (c.deMatPerDay and string.format(L["%s, %s a day"], FT.Name(c.deMat) or "?", FT.Num(math.floor(c.deMatPerDay + 0.5)))
+                    how = how .. FT.C("dim", "  ·  " .. (c.deMatPerDay and string.format(L["%s, sells %s a day"], FT.Name(c.deMat) or "?", FT.Num(math.floor(c.deMatPerDay + 0.5)))
                         or (FT.Name(c.deMat) or "?")))
                 end
                 if c.perDayCrafts and c.perDayCrafts > 5 then
@@ -1035,7 +1029,7 @@ function T.RefreshCraft()
                 end
                 if not ench or (c.deSkill and ench < c.deSkill) then how = how .. FT.C("accent", "  ·  " .. string.format(L["needs an enchanter (%d)"], c.deSkill or 1)) end
             else
-                how = string.format(L["Costs %s, sells for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"))
+                how = string.format(L["Costs %s to make, sells for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"))
                 how = how .. FT.C("dim", "  ·  " .. (c.perDay and string.format(L["sells %s a day"], FT.Num(math.floor(c.perDay + 0.5))) or L["sales not seen yet"]))
             end
             out[#out + 1] = {
@@ -1635,13 +1629,8 @@ function T.Build(p)
     end)
     -- one way to make gold per view; Signals: the four columns
     T.view = T.view or "make"
-    -- (Update 126) this page serves two tabs: Invest's old lanes (Enchanting, Crates) and Make's farm spots. Each has
-    -- its bar; the one for what's shown
-    T.makeSeg = UI.GroupBar(head, "make")
-    T.makeSeg:SetPoint("TOPLEFT", head, "TOPLEFT", 4, 0)
-    T.investSeg = UI.GroupBar(head, "invest")
-    T.investSeg:SetPoint("TOPLEFT", head, "TOPLEFT", 4, 0)
-    T.viewSeg = T.investSeg
+    T.viewSeg = UI.GroupBar(head, "make")
+    T.viewSeg:SetPoint("TOPLEFT", head, "TOPLEFT", 4, 0)
     T.viewSeg:SetValue(T.view)
     dealsView = BuildDeals(p)
     farmView = BuildFarmView(p)

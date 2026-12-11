@@ -820,22 +820,20 @@ function B.Call(id, s)
         if stepped then why[#why + 1] = string.format(L["stepped up from %s and held: %s is normal now"], M(stepped), M(mk.normal)) end
         local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Not now"], HOLD = L["Keep"],
             STOCK = L["Stock up"] })[o.verdict]
-        -- (Update 125, Jay: "buy under this price and it'll never go under that price") a buy is at today's price: no
-        -- price it hopes for
-        local price = (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
+        local price = ((o.verdict == "BUY" or o.verdict == "STOCK") and o.act) and (" " .. L["under"] .. " " .. M(o.act))
+            or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
         local plain = L[PLAIN[o.tag] or o.tag]
         if o.tag == "dip" and imp.tags[1] and imp.dir == "up" then plain = plain .. ", " .. L["and it has buyers ahead"] end
         -- (85.4, Jay) HOLD says when to sell: at the price its spikes reach (15% over its normal)
         local sellAt = math.floor(mk.normal * 1.15)
         local holdWord = string.format(L["Hold, sell at %s or more"], M(sellAt))
         local have = ({ BUY = L["Add more"], SELL = L["Sell"], WAIT = holdWord, HOLD = holdWord,
-            STOCK = L["Stock: pick up more"] })[o.verdict]
+            STOCK = string.format(L["Stock: pick up more under %s"], M(o.act or mk.normal)) })[o.verdict]
         local none = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Don't buy"], WAIT = L["Not now"],
-            HOLD = L["Not now"], STOCK = L["Stock up"] })[o.verdict]
+            HOLD = L["Not now"], STOCK = string.format(L["Stock up under %s"], M(o.act or mk.normal)) })[o.verdict]
         -- (Update 85.3, Jay) the price to get in at, said as one: "Buy under X" (no tag over it now, so it can't read
         -- as a contradiction; 85.1-85.2's "Wait for X or less" lost the entry price feel)
-        -- (Update 125) not "Buy under X" (a price it may never reach): what it usually is, a fact
-        if entry and o.verdict ~= "BUY" and o.verdict ~= "STOCK" then none = string.format(L["Not now: usually %s"], M(mk.normal)) end
+        if entry and o.verdict ~= "BUY" and o.verdict ~= "STOCK" then none = string.format(L["Buy under %s"], M(entry)) end
         -- (Update 81) the Outlook rides along (the item page shows it); a holder of something likely to come back
         -- down - no reason ahead to hold it for - is told to sell some
         local ol = FT.Outlook and FT.Outlook.For(id)

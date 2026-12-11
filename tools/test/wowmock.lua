@@ -386,13 +386,6 @@ local function GetItemInfo(id)
     if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) or tonumber(id) end
     if not id then return nil end
     local name = "Item " .. id
-    -- (Update 125) the layout check: names as long as the game's ("Heavy Scorpid Scale", "Mountain Silversage"), so a
-    -- line that fits "Item 8836" but not a real name is caught
-    if mock.realNames then
-        local A = { "Heavy", "Mountain", "Golden", "Greater", "Elemental", "Large Brilliant", "Rugged", "Dreamfoil", "Major", "Enchanted" }
-        local B = { "Scorpid Scale", "Silversage", "Sansam", "Eternal Essence", "Thorium Bar", "Healing Potion", "Leather", "Runecloth", "Arcanite Bar", "Black Lotus" }
-        name = A[id % #A + 1] .. " " .. B[math.floor(id / 10) % #B + 1]
-    end
     local gear = id % 5 == 0
     return name, "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r", gear and 2 or 1, gear and (45 + id % 15) or 30, 0, "Trade Goods", "Herb",
         20, "", 134400, 25 + (id % 100), 7, 9, 1

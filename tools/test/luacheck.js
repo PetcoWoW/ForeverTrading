@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path"), lp = require(process.env.LUAPA
 let bad = 0;
 function walk(d) {
   for (const f of fs.readdirSync(d)) {
-    if (f === ".git" || f === "node_modules" || f === "archive") continue;  // tools/archive: kept-safe deleted code, not run
+    if (f === ".git" || f === "node_modules" || f === "archive") continue;  // tools/archive: kept-safe old code, not run
     const p = path.join(d, f);
     if (fs.statSync(p).isDirectory()) walk(p);
     else if (p.endsWith(".lua")) {

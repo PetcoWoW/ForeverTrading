@@ -596,6 +596,36 @@ function UI.CheckArt(box)
     return true
 end
 
+-- construction tape: gold and black blocks across its width (redrawn when it changes size)
+function UI.HazardTape(parent, h)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetHeight(h or 8)
+    f.blocks = {}
+    local function Draw(self)
+        local w = math.max(0, self:GetWidth() or 0)
+        local bw, n = 14, 0
+        local x = 0
+        while x < w do
+            n = n + 1
+            local t = self.blocks[n]
+            if not t then
+                t = self:CreateTexture(nil, "ARTWORK")
+                self.blocks[n] = t
+            end
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", x, 0)
+            t:SetPoint("BOTTOMLEFT", x, 0)
+            t:SetWidth(math.min(bw, w - x))
+            if n % 2 == 1 then t:SetColorTexture(1, 0.78, 0.05, 1) else t:SetColorTexture(0.06, 0.05, 0.04, 1) end
+            t:Show()
+            x = x + bw
+        end
+        UI.HideFrom(self.blocks, n + 1)
+    end
+    f:SetScript("OnSizeChanged", Draw)
+    f:SetScript("OnShow", Draw)
+    return f
+end
 
 -- an icon's item: its art, or the question mark while the game doesn't have it (asked for, drawn again when it
 -- comes: UI.WaitIcon)
@@ -736,13 +766,6 @@ function UI.SplitLine(fs, text)
     end
     if not cut then return text end
     local first, rest = text:sub(1, cut - 1), text:sub(cut + 1):gsub("^[%s·]+", "")
-    -- (Update 125, the finish check) the first line doesn't end on a separator: "Recipe: drops from X  ·"
-    local trimmed
-    repeat
-        trimmed = first
-        first = first:gsub("%s+$", ""):gsub("|r$", ""):gsub("|c%x%x%x%x%x%x%x%x$", "")
-        if first:sub(-2) == "·" then first = first:sub(1, -3) end
-    until first == trimmed
     -- the colour on at the cut
     local colour
     for c, close in first:gmatch("(|c%x%x%x%x%x%x%x%x)()") do colour = c end

@@ -614,7 +614,6 @@ local function Has(text, w)
     end
 end
 local function AnyOf(text, list) for _, w in ipairs(list) do if text:find(w, 1, true) then return true end end end
-CU.Has, CU.AnyOf, CU.ASK, CU.SELLER = Has, AnyOf, ASK, SELLER
 
 -- the enchants this character knows, each with the words that name it: { name, rid, slot words, effect words }
 local knownCache, knownAt
@@ -628,46 +627,27 @@ function CU.Known()
     for rid, d in pairs(FT.ENCHANT_DB or {}) do if type(d[1]) == "string" then byName[FT.Fold(d[1])] = rid end end
     local out = {}
     for _, r in ipairs(list) do
-        local x = type(r) == "table" and CU.Shape(r.name, byName[FT.Fold(r.name or "")])
-        if x then out[#out + 1] = x end
+        local name = type(r) == "table" and r.name
+        local slot, effect = (name and FT.Fold(name) or ""):match("^enchant%s+(.-)%s+%-%s+(.+)$")
+        if slot and effect then
+            local x = { name = name, rid = byName[FT.Fold(name)], slot = {}, words = {}, tier = {} }
+            for w in slot:gmatch("[%w]+") do x.slot[#x.slot + 1] = ABBR[w] or { w } end
+            for w in effect:gmatch("[%w%+]+") do
+                if TIER[w] then x.tier[#x.tier + 1] = w else x.words[#x.words + 1] = ABBR[w] or { w } end
+            end
+            if #x.words > 0 then out[#out + 1] = x end
+        end
     end
     knownCache, knownAt = out, e.scanned
     return out
 end
 
--- an enchant's name as the words that name it: { name, rid, slot words, effect words, tier words } (nil: not an enchant)
-function CU.Shape(name, rid)
-    local slot, effect = (type(name) == "string" and FT.Fold(name) or ""):match("^enchant%s+(.-)%s+%-%s+(.+)$")
-    if not (slot and effect) then return nil end
-    local x = { name = name, rid = rid, slot = {}, words = {}, tier = {} }
-    for w in slot:gmatch("[%w]+") do x.slot[#x.slot + 1] = ABBR[w] or { w } end
-    for w in effect:gmatch("[%w%+]+") do
-        if TIER[w] then x.tier[#x.tier + 1] = w else x.words[#x.words + 1] = ABBR[w] or { w } end
-    end
-    if #x.words == 0 then return nil end
-    return x
-end
-
--- (Update 124) every enchant in the game, shaped the same way: Services counts what trade asks for, known or not
-local allCache
-function CU.All()
-    if allCache then return allCache end
-    allCache = {}
-    for rid, d in pairs(FT.ENCHANT_DB or {}) do
-        local x = CU.Shape(d[1], rid)
-        if x then allCache[#allCache + 1] = x end
-    end
-    table.sort(allCache, function(a, b) return a.rid < b.rid end)
-    return allCache
-end
-
 -- a message, read: nil (not a customer), or { enchant = the known one asked for (nil: "LF enchanter", any) }
--- (Update 124) list: the enchants to look for (CU.All() for every one; your own by default)
-function CU.Read(msg, list)
+function CU.Read(msg)
     local t = " " .. FT.Fold(msg or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|h", " ") .. " "
     if AnyOf(t, SELLER) then return nil end
     local best, bestScore
-    for _, x in ipairs(list or CU.Known()) do
+    for _, x in ipairs(CU.Known()) do
         local all = true
         for _, ws in ipairs(x.words) do
             local one = false

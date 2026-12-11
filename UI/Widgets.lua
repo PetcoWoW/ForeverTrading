@@ -1704,3 +1704,54 @@ function UI.EmptyState(parent, title, body)
     return f
 end
 
+-- (Update 75) the craft card: how an item is made (each material at today's price, the recipe), or where it comes
+-- from when it isn't crafted - shown in place on a list's page instead of opening Market. card:ShowItem(id);
+-- card.onClose runs when its x is pressed.
+function UI.CraftCard(parent)
+    local card = UI.Panel(parent, "bg1", "line")
+    card.icon = UI.Icon(card, 28)
+    card.icon:SetPoint("TOPLEFT", 10, -10)
+    card.name = UI.Text(card, 13, "text")
+    card.name:SetPoint("LEFT", card.icon, "RIGHT", 8, 0)
+    card.name:SetPoint("RIGHT", -34, 0)
+    card.close = UI.Button(card, "×", 20, 20, "ghost", function() card:Hide(); if card.onClose then card.onClose() end end)
+    card.close.label:SetFont(UI.FONT, UI.Size(15), "")
+    card.close:SetPoint("TOPRIGHT", -6, -8)
+    card.close:SetTip(FT.L["Close"])
+    card.title = UI.Text(card, 12, "accent")
+    card.title:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -10)
+    card.sum = UI.Text(card, 12, "text")
+    card.sum:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -5)
+    card.sum:SetPoint("RIGHT", -10, 0)
+    card.lines = {}
+    for k = 1, 10 do
+        local t = UI.Text(card, 11, "muted")
+        t:SetPoint("TOPLEFT", card.sum, "BOTTOMLEFT", 0, -6 - (k - 1) * UI.RowH(16))
+        t:SetPoint("RIGHT", -10, 0)
+        if t.SetWordWrap then t:SetWordWrap(false) end
+        card.lines[k] = t
+    end
+    card.page = UI.Button(card, FT.L["Item page"], 10, 22, "default", function() if card.id then FT.OpenItem(card.id) end end)
+    card.page:FitText(20)
+    card.page:SetPoint("BOTTOMLEFT", 10, 10)
+    function card:ShowItem(id)
+        self.id = id
+        local _, _, icon = FT.Item(id)
+        self.icon:SetIcon(icon)
+        UI.FitBits(self.name, FT.ItemText(id, 34))
+        local M = FT.Tabs.market
+        local crafted = FT.Craft.ByOutput(id) or (UI.RecipeOf and UI.RecipeOf(id))
+        local key = crafted and "make" or "farm"
+        self.title:SetText(crafted and FT.L["Crafted from"] or FT.L["Where to get it"])
+        local sum, more = M.SectionText(key, id)
+        UI.FitBits(self.sum, sum or FT.C("dim", FT.L["Not in Wolf's sources yet"]))
+        for k, t in ipairs(self.lines) do
+            local line = more[k]
+            t:SetShown(line ~= nil)
+            if line then UI.FitBits(t, line) end
+        end
+        self:Show()
+    end
+    card:Hide()
+    return card
+end

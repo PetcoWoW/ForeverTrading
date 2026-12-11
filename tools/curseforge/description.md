@@ -24,25 +24,18 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 
 ## What Wolf does
 
-- **Five tabs:** Today · Market · Invest · Make · Holdings. Each one opens into its own world.
-- **Today:** your best move right now in one card, then four doors with live numbers: this week's riser, what's
-  worth investing in, your best gold an hour, and what you hold that needs watching. Some nights there's no move,
-  and Wolf says so instead of making things up.
+- **Today:** your money, what happened while you were away, and what I'd do tonight. Some nights that's three
+  moves, some nights it's none, and Wolf says so instead of making things up.
 - **How my calls did:** Wolf keeps score of its own calls, misses included, so you can decide how much to trust it.
 - **Proof under every sell price:** "31 of 40 sold at 4g 80s or more this week." When few sold that high, it says so.
 - **A gold floor:** set the gold you always want to keep, and no buy Wolf suggests ever dips under it.
 - **Search that forgives typos,** and finds recipes and enchants too: what an enchant does, where to learn it, its
   materials, the cheapest way to get them, and what to charge for it.
-- **Invest, your money manager:** no price predictions, only facts you can check (today's price, its own normal
-  price over 30 days, how many sell a day, what a vendor pays). A health line for your gold, then what's worth
-  investing in, safest first and sized to your spare gold, with sections for what raiders buy, what you hold, and the
-  month's events.
-- **Make:** farming and crafting together. Herb and mining routes for your skill, each with its best use (sold raw
-  or made into something), recipes that pay, Level it up, batch crafting that makes only what sells, and Services
-  (enchants, transmutes, portals, lockboxes).
+- **Make gold:** flips, investing, farm spots, dungeon runs, crafting for profit and disenchanting deals.
 - **Level it up, every profession, 1 to 300:** the trainer before each rank, the vendor goods to bring, and one
   click to craft each step.
 - **Mass craft, the Buy list, undercut alerts and posting:** the Wolf tab at the auction house, one Next button.
+- **Raid & PvP:** your role's raid kit as a plan: what to buy, what's cheaper to craft, what you already have.
 - **Holdings:** what everything you own is worth across all your characters.
 - **Little helpers:** the quest reward worth the most gets a gold mark, enchanters hear about customers asking in
   trade, and Wolf's keys (Escape > Key Bindings > Wolf) open any item's card from its tooltip.

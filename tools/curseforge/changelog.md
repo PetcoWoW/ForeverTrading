@@ -1,3 +1,9 @@
+**Wolf - Update 127: back to Update 123**
+
+- Updates 124 to 126 are undone: Wolf is as it was in Update 123, with its Scan bar on the auction house window.
+- Kept, as fixes: your first flip follows along once you've bought or posted, and a few lines that came out blank
+  (an exit call, a disenchant's skill, a sell line's colour) are filled in.
+
 **Wolf - Update 126: five tabs, and Invest as your money manager**
 
 - Five tabs: Today · Market · Invest · Make · Holdings, each opening into its own sections.

@@ -368,8 +368,7 @@ end
 
 -- a move this big is a listing mispriced (1c for 1g), not the market moving: -90% to +300% are real
 local function Plausible(change)
-    -- (Update 125) past +200% in a week is nearly always one odd listing: not shown as the market's move
-    return change >= -0.9 and change <= 2
+    return change >= -0.9 and change <= 3
 end
 
 -- the biggest moves: up (descending) - only what rose - or down - only what fell
@@ -607,7 +606,7 @@ end
 
 -- can one of your characters make it (a recipe known, or its profession)? and has it anything to bring along
 local function YoursToCraft(id)
-    -- ("a and f()" keeps only f's first return: call it on its own line so the second comes through)
+    -- ("a and f()" keeps only f's first return: called on its own so the second comes through)
     local r, known
     if FT.UI and FT.UI.RecipeOf then r, known = FT.UI.RecipeOf(id) end
     if not r then return false end

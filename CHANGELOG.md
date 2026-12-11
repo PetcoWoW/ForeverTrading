@@ -1,5 +1,17 @@
 # Wolf
 
+## Update 127 - Back to Update 123
+
+- Updates 124, 125 and 126 are undone. Wolf is as it was in Update 123: its tabs, Today, Make gold, Invest and Raid &
+  PvP as they were then, with Update 123's Scan bar on the auction house window (every scan shared with every Wolf
+  user).
+- Kept, as fixes only:
+  - Your first flip says "post them" or "it's up" once you've bought or posted (it always said "buy").
+  - Lines that came out blank are filled in: a held item's exit call, the skill a disenchant needs, your class, and a
+    sell line's colour.
+- Where items come from (drops, vendors, quests) keeps its newer data.
+- A /reload is enough for this one.
+
 ## Update 126 - Five tabs, and Invest as your money manager
 
 - **Five tabs**: Today · Market · Invest · Make · Holdings. Each one opens into its own sections.

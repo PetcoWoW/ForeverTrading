@@ -122,7 +122,7 @@ seen x: 0.05 here, 0.15 at Blackwater
 "craft":
   Show(craft)
 "futures":
-  Show(invest)
+  Show(radar)
 "sessions":
   Show(sessions)
 "words plain":

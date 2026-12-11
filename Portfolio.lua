@@ -904,8 +904,7 @@ function Ses.Summary(s)
         items = items, money = s.money or 0, secs = secs, unpriced = unpriced, rateIn = math.max(0, RATE_AFTER - secs) }
 end
 
--- (Update 124) quiet: a run started from Gathering says nothing in chat (its line under the minimap says it)
-function Ses.Start(auto, quiet)
+function Ses.Start(auto)
     local cur = FT.db.session
     if cur and not (cur.auto and not auto) then return end
     -- (v0.57) your own session takes over from a farming one: that one is saved first
@@ -914,7 +913,7 @@ function Ses.Start(auto, quiet)
     if IsInInstance then inside, ikind = IsInInstance() end
     FT.db.session = { start = time(), since = time(), secs = 0, items = {}, money = 0, zone = Zone(), auto = auto or nil,
         lastAt = time(), loots = 0, instance = inside and ikind or nil }
-    if not auto and not quiet then
+    if not auto then
         FT.Print(L["Session started: everything you loot counts. Stop it with a right-click on the minimap button."])
     end
     FT.Fire("FT_SESSION_CHANGED")
@@ -1024,11 +1023,7 @@ function Ses.Stop()
     table.insert(FT.db.sessions, 1, s)
     for i = #FT.db.sessions, MAX_SAVED + 1, -1 do FT.db.sessions[i] = nil end
     FT.db.session = nil
-    -- (Update 124) the run card: for a moment after, a click on the run line opens it
-    if FT.Gather then FT.Gather.lastRun, FT.Gather.lastRunAt = s, time() end
-    if s.route then
-        -- a run from Gathering: its card says it all (the line under the minimap offers it), nothing in chat
-    elseif s.auto then
+    if s.auto then
         FT.Print(string.format(L["Farming session saved: %s, %s an hour (You > Sessions)."], s.name,
             sum.perHour and FT.Money(math.floor(sum.perHour), "short") or FT.Money(s.worth, "short")) .. best)
     else

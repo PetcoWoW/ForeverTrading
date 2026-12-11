@@ -32,8 +32,8 @@ G.PRESETS = {
 -- what a raid night's consumables cost for your role (the Raid page's role: melee when none picked)
 local function RaidKit()
     if not (FT.Futures and FT.Futures.Kit) then return nil end
-    -- (Update 126: the Raid page is gone) a melee raider's night
-    local ok, _, total = pcall(FT.Futures.Kit, "melee", nil)
+    local role = FT.Tabs and FT.Tabs.radar and FT.Tabs.radar.kitRole or "melee"
+    local ok, _, total = pcall(FT.Futures.Kit, role, FT.Tabs and FT.Tabs.radar and FT.Tabs.radar.kitRaid)
     return ok and total and total > 0 and math.floor(total) or nil
 end
 

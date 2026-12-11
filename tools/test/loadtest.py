@@ -120,7 +120,7 @@ collectgarbage("collect")
 print(string.format("memory after login: %d KB (the test's world included)", collectgarbage("count")))
 step("slash", function() SlashCmdList["WOLFOFBOOTYBAY"]("") end)
 mock.run(1)
-for _, tab in ipairs({ "today", "market", "invest", "make", "you", "signals", "money", "gather", "events", "services", "mass", "calc", "portfolio", "sessions", "sell", "settings", "craft" }) do
+for _, tab in ipairs({ "today", "market", "make", "you", "signals", "radar", "pvp", "calc", "portfolio", "sessions", "sell", "settings", "craft" }) do
   step("tab " .. tab, function() FT.Show(tab) end)
   mock.run(1)
 end
@@ -175,9 +175,9 @@ step("trust record", function()
   local TT = FT.Tabs.today
   FT.Show("today")
   assert(TT.simple and TT.away and TT.tonight, "the simple Today")
-  -- (Update 126) the front door: one move, four doors; while you were away only when something happened
-  assert(TT.front:IsShown() and not TT.tonight:IsShown(), "the front door, over the tiles from before")
-  assert(TT.front.away:IsShown() == ((TT.away.has == true) or (TT.auctions.has == true)), "while you were away: only when something happened")
+  -- (Update 114) what sold shows only when something did; Coming up always
+  assert(TT.tonight:IsShown() and TT.coming2:IsShown(), "tonight and coming up show")
+  assert(TT.away:IsShown() == (TT.away.has == true), "while you were away: only when something happened")
   assert(not TT.top:IsShown() and not TT.bottom:IsShown(), "the old middle and bags are hidden")
   local moves = TT.Tonight()
   assert(#moves <= 4, "four moves at most")
@@ -767,356 +767,6 @@ end)
 -- (v0.57) the farming tracker: a gather starts it quietly, quiet minutes pause it (not counted), loot goes on, paused
 -- long ends and keeps it; a tiny one isn't kept; your own session takes over. (Update 72) the pause fits your pace,
 -- one stray loot doesn't wake it, town / a flight / the hearthstone end it, another zone starts a new one
--- (Update 124) Gathering: routes priced for your skill, a run with a route, its line under the minimap, the card
-step("gathering", function()
-  local G, S = FT.Gather, FT.Session
-  if S.Current() then S.Stop() end
-  local keepRoutes = FT.ROUTES
-  if not FT.ROUTES or #FT.ROUTES == 0 then
-    FT.ROUTES = { { z = 1423, zn = "Eastern Plaguelands", k = "herb", len = 11453, rate = 45, pts = 400, t = "13466:200:285,13463:100:270,8836:100:220", w = "341,600;303,722;400,700;450,500" } }
-  end
-  G.ResetStop()
-  local c = FT.db.chars[FT.charKey]
-  local profsWas = c.profs
-  c.profs = { Herbalism = 300, Mining = 0 }
-  local rows = G.List("herb")
-  assert(#rows > 0, "routes listed")
-  local epl
-  for _, x in ipairs(rows) do if x.r.zone == "Eastern Plaguelands" then epl = x end end
-  assert(epl and epl.ok and epl.e.nodes > 0, "Eastern Plaguelands: yours to gather")
-  c.profs = { Herbalism = 100 }
-  local low = G.Eval(epl.r, 100)
-  assert(low.share == 0 and low.need, "too low a skill: none of it, and what it needs: " .. tostring(low.need))
-  c.profs = { Herbalism = 300, Mining = 0 }
-  -- the page
-  FT.Show()
-  FT.ShowSub("make", "gather")
-  local T = FT.Tabs.gather
-  T.Refresh()
-  assert(T.kind and FT.currentTab == "gather", "the Gathering page")
-  -- a run: quiet, its route on it, nodes counted, the line under the minimap
-  local said0 = #mock.prints
-  assert(G.Start(epl.r.key), "run started")
-  assert(#mock.prints == said0, "nothing said in chat")
-  local s = S.Current()
-  assert(s and s.route == epl.r.key and s.plan, "a session with its route")
-  LOOT_ITEM_SELF_MULTIPLE = LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d."
-  local herb = "|cffffffff|Hitem:13466::::::::60:::::|h[Plaguebloom]|h|r"
-  mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF_MULTIPLE, herb, 2))
-  mock.run(3, 0.5)
-  mock.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM_SELF_MULTIPLE, herb, 1))
-  mock.run(1, 0.5)
-  assert((s.nodes or 0) == 2, "two loots, two nodes: " .. tostring(s.nodes))
-  local line = _G.WolfOfBootyBayRunLine
-  assert(line and line:IsShown() and (line.text:GetText() or ""):find("2 nodes", 1, true), "the line: " .. tostring(line and line.text:GetText()))
-  local hud = _G["WolfOfBootyBaySession"]
-  assert(not (hud and hud:IsShown()), "the old panel stays away")
-  -- the next stop, in the route's zone
-  local realBest, realPos, realWorld = C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_Map.GetWorldPosFromMapPos
-  C_Map.GetBestMapForUnit = function() return epl.r.map end
-  C_Map.GetPlayerMapPosition = function() return { x = 0.30, y = 0.60 } end
-  C_Map.GetWorldPosFromMapPos = function(_, v) return 0, { x = -v.y * 3000, y = -v.x * 4000 } end
-  CreateVector2D = CreateVector2D or function(x, y) return { x = x, y = y } end
-  local nx = G.Next()
-  assert(nx and nx.yards and nx.dir, "the next stop: how far and which way")
-  FT.RunLine.Update()
-  assert((line.text:GetText() or ""):find("next", 1, true), "the line says the next stop: " .. tostring(line.text:GetText()))
-  FT.RunLine.DrawMini()
-  -- the menu: how it shows
-  FT.RunLine.SetOption("show", "off")
-  assert(not line:IsShown(), "off: nothing")
-  FT.RunLine.SetOption("show", "line")
-  FT.RunLine.SetOption("alpha", 0.3)
-  -- the end: the card
-  S.Stop()
-  assert(G.lastRun and G.lastRun.route == epl.r.key, "the run kept")
-  FT.RunLine.Card(G.lastRun)
-  local card = _G.WolfOfBootyBayRunCard
-  assert(card and card:IsShown() and card.rows[1]:IsShown(), "the run card, its items")
-  mock.layout.Settle(card)
-  local found, texts = mock.layout.Overlaps(card)
-  for _, o in ipairs(found) do print(string.format("OVERLAP [run card] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
-  local cut = 0
-  for _, t in ipairs(texts) do if t.cut then cut = cut + 1 print(string.format("CUT [run card] %q", t.text:sub(1, 60))) end end
-  assert(#found == 0, "the card lays out")
-  card:Hide()
-  C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_Map.GetWorldPosFromMapPos = realBest, realPos, realWorld
-  FT.db.ui.runLine = nil
-  c.profs = profsWas
-  FT.ROUTES = keepRoutes
-end)
--- (Update 126) Make's Farm: each route's best use (sold raw, or made into what your recipes pay more for); Today's doors
-step("farm best use and the front door", function()
-  local G = FT.Gather
-  local n = 0
-  for _, kind in ipairs({ "herb", "ore" }) do
-    for i, x in ipairs(G.List(kind)) do
-      if i > 8 then break end
-      local b = G.BestUse(x.r, x.e)
-      assert(b.perHour >= b.raw - 1, "the best use is never worth less than raw: " .. x.r.key)
-      if b.into then n = n + 1 end
-    end
-  end
-  print("farm: " .. n .. " routes better made into something")
-  FT.Show("today")
-  local TT = FT.Tabs.today
-  TT.Refresh()
-  assert(TT.front and TT.front:IsShown(), "the front door")
-  for _, d in ipairs(TT.front.doors) do
-    assert(d:IsShown() and (d.big:GetText() or "") ~= "" and d.click, "a door with a number and a way in: " .. d.key)
-  end
-  local _, worth = FT.Port.Rows()
-  print("front money: " .. tostring(TT.front.money:GetText()) .. " | rows worth " .. tostring(worth))
-  -- a door opens its tab
-  local want = { market = "market", invest = "money", make = "gather", you = "portfolio" }
-  for _, d in ipairs(TT.front.doors) do
-    d.click()
-    if d.key ~= "make" then assert(FT.currentTab == want[d.key] or (d.key == "make" and FT.currentTab == "craft"), "the " .. d.key .. " door: " .. tostring(FT.currentTab)) end
-    FT.Show("today")
-  end
-  print("front door: " .. table.concat((function() local t = {} for _, d in ipairs(TT.front.doors) do t[#t + 1] = (d.big:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t", "") end return t end)(), " / "))
-end)
--- (Update 126) Invest, the money manager: the picks (facts only, sized to your gold), what you hold judged, the page
-step("invest fund", function()
-  local I = FT.Invest
-  local done = false
-  I.Build(function() done = true end)
-  mock.run(30)
-  assert(done, "the picks are worked out in the background")
-  local picks = I.Picks()
-  local spare = FT.Spendable()
-  local mandate = (FT.Fund and FT.Fund.BuyShare and FT.Fund.BuyShare() or 0.5) / 0.5
-  local rs = {}
-  for _, x in ipairs(picks) do
-    -- facts, never a forecast: under its usual, sells every day, not sliding; sized to the gold and the market
-    assert(x.now <= x.usual * 0.92 + 1, "under its usual: " .. x.id)
-    assert(x.perDay >= 5, "sells every day: " .. x.id)
-    assert(x.put <= spare * 0.25 * mandate + x.now, "no more than a quarter of the spare gold: " .. x.id)
-    assert(x.qty <= x.perDay * 4 + 1, "no more than four days of sales: " .. x.id)
-    if x.listed and x.listed > 0 then assert(x.qty <= x.listed / 2 + 1, "no more than half what's listed: " .. x.id) end
-    assert(x.why and x.why ~= "" and not x.why:lower():find("buy under", 1, true), "a reason in plain words")
-    rs[#rs + 1] = x.risk .. ":" .. FT.ItemText(x.id, 18)
-  end
-  print("invest picks: " .. #picks .. " " .. table.concat(rs, ", "))
-  do
-    local raidN, why = 0, {}
-    for _, id in ipairs(FT.Brain.Candidates()) do
-      local c = FT.Brain.Call(id)
-      local raid = false
-      for _, t in ipairs(c and c.imp and c.imp.tags or {}) do if t == "raid" or t == "input" or t == "tier" or t == "split" then raid = true end end
-      if raid then raidN = raidN + 1; local _, w = FT.Invest.Judge(id); w = w or "pick"; why[w] = (why[w] or 0) + 1 end
-    end
-    local t = {} for k, v in pairs(why) do t[#t + 1] = k .. "=" .. v end table.sort(t)
-    print("invest raid candidates: " .. raidN .. " " .. table.concat(t, " "))
-  end
-  print("invest filters: raid " .. #(FT.Invest.Picks("raid") or {}) .. ", leveling " .. #(FT.Invest.Picks("leveling") or {}) .. ", crafting " .. #(FT.Invest.Picks("crafting") or {}) .. ", low " .. #(FT.Invest.Picks("low") or {}))
-  -- safest first
-  local rank = { low = 1, medium = 2, higher = 3 }
-  for k = 2, #picks do assert(rank[picks[k - 1].risk] <= rank[picks[k].risk], "safest first") end
-  -- what you hold, judged; how the money's doing. Held for the test: a pick at a hundred, one at a pile no market
-  -- could take (weeks of sales)
-  local inv = FT.db.inv[FT.charKey]
-  local keepBags = {}
-  for k, v in pairs(inv.bags) do keepBags[k] = v end
-  if picks[1] then inv.bags[picks[1].id] = 100 end
-  if picks[2] then inv.bags[picks[2].id] = math.floor(picks[2].perDay * 30) end
-  FT.Fire("FT_INVENTORY_CHANGED")
-  local yours = I.Yours()
-  if picks[2] then
-    local much = false
-    for _, y in ipairs(yours) do if y.kind == "much" and y.id == picks[2].id then much = true end end
-    assert(much, "a month of sales held: too much")
-  end
-  local h = I.Health(yours)
-  assert(h.word and h.line and h.gold >= 0, "the health line")
-  local ks = {}
-  for _, y in ipairs(yours) do ks[#ks + 1] = y.kind; assert(y.title and y.line, "a card says what and why") end
-  print("invest yours: " .. #yours .. " (" .. table.concat(ks, ",") .. "), health: " .. h.word)
-  -- the page: Picks, Raid, Yours
-  FT.Show()
-  for _, sub in ipairs({ "picks", "raidpicks", "yours" }) do
-    FT.ShowSub("invest", sub)
-    assert(FT.currentTab == "money", "Invest opens: " .. tostring(FT.currentTab))
-    local T = FT.Tabs.money
-    T.Refresh()
-    assert(T.yoursList:IsShown() == (sub == "yours"), "the view: " .. sub)
-    local pg = T.health:GetParent()
-    mock.layout.Settle(pg)
-    local overl = mock.layout.Overlaps(pg)
-    for _, o in ipairs(overl) do print(string.format("OVERLAP [invest %s] %q x %q", sub, o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
-    assert(#overl == 0, "Invest lays out: " .. sub)
-  end
-  FT.ShowSub("invest", "picks")
-  for k in pairs(inv.bags) do inv.bags[k] = nil end
-  for k, v in pairs(keepBags) do inv.bags[k] = v end
-  FT.Fire("FT_INVENTORY_CHANGED")
-end)
--- (Update 124) Services: what trade asks for (any enchant, portals, lockboxes, transmutes, crafters), who can, the
--- customers from trades, the page
-step("services", function()
-  local SV = FT.Services
-  FT.db.services = nil
-  local cases = {
-    { "LF enchanter crusader pst", "e:" }, { "anyone +15 agi 2h? need enchant", "e:" }, { "LF mage port to IF", "portal" },
-    { "need a rogue to open lockbox plz", "lockpick" }, { "LF transmute arcanite, have mats", "transmute" },
-    { "LF tailor for mooncloth bag, have mats", "craft:Tailoring" }, { "LF enchanter", "enchanter" },
-    { "WTS crusader, pst", nil }, { "LF2M strat live need healer", nil }, { "need stam", nil },
-  }
-  for _, c in ipairs(cases) do
-    local k = SV.Read(c[1])
-    if c[2] then assert(k and k:sub(1, #c[2]) == c[2], c[1] .. " -> " .. tostring(k))
-    else assert(k == nil, c[1] .. " should be nothing: " .. tostring(k)) end
-  end
-  local k = SV.Read("LF enchanter crusader pst")
-  local rid = tonumber(k:match("%d+"))
-  assert(FT.ENCHANT_DB[rid][1] == "Enchant Weapon - Crusader", "crusader: " .. tostring(FT.ENCHANT_DB[rid][1]))
-  -- heard in trade: counted once a person
-  SV.Heard("LF enchanter crusader pst", "Buyer-Realm")
-  SV.Heard("LF enchanter crusader pst!!", "Buyer-Realm")
-  SV.Heard("anyone crusader enchant?", "Other-Realm")
-  SV.Heard("LF mage port to Org", "Traveler-Realm")
-  assert(SV.Asked(k, 7) == 2, "crusader asked twice: " .. SV.Asked(k, 7))
-  assert(SV.Asked("portal", 7) == 1, "a portal")
-  local rows = SV.Rows()
-  assert(rows[1].key == k and rows[1].asked == 2 and rows[1].label == "Weapon - Crusader", "the most asked first")
-  -- a customer: their weapon in the will-not-be-traded slot, 5g back, the trade went through
-  local realInfo, realMoney = GetTradeTargetItemInfo, GetTargetTradeMoney
-  GetTradeTargetItemInfo = function(slot) if slot == 7 then return "Arcanite Reaper" end end
-  GetTargetTradeMoney = function() return 50000 end
-  ERR_TRADE_COMPLETE = ERR_TRADE_COMPLETE or "Trade complete."
-  mock.fire("TRADE_ACCEPT_UPDATE", 1, 1)
-  mock.fire("UI_INFO_MESSAGE", 0, ERR_TRADE_COMPLETE)
-  GetTradeTargetItemInfo, GetTargetTradeMoney = realInfo, realMoney
-  local n, tips = SV.Customers(7)
-  assert(n == 1 and tips == 50000, "a customer and a 5g tip: " .. n .. " " .. tips)
-  -- the page
-  FT.Show()
-  FT.ShowSub("make", "services")
-  assert(FT.currentTab == "services", "Services opens: " .. tostring(FT.currentTab))
-  local me = FT.db.chars[FT.charKey]
-  local wasSkill = me.enchanting
-  me.enchanting = 300
-  FT.Enchant.Deals()
-  mock.run(20)
-  FT.Tabs.services.Refresh()
-  local pg = FT.Tabs.services.top:GetParent()
-  mock.layout.Settle(pg)
-  local overl = mock.layout.Overlaps(pg)
-  for _, o in ipairs(overl) do print(string.format("OVERLAP [services] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
-  assert(#overl == 0, "Services lays out")
-  local loop = SV.Loop()
-  me.enchanting = wasSkill
-  print("services: rows " .. #rows .. ", loop " .. (loop and (loop.n .. " for " .. loop.buy .. " back " .. loop.back) or "no enchanter"))
-  FT.db.services = nil
-end)
--- (Update 124) Events: what's coming on one line, a card each, Add to Invest takes an event's item
-step("events page", function()
-  local EV = FT.Events
-  -- (Update 126: Invest keeps nothing of its own)
-  -- Winter Veil in 5 days (the season book's), the Faire in 12
-  local was = FT.SRC_EVENTS
-  local now = time()
-  FT.SRC_EVENTS = { { now + 5 * 86400, 432, "veil", "Feast of Winter Veil", "" }, { now + 12 * 86400, 168, "faire", "Darkmoon Faire", "Mulgore" } }
-  local coming = EV.Coming(31, now)
-  assert(#coming >= 2 and coming[1].kind == "veil" and coming[1].days == 5, "Winter Veil first, in 5 days")
-  local stock = EV.Stock(now)
-  assert(#stock >= 1, "Winter Veil's stock is due (its ramp is 10 days)")
-  for _, x in ipairs(stock) do assert(x.id and x.why and x.out, "a stock line") end
-  FT.Show()
-  FT.ShowSub("make", "events")
-  assert(FT.currentTab == "events", "Events opens: " .. tostring(FT.currentTab))
-  local pg = FT.Tabs.events.record:GetParent()
-  mock.layout.Settle(pg)
-  local overl = mock.layout.Overlaps(pg)
-  for _, o in ipairs(overl) do print(string.format("OVERLAP [events] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
-  assert(#overl == 0, "Events lays out")
-  print("events: " .. #coming .. " coming, " .. #stock .. " to stock")
-  FT.SRC_EVENTS = was
-  -- (Update 126: Invest keeps nothing of its own)
-end)
--- (Update 124) Mass craft as a production line: this week's order book
-step("order book", function()
-  local Q = FT.Queue
-  FT.Craft.ProfitCrafts(function() end)
-  mock.run(30)
-  -- (the test character knows none: five that sell, as if known; a cooldown ready and one not)
-  local marked = {}
-  for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do
-    if #marked < 5 and c.mode == "sell" and c.perDay and c.perDay >= 1 and not c.known then c.known = true; marked[#marked + 1] = c end
-  end
-  local wasCd = FT.db.cooldowns
-  FT.db.cooldowns = { [FT.charKey] = { ["Mooncloth"] = time() - 60, ["Transmute: Arcanite"] = time() + 5 * 3600 } }
-  local book = Q.Book()
-  assert(book, "the book, once what pays is worked out")
-  assert(#book.rows >= 1 and #book.rows <= #marked and #book.cooldowns == 2 and book.cooldowns[1].ready, "the book: " .. #book.rows .. " rows, " .. #book.cooldowns .. " cooldowns")
-  -- (Update 125) nothing silly: within what's held and half what's listed, 100 crafts at most, a fifth of the gold
-  for _, x in ipairs(book.rows) do
-    assert(x.crafts <= Q.BOOK_MAX, "100 crafts at most: " .. x.crafts)
-    for _, part in ipairs(x.e.parts or {}) do
-      local listed = part.source == "vendor" and math.huge or (select(4, FT.Price(part.itemID)) or 0)
-      assert(x.crafts * (part.qty or 1) <= FT.Port.Count(part.itemID) + listed / 2 + 1, "materials you can get")
-    end
-    assert(x.buy <= FT.Spendable() * 0.2 * 1.2 + 1, "a fifth of your gold at most: " .. x.buy)
-  end
-  local nk, ns = 0, 0
-  for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.known then nk = nk + 1; if c.mode == "sell" and c.perDay then ns = ns + 1 end end end
-  print("order book: " .. #(FT.Craft.ProfitCrafts() or {}) .. " pay, " .. nk .. " known, " .. ns .. " known that sell")
-  for _, x in ipairs(book.rows) do
-    assert(x.make >= 1 and x.make <= math.max(x.r.outputQty or 1, x.perDay * 0.4 + (x.r.outputQty or 1)), "made only as far as it sells: " .. x.make .. " of " .. x.perDay)
-    assert(#x.from == #(x.e.parts or {}), "where each material comes from")
-  end
-  print("order book: " .. #book.rows .. " rows, +" .. math.floor(book.total) .. ", buy " .. math.floor(book.buy) .. ", " .. #book.cooldowns .. " cooldowns")
-  FT.Show()
-  FT.ShowSub("make", "mass")
-  FT.Tabs.craft.SetMassView("book")
-  local qv = FT.Tabs.craft.QueueView()
-  assert(qv.book:IsShown() and not qv.left:IsShown(), "the book in the lists' place")
-  mock.layout.Settle(qv)
-  local overl = mock.layout.Overlaps(qv.book)
-  for _, o in ipairs(overl) do print(string.format("OVERLAP [book] %q x %q", o[1].text:sub(1, 40), o[2].text:sub(1, 40))) end
-  assert(#overl == 0, "the book lays out")
-  if #book.rows > 0 then
-    local n = Q.TakeBook(book)
-    assert(n == #book.rows and Q.Size() >= n, "all of it in Mass craft")
-    Q.Clear()
-    if FT.Shop.Clear then FT.Shop.Clear() end
-  end
-  FT.Tabs.craft.SetMassView("queue")
-  for _, c in ipairs(marked) do c.known = false end
-  FT.db.cooldowns = wasCd
-end)
--- (Update 125, the finish check) one item, one opinion: Wolf doesn't tell you to buy something on one page and sell
--- it on another; and no number a player would laugh at
-step("finish check", function()
-  local bad = {}
-  local function Bad(why) bad[#bad + 1] = why; print("FINISH " .. why) end
-  FT.Invest.Build()
-  mock.run(30)
-  local buys = {}
-  for _, x in ipairs(FT.Invest.Ideas()) do buys[x.id] = x end
-  -- Gathering's after-run advice against Invest's picks
-  for id, x in pairs(buys) do
-    local c = FT.Gather.CallFor(id)
-    if c.call == "SELL" then Bad(string.format("%s: Invest says buy, Gathering says sell (%s)", FT.ItemText(id, 30), c.why or "")) end
-    -- a pick sized past what's listed or what sells
-    local listed = select(4, FT.Price(id))
-    if listed and listed > 0 and x.qty > listed then Bad(string.format("%s: Invest says buy %d, only %d listed", FT.ItemText(id, 30), x.qty, listed)) end
-  end
-  -- Today's moves against Invest's picks
-  local TT = FT.Tabs.today
-  for _, m in ipairs(TT.Tonight and TT.Tonight() or {}) do
-    if m.id and buys[m.id] and (m.kind == "SELL" or (m.label or ""):find("SELL")) then
-      Bad(string.format("%s: Invest says buy, Today says sell", FT.ItemText(m.id, 30)))
-    end
-  end
-  -- Gathering: no route worth more than 1,000g an hour, none at 0 with prices known
-  for _, x in ipairs(FT.Gather.List("herb")) do
-    if x.e.perHour > 1000 * 10000 then Bad(string.format("%s: %s an hour", x.r.zone, FT.Money(x.e.perHour, "short"))) end
-  end
-  print("finish check: " .. #bad .. " problems")
-  assert(#bad == 0, "the finish check: " .. #bad .. " (FINISH lines above)")
-  -- (Update 126: Invest keeps nothing of its own)
-end)
 step("auto session", function()
   LOOT_ITEM_SELF = LOOT_ITEM_SELF or "You receive loot: %s."
   LOOT_ITEM_SELF_MULTIPLE = LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d."
@@ -1495,6 +1145,8 @@ step("v0.24 pieces", function()
     tostring(farm[1] and farm[1].price), farm[1] and farm[1].perDay or 0, tostring(farm[1] and math.floor(farm[1].yours))))
   FT.UpdateTicker(); FT.UpdateTicker()
   print("movers up/down: " .. #FT.Market.Movers(20, "ch1", true) .. "/" .. #FT.Market.Movers(20, "ch1", false))
+  FT.Show("radar")
+  assert(FT.Tabs.radar.sign, "radar sign")
   FT.Show("market")
 end)
 step("the eye", function()
@@ -1572,6 +1224,8 @@ step("futures", function()
     print(string.format("  gear %s %d specs [%s] %s", tostring(FT.Name(x.id)), x.g.specs, x.move, plain(x.moveText)))
   end
   for i, m in ipairs(FT.Eye.Moves(4)) do print(string.format("  eye %s %s", m.label, plain(m.text))) end
+  FT.Show("radar")
+  FT.Tabs.radar.Refresh()
   FT.db.inv[FT.charKey].bags[mats[1].id] = nil
   me.profs = nil
   FT.Fire("FT_INVENTORY_CHANGED")
@@ -1726,13 +1380,13 @@ step("the book", function()
   -- the guard: 30% under a peak - Balanced stops new buys at 25%; go on anyway until a new peak
   local keepWD, keepFund = FT.db.worthDaily, FT.db.fund
   FT.db.worthDaily = { [FT.sideKey] = { [FT.Day() - 10] = 10000000, [FT.Day()] = 7000000 } }
-  -- (Update 126: Invest keeps nothing of its own)
+  FT.db.fund = nil
   local g, dd = F.Guard()
   assert(g == "stop" and math.abs(dd - 0.3) < 0.001 and F.Paused(), "30% under the peak: buys held back")
   F.Resume()
   assert(not F.Paused(), "go on anyway")
   FT.db.worthDaily[FT.sideKey][FT.Day()] = 8800000
-  -- (Update 126: Invest keeps nothing of its own)
+  FT.db.fund = nil
   assert(F.Guard() == nil, "12% under: Balanced only warns from 15%")
   FT.S.mandate = "steady"
   assert(F.Guard() == "warn", "Steady warns from 10%")
@@ -2705,11 +2359,28 @@ step("guide view", function()
   local f = g:Find(function(b) return b.kind == "card" end)
   assert(f and f:IsShown() and f:GetHeight() >= 34, "a card drawn")
   f:GetScript("OnEnter")(f); f:GetScript("OnLeave")(f)
-  -- (Update 125) Mass craft: The plan is gone; an old saved "plan" opens This week
+  -- Raid night: the kit as buy / craft / have
+  FT.Show("radar"); mock.run(0.5)
+  local R = FT.Tabs.radar
+  R.SetSection("night"); mock.run(0.5)
+  assert(R.guide:IsShown(), "Raid night: the guide")
+  local rk = Kinds(R.guide)
+  assert((rk.box or 0) == 1 and (rk.card or 0) >= 3, "Raid night: before raid night, and the kit's cards")
+  R.SetSection("consumables"); mock.run(0.2)
+  assert(not R.guide:IsShown(), "Consumables: the lists again")
+  -- Mass craft: the plan
+  local key
+  for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" and r.key:sub(1, 3) == "db:" then key = r.key break end end
+  FT.Queue.Clear(); FT.Queue.Set(key, 4); mock.run(0.5)
   FT.ShowSub("make", "mass"); mock.run(0.5)
   C.SetMassView("plan"); mock.run(0.5)
-  assert(C.QueueView().book:IsShown() and not C.QueueView().guide:IsShown(), "no plan: This week")
+  local mg = C.QueueView().guide
+  assert(mg:IsShown() and not C.QueueView().left:IsShown(), "The plan: the guide in the lists' place")
+  local secs = {}
+  for _, b in ipairs(mg.blocks) do if b.kind == "section" then secs[#secs + 1] = b.title end end
+  assert(secs[1] == FT.L["1. Buy"] and secs[2] == FT.L["2. Craft"] and secs[3] == FT.L["3. Sell"], "buy, craft, sell")
   C.SetMassView("queue"); mock.run(0.2)
+  assert(not mg:IsShown() and C.QueueView().left:IsShown(), "back to the lists")
   FT.Queue.Clear()
   -- Today: the moves as cards, each with its button (Wolf Beta has no Desk: its Today has no moves)
   FT.Show("today"); mock.run(1)
@@ -3307,7 +2978,31 @@ end)
 -- (Update 85.4, Jay: "there should be no item that doesn't have a call") every row of Raid & PvP, Enchanting,
 -- Invest, Futures and Crates says something to do
 step("every row a call", function()
+  local R = FT.Tabs.radar
+  local function MoveWord(x) local m = R.MOVES[x.move or "STEADY"] return m and m[1] or "" end
   local blank, seen = {}, 0
+  FT.Show("radar"); R.Refresh()
+  local l1, l2 = R.Lists()
+  for _, l in ipairs({ l1, l2 }) do
+    for _, x in ipairs(l and l.items or {}) do
+      if not x.notListed and not x.divider and x.move then
+        seen = seen + 1
+        if MoveWord(x) == "" then blank[#blank + 1] = "raid " .. tostring(x.id) .. " " .. tostring(x.move) end
+      end
+    end
+  end
+  if FT.Tabs.pvp then
+    FT.Show("pvp"); FT.Tabs.pvp.Refresh()
+    local p1, p2 = FT.Tabs.pvp.Lists()
+    for _, l in ipairs({ p1, p2 }) do
+      for _, x in ipairs(l and l.items or {}) do
+        if not x.notListed and not x.divider and x.move and not x.eng and not x.twink then
+          seen = seen + 1
+          if MoveWord(x) == "" then blank[#blank + 1] = "pvp " .. tostring(x.id) .. " " .. tostring(x.move) end
+        end
+      end
+    end
+  end
   -- the investing lists: what FT.TagOrder keeps
   local rows = FT.TagOrder(FT.EnchantView.InvestRows(), function(x) return x.call and x.call.kind, nil, x.id end)
   for _, x in ipairs(rows) do
@@ -3828,10 +3523,7 @@ step("brain buys at a price", function()
       if b.tag == "recipebet" or b.tag == "tier" or b.tag == "realbuyers" then assert(b.dip, "a weak reason buys only on a dip: " .. id) end
     elseif b and b.entry and b.verdict ~= "SKIP" then
       waits = waits + 1
-      -- (Update 125, Jay: "buy under this price and it'll never go under that price") a wait says what it usually
-      -- is, never a price to hope for; a stock-up is just that
-      assert(not (b.none or ""):find("under", 1, true) and ((b.none or ""):find("usually", 1, true) or (b.none or ""):find("normally", 1, true) or b.verdict == "STOCK"),
-        "no price to hope for: " .. id .. " " .. tostring(b.none))
+      assert((b.none or ""):find("under", 1, true), "a price to get in at: " .. id .. " " .. tostring(b.none))
     end
   end
   local _, held = FT.Brain.Kinds({ verdict = "BUY" })
@@ -4423,6 +4115,12 @@ step("raid crafts", function()
   local tagged = false
   for _, t in ipairs(imp.tags) do if t == "tier" then tagged = true end end
   assert(tagged, "the brain counts the raid crafts")
+  -- the page: Gear > Raid crafts
+  FT.Show("radar")
+  FT.Tabs.radar.SetSection("gear")
+  FT.Tabs.radar.SetGear("tier")
+  FT.Tabs.radar.SetGear("bis")
+  FT.Tabs.radar.SetSection("consumables")
 end)
 step("dock beside the ah", function()
   local ah = _G.AuctionFrame or CreateFrame("Frame", "AuctionFrame", UIParent)
@@ -4683,7 +4381,7 @@ step("ms test", function()
     lines[#lines + 1] = string.format("%-34s %6.1f ms  (budget %d)", name, ms, budget)
     if ms > budget * MS_SLACK then over[#over + 1] = string.format("%s %.1f ms > %d", name, ms, budget) end
   end
-  for _, key in ipairs({ "today", "market", "signals", "portfolio", "sessions", "money", "gather", "calc", "settings" }) do
+  for _, key in ipairs({ "today", "market", "signals", "portfolio", "sessions", "radar", "pvp", "calc", "settings" }) do
     Check("open page: " .. key, 50, function() FT.Show(key); if FT.Tabs[key].Refresh then FT.Tabs[key].Refresh() end end)
   end
   Check("open an item (chart, breakdown)", 40, function() FT.OpenItem(13510) end)
@@ -5055,13 +4753,9 @@ step("layout", function()
   local seen = {}
   local total, cuts = 0, 0
   FT.S.showCraft = true
-  mock.realNames = true
-  -- (the names Wolf remembers are put back after: the steps after read "Item N")
-  local nameBook = FT.db.names and FT.db.names[GetLocale()] or {}
-  local namesWere = {}
-  for k, v in pairs(nameBook) do namesWere[k] = v end
   local pages = {
     { "today", "today" },
+    { "make: raid prep", "radar", function() FT.ShowSub("make", "raid") end },
     { "you: your runs", "sessions", function() FT.ShowSub("you", "sessions") end },
     { "you: holdings, liquid", "portfolio", function() FT.ShowSub("you", "portfolio"); FT.Tabs.portfolio.donutBox.seg.buttons[3].onClick() end },
     { "you: holdings, bank only", "portfolio", function() FT.Tabs.portfolio.donutBox.seg.buttons[2].onClick(); FT.Tabs.portfolio.worth:Pick("bank") end },
@@ -5110,14 +4804,8 @@ step("layout", function()
     { "make: enchanting, investing", "signals", function() FT.ShowSub("make", "de"); FT.EnchantView.SetSide("invest") end },
     { "make: enchanting, disenchanting", "signals", function() FT.ShowSub("make", "de"); FT.EnchantView.SetSide("de", "all") end },
     { "make: farm, mob drops", "signals", function() FT.ShowSub("make", "drops") end },
-    -- (Update 124) Make gold's new pages
-    { "invest: picks", "money", function() FT.ShowSub("invest", "picks") end },
-    { "invest: raid", "money", function() FT.ShowSub("invest", "raidpicks") end },
-    { "invest: yours", "money", function() FT.ShowSub("invest", "yours") end },
-    { "make: services", "services", function() FT.ShowSub("make", "services") end },
-    { "invest: events", "events", function() FT.ShowSub("invest", "events") end },
-    { "make: gathering", "gather", function() FT.ShowSub("make", "gather") end },
-    { "make: mass craft, this week", "mass", function() FT.ShowSub("make", "mass"); FT.Tabs.craft.SetMassView("book") end },
+    { "raid: craft card", "radar", function() FT.ShowSub("raidpvp", "raid"); FT.Tabs.radar.SetSection("consumables"); FT.Tabs.radar.ShowCard(13510) end },
+    { "pvp: craft card", "pvp", function() FT.ShowSub("raidpvp", "pvp"); FT.Tabs.pvp.ShowCard(13442) end },
     { "today: first flip", "today", function() FT.db.firstFlip = nil; local saved = FT.Journal.Events; FT.Journal.Events = function() return {} end; FT.Tabs.today.Refresh(); FT.Journal.Events = saved end },
     { "today: calendar open", "today", function() FT.Tabs.today.ToggleCalendar(true) end },
     { "today: moves again", "today", function() FT.Tabs.today.ToggleCalendar(false); FT.db.firstFlip = { done = true }; FT.Tabs.today.Refresh() end },
@@ -5148,6 +4836,8 @@ step("layout", function()
     end },
     { "make: dips again", "signals", function() FT.Tabs.signals.SetMatsShow("all"); FT.Tabs.signals.SetFlipMode("deals") end },
     { "craft again", "craft", function() FT.Tabs.craft.SetView("recipes") end },
+    { "make: raids", "radar", function() FT.ShowSub("make", "raid") end },
+    { "make: pvp", "pvp", function() FT.ShowSub("make", "pvp") end },
     -- (Update 70) spots for one character with no gathering profession: the "N more need..." line
     { "money: spots for one", "signals", function()
       local c = FT.db.chars[FT.charKey]
@@ -5325,12 +5015,22 @@ step("layout", function()
     { "calculator: buying", "calc", function() FT.ShowCalc(12363, "buy") end },
     { "today: four weeks", "today", function() local c = FT.Tabs.today.coming; c.picked = nil; c.weeks = 4; FT.Tabs.today.FillComing() end },
     { "today again", "today", function() local c = FT.Tabs.today.coming; c.picked, c.weeks, c.from = nil, 1, nil; FT.Tabs.today.FillComing() end },
+    { "futures", "radar", function() FT.Tabs.radar.SetSection("consumables") end },
+    { "futures: gear", "radar", function() FT.Tabs.radar.SetSection("gear") end },
     { "spots: mob grinding", "signals", function() FT.ShowSub("make", "spots"); FT.Tabs.signals.SetSpotKind("mobs") end },
     { "spots: all again", "signals", function() FT.Tabs.signals.SetSpotKind("all") end },
     { "leveling mats: the why line", "signals", function() FT.ShowSub("make", "levelmats") end },
     { "craft: nothing picked", "craft", function() FT.Tabs.craft.SetView("recipes"); FT.Tabs.craft.ClearPick() end },
     { "make: disenchant", "signals", function() FT.ShowSub("make", "de") end },
-    { "make: cheap right now (now Invest)", "money", function() FT.ShowSub("make", "dips") end },
+    { "make: cheap right now", "signals", function() FT.ShowSub("make", "dips") end },
+    { "raids: fire", "radar", function() FT.Tabs.radar.SetSection("fire") end },
+    { "raids: kit", "radar", function() FT.Tabs.radar.SetSection("kit") end },
+    { "raids: back", "radar", function() FT.Tabs.radar.SetSection("consumables") end },
+    { "pvp: low kit", "pvp", function() FT.Tabs.pvp.SetSection("kit"); FT.Tabs.pvp.SetBracket(1) end },
+    { "pvp: twinks", "pvp", function() FT.Tabs.pvp.SetSection("twinks") end },
+    { "pvp: holiday", "pvp", function() FT.Tabs.pvp.SetSection("holiday") end },
+    { "pvp: engineering", "pvp", function() FT.Tabs.pvp.SetSection("eng") end },
+    { "pvp: back", "pvp", function() FT.Tabs.pvp.SetSection("kit"); FT.Tabs.pvp.SetBracket(6) end },
     { "settings", "settings" },
     { "settings: all", "settings", function() FT.S.showAdvanced = true; FT.Tabs.settings.Layout() end },
   }
@@ -5451,18 +5151,6 @@ step("layout", function()
     mock.run(1)
     mock.layout.Settle(WolfOfBootyBayFrame)
     local found, texts = mock.layout.Overlaps(WolfOfBootyBayFrame)
-    -- (Update 125) the finish check: every line a player reads, read for slop. The Market table shows the raw
-    -- change (a fact, however big); Raid & PvP's kit pages are on their way out (Jay: "the raid kit is useless")
-    mock.layout.slopRawPage = key:find("^market @") ~= nil
-    local leaving = key:find("^make: raid") or key:find("^make: pvp") or key:find("^raid:") or key:find("^pvp:")
-    for _, t in ipairs(leaving and {} or texts) do
-      local why = mock.layout.Slop(t.text, t.f)
-      if why and not seen["slop|" .. t.text] then
-        seen["slop|" .. t.text] = true
-        SLOP = (SLOP or 0) + 1
-        print(string.format("SLOP [%s] %q: %s  in %s", key, t.text:sub(1, 90), why, mock.layout.Where(t.f)))
-      end
-    end
     -- (v0.61) WOLF_SHOTS=<dir>: every text's place on every page, for pictures of how full each one is
     local shots = os and os.getenv and os.getenv("WOLF_SHOTS")
     if shots and shots ~= "" then
@@ -5492,7 +5180,7 @@ step("layout", function()
       if t.cut and not seen["cut|" .. t.text] then
         seen["cut|" .. t.text] = true
         cuts = cuts + 1
-        if cuts <= 400 then
+        if cuts <= 40 then
           local r = mock.layout.Rect(t.f)
           print(string.format("CUT [%s] %q  box %d, text %d, size %s  in %s", key, t.text:sub(1, 70), r[2] - r[1], mock.layout.TextWidth(t.f), tostring(t.f.__fsize), mock.layout.Where(t.f)))
         end
@@ -5519,6 +5207,7 @@ step("layout", function()
   end
   FT.S.showAdvanced = false
   FT.Tabs.market.SetFilter("all")
+  FT.Tabs.radar.SetSection("consumables")
   end
   -- the auction house's Wolf tab, each view
   local ah = FT.SnipePanel.Get(UIParent)
@@ -5593,20 +5282,12 @@ step("layout", function()
   end
   FT.S.windowSize = sizeWas -- (as the size loop left it, for the steps after)
   FT.SetWindowSize(sizeWas)
-  print("layout: " .. total .. " overlapping text pairs, " .. cuts .. " texts cut short, " .. (SLOP or 0) .. " slop")
-  LAYOUT_OVERLAPS = total
+  print("layout: " .. total .. " overlapping text pairs, " .. cuts .. " texts cut short")
   -- (Update 87) and no dead ends
   print("dead ends: " .. (DEADENDS or 0))
   assert((DEADENDS or 0) == 0, "no dead ends: every item hovers and clicks somewhere (DEADEND lines above)")
   for id, n in pairs(held) do inv.bags[id] = n end
   FT.Fire("FT_INVENTORY_CHANGED")
-  mock.realNames = nil
-  for k in pairs(nameBook) do nameBook[k] = nil end
-  for k, v in pairs(namesWere) do nameBook[k] = v end
-  -- (Update 125) the finish check blocks a release: no slop on any page (SLOP lines above say what and where), nothing
-  -- on top of anything (after the names are put back, so a failure here leaves the steps after as they were)
-  assert((SLOP or 0) == 0, "the finish check: " .. (SLOP or 0) .. " lines a player would trip over (SLOP lines above)")
-  assert(LAYOUT_OVERLAPS == 0, "the finish check: " .. LAYOUT_OVERLAPS .. " texts on top of each other (OVERLAP lines above)")
 end)
 step("open item", function() FT.OpenItem(12363) end)
 mock.run(1)
@@ -5669,9 +5350,6 @@ step("price exchange: the wire", function()
     return table.concat(f, " | ")
   end
   C_ChatInfo.SendAddonMessage = function(prefix, text, kind, target)
-    -- (Update 126) the farm-rate network (WOLFNET1) runs on its own timer: whether its message lands in this window
-    -- depends on how long the steps before took; it isn't the price exchange's
-    if prefix == "WOLFNET1" then return true end
     sent[#sent + 1] = { prefix = prefix, text = text, kind = kind }
     W(("send %s %s%s: %s"):format(prefix, kind, target and (" " .. target) or "", Text(text)))
     return true
@@ -8082,6 +7760,7 @@ end)
 -- Radar, with made-up daily sales (the release's price file has none yet): one item selling 5x faster lately with
 -- its price flat, one slowing down - and what the rising one is made of
 step("radar shown", function()
+  FT.Show("radar")
   -- (v0.51: the old Radar's own list is gone; its calendar stays)
   assert(not FT.Radar.Build, "no Radar list worked out for nothing")
   print("radar next event:", FT.Radar.Next() and FT.Radar.Next().days or "none")
@@ -8312,9 +7991,8 @@ step("v0.43", function()
   -- (Update 72) the old names land on the new homes: Craft it is the Craft tab, Flip it is Dips
   FT.ShowSub("make", "craft")
   assert(FT.currentTab == "craft", "Craft it: the Craft tab")
-  -- (Update 124) and Flip it's old name is Invest now
   FT.ShowSub("make", "make")
-  assert(FT.currentTab == "money", "Flip it: Invest")
+  assert(FT.currentTab == "signals" and FT.Tabs.signals.view == "make", "Flip it: Dips")
   -- two clicks: every section of Make gold straight from its row
   for _, e in ipairs(FT.GROUPS.make) do
     FT.ShowSub("make", e[1])
@@ -8559,9 +8237,13 @@ step("v0.50", function()
   for _, r in ipairs(l.farms) do assert(r.call.sure >= 40 and r.call.sure <= 100, "how sure: " .. r.call.sure) end
   print(string.format("coming up: %d farms, %d raids, %d pvp", #l.farms, #l.raids, #l.pvp))
   -- (v0.51) Coming up came apart: Raids, PvP, Farm it's Next week
+  FT.ShowSub("make", "pvp")
+  assert(FT.currentTab == "pvp", "Make gold > PvP")
   local pv = FT.Futures.PvP()
   assert(#pv >= 15 and pv[1].roles and pv[1].conf, "the PvP study's list: " .. #pv)
   print("pvp: " .. #pv .. " items, first " .. FT.ItemText(pv[1].id):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. ", " .. #FT.Futures.PvPMaterials(10) .. " materials; " .. FT.Futures.PvPHeadline())
+  FT.ShowSub("make", "raid")
+  assert(FT.currentTab == "radar", "Make gold > Raids")
   FT.Show("today")
   local TT = FT.Tabs.today
   TT.FillComing()
@@ -8587,12 +8269,9 @@ step("v0.50", function()
     end
     return true
   end
-  for _, g in ipairs({ "make", "you", "invest" }) do
+  for _, g in ipairs({ "make", "you" }) do
     local at
     for _, e in ipairs(FT.GROUPS[g]) do
-      -- (Update 126) Craft and Level carry Make's bar in their own toolbar, beside the professions' filters (a row
-      -- of its own cost the Level route its room at the smallest window)
-      if e[3] ~= "craft" and not e.nobar then
       FT.ShowSub(g, e[1])
       for _, bar in ipairs(FT.GroupBarsOf(g)) do
         if Vis(bar) then
@@ -8602,7 +8281,6 @@ step("v0.50", function()
               string.format("%s > %s: the bar at %d,%d, not %d,%d", g, e[1], r[1], r[3], at[1], at[3]))
           else at = r end
         end
-      end
       end
     end
   end
@@ -8719,11 +8397,8 @@ step("v0.51", function()
     d:Hide()
   end
 
-  -- the folded session tracker: no "Session", pause and stop on it, narrower (Update 124: the run line's Panel)
+  -- the folded session tracker: no "Session", pause and stop on it, narrower
   FT.S.sessionPanel = true
-  FT.db.ui = FT.db.ui or {}
-  local lineWas = FT.db.ui.runLine
-  FT.db.ui.runLine = { show = "panel" }
   FT.Session.Start()
   FT.db.ui = FT.db.ui or {}
   FT.db.ui.hudFolded = true
@@ -8744,7 +8419,6 @@ step("v0.51", function()
   FT.UpdateHUD()
   assert(not h.miniPause:IsShown() and h:GetWidth() == 260, "unfolded: as before")
   FT.Session.Stop()
-  FT.db.ui.runLine = lineWas
 
   -- Make gold (Update 72): Flip: Dips, Leveling mats · Farm: Spots, Drops, Dungeons, Gathering · Raids, PvP
   local keys = {}
@@ -8752,18 +8426,12 @@ step("v0.51", function()
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
   -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
   -- (Update 118) Invest (levelmats) first; Enchanting and Dungeons off the bar, reachable by link
-  -- (Update 126) Make: Farm, Craft, Level, Batch, Services (farm spots and dungeons off the bar); Invest is its own tab
-  assert(table.concat(keys, ",") == "gather,craft,level,mass,services,spots,dungeons", "Make's sections: " .. table.concat(keys, ","))
-  local ikeys = {}
-  for _, e in ipairs(FT.GROUPS.invest) do ikeys[#ikeys + 1] = e[1] end
-  assert(table.concat(ikeys, ",") == "picks,raidpicks,yours,events,levelmats,de,crates", "Invest's sections: " .. table.concat(ikeys, ","))
-  -- (Update 126) five tabs: Today, Market, Invest, Make, Holdings
-  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,invest,make,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
-  -- old addresses go to their new homes: Raid & PvP (gone) to Invest's Raid picks or Today
-  FT.ShowSub("make", "raid"); assert(FT.currentTab == "money" and FT.Tabs.money.view == "raid", "the old Raids: Invest's raid picks")
-  FT.ShowSub("make", "pvp"); assert(FT.currentTab == "today", "the old PvP: Today")
-  FT.ShowSub("make", "invest"); assert(FT.currentTab == "money", "the old Make gold > Invest: Invest")
-  FT.ShowSub("make", "craft"); assert(FT.currentTab == "craft", "Make > Craft")
+  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
+  -- (Update 75) Raid & PvP is one tab; Holdings last
+  assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
+  FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
+  FT.ShowSub("make", "pvp"); assert(FT.currentTab == "pvp", "the old Make gold > PvP opens the PvP tab")
+  assert(not FT.Tabs.radar.bar and not FT.Tabs.pvp.bar, "no Make gold section bar on Raids or PvP")
 
   -- (Update 73) what you don't hold: BUY/WAIT/PASS, never HOLD or SELL
   do
@@ -9041,22 +8709,32 @@ step("v0.51", function()
         text = "A test story.", items = { 13926 }, seen = date("%Y-%m-%d", time()), scope = "all", url = "https://www.wowhead.com/x" } } }
       FT.Intel.Changed()
       TT.FillNews()
-      -- (Update 125) the week's market: the newest story on one line (a click opens it), what went up and down under it
-      local nt = TT.newsTile
-      assert(nt.big:GetText():find("A test story", 1, true) and nt.click, "this week's story, one line, a click opens it")
-      assert(nt.title:GetText() == FT.L["This week's market"], "the tile's name")
-      local ups = nt.movers and nt.movers.up or {}
-      local downs = nt.movers and nt.movers.down or {}
-      local nu, nd = 0, 0
-      for _, r in ipairs(ups) do if r:IsShown() then nu = nu + 1; assert(r.id and r.pct:GetText():find("^%+"), "an item that went up") end end
-      for _, r in ipairs(downs) do if r:IsShown() then nd = nd + 1; assert(r.id and r.pct:GetText():find("^%-"), "an item that went down") end end
-      print("this week's market: " .. nu .. " up, " .. nd .. " down")
+      local st = TT.newsTile.stories and TT.newsTile.stories[1]
+      assert(st and st:IsShown() and st.head:GetText():find("A test story", 1, true), "the news tile lists this week's story as a headline")
+      assert(st.when:GetText():find("Wowhead", 1, true) and st.moves:GetText() ~= "", "its source on the first line, what it moved under it")
+      assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
       FT.FEED.intel = { v = 1, entries = {} }
       FT.Intel.Changed()
       TT.FillNews()
-      assert(nt.big:GetText():find("No news this week", 1, true) and not nt.click, "a quiet week says so")
+      assert(TT.newsTile.note:GetText():find("No hotfix"), "a quiet week says so")
       FT.FEED.intel = keepIntel
       FT.Intel.Changed()
+      -- (Update 116) Coming up: a week-long event (the Faire) is said once, not on every day; a one-day event (the raids
+      -- opening) is on its own day, and the next one is said plainly
+      local keepEv = FT.SRC_EVENTS
+      local d0 = date("*t", time()); d0.hour, d0.min, d0.sec = 0, 0, 0
+      local midnight = time(d0)
+      FT.SRC_EVENTS = { { midnight - 86400, 7 * 24, "faire", "Darkmoon Faire", "Elwynn" }, { midnight + 86400 + 15 * 3600, 4, "holiday", "Test Day", "" } }
+      TT.coming2.nDays = 4
+      TT.FillSimple()
+      local whats = {}
+      for i = 1, 4 do whats[i] = TT.coming2.days[i].what:GetText() or "" end
+      local faires = 0
+      for _, w in ipairs(whats) do if w:find("Faire", 1, true) then faires = faires + 1 end end
+      assert(faires == 0, "the Faire is not on every day: " .. table.concat(whats, " | "))
+      assert(TT.coming2.note:GetText():find("Darkmoon Faire", 1, true), "the week-long event said once, under the days")
+      FT.SRC_EVENTS = keepEv
+      TT.FillSimple()
     end
     for _, x in ipairs(F.Consumables("onyxia")) do assert(not (x.c.raids or ""):lower():find("hyjal", 1, true), "Onyxia: no Natural flasks") end
     local hy = 0
@@ -9068,6 +8746,12 @@ step("v0.51", function()
     assert(ro and ro.name == "Malleable Essence of Nature", "the raid-only material is watched by name")
     local b = F.Basket()
     print("raids: " .. F.Phase().key .. ", basket " .. (b and FT.Money(math.floor(b.total), "short") or "thin"))
+    FT.Show("radar")
+    for _, sec in ipairs({ "consumables", "gear", "fire", "kit" }) do
+      FT.Tabs.radar.SetSection(sec)
+      assert(FT.Tabs.radar.Strip() ~= "", "the Raids line: " .. sec)
+    end
+    FT.Tabs.radar.SetSection("consumables")
   end
 
   -- (Update 73) PvP: the calendar line, the kit by bracket, twinks, holiday weeks, engineering
@@ -9089,6 +8773,9 @@ step("v0.51", function()
     local eng = F.Engineering()
     for _, x in ipairs(eng) do assert(x.recipe.prof == "Engineering" and x.perDay >= 0.5, "engineering: its own, selling") end
     print(string.format("pvp: %d twinks (19), %d engineering", #tw, #eng))
+    FT.Show("pvp")
+    for _, sec in ipairs({ "kit", "twinks", "holiday", "eng", "kit" }) do FT.Tabs.pvp.SetSection(sec) end
+    FT.Tabs.pvp.SetBracket(1); FT.Tabs.pvp.SetBracket(6)
   end
   assert(not FT.Tabs.coming, "no Coming up page")
 
@@ -9103,8 +8790,8 @@ step("v0.51", function()
     if dd:IsShown() and dd.events and dd.events[1] and dd.events[1].kind == "bg" then bgDay = dd break end
   end
   if bgDay then
-    -- (Update 126: no PvP tab) a battleground week's tag opens its day here
     bgDay.evBtn:GetScript("OnClick")(bgDay.evBtn)
+    assert(FT.currentTab == "pvp", "a battleground week's tag opens PvP: " .. tostring(FT.currentTab))
     FT.Show("today")
   end
   c.all:GetScript("OnClick")(c.all)
@@ -9953,7 +9640,7 @@ step("today on an alt", function()
   if T.simple then
     -- (Update 109) one simple Today for every character: your money, while you were away, what I'd do tonight
     local ok, err = pcall(function()
-      assert(T.front:IsShown() and not T.top:IsShown(), "the same Today on an alt")
+      assert(T.away:IsShown() and T.tonight:IsShown() and not T.top:IsShown(), "the same simple Today on an alt")
     end)
     me.role, me.level = wasRole, wasLevel
     if not ok then error(err, 0) end
@@ -9993,15 +9680,35 @@ end)
 
 step("one big batch", function()
   -- the search box: a pick from its drop-down leaves no page filtered
-  FT.ShowSub("invest", "levelmats")
+  FT.ShowSub("make", "dips")
   local box = FT.MainRefs.search
   box:SetText("greater cleric"); FT.QuickSearchTyped(box, "greater cleric")
   assert(FT.ActiveFilter() == "greater cleric", "the page is filtered by what's typed")
   box:SetValue(""); FT.ClearPageFilter(); FT.OpenItem(13447)
-  FT.ShowSub("invest", "levelmats")
+  FT.ShowSub("make", "dips")
   assert((FT.Tabs.signals.search or "") == "" and FT.ActiveFilter() == "", "picking from the drop-down: Make gold isn't left filtered")
-  -- (Update 126: the Raid & PvP tab is gone; the raid basket still reads the study's ranks)
+  -- Raid & PvP: one tab, two sections each; no vendor goods; unpriced items last, unranked
+  FT.ShowSub("raidpvp", "raid")
+  assert(FT.currentTab == "radar", "Raid & PvP opens on Raid")
+  local R = FT.Tabs.radar
+  local ranked = R.Ranked(FT.Futures.Consumables("all"))
+  local seenNone = false
+  for _, x in ipairs(ranked) do
+    if x.unpriced then seenNone = true else assert(not seenNone, "a priced one after an unpriced one") end
+    assert(not FT.VendorItem(x.id), "a vendor's goods on the raid list: " .. tostring(x.id))
+  end
   assert(FT.Futures.Basket ~= nil and pcall(FT.Futures.Basket), "the raid basket still reads the study's ranks")
+  FT.ShowSub("raidpvp", "pvp")
+  assert(FT.currentTab == "pvp", "Raid & PvP > PvP")
+  FT.Tabs.pvp.SetSection("holiday")
+  assert(FT.Tabs.pvp.state.section == "kit", "the holiday weeks went to the calendar")
+  for _, x in ipairs(FT.Tabs.pvp.list and FT.Tabs.pvp.list.items or {}) do assert(x.id ~= 8529, "Noggenfogger is a vendor's") end
+  -- the craft card: in place of the key materials
+  FT.ShowSub("raidpvp", "raid"); R.SetSection("consumables")
+  R.ShowCard(13510)
+  assert(R.card:IsShown() and R.card.id == 13510, "a click shows how it's made, here")
+  mock.click(R.card.close)
+  assert(not R.card:IsShown(), "the card closes")
   -- the item page: no Paid, no Sell math, no Details fold; How many?
   FT.OpenItem(12359)
   local M = FT.Tabs.market
@@ -10023,12 +9730,12 @@ step("one big batch", function()
   EV.SetSide("de", inv[1].id)
   mock.run(60, 0.25)
   print("disenchanting rows: " .. #EV.DERows())
-  -- Farm: mob drops are a Show of it; (Update 124) Gathering is its own section again
+  -- Farm: mob drops are a Show of it, Gathering's old link lands on Farm
   FT.ShowSub("make", "drops")
   local place = FT.Place()
   assert(FT.Tabs.signals.FarmMode() == "drops" and place and place.sub == "spots", "Drops: Farm's Show (" .. tostring(place and place.sub) .. ")")
   FT.ShowSub("make", "gather")
-  assert(FT.currentTab == "gather", "Gathering: its own page")
+  assert(FT.Tabs.signals.FarmMode() == "spots", "Gathering's old link: Farm")
 end)
 
 -- (Update 74) the UI study: Today shows your gold first, a first flip for newcomers, one search, a calm header
@@ -10088,7 +9795,7 @@ step("calm and hooked", function()
   -- the header: Back and Forward at the start of the tab row, big; one search filters the page's list
   local refs = FT.MainRefs
   assert(refs and refs.nav, "the nav")
-  FT.ShowSub("invest", "levelmats")
+  FT.ShowSub("make", "dips")
   assert(not FT.Tabs.signals.searchBox:IsShown(), "no second search box")
   FT.QuickSearchTyped(refs.search, "cloth")
   assert(FT.Tabs.signals.search == "cloth", "the header's search filters the list")
@@ -10111,8 +9818,8 @@ step("every way to make gold", function()
   -- Disenchant: its own section; the dips don't repeat it
   FT.ShowSub("make", "de")
   assert(FT.Tabs.signals.flipMode == "de", "Disenchant: its section")
-  FT.ShowSub("invest", "levelmats")
-  assert(FT.Tabs.signals.flipMode == "mats", "Deals went (Update 84): the Invest lanes take its place")
+  FT.ShowSub("make", "dips")
+  assert(FT.Tabs.signals.flipMode == "mats", "Deals went (Update 84): Invest takes its place")
   -- who else buys it
   local d = FT.DemandLines(14047)
   assert(#d >= 1 and d[1]:find("Runecloth", 1, true), "Runecloth: reputation grinders")

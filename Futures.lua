@@ -526,6 +526,17 @@ function F.EnchantMats(n)
     return out
 end
 
+-- the line over the raid crafts: where they are, in one sentence
+function F.TierHeadline()
+    local phase, days = F.TierPhase()
+    local n = #Tier().pieces
+    if phase == "stock" then
+        return string.format(L["%d raid crafts, each needing Malleable Essence from the raids: nobody can make them for %d more days. Their materials are priced as if they won't be made."], n, math.ceil(days))
+    elseif phase == "sell" then
+        return string.format(L["The raids are open: %d raid crafts can be made now, and their materials are being bought."], n)
+    end
+    return string.format(L["%d raid crafts, each needing Malleable Essence from the raids."], n)
+end
 
 -- Onyxia's fire resistance: the basket, with the move around her first week
 function F.Fire()
@@ -755,6 +766,22 @@ function F.PvPCalendar(now)
     return table.concat(bits, FT.C("dim", "  ·  "))
 end
 
+-- the PvP basket: the kit's top items at today's prices, and how that moved this week ({ total, ch7 }; nil: thin)
+function F.PvPBasket()
+    local total, was, n = 0, 0, 0
+    for rank, x in ipairs(FT.SRC_PVP or {}) do
+        if rank <= 8 then
+            local m = Market(x[1])
+            if m.price then
+                total = total + m.price
+                was = was + (m.ch7 and m.price / (1 + m.ch7) or m.price)
+                n = n + 1
+            end
+        end
+    end
+    if n < 4 then return nil end
+    return { total = total, ch7 = was > 0 and total / was - 1 or nil, n = n }
+end
 
 -- Twinks: gear a twink of a bracket (19: levels 10-19, 29, 39, 49) wears, that sells here - from the market and the
 -- game's item info (asked for slowly, so the list fills over a minute or two). { {id, level, price, perDay, gold} }

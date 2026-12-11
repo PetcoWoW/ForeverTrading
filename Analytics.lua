@@ -890,23 +890,18 @@ local function BrainCall(s, own, b, health)
         -- (85.5, Jay) what you hold, said first: how many, what you paid, how it's done, how long
         local pos = FT.PositionText and s and s.id and FT.PositionText(s.id)
         if pos then call.position = pos; call.text = pos .. "  ·  " .. call.text end
-        call.other = L["Don't have it?"] .. " " .. b.none
+        call.other = L["Don't have it?"] .. " " .. (b.verdict == "BUY" and b.act and (b.none .. " " .. L["under"] .. " " .. FT.Money(b.act, "short")) or b.none)
     else
         call.kind, call.strength = notHeld, b.strength or 1
         -- (85.4) OVERPRICED says the price to get in at
-        -- (Update 125) what it usually is, not a price to hope for
-        local usual = b.market and b.market.normal
-        if b.verdict == "SELL" then call.text = (usual and string.format(L["Not now: usually %s"], FT.Money(math.floor(usual), "short")) or L["Not now"]) .. "  ·  " .. (b.plain or "")
-        -- (Update 125, the finish check: "Not now · under its normal price, and dips like this come back" read as
-        -- don't buy, while the reason says it comes back) a hold is said to the one who has it
-        elseif b.verdict == "HOLD" or b.verdict == "WAIT" then call.text = L["Have some? Keep it"] .. "  ·  " .. (b.plain or "")
-        elseif b.entry then call.text = b.none .. "  ·  " .. (b.plain or "")
+        if b.verdict == "SELL" then call.text = string.format(L["Buy under %s"], FT.Money(b.under or 0, "short")) .. "  ·  " .. (b.plain or "")
+        elseif b.entry or b.verdict == "HOLD" then call.text = b.none .. "  ·  " .. (b.plain or "")
         else call.text = b.say end
         call.other = L["Have some?"] .. " " .. b.have
         if call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
             -- (85.4) pushed up: OVERPRICED; hardly sells: no call (it isn't overpriced, there's just nothing to do)
             call.kind, call.strength, call.conf = health == "pumped" and "AVOID" or "WATCH", 2, "likely"
-            call.text = health == "pumped" and (L["Not now"] .. "  ·  " .. L["the price is being pushed up and may not hold"])
+            call.text = health == "pumped" and (string.format(L["Buy under %s"], FT.Money(b.under or 0, "short")) .. "  ·  " .. L["the price is being pushed up and may not hold"])
                 or L["Don't buy to resell: it hardly sells."]
         end
     end
