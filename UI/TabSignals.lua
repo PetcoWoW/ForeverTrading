@@ -883,7 +883,8 @@ local function FarmWords(e)
     local rate, ch7 = e.rate, e.ch7
     local bits = {}
     if rate then bits[#bits + 1] = FT.Sales.PerDayText(rate) else bits[#bits + 1] = L["sales not seen yet"] end
-    if ch7 then bits[#bits + 1] = FT.Pct(ch7) .. " " .. L["this week"] end
+    -- (Update 125, the finish check) a move past +300% is one odd listing, not the market: left out
+    if ch7 and ch7 <= 3 and ch7 >= -0.9 then bits[#bits + 1] = FT.Pct(ch7) .. " " .. L["this week"] end
     if e.yours > 0 then bits[#bits + 1] = string.format(L["you could sell %s a day"], FT.Money(math.floor(e.yours), "short")) end
     e.reason = table.concat(bits, FT.C("dim", "  ·  "))
     e.value = FT.C("up", FT.Money(e.price, "short")) .. FT.C("dim", " " .. L["each"])
@@ -1018,10 +1019,10 @@ function T.RefreshCraft()
             local qty = c.recipe.outputQty or 1
             local how
             if c.mode == "de" then
-                how = string.format(L["Costs %s to make, disenchants for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
+                how = string.format(L["Costs %s, disenchants for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(c.deValue or 0), "short"))
                 -- (Update 85.6) into what, and how many a day it's worth making: a tenth of what that sells a day
                 if c.deMat then
-                    how = how .. FT.C("dim", "  ·  " .. (c.deMatPerDay and string.format(L["%s, sells %s a day"], FT.Name(c.deMat) or "?", FT.Num(math.floor(c.deMatPerDay + 0.5)))
+                    how = how .. FT.C("dim", "  ·  " .. (c.deMatPerDay and string.format(L["%s, %s a day"], FT.Name(c.deMat) or "?", FT.Num(math.floor(c.deMatPerDay + 0.5)))
                         or (FT.Name(c.deMat) or "?")))
                 end
                 if c.perDayCrafts and c.perDayCrafts > 5 then
@@ -1029,7 +1030,7 @@ function T.RefreshCraft()
                 end
                 if not ench or (c.deSkill and ench < c.deSkill) then how = how .. FT.C("accent", "  ·  " .. string.format(L["needs an enchanter (%d)"], c.deSkill or 1)) end
             else
-                how = string.format(L["Costs %s to make, sells for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"))
+                how = string.format(L["Costs %s, sells for %s"], FT.Money(math.floor(e.cost), "short"), FT.Money(math.floor(e.revenue), "short"))
                 how = how .. FT.C("dim", "  ·  " .. (c.perDay and string.format(L["sells %s a day"], FT.Num(math.floor(c.perDay + 0.5))) or L["sales not seen yet"]))
             end
             out[#out + 1] = {

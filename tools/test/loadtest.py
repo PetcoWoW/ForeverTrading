@@ -1018,6 +1018,38 @@ step("order book", function()
   for _, c in ipairs(marked) do c.known = false end
   FT.db.cooldowns = wasCd
 end)
+-- (Update 125, the finish check) one item, one opinion: Wolf doesn't tell you to buy something on one page and sell
+-- it on another; and no number a player would laugh at
+step("finish check", function()
+  local bad = {}
+  local function Bad(why) bad[#bad + 1] = why; print("FINISH " .. why) end
+  FT.db.invest = nil
+  FT.Fire("FT_INVEST_CHANGED")
+  local buys = {}
+  for _, x in ipairs(FT.Invest.Ideas()) do buys[x.id] = x end
+  -- Gathering's after-run advice against Invest's picks
+  for id, x in pairs(buys) do
+    local c = FT.Gather.CallFor(id)
+    if c.call == "SELL" then Bad(string.format("%s: Invest says buy, Gathering says sell (%s)", FT.ItemText(id, 30), c.why or "")) end
+    -- a pick sized past what's listed or what sells
+    local listed = select(4, FT.Price(id))
+    if listed and listed > 0 and x.qty > listed then Bad(string.format("%s: Invest says buy %d, only %d listed", FT.ItemText(id, 30), x.qty, listed)) end
+  end
+  -- Today's moves against Invest's picks
+  local TT = FT.Tabs.today
+  for _, m in ipairs(TT.Tonight and TT.Tonight() or {}) do
+    if m.id and buys[m.id] and (m.kind == "SELL" or (m.label or ""):find("SELL")) then
+      Bad(string.format("%s: Invest says buy, Today says sell", FT.ItemText(m.id, 30)))
+    end
+  end
+  -- Gathering: no route worth more than 1,000g an hour, none at 0 with prices known
+  for _, x in ipairs(FT.Gather.List("herb")) do
+    if x.e.perHour > 1000 * 10000 then Bad(string.format("%s: %s an hour", x.r.zone, FT.Money(x.e.perHour, "short"))) end
+  end
+  print("finish check: " .. #bad .. " problems")
+  assert(#bad == 0, "the finish check: " .. #bad .. " (FINISH lines above)")
+  FT.db.invest = nil
+end)
 step("auto session", function()
   LOOT_ITEM_SELF = LOOT_ITEM_SELF or "You receive loot: %s."
   LOOT_ITEM_SELF_MULTIPLE = LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d."
@@ -3766,7 +3798,10 @@ step("brain buys at a price", function()
       if b.tag == "recipebet" or b.tag == "tier" or b.tag == "realbuyers" then assert(b.dip, "a weak reason buys only on a dip: " .. id) end
     elseif b and b.entry and b.verdict ~= "SKIP" then
       waits = waits + 1
-      assert((b.none or ""):find("under", 1, true), "a price to get in at: " .. id .. " " .. tostring(b.none))
+      -- (Update 125, Jay: "buy under this price and it'll never go under that price") a wait says what it usually
+      -- is, never a price to hope for; a stock-up is just that
+      assert(not (b.none or ""):find("under", 1, true) and ((b.none or ""):find("usually", 1, true) or (b.none or ""):find("normally", 1, true) or b.verdict == "STOCK"),
+        "no price to hope for: " .. id .. " " .. tostring(b.none))
     end
   end
   local _, held = FT.Brain.Kinds({ verdict = "BUY" })
@@ -5405,6 +5440,18 @@ step("layout", function()
     mock.run(1)
     mock.layout.Settle(WolfOfBootyBayFrame)
     local found, texts = mock.layout.Overlaps(WolfOfBootyBayFrame)
+    -- (Update 125) the finish check: every line a player reads, read for slop. The Market table shows the raw
+    -- change (a fact, however big); Raid & PvP's kit pages are on their way out (Jay: "the raid kit is useless")
+    mock.layout.slopRawPage = key:find("^market @") ~= nil
+    local leaving = key:find("^make: raid") or key:find("^make: pvp") or key:find("^raid:") or key:find("^pvp:")
+    for _, t in ipairs(leaving and {} or texts) do
+      local why = mock.layout.Slop(t.text, t.f)
+      if why and not seen["slop|" .. t.text] then
+        seen["slop|" .. t.text] = true
+        SLOP = (SLOP or 0) + 1
+        print(string.format("SLOP [%s] %q: %s  in %s", key, t.text:sub(1, 90), why, mock.layout.Where(t.f)))
+      end
+    end
     -- (v0.61) WOLF_SHOTS=<dir>: every text's place on every page, for pictures of how full each one is
     local shots = os and os.getenv and os.getenv("WOLF_SHOTS")
     if shots and shots ~= "" then
@@ -5536,7 +5583,10 @@ step("layout", function()
   end
   FT.S.windowSize = sizeWas -- (as the size loop left it, for the steps after)
   FT.SetWindowSize(sizeWas)
-  print("layout: " .. total .. " overlapping text pairs, " .. cuts .. " texts cut short")
+  print("layout: " .. total .. " overlapping text pairs, " .. cuts .. " texts cut short, " .. (SLOP or 0) .. " slop")
+  -- (Update 125) the finish check blocks a release: no slop on any page (SLOP lines above say what and where)
+  assert((SLOP or 0) == 0, "the finish check: " .. (SLOP or 0) .. " lines a player would trip over (SLOP lines above)")
+  assert(total == 0, "the finish check: " .. total .. " texts on top of each other (OVERLAP lines above)")
   -- (Update 87) and no dead ends
   print("dead ends: " .. (DEADENDS or 0))
   assert((DEADENDS or 0) == 0, "no dead ends: every item hovers and clicks somewhere (DEADEND lines above)")

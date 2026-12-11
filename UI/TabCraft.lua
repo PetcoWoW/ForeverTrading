@@ -1165,7 +1165,7 @@ function T.BuildBook(f)
     b.note = Line(b, 11, "dim")
     b.note:SetPoint("BOTTOMLEFT", 4, 8)
     b.note:SetPoint("RIGHT", 0, 0)
-    b.note:SetText(L["Your recipes that pay, made only as far as they sell. A click puts one in Mass craft. Your own materials count at their auction price, so a profit here beats selling them raw."])
+    b.note:SetText(L["Only as many as sell. Your own materials count at their auction price. A click adds one to the Queue."])
 end
 
 function T.FillBook(b)
@@ -1177,8 +1177,14 @@ function T.FillBook(b)
         for _, v in ipairs(b.stats) do v:SetText(FT.C("dim", "-")) end
         return
     end
-    b.list:SetEmptyText(L["None of your recipes pays and sells today. Wolf learns them when you open your profession windows."])
+    -- (Update 125, the finish check) the two empty cases apart; nothing to make: no button or numbers over nothing
+    local knows = false
+    for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.known then knows = true break end end
+    b.list:SetEmptyText(knows and L["Nothing you can make pays and sells today."]
+        or L["Open your profession windows once so Wolf knows your recipes."])
     b.list:SetItems(data.rows, true)
+    b.top:SetShown(#data.rows > 0)
+    for _, h in ipairs(b.head) do h:SetShown(#data.rows > 0) end
     b.stats[1]:SetText(data.total > 0 and FT.C("up", "+" .. FT.Money(math.floor(data.total), "short")) or FT.C("dim", "-"))
     b.stats[2]:SetText(FT.Money(math.floor(data.buy), "short"))
     local ready = 0
@@ -1215,8 +1221,8 @@ local function BuildQueue(p, top)
     -- (Update 124) This week's order book first: the production line
     -- (Update 125, Jay) The plan (the guide) is gone; My recipes is back (124 put This week first and Wolf Pack's
     -- landed on its slot)
-    local views = { { "book", L["This week"] }, { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] },
-        { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] } }
+    local views = { { "book", L["This week"] }, { "queue", L["Queue"] }, { "mine", L["My recipes"] },
+        { "pack", L["Wolf Pack"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] } }
     f.views = UI.Segmented(f, views, T.SetMassView, 22)
     f.views:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 8)
     QueueList(f)

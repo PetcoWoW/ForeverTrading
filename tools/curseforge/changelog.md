@@ -6,6 +6,7 @@
 - Events puts an event's item on your Buy list. Invest loses the fund bar and says why in plain words.
 - Today: This week's market (what went up and down, each a click away) replaces the news; My calls last week and
   Coming up are gone.
+- Cleaner words everywhere: no more "Buy under", one opinion per item across Wolf, and no empty buttons or headers.
 
 **Wolf - Update 124: Make gold, rebuilt**
 

@@ -18,6 +18,11 @@
 - **Today**: My calls last week and Coming up are gone (Events has what's coming). The news tile is This week's
   market: what went up and what went down this week, each a click from its card, with the week's newest story on one
   line over them (a click opens it whole).
+- **Cleaner words everywhere**: Wolf's calls never say "Buy under" a price any more (it said it in about twenty
+  places): a buy is at today's price, and a wait says what the item usually costs. What Invest likes, Gathering tells
+  you to keep, so no item is a buy on one page and a sell on another. Moves over +200% in a week (one odd listing)
+  aren't shown as the market's. How fresh your prices are is said once, at the top. Empty pages don't show buttons or
+  column names over nothing.
 - A /reload is enough for this one.
 
 ## Update 124 - Make gold, rebuilt: from lists to loops

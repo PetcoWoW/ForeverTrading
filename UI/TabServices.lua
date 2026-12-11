@@ -29,7 +29,7 @@ function T.Build(p)
     T.top = top
     top.title = Line(top, 16, "muted")
     top.title:SetPoint("LEFT", 14, 0)
-    top.title:SetText(L["Your shop"])
+    top.title:SetText(L["Your services"])
     top.skills = Line(top, 12, "text")
     top.skills:SetPoint("LEFT", top.title, "RIGHT", 18, 0)
     top.week = Line(top, 12, "muted")
@@ -42,6 +42,7 @@ function T.Build(p)
     if top.open.SetTip then top.open:SetTip(L["Open for business"], L["Someone asks for an enchant you know: one quiet line from Wolf with what to charge, and a Whisper link (you press Enter). Off: Wolf still counts what's asked, and says nothing."]) end
     -- what's asked
     local left = UI.Panel(p, "bg1", "line")
+    T.left = left
     left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -10)
     left:SetPoint("BOTTOMLEFT", 12, 40)
     left:SetPoint("RIGHT", p, "CENTER", 90, 0)
@@ -53,6 +54,7 @@ function T.Build(p)
     local x = -150
     for i = #COLS, 1, -1 do
         local c = Line(left, 11, "dim", "RIGHT")
+        left.cols[#left.cols + 1] = c
         c:SetPoint("TOPRIGHT", x, -12)
         c:SetWidth(70)
         c:SetText(COLS[i][2])
@@ -104,7 +106,7 @@ function T.Build(p)
     })
     list:SetPoint("TOPLEFT", 1, -30)
     list:SetPoint("BOTTOMRIGHT", -1, 1)
-    list:SetEmptyText(L["Nothing heard yet. Wolf counts what trade asks for while you're online, so this fills the more you play."])
+    list:SetEmptyText(L["Nothing asked for yet. It fills up the more you play."])
     -- the disenchant loop
     loop = UI.Panel(p, "bg1", "line")
     loop:SetPoint("TOPLEFT", left, "TOPRIGHT", 12, 0)
@@ -117,17 +119,19 @@ function T.Build(p)
     loop.say:SetPoint("TOPLEFT", 12, -32)
     loop.say:SetPoint("RIGHT", -12, 0)
     loop.rows = {}
-    for i, k in ipairs({ "Buy them", "What they break into, after the cut", "Left over" }) do
+    loop.labels = {}
+    for i, k in ipairs({ "Buy them", "What they break into, after the cut", "Profit" }) do
         local l = Line(loop, 12, "muted")
         l:SetPoint("TOPLEFT", 12, -72 - i * 20)
         l:SetText(L[k])
+        loop.labels[i] = l
         local v = Line(loop, 12, "text", "RIGHT")
         v:SetPoint("TOPRIGHT", -12, -72 - i * 20)
         loop.rows[i] = v
     end
-    loop.go = UI.Button(loop, L["Put them on the Wolf tab's Buy list"], 10, 24, "primary", function()
+    loop.go = UI.Button(loop, L["Add to Buy list"], 10, 24, "primary", function()
         local n = FT.Services.ShopLoop()
-        loop.go:SetLabel(n > 0 and L["On the Buy list"] or L["Put them on the Wolf tab's Buy list"])
+        loop.go:SetLabel(n > 0 and L["On your Buy list"] or L["Add to Buy list"])
     end)
     loop.go:FitText(20)
     loop.go:SetPoint("BOTTOMLEFT", 12, 12)
@@ -155,7 +159,7 @@ function T.Build(p)
     T.note = Line(p, 11, "dim")
     T.note:SetPoint("BOTTOMLEFT", 14, 16)
     T.note:SetPoint("RIGHT", -14, 0)
-    T.note:SetText(L["Counted from trade chat while you're online, so it grows the more you play. Tips: Settings > General. Enchanting's materials as an investment: Invest."])
+    T.note:SetText(L["Counted from trade chat while you're online."])
 end
 
 function T.Refresh()
@@ -181,16 +185,18 @@ function T.Refresh()
     -- what's asked
     local rows = SV.Rows()
     list:SetItems(rows, true)
+    -- (the finish check) no column names over an empty list
+    for _, c in ipairs(T.left.cols) do c:SetShown(#rows > 0) end
     -- the loop
     local l = SV.Loop()
+    -- (Update 125, the finish check) no enchanter: one line, no empty rows or button
+    local showRows = l ~= nil and l.n > 0
+    for i, v in ipairs(loop.rows) do v:SetShown(showRows); loop.labels[i]:SetShown(showRows) end
+    loop.go:SetShown(showRows)
     if not l then
-        loop.say:SetText(L["The loop is for an enchanter: buy greens under what they break into, disenchant, sell the dust. No enchanter on your side yet."])
-        for _, v in ipairs(loop.rows) do v:SetText(FT.C("dim", "-")) end
-        loop.go:SetUsable(false)
+        loop.say:SetText(L["For enchanters: buy greens that break into more than they cost. No enchanter on your account yet."])
     elseif l.n == 0 then
-        loop.say:SetText(string.format(L["Nothing listed under what it breaks into for your skill (%d) right now. A scan brings fresh listings."], l.skill))
-        for _, v in ipairs(loop.rows) do v:SetText(FT.C("dim", "-")) end
-        loop.go:SetUsable(false)
+        loop.say:SetText(string.format(L["Nothing listed right now that breaks into more than it costs (your skill: %d)."], l.skill))
     else
         loop.say:SetText(string.format(L["%d greens and blues are listed under what they break into, for your skill (%d). I'd stop at %d."],
             #(FT.Enchant.Deals() or {}), l.skill, math.min(l.n, SV.LOOP_MAX)))
@@ -198,7 +204,7 @@ function T.Refresh()
         loop.rows[2]:SetText(FT.Money(math.floor(l.back), "short"))
         loop.rows[3]:SetText(FT.C(l.left >= 0 and "up" or "down", FT.SignedMoney(math.floor(l.left))))
         loop.go:SetUsable(true)
-        loop.go:SetLabel(L["Put them on the Wolf tab's Buy list"])
+        loop.go:SetLabel(L["Add to Buy list"])
     end
     -- learn next
     local x = SV.LearnNext(rows)

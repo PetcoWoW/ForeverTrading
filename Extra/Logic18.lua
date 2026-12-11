@@ -129,7 +129,7 @@ end
 function I.Text()
     local x = I.Now()
     if not x then return nil end
-    local mood = x.mood == "sell" and FT.C("up", L["a selling day"]) or (x.mood == "buy" and FT.C("down", L["a buying day"]) or FT.C("muted", L["a steady day"]))
+    local mood = x.mood == "sell" and FT.C("up", L["a selling day today"]) or (x.mood == "buy" and FT.C("down", L["a buying day today"]) or FT.C("muted", L["steady today"]))
     return string.format(L["%s today  ·  %s this week  ·  %s"], FT.C(x.ch1 >= 0 and "up" or "down", FT.Pct(x.ch1)),
         FT.C(x.ch7 >= 0 and "up" or "down", FT.Pct(x.ch7)), mood), x
 end

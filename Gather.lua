@@ -131,8 +131,12 @@ function G.List(kind)
         if kind == "both" or r.kind == kind then
             local e = G.Eval(r)
             local runs = G.Runs(r.key)
-            out[#out + 1] = { r = r, e = e, runs = runs, ok = e.share >= 0.4,
-                sortBy = runs and runs.n >= 2 and runs.usual or e.perHour }
+            -- (Update 125, the finish check) out of reach: sorted by what it brings once you can pick it
+            local ok = e.share >= 0.4
+            local worth = e.perHour
+            if not ok then worth = G.Eval(r, G.TopSkill(r)).perHour end
+            out[#out + 1] = { r = r, e = e, runs = runs, ok = ok,
+                sortBy = runs and runs.n >= 2 and runs.usual or worth }
         end
     end
     table.sort(out, function(a, b)
@@ -155,7 +159,6 @@ end
 ---------------------------------------------------------------------------
 -- What to do with what a run brought: SELL, HOLD, CRAFT (or SMELT), from the brain's call and your own recipes
 ---------------------------------------------------------------------------
-local KEEP = { HOLD = true, STOCK = true, WAIT = true, KEEP = true, BUY = true }
 -- { call = "SELL"/"HOLD"/"CRAFT"/"SMELT", why, into (item a craft makes) }
 function G.CallFor(id)
     local raw = Price(id) or 0
@@ -192,8 +195,10 @@ function G.CallFor(id)
     if now and usual and now < usual * 0.85 then
         return { call = "HOLD", why = string.format(L["%s now, usually %s: sell when it's back"], FT.Money(now, "short"), FT.Money(math.floor(usual), "short")) }
     end
-    if c and KEEP[c.verdict] and c.verdict ~= "BUY" and st and (st.ch7 or 0) > 0.05 then
-        return { call = "HOLD", why = string.format(L["up %d%% this week: keep it a few days"], math.floor(st.ch7 * 100 + 0.5)) }
+    -- (Update 125, the finish check: one item, one opinion) what Invest says is worth buying is worth keeping
+    local pick = FT.Invest and FT.Invest.PickOf and FT.Invest.PickOf(id)
+    if (c and c.verdict == "BUY") or pick then
+        return { call = "HOLD", why = string.format(L["worth keeping: %s"], (c and c.verdict == "BUY" and c.plain) or (pick and pick.why) or L["one of Invest's picks"]) }
     end
     local r = FT.Sales and FT.Sales.Rate and FT.Sales.Rate(id)
     local sells = r and r.perDay and r.perDay >= 1 and string.format(L["%s sell a day at %s"], FT.Num(math.floor(r.perDay + 0.5)), FT.Money(now or raw, "short")) or nil

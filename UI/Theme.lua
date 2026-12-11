@@ -766,6 +766,13 @@ function UI.SplitLine(fs, text)
     end
     if not cut then return text end
     local first, rest = text:sub(1, cut - 1), text:sub(cut + 1):gsub("^[%s·]+", "")
+    -- (Update 125, the finish check) the first line doesn't end on a separator: "Recipe: drops from X  ·"
+    local trimmed
+    repeat
+        trimmed = first
+        first = first:gsub("%s+$", ""):gsub("|r$", ""):gsub("|c%x%x%x%x%x%x%x%x$", "")
+        if first:sub(-2) == "·" then first = first:sub(1, -3) end
+    until first == trimmed
     -- the colour on at the cut
     local colour
     for c, close in first:gmatch("(|c%x%x%x%x%x%x%x%x)()") do colour = c end

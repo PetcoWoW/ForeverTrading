@@ -33,8 +33,12 @@ local function Card(parent)
     c.body = UI.Wrap(UI.Text(c, 11, "dim"))
     c.body:SetPoint("TOPLEFT", 12, -70)
     c.body:SetPoint("RIGHT", -12, 0)
-    c.buy = UI.Wrap(UI.Text(c, 11, "text"))
-    c.buy:SetPoint("BOTTOMLEFT", 12, 42)
+    -- (Update 125, the finish check) one line each, fitted: two wrapped lines grew up into the text above
+    c.worst = Line(c, 11, "dim")
+    c.worst:SetPoint("BOTTOMLEFT", 12, 42)
+    c.worst:SetPoint("RIGHT", -12, 0)
+    c.buy = Line(c, 11, "text")
+    c.buy:SetPoint("BOTTOMLEFT", c.worst, "TOPLEFT", 0, 4)
     c.buy:SetPoint("RIGHT", -12, 0)
     c.go = UI.Button(c, "", 10, 22, "primary", function() if c.fn then c.fn() end end)
     c.go:SetPoint("BOTTOMLEFT", 12, 12)
@@ -55,7 +59,7 @@ function T.Build(p)
     line.head:SetText(L["What's coming"])
     line.sub = Line(line, 11, "dim", "RIGHT")
     line.sub:SetPoint("TOPRIGHT", -12, -12)
-    line.sub:SetText(L["The next month, from the game's calendar and Wolf's season book. The line is today."])
+    line.sub:SetText(L["The next four weeks. The white line is today."])
     line.track = CreateFrame("Frame", nil, line)
     line.track:SetPoint("TOPLEFT", 12, -34)
     line.track:SetPoint("BOTTOMRIGHT", -12, 10)
@@ -165,8 +169,9 @@ local function EventCard(c, e)
         local names = {}
         for i, x in ipairs(pos) do if i <= 4 then names[#names + 1] = FT.ItemText(x.id, 22) end end
         local raids = (e.name or ""):match(":%s*(.+)$")
-        c.body:SetText((raids and (raids .. ". ") or "") .. (#names > 0 and (table.concat(names, ", ") .. ".") or L["Invest's RAID WEEK ideas are the ones to take before it."]))
+        c.body:SetText((raids and (raids .. ". ") or "") .. (#names > 0 and (table.concat(names, ", ") .. ".") or L["Buy Invest's raid picks before then."]))
         c.buy:SetText(#look > 0 and FT.C("orange", string.format(L["%s needs a look."], FT.ItemText(look[1].id, 24))) or "")
+        c.worst:SetText("")
         c.go:SetTip(nil)
         c.go:SetLabel(L["Open Invest"])
         c.go:FitText(18)
@@ -184,8 +189,8 @@ local function EventCard(c, e)
     if idea then
         idea.out = L[K.out or "Sell while it runs."]
         idea.why = string.format(L["%s: %s"], e.short or e.name, first.why or L[K.head or ""])
-        c.buy:SetText(string.format(L["Buy %s now · %s"], FT.Num(idea.qty), FT.Money(math.floor(idea.cost), "short"))
-            .. "\n" .. FT.C("dim", string.format(L["Worst case: %s back at a vendor"], FT.Money(math.floor(idea.worst), "short"))))
+        UI.FitBits(c.buy, string.format(L["Buy %s %s at %s each"], FT.Num(idea.qty), FT.ItemText(first.id, 22), FT.Money(math.floor(idea.price), "short")))
+        UI.FitBits(c.worst, string.format(L["Worst case: %s back from a vendor"], FT.Money(math.floor(idea.worst), "short")))
         -- (Update 125, Jay: "I add Darkmoon Faire to invest... it doesn't pop up") straight onto the auction house
         -- tab's Buy list, and the button says so
         local listed = FT.Shop.Has(first.id)
@@ -201,6 +206,7 @@ local function EventCard(c, e)
             FT.ItemText(first.id, 30), FT.Num(idea.qty), FT.Money(math.floor(idea.price * 1.1), "short")))
     else
         c.buy:SetText("")
+        c.worst:SetText("")
         c.go:Hide()
         c.fn = nil
     end
@@ -212,13 +218,13 @@ local function CratesCard(c, best, n)
     if best then
         local f = best.cheapest
         c.head:SetText(L["Today's cheapest fill"])
-        c.body:SetText(string.format(L["%s x%d for %s, %s."], FT.ItemText(f.id, 22), f.qty, best.name, FT.Money(math.floor(f.cost), "short"))
-            .. " " .. string.format(L["%d crates, each with its cheapest fill and how far crate demand can push it."], n))
+        c.body:SetText(string.format(L["Cheapest fill: %d %s (%s crate), %s in all."], f.qty, FT.ItemText(f.id, 24), L[best.name], FT.Money(math.floor(f.cost), "short")))
     else
         c.head:SetText(L["No crate fills priced yet."])
         c.body:SetText(L["A scan prices them."])
     end
     c.buy:SetText("")
+    c.worst:SetText("")
     c.go:SetTip(nil)
     c.go:SetLabel(L["Show the fills"])
     c.go:SetUsable(true)
@@ -245,8 +251,8 @@ function T.Refresh()
     end
     local r, of = 0, 0
     if FT.Season then r, of = FT.Season.Record() end
-    T.record:SetText(of > 0 and string.format(L["The season book's calls: %d of %d right."], r, of)
-        or L["The season book's calls are graded as events pass: untested until then."])
+    -- (Update 125, the finish check) how the event picks did, only once there's something to show
+    T.record:SetText(of >= 5 and string.format(L["Event picks so far: %d of %d paid."], r, of) or "")
 end
 T.OnShow = T.Refresh
 FT.On("FT_SHOP_CHANGED", function() if page and page:IsVisible() then T.Refresh() end end)

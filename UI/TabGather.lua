@@ -206,14 +206,15 @@ function T.Build(p)
         end,
         update = function(row, x)
             local r, e = x.r, x.e
-            row.name:SetText(r.zone .. FT.C("dim", "  " .. L[KIND_WORD[r.kind]]))
+            row.name:SetText(r.zone)
             -- (Update 125) out of reach: what it brings once you can pick it, dimmed (it said "no prices")
             local show = e
             if e.share == 0 then show = FT.Gather.Eval(r, FT.Gather.TopSkill(r)) end
             row.gold:SetText(show.perHour > 0 and FT.C(e.share == 0 and "dim" or "accent", FT.Money(math.floor(show.perHour), "short") .. L["/h"]) or FT.C("dim", L["no prices yet"]))
             UI.FitBits(row.what, TopNames(show, 3))
             if not x.ok and e.need then
-                row.runs:SetText(FT.C("orange", string.format(L["Needs %s %d (you have %d)"], L[FT.Gather.SKILL[r.kind]], e.need, FT.Gather.Skill(r.kind))))
+                -- (Update 125, the finish check) said once in the line above the list: your skill; here, what it takes
+                row.runs:SetText(FT.C("orange", string.format(L["Needs %s %d"], L[FT.Gather.SKILL[r.kind]], e.need)))
             else
                 row.runs:SetText(RunsLine(x))
             end
@@ -249,7 +250,7 @@ function T.ShowDetail()
     end
     detail:Show()
     local e = FT.Gather.Eval(r)
-    detail.title:SetText(r.zone .. FT.C("dim", "  " .. L[KIND_WORD[r.kind]]))
+    detail.title:SetText(r.zone)
     -- (the finishing pass) nothing you can pick here yet: what it brings once you can, and the skill that takes
     local ahead = e.share == 0
     if ahead then
@@ -260,7 +261,7 @@ function T.ShowDetail()
     else
         detail.sub:SetText(string.format(L["About %s an hour at today's prices"], FT.Money(math.floor(e.perHour), "short")))
     end
-    detail.sub2:SetText(string.format(L["%d nodes an hour · a %s-yard loop · the gold dot is the start"], math.floor(e.nodes + 0.5), FT.Num(r.len)))
+    detail.sub2:SetText(string.format(L["%d nodes an hour · a loop of %s yards · the gold dot is the start"], math.floor(e.nodes + 0.5), FT.Num(r.len)))
     DrawRoute(detail.canvas, r)
     for i, row in ipairs(detail.lrows) do
         local it = e.items[i]
@@ -288,7 +289,7 @@ function T.ShowDetail()
     local running = cur and cur.key == r.key
     detail.start:SetLabel(running and L["Running"] or L["Start run"])
     detail.start:SetUsable(not running)
-    detail.note:SetText(running and L["Right-click the line under your minimap to pause or end it."] or L["Only what you pick counts; it starts when you press it."])
+    detail.note:SetText(running and L["Right-click the line under your minimap to pause or end it."] or L["Counts only what you gather after Start run."])
 end
 
 function T.Start()
@@ -316,8 +317,12 @@ function T.Refresh()
     T.kind:SetShown(not one)
     T.who:ClearAllPoints()
     if one then T.who:SetPoint("TOPLEFT", 14, -44) else T.who:SetPoint("LEFT", T.kind, "RIGHT", 14, 0) end
+    T.who:SetPoint("RIGHT", T.mobs, "LEFT", -12, 0)
     T.kind:SetValue(state.kind)
-    T.who:SetText(string.format(L["For you: level %d · Herbalism %d · Mining %d"], FT.Gather.Level(), h, m))
+    -- (Update 125, the finish check) your skill said once, here; no profession: what to learn, once
+    local skill = state.kind == "ore" and m or h
+    T.who:SetText(skill == 0 and string.format(L["Learn %s to pick these. Here's what each route brings once you can."], L[state.kind == "ore" and "Mining" or "Herbalism"])
+        or string.format(L["For you: level %d · Herbalism %d · Mining %d"], FT.Gather.Level(), h, m))
     local rows = FT.Gather.List(state.kind)
     list:SetItems(rows, true)
     if not state.picked or not FT.Gather.Route(state.picked) then state.picked = rows[1] and rows[1].r.key or nil end

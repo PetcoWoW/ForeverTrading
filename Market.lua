@@ -368,7 +368,8 @@ end
 
 -- a move this big is a listing mispriced (1c for 1g), not the market moving: -90% to +300% are real
 local function Plausible(change)
-    return change >= -0.9 and change <= 3
+    -- (Update 125) past +200% in a week is nearly always one odd listing: not shown as the market's move
+    return change >= -0.9 and change <= 2
 end
 
 -- the biggest moves: up (descending) - only what rose - or down - only what fell

@@ -37,14 +37,14 @@ function T.Build(p)
     left:SetPoint("RIGHT", p, "CENTER", -6, 0)
     left.head = Line(left, 13, "muted")
     left.head:SetPoint("TOPLEFT", 12, -10)
-    left.head:SetText(L["What I'd add this week"])
+    left.head:SetText(L["Worth buying this week"])
     ideas = UI.List(left, {
         rowHeight = 66,
         setup = function(row)
             row.tag = Line(row, 10, "muted")
             row.tag:SetPoint("TOPLEFT", 10, -6)
             row.name = Line(row, 13, "text")
-            row.name:SetPoint("LEFT", row.tag, "RIGHT", 8, 0)
+            row.name:SetPoint("TOPLEFT", 10, -6)
             row.buy = Line(row, 12, "text", "RIGHT")
             row.buy:SetPoint("TOPRIGHT", -14, -6)
             row.name:SetPoint("RIGHT", row.buy, "LEFT", -8, 0)
@@ -54,7 +54,7 @@ function T.Build(p)
             row.out = Line(row, 11, "dim")
             row.out:SetPoint("TOPLEFT", 10, -40)
             row.out:SetPoint("RIGHT", -150, 0)
-            row.take = UI.Button(row, L["Take it"], 10, 20, "primary", function() if row.item then FT.Invest.Take(row.item) end end)
+            row.take = UI.Button(row, L["Add to Buy list"], 10, 20, "primary", function() if row.item then FT.Invest.Take(row.item) end end)
             row.take:FitText(14)
             row.take:SetPoint("BOTTOMRIGHT", -14, 6)
             row.skip = UI.Button(row, L["Not for me"], 10, 20, "default", function() if row.item then FT.Invest.Skip(row.item) end end)
@@ -62,12 +62,14 @@ function T.Build(p)
             row.skip:SetPoint("RIGHT", row.take, "LEFT", -6, 0)
         end,
         update = function(row, x)
-            row.tag:SetText(L[x.label])
+            -- (Update 125, the finish check) no reason tag over the reason line: they disagreed ("LEVELING WAVE" over
+            -- "raid potions need it"); the line is the brain's own words
+            row.tag:SetText("")
             row.name:SetText(FT.ItemText(x.id, 26))
-            row.buy:SetText(string.format(L["Buy %s now · %s"], FT.Num(x.qty), FT.Money(math.floor(x.cost), "short")))
+            row.buy:SetText(string.format(L["Buy %s at %s each"], FT.Num(x.qty), FT.Money(math.floor(x.price), "short")))
             row.why:SetText(x.why or "")
             local bits = { x.out }
-            bits[#bits + 1] = string.format(L["Worst case: %s"], FT.Money(math.floor(x.worst), "short"))
+            bits[#bits + 1] = string.format(L["worst case %s back from a vendor"], FT.Money(math.floor(x.worst), "short"))
             if x.of >= 5 then bits[#bits + 1] = string.format(L["calls like this: %d of %d right"], x.right, x.of) end
             UI.FitBits(row.out, table.concat(bits, FT.C("dim", "  ·  ")))
         end,
@@ -76,7 +78,7 @@ function T.Build(p)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L[x.label] .. ": " .. (x.why or ""), 0.87, 0.75, 0.42, true)
             GameTooltip:AddLine(x.out, 0.8, 0.8, 0.8, true)
-            GameTooltip:AddLine(string.format(L["Take it puts %s on the Wolf tab's Buy list at up to %s each, and the position here."],
+            GameTooltip:AddLine(string.format(L["Add to Buy list puts %s on the Wolf tab's Buy list at up to %s each."],
                 FT.Num(x.qty), FT.Money(math.floor(x.price * 1.1), "short")), 0.6, 0.64, 0.7, true)
             GameTooltip:Show()
         end,
@@ -91,7 +93,7 @@ function T.Build(p)
     right:SetPoint("BOTTOMRIGHT", -12, 46)
     right.head = Line(right, 13, "muted")
     right.head:SetPoint("TOPLEFT", 12, -10)
-    right.head:SetText(L["Your positions"])
+    right.head:SetText(L["What you hold"])
     positions = UI.List(right, {
         rowHeight = 46,
         setup = function(row)
@@ -108,7 +110,8 @@ function T.Build(p)
         update = function(row, x)
             row.name:SetText(FT.ItemText(x.id, 24) .. FT.C("dim", " x" .. FT.Num(x.qty)))
             local st = STATUS[x.status]
-            row.status:SetText(x.waiting and FT.C("dim", L["TO BUY"]) or FT.C(st[2], L[st[1]]))
+            -- (on plan says nothing: only what needs you)
+            row.status:SetText(x.waiting and FT.C("dim", L["ON YOUR BUY LIST"]) or (x.status ~= "plan" and FT.C(st[2], L[st[1]])) or "")
             row.money:SetText((x.paid and (L["paid"] .. " " .. FT.Money(math.floor(x.paid), "short") .. "  ·  ") or "")
                 .. L["now"] .. " " .. (x.price and FT.Money(x.price, "short") or "?"))
             row.line:SetText(x.waiting and L["On the Wolf tab's Buy list."] or FT.C(x.status == "look" and "orange" or "muted", x.line or L[FT.Invest.REASONS[x.reason].out]))
@@ -138,8 +141,8 @@ function T.Refresh()
         local r, n = F.Record(k)
         if n >= 5 then bits[#bits + 1] = string.format(L["%s %d of %d"], L[F.REASONS[k].label]:lower(), r, n) end
     end
-    T.record:SetText(#bits > 0 and (FT.C("muted", L["My record, by reason:"]) .. "  " .. table.concat(bits, FT.C("dim", "  ·  ")))
-        or FT.C("dim", L["My record by reason shows once enough calls of each kind are graded (5 or more)."]))
+    T.record:SetText(#bits > 0 and (FT.C("muted", L["How often they paid:"]) .. "  " .. table.concat(bits, FT.C("dim", "  ·  ")))
+        or FT.C("dim", L["How often each kind of pick paid shows after 5 of them play out."]))
 end
 T.OnShow = T.Refresh
 

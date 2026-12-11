@@ -255,7 +255,10 @@ function T.Build(p)
                     .. FT.C("dim", "  ·  ") .. (x.total and string.format(L["%s for the night"], FT.Money(math.floor(x.total), "short")) or L["no price yet"])
                     .. (x.craft and FT.C("up", "  ·  " .. string.format(L["cheaper to craft: %s each"], FT.Money(math.floor(x.craft), "short"))) or "")
             end
-            UI.FitBits(row.line, (x.moveText or "") .. call)
+            -- (Update 125, the finish check) no line starts with a separator: the call alone loses its leading dot
+            local lineText = (x.moveText or "") .. call
+            if (x.moveText or "") == "" then lineText = lineText:gsub("^|c%x%x%x%x%x%x%x%x%s*·%s*|r", "") end
+            UI.FitBits(row.line, lineText)
             UI.SetTextColor(row.line, (MOVES[x.move] or MOVES.STEADY)[2])
             local cap = FT.PriceCap and FT.PriceCap(x.id)
             row.price:SetText((m.price and FT.Money(m.price, "short") or FT.C("dim", L["none listed"]))

@@ -635,9 +635,8 @@ local function CrateBuzz()
     if not (CR and CR.SignalOn()) then return nil end
     for _, r in ipairs(CR.Rows()) do
         if r.signal and r.gap and r.gap >= 0.3 and r.cheapest then
-            return { id = r.cheapest.id, kind = "BUY", label = L["CRATES"], gold = "+" .. math.floor(r.gap * 100 + 0.5) .. "%", amount = 4e7,
-                what = string.format(L["Crates are filling again: %s is %s's cheapest fill, room to %s"], FT.ItemText(r.cheapest.id, 20), L[r.name],
-                    FT.Money(math.floor(r.cap), "short")),
+            return { id = r.cheapest.id, kind = "BUY", label = L["CRATES"], gold = r.gap >= 2 and string.format(L["%dx cheaper than the next fill"], math.floor(r.gap + 1.5)) or ("+" .. math.floor(r.gap * 100 + 0.5) .. "%"), amount = 4e7,
+                what = string.format(L["Waylaid Crates are filling again. Cheapest fill for %s: %s."], L[r.name], FT.ItemText(r.cheapest.id, 24)),
                 tip = L["Empty Waylaid Crates are up this week: players are filling them, and they buy each crate's cheapest bundle. Make gold > Crates has every crate."] }
         end
     end
@@ -1202,7 +1201,9 @@ local function NightCard(parent)
         if x.id then self.icon:SetItem(x.id) elseif x.icon then self.icon:SetIcon(x.icon) end
         self.icon:SetShown(x.id ~= nil or x.icon ~= nil)
         UI.FitBits(self.name, x.name or (x.id and FT.ItemText(x.id, 30)) or "")
-        UI.FitBits(self.price, x.price or "")
+        -- (Update 125, the finish check) the same words twice, stacked: once
+        local nameText = x.name or (x.id and FT.ItemText(x.id, 30)) or ""
+        UI.FitBits(self.price, (x.price and x.price ~= nameText and x.price ~= x.name) and x.price or "")
         local why = (x.case and x.case.why) or x.what or x.tip or ""
         self.why:SetText((why:gsub("%s*Click:.*$", "")))
         UI.FitBits(self.gold, x.gold or "")
@@ -1417,7 +1418,9 @@ function FillAway()
         t.big:SetText(FT.C("dim", L["Quiet"]))
         t.sub:SetText(L["nothing sold since you last played"])
     end
-    FillRows(t, items, 2)
+    -- (Update 125, the finish check) as many rows as fit above the link at its foot
+    local room = math.floor(((t:GetHeight() or 0) - 84) / (UI.RowH(22) + 3))
+    FillRows(t, items, math.max(1, math.min(2, room)))
     t.go:SetText(#items > 0 and (L["All of it in Holdings"] .. " >") or "")
     t.has = mail >= 10000 or (sold and sold > 0) or false
     local cells = T.AwayCells()
@@ -1615,7 +1618,8 @@ local function FillBags()
     -- (Update 114, Jay: "In your bags just literally shows 2 gold") what to sell and what it fetches, not a gold figure
     -- that reads like the gold you carry
     t.big:SetText(#bags > 0 and string.format(#bags == 1 and L["%d item"] or L["%d items"], #bags) or FT.C("dim", L["Nothing to sell"]))
-    t.sub:SetText(#bags > 0 and string.format(L["about %s at the auction house"], FT.Money(math.floor(total), "gold")) or "")
+    -- (Update 125) after the auction house's cut, the same figure as Today's sell card
+    t.sub:SetText(#bags > 0 and string.format(L["about %s after the cut"], FT.Money(math.floor(total * (1 - FT.Cut())), "short")) or "")
     local items = {}
     for i = 1, math.min(3, #bags) do
         local b = bags[i]
@@ -1697,8 +1701,8 @@ function T.FillSimple()
     FillBags()
     FillNews()
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
-    local live = FT.Live and FT.Live.Line()
-    T.tonight.floor:SetText((floorLine or "") .. (live and ((floorLine and floorLine ~= "") and FT.C("dim", "  ·  ") or "") .. FT.C("dim", live) or ""))
+    -- (Update 125, the finish check) no second "prices updated" line: the header says how fresh they are
+    T.tonight.floor:SetText(floorLine or "")
     -- (Update 125, Jay: "My calls last week... is completely pointless") not on Today any more
     T.record:Hide()
     if T.marketLine then

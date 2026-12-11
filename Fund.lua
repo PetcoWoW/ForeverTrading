@@ -68,7 +68,10 @@ function F.Idea(id, reason, call, s)
     local r, n = F.Record(reason)
     return { id = id, reason = reason, label = F.REASONS[reason].label, qty = qty, cost = qty * price, price = price,
         -- (Update 125, Jay: "it should just be buy") the reason in plain words, never the brain's "Buy under X"
-        why = call and (call.plain or call.say or (call.why and call.why[1])) or nil, out = L[F.REASONS[reason].out],
+        -- (Update 125, the finish check: the way out said "levelers" under a raid reason) one way out that's always
+        -- true: back to its usual price; an event's own
+        why = call and (call.plain or call.say or (call.why and call.why[1])) or nil,
+        out = reason == "event" and L[F.REASONS.event.out] or L["Sell when it's back to its usual price."],
         worst = qty * (vend or 0), right = r, of = n, perDay = perDay, tag = call and call.tag }
 end
 
@@ -141,6 +144,11 @@ function F.Ideas()
     end)
     ideasCache, ideasAt = varied, key
     return varied
+end
+-- (Update 125, the finish check) is it one of Invest's picks now: the pick, or nil (Gathering and the rest agree)
+function F.PickOf(id)
+    for _, x in ipairs(F.Ideas()) do if x.id == id then return x end end
+    return nil
 end
 FT.On("FT_PRICES_CHANGED", function() ideasCache = nil end)
 FT.On("FT_INVEST_CHANGED", function() ideasCache = nil end)

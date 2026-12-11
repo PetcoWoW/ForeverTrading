@@ -431,9 +431,8 @@ function FT.UpdateStatus()
         statusLeft:SetText(FT.C("dim", L["No prices yet"]))
         return
     end
-    local fresh = time() - newest < 60
-    local text = fresh and L["Prices just in"] or L["Prices %s old"]:format((FT.Ago(newest):gsub(" ago$", "")))
-    statusLeft:SetText(FT.C(AgeColor(newest, "muted", 12), text))
+    -- (Update 125, the finish check) how fresh the prices are is said once, in the header: the foot keeps its hover
+    statusLeft:SetText(FT.C("dim", L["Price sources"]))
 end
 
 ---------------------------------------------------------------------------
