@@ -1,3 +1,12 @@
+**Wolf - Update 125: fixes to Make gold and Today**
+
+- Gathering: clearer route panel, sell-side advice for what you pick (no "Buy under"), routes you can't pick yet show
+  what they'd bring, no Both switch, and Show on my map draws the route clearly.
+- Mass craft's This week asks only for what you can actually get; The plan is gone and My recipes is back.
+- Events puts an event's item on your Buy list. Invest loses the fund bar and says why in plain words.
+- Today: This week's market (what went up and down, each a click away) replaces the news; My calls last week and
+  Coming up are gone.
+
 **Wolf - Update 124: Make gold, rebuilt**
 
 Restart the game for this one (not just /reload): it adds new files.

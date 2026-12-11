@@ -67,7 +67,8 @@ function F.Idea(id, reason, call, s)
     local vend = FT.VendorSell and FT.VendorSell(id) or 0
     local r, n = F.Record(reason)
     return { id = id, reason = reason, label = F.REASONS[reason].label, qty = qty, cost = qty * price, price = price,
-        why = call and (call.say or (call.why and call.why[1])) or nil, out = L[F.REASONS[reason].out],
+        -- (Update 125, Jay: "it should just be buy") the reason in plain words, never the brain's "Buy under X"
+        why = call and (call.plain or call.say or (call.why and call.why[1])) or nil, out = L[F.REASONS[reason].out],
         worst = qty * (vend or 0), right = r, of = n, perDay = perDay, tag = call and call.tag }
 end
 
@@ -180,11 +181,13 @@ local function Status(id, paid)
     local price = Price(id)
     if price and paid and price < paid * 0.85 then return "look", L["15% or more under what you paid: the reason may be gone."], c end
     if c and c.verdict == "SELL" then
-        if BROKE[c.tag] then return "look", c.say or L["The reason changed."], c end
-        return "sell", c.say or L["It reached its high: sell some."], c
+        if BROKE[c.tag] then return "look", c.plain or L["The reason changed."], c end
+        return "sell", c.plain or L["It reached its high: sell some."], c
     end
-    if c and READY[c.tag] then return "sell", c.say, c end
-    return "plan", c and c.say or nil, c
+    -- (Update 125) a holder's words: Hold, sell at X (the brain's "have" line), never its buying line
+    local function Said(x) return x and ((x.have or "") .. (x.plain and ("  ·  " .. x.plain) or "")) or nil end
+    if c and READY[c.tag] then return "sell", Said(c), c end
+    return "plan", Said(c), c
 end
 
 -- { id, qty, paid (each), price, reason, label, status, line, since (days), call }
@@ -223,18 +226,4 @@ function F.Positions()
         return (a.price or 0) * a.qty > (b.price or 0) * b.qty
     end)
     return out
-end
-
--- the fund's numbers: { n, paid, worth, free }
-function F.Summary(positions)
-    positions = positions or F.Positions()
-    local n, paid, worth = 0, 0, 0
-    for _, x in ipairs(positions) do
-        if not x.waiting then
-            n = n + 1
-            worth = worth + (x.price or 0) * x.qty
-            paid = paid + (x.paid or x.price or 0) * x.qty
-        end
-    end
-    return { n = n, paid = paid, worth = worth, free = FT.Spendable() }
 end

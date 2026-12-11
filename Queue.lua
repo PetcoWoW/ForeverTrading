@@ -247,6 +247,7 @@ end)
 -- what you make, the auction house - and the cooldowns of all your characters.
 ---------------------------------------------------------------------------
 Q.BOOK_ROWS = 8
+Q.BOOK_MAX = 100 -- crafts of one recipe in a week's book
 local BOOK_SHARE = 0.4 -- of a day's sales, at most
 
 -- where one material comes from: "yours" (held: how many), "make" (you make it), "ah", "vendor"; and the word for it
@@ -280,10 +281,34 @@ function Q.Book()
             local make = math.floor(c.perDay * BOOK_SHARE)
             if c.cooldown then make = math.min(make, math.floor(7 / c.cooldown) * qty) end
             local crafts = math.max(1, math.floor(make / qty))
-            make = crafts * qty
-            local x = { r = r, e = e, perDay = c.perDay, make = make, crafts = crafts, each = c.profit / qty,
-                total = c.profit * crafts, from = {}, buy = 0, cooldown = c.cooldown }
+            -- (Update 125, Jay: "it wants you to make 8,500 thorium. Where is anyone going to find that?") no more
+            -- crafts than the materials you hold and half of what's listed can make, BOOK_MAX at most, and no more
+            -- than a fifth of your gold above the floor in materials to buy
             for _, part in ipairs(e.parts or {}) do
+                local per = part.qty or 1
+                local held = FT.Port and FT.Port.Count(part.itemID) or 0
+                local listed = part.source == "vendor" and math.huge or (select(4, FT.Price(part.itemID)) or 0)
+                local can = math.floor((held + listed / 2) / per)
+                if can < crafts then crafts = can end
+            end
+            crafts = math.min(crafts, Q.BOOK_MAX)
+            -- (what you hold costs nothing to use)
+            local budget = (FT.Spendable and FT.Spendable() or 0) * 0.2
+            local function ToBuyFor(n)
+                local cost = 0
+                for _, part in ipairs(e.parts or {}) do
+                    if part.source ~= "craft" then
+                        local held = FT.Port and FT.Port.Count(part.itemID) or 0
+                        cost = cost + math.max(0, n * (part.qty or 1) - held) * (part.unit or 0)
+                    end
+                end
+                return cost
+            end
+            while crafts > 0 and ToBuyFor(crafts) > budget do crafts = crafts - math.max(1, math.floor(crafts / 10)) end
+            make = crafts * qty
+            local x = crafts >= 1 and { r = r, e = e, perDay = c.perDay, make = make, crafts = crafts, each = c.profit / qty,
+                total = c.profit * crafts, from = {}, buy = 0, cooldown = c.cooldown } or nil
+            for _, part in ipairs(x and e.parts or {}) do
                 local need = crafts * (part.qty or 1)
                 local kind, word = From(part, need)
                 x.from[#x.from + 1] = word
@@ -294,7 +319,7 @@ function Q.Book()
                     x.buy = x.buy + (cost or 0)
                 end
             end
-            rows[#rows + 1] = x
+            if x then rows[#rows + 1] = x end
         end
     end
     table.sort(rows, function(a, b) return a.total > b.total end)

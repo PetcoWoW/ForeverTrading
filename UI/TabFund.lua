@@ -19,43 +19,17 @@ local function Line(parent, size, color, justify)
     return fs
 end
 
-local function Stat(parent, title)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(120, 34)
-    f.t = Line(f, 11, "dim")
-    f.t:SetPoint("TOPLEFT")
-    f.t:SetText(title)
-    f.v = Line(f, 14, "text")
-    f.v:SetPoint("TOPLEFT", 0, -15)
-    return f
-end
-
 function T.Build(p)
     page = p
     T.bar = UI.GroupBar(p, "make")
     T.bar:SetPoint("TOPLEFT", 12, -8)
-    -- the fund
-    local top = UI.Panel(p, "bg1", "line")
-    top:SetPoint("TOPLEFT", 12, -40)
+    -- (Update 125, Jay: "Your fund is irrelevant... they can look at Today or Holdings") no fund strip, no link to the
+    -- old lanes
+    local top = CreateFrame("Frame", nil, p)
+    top:SetPoint("TOPLEFT", 12, -36)
     top:SetPoint("RIGHT", -12, 0)
-    top:SetHeight(48)
+    top:SetHeight(1)
     T.top = top
-    top.title = Line(top, 16, "muted")
-    top.title:SetPoint("LEFT", 14, 0)
-    top.title:SetText(L["Your fund"])
-    top.n = Stat(top, L["Positions"])
-    top.n:SetPoint("LEFT", top.title, "RIGHT", 24, -2)
-    top.worth = Stat(top, L["Worth now"])
-    top.worth:SetPoint("LEFT", top.n, "RIGHT", 10, 0)
-    top.free = Stat(top, L["Free to invest"])
-    top.free:SetPoint("LEFT", top.worth, "RIGHT", 10, 0)
-    top.lanes = UI.Button(top, L["The old lanes"], 10, 22, "default", function() FT.ShowSub("make", "levelmats") end)
-    top.lanes:FitText(20)
-    top.lanes:SetPoint("RIGHT", -10, 0)
-    top.lanes:SetTip(L["The old lanes"], L["Levelers, Futures and Hold: every material with its call, as before."])
-    top.note = Line(top, 11, "dim", "RIGHT")
-    top.note:SetPoint("RIGHT", top.lanes, "LEFT", -12, 0)
-    top.note:SetPoint("LEFT", top.free, "RIGHT", 12, 0)
     -- what I'd add
     local left = UI.Panel(p, "bg1", "line")
     left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -10)
@@ -118,9 +92,6 @@ function T.Build(p)
     right.head = Line(right, 13, "muted")
     right.head:SetPoint("TOPLEFT", 12, -10)
     right.head:SetText(L["Your positions"])
-    right.book = UI.Button(right, L["Everything you hold: The Book"], 10, 20, "default", function() FT.ShowSub("you", "fund") end)
-    right.book:FitText(14)
-    right.book:SetPoint("TOPRIGHT", -8, -6)
     positions = UI.List(right, {
         rowHeight = 46,
         setup = function(row)
@@ -157,12 +128,6 @@ function T.Refresh()
     if not ideas then return end
     local F = FT.Invest
     local pos = F.Positions()
-    local sum = F.Summary(pos)
-    T.top.n.v:SetText(FT.Num(sum.n))
-    T.top.worth.v:SetText(FT.Money(math.floor(sum.worth), "short")
-        .. (sum.paid > 0 and math.floor(sum.worth - sum.paid) ~= 0 and FT.C(sum.worth >= sum.paid and "up" or "down", "  " .. FT.SignedMoney(math.floor(sum.worth - sum.paid))) or ""))
-    T.top.free.v:SetText(FT.Money(math.floor(sum.free), "short"))
-    T.top.note:SetText(FT.Floor() > 0 and string.format(L["above your %s gold floor"], FT.Money(FT.Floor(), "short")) or "")
     local paused = FT.Fund and FT.Fund.Paused and FT.Fund.Paused()
     ideas:SetEmptyText(paused and L["Your loss guard is on: no new buys until you say go on in The Book."]
         or L["Nothing I'd add right now: no call strong enough, or no prices yet."])

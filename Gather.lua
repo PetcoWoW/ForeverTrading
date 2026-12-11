@@ -89,6 +89,13 @@ function G.Eval(r, skill)
     return e
 end
 
+-- the highest skill any of its nodes needs (what picking it all takes)
+function G.TopSkill(r)
+    local top = 0
+    for _, t in ipairs(r.types) do top = math.max(top, t.skill or 0) end
+    return top
+end
+
 -- your runs on it (sessions with this route): { n, usual (an hour), best, last }
 function G.Runs(key)
     local n, sum, best, last = 0, 0, 0, nil
@@ -141,7 +148,8 @@ function G.MyKind()
     local h, m = G.Skill("herb") > 0, G.Skill("ore") > 0
     if h and not m then return "herb" end
     if m and not h then return "ore" end
-    return "both"
+    -- (Update 125, Jay: no "Both") both or neither: the one you're higher in, herbs on a tie
+    return G.Skill("ore") > G.Skill("herb") and "ore" or "herb"
 end
 
 ---------------------------------------------------------------------------
@@ -176,13 +184,20 @@ function G.CallFor(id)
             why = string.format(smelt and L["Smelt it into %s: %s more each than raw"] or L["Make it into %s: %s more each than raw"],
                 FT.ItemText(bestInto, 26), FT.Money(math.floor(bestGain), "short")) }
     end
+    -- (Update 125, Jay: "it says to buy under a certain price, but then it tells you to go farm") the reason is
+    -- written for someone who has it to sell, never the brain's buying line
     local c = FT.Brain and FT.Brain.Call and FT.Brain.Call(id)
-    if c and KEEP[c.verdict] then
-        return { call = "HOLD", why = c.say or (c.why and c.why[1]) or L["its price is climbing: keep it a while"] }
+    local st = FT.An and FT.An.Stats(id)
+    local now, usual = st and st.price, st and st.avg
+    if now and usual and now < usual * 0.85 then
+        return { call = "HOLD", why = string.format(L["%s now, usually %s: sell when it's back"], FT.Money(now, "short"), FT.Money(math.floor(usual), "short")) }
+    end
+    if c and KEEP[c.verdict] and c.verdict ~= "BUY" and st and (st.ch7 or 0) > 0.05 then
+        return { call = "HOLD", why = string.format(L["up %d%% this week: keep it a few days"], math.floor(st.ch7 * 100 + 0.5)) }
     end
     local r = FT.Sales and FT.Sales.Rate and FT.Sales.Rate(id)
-    local sells = r and r.perDay and r.perDay >= 1 and string.format(L["%s sell a day"], FT.Num(math.floor(r.perDay + 0.5))) or nil
-    return { call = "SELL", why = (c and c.say) or sells or L["nothing better to do with it than sell it"] }
+    local sells = r and r.perDay and r.perDay >= 1 and string.format(L["%s sell a day at %s"], FT.Num(math.floor(r.perDay + 0.5)), FT.Money(now or raw, "short")) or nil
+    return { call = "SELL", why = sells or (now and string.format(L["about %s each"], FT.Money(now, "short"))) or L["no price yet"] }
 end
 
 ---------------------------------------------------------------------------

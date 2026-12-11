@@ -1,6 +1,6 @@
 -- Wolf: Make gold > Events (Update 124; it was Crates). Top: what's coming over the next month on one line - the
 -- calendar's events, the raids, the crates all month - with today marked. Below: a card for each of the next events,
--- what it moves and what to do now (Add to Invest takes it as an EVENT position), the raid card with your positions
+-- what it moves and what to do now (Update 125: its button puts the item on the Buy list), the raid card with your positions
 -- timed for it, and the crates' cheapest fill today.
 local _, FT = ...
 local UI = FT.UI
@@ -167,6 +167,7 @@ local function EventCard(c, e)
         local raids = (e.name or ""):match(":%s*(.+)$")
         c.body:SetText((raids and (raids .. ". ") or "") .. (#names > 0 and (table.concat(names, ", ") .. ".") or L["Invest's RAID WEEK ideas are the ones to take before it."]))
         c.buy:SetText(#look > 0 and FT.C("orange", string.format(L["%s needs a look."], FT.ItemText(look[1].id, 24))) or "")
+        c.go:SetTip(nil)
         c.go:SetLabel(L["Open Invest"])
         c.go:FitText(18)
         c.go:Show()
@@ -185,12 +186,19 @@ local function EventCard(c, e)
         idea.why = string.format(L["%s: %s"], e.short or e.name, first.why or L[K.head or ""])
         c.buy:SetText(string.format(L["Buy %s now · %s"], FT.Num(idea.qty), FT.Money(math.floor(idea.cost), "short"))
             .. "\n" .. FT.C("dim", string.format(L["Worst case: %s back at a vendor"], FT.Money(math.floor(idea.worst), "short"))))
-        local taken = FT.Invest.DB().pos[first.id]
-        c.go:SetLabel(taken and L["In Invest"] or L["Add to Invest"])
-        c.go:SetUsable(not taken)
+        -- (Update 125, Jay: "I add Darkmoon Faire to invest... it doesn't pop up") straight onto the auction house
+        -- tab's Buy list, and the button says so
+        local listed = FT.Shop.Has(first.id)
+        c.go:SetLabel(listed and L["On your Buy list"] or L["Add to Buy list"])
+        c.go:SetUsable(not listed)
         c.go:FitText(18)
         c.go:Show()
-        c.fn = function() FT.Invest.Take(idea); T.Refresh() end
+        c.fn = function()
+            FT.Shop.Add(first.id, idea.qty, math.floor(idea.price * 1.1))
+            T.Refresh()
+        end
+        c.go:SetTip(L["Add to Buy list"], string.format(L["%s x%s at up to %s each, on the Wolf tab's Buy list at the auction house. Nothing is bought for you."],
+            FT.ItemText(first.id, 30), FT.Num(idea.qty), FT.Money(math.floor(idea.price * 1.1), "short")))
     else
         c.buy:SetText("")
         c.go:Hide()
@@ -203,7 +211,7 @@ local function CratesCard(c, best, n)
     c.name:SetText(L["Waylaid Crates"])
     if best then
         local f = best.cheapest
-        c.head:SetText(string.format(L["The cheapest fill today: %s"], FT.ItemText(f.id, 22)))
+        c.head:SetText(L["Today's cheapest fill"])
         c.body:SetText(string.format(L["%s x%d for %s, %s."], FT.ItemText(f.id, 22), f.qty, best.name, FT.Money(math.floor(f.cost), "short"))
             .. " " .. string.format(L["%d crates, each with its cheapest fill and how far crate demand can push it."], n))
     else
@@ -211,6 +219,7 @@ local function CratesCard(c, best, n)
         c.body:SetText(L["A scan prices them."])
     end
     c.buy:SetText("")
+    c.go:SetTip(nil)
     c.go:SetLabel(L["Show the fills"])
     c.go:SetUsable(true)
     c.go:FitText(18)
@@ -240,4 +249,4 @@ function T.Refresh()
         or L["The season book's calls are graded as events pass: untested until then."])
 end
 T.OnShow = T.Refresh
-FT.On("FT_INVEST_CHANGED", function() if page and page:IsVisible() then T.Refresh() end end)
+FT.On("FT_SHOP_CHANGED", function() if page and page:IsVisible() then T.Refresh() end end)

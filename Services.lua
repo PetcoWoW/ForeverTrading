@@ -100,7 +100,7 @@ local function Trim()
     end
     for i = #d.trades, 1, -1 do if (d.trades[i].t or 0) < time() - KEEP_DAYS * DAY then table.remove(d.trades, i) end end
 end
-FT.On("PLAYER_LOGIN", function() FT.Safe(Trim) end)
+FT.On("PLAYER_LOGIN", function() pcall(Trim) end)
 
 function SV.Asked(key, days)
     local a = SV.DB().asked[key]

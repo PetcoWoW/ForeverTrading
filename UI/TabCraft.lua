@@ -1213,9 +1213,10 @@ local function BuildQueue(p, top)
     -- (88.1, Jay: "a small sub tab for my own recipes") what's in Mass craft, your recipes that pay, your Wolf Pack's
     -- (not in Wolf Beta); (Update 90, Jay) the plan: what's in Mass craft as a guide - buy, craft, sell
     -- (Update 124) This week's order book first: the production line
-    local views = { { "book", L["This week"] }, { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] } }
-    views[3] = { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] }
-    views[#views + 1] = { "plan", L["The plan"] }
+    -- (Update 125, Jay) The plan (the guide) is gone; My recipes is back (124 put This week first and Wolf Pack's
+    -- landed on its slot)
+    local views = { { "book", L["This week"] }, { "queue", L["In Mass craft"] }, { "mine", L["My recipes"] },
+        { "pack", L["Wolf Pack's"], tip = L["Recipes your Wolf Pack friends know that pay today: ask them to craft."] } }
     f.views = UI.Segmented(f, views, T.SetMassView, 22)
     f.views:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 8)
     QueueList(f)
@@ -1489,6 +1490,7 @@ function T.RefreshQueue()
         return out
     end
     local view = T.massView or (FT.db.ui and FT.db.ui.massView) or "book"
+    if view == "plan" then view = "book" end
     T.massView = view
     if f.views then f.views:SetValue(view) end
     -- (Update 90) The plan: the guide in the lists' place; (Update 124) the order book: its own page

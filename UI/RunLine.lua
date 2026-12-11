@@ -291,28 +291,40 @@ function R.DrawWorld()
     for _, d in ipairs(o.dots) do d:Hide() end
     if not on then return end
     local w, h = child:GetWidth() or 0, child:GetHeight() or 0
+    if w < 10 or h < 10 then return end
+    -- (Update 125, Jay: "it doesn't even show on the map... it seems very faint") the map's canvas is scaled: sizes
+    -- here are screen pixels turned into the canvas's own, so the line is 3 px and the dots 8 px however far you zoom;
+    -- gold and clear when you asked to see it, softer while a run goes (the line under the minimap's own setting)
+    local px = 1
+    if child.GetEffectiveScale and UIParent and UIParent.GetEffectiveScale then
+        local cs, us = child:GetEffectiveScale() or 1, UIParent:GetEffectiveScale() or 1
+        if cs > 0 then px = us / cs end
+    end
+    local running = FT.Gather.Current() ~= nil
+    local alpha = running and math.max(0.5, tonumber(O("alpha")) or 0.6) or 0.9
     local st = FT.Gather.Stops(r)
     for i, s in ipairs(st) do
         local nx = st[i % #st + 1]
         local l = o.lines[i]
         if not l and o.CreateLine then
             l = o:CreateLine(nil, "OVERLAY")
-            l:SetThickness(2)
             o.lines[i] = l
         end
         if l then
+            l:SetThickness(3 * px)
             l:SetStartPoint("TOPLEFT", o, s[1] * w, -s[2] * h)
             l:SetEndPoint("TOPLEFT", o, nx[1] * w, -nx[2] * h)
-            l:SetColorTexture(UI.RGBA("muted", 0.55))
+            l:SetColorTexture(UI.RGBA("accent", alpha * 0.85))
             l:Show()
         end
         local d = o.dots[i]
         if not d then
-            d = UI.RoundTex(o, "OVERLAY", "muted", 1)
+            d = UI.RoundTex(o, "OVERLAY", "up", 1)
             o.dots[i] = d
         end
-        d:SetSize(i == 1 and 10 or 7, i == 1 and 10 or 7)
-        UI.SetTexColor(d, i == 1 and "accent" or "muted", i == 1 and 0.9 or 0.7)
+        local size = (i == 1 and 12 or 8) * px
+        d:SetSize(size, size)
+        UI.SetTexColor(d, i == 1 and "accent" or "up", alpha)
         d:ClearAllPoints()
         d:SetPoint("CENTER", o, "TOPLEFT", s[1] * w, -s[2] * h)
         d:Show()
@@ -344,13 +356,27 @@ local function Watch()
     Tick()
 end
 FT.On("FT_SESSION_CHANGED", Watch)
-FT.On("FT_GATHER_ROUTE", function() Watch(); R.DrawMaps() end)
+-- (Update 125) the map lays itself out a moment after it opens or changes zone: drawn now, and again just after
+local function DrawSoon()
+    R.DrawMaps()
+    if C_Timer then
+        C_Timer.After(0.1, function() if WorldMapFrame and WorldMapFrame:IsShown() then R.DrawWorld() end end)
+        C_Timer.After(0.5, function() if WorldMapFrame and WorldMapFrame:IsShown() then R.DrawWorld() end end)
+    end
+end
+R.DrawSoon = DrawSoon
+FT.On("FT_GATHER_ROUTE", function() Watch(); DrawSoon() end)
 FT.On("FT_READY", function()
     C_Timer.After(3, Watch)
     if WorldMapFrame and WorldMapFrame.HookScript then
-        pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() R.DrawWorld() end)
+        pcall(WorldMapFrame.HookScript, WorldMapFrame, "OnShow", function() DrawSoon() end)
         if hooksecurefunc and WorldMapFrame.OnMapChanged then
-            pcall(hooksecurefunc, WorldMapFrame, "OnMapChanged", function() R.DrawWorld() end)
+            pcall(hooksecurefunc, WorldMapFrame, "OnMapChanged", function() DrawSoon() end)
+        end
+        -- zooming or resizing the map: the canvas changes size
+        local child = WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+        if child and child.HookScript then
+            pcall(child.HookScript, child, "OnSizeChanged", function() if WorldMapFrame:IsShown() then R.DrawWorld() end end)
         end
     end
 end)

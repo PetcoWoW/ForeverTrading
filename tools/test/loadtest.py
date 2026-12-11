@@ -176,7 +176,7 @@ step("trust record", function()
   FT.Show("today")
   assert(TT.simple and TT.away and TT.tonight, "the simple Today")
   -- (Update 114) what sold shows only when something did; Coming up always
-  assert(TT.tonight:IsShown() and TT.coming2:IsShown(), "tonight and coming up show")
+  assert(TT.tonight:IsShown(), "tonight shows (Update 125: no Coming up tile)")
   assert(TT.away:IsShown() == (TT.away.has == true), "while you were away: only when something happened")
   assert(not TT.top:IsShown() and not TT.bottom:IsShown(), "the old middle and bags are hidden")
   local moves = TT.Tonight()
@@ -981,7 +981,16 @@ step("order book", function()
   FT.db.cooldowns = { [FT.charKey] = { ["Mooncloth"] = time() - 60, ["Transmute: Arcanite"] = time() + 5 * 3600 } }
   local book = Q.Book()
   assert(book, "the book, once what pays is worked out")
-  assert(#book.rows == #marked and #book.cooldowns == 2 and book.cooldowns[1].ready, "the book: " .. #book.rows .. " rows, " .. #book.cooldowns .. " cooldowns")
+  assert(#book.rows >= 1 and #book.rows <= #marked and #book.cooldowns == 2 and book.cooldowns[1].ready, "the book: " .. #book.rows .. " rows, " .. #book.cooldowns .. " cooldowns")
+  -- (Update 125) nothing silly: within what's held and half what's listed, 100 crafts at most, a fifth of the gold
+  for _, x in ipairs(book.rows) do
+    assert(x.crafts <= Q.BOOK_MAX, "100 crafts at most: " .. x.crafts)
+    for _, part in ipairs(x.e.parts or {}) do
+      local listed = part.source == "vendor" and math.huge or (select(4, FT.Price(part.itemID)) or 0)
+      assert(x.crafts * (part.qty or 1) <= FT.Port.Count(part.itemID) + listed / 2 + 1, "materials you can get")
+    end
+    assert(x.buy <= FT.Spendable() * 0.2 * 1.2 + 1, "a fifth of your gold at most: " .. x.buy)
+  end
   local nk, ns = 0, 0
   for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.known then nk = nk + 1; if c.mode == "sell" and c.perDay then ns = ns + 1 end end end
   print("order book: " .. #(FT.Craft.ProfitCrafts() or {}) .. " pay, " .. nk .. " known, " .. ns .. " known that sell")
@@ -2610,19 +2619,11 @@ step("guide view", function()
   assert((rk.box or 0) == 1 and (rk.card or 0) >= 3, "Raid night: before raid night, and the kit's cards")
   R.SetSection("consumables"); mock.run(0.2)
   assert(not R.guide:IsShown(), "Consumables: the lists again")
-  -- Mass craft: the plan
-  local key
-  for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" and r.key:sub(1, 3) == "db:" then key = r.key break end end
-  FT.Queue.Clear(); FT.Queue.Set(key, 4); mock.run(0.5)
+  -- (Update 125) Mass craft: The plan is gone; an old saved "plan" opens This week
   FT.ShowSub("make", "mass"); mock.run(0.5)
   C.SetMassView("plan"); mock.run(0.5)
-  local mg = C.QueueView().guide
-  assert(mg:IsShown() and not C.QueueView().left:IsShown(), "The plan: the guide in the lists' place")
-  local secs = {}
-  for _, b in ipairs(mg.blocks) do if b.kind == "section" then secs[#secs + 1] = b.title end end
-  assert(secs[1] == FT.L["1. Buy"] and secs[2] == FT.L["2. Craft"] and secs[3] == FT.L["3. Sell"], "buy, craft, sell")
+  assert(C.QueueView().book:IsShown() and not C.QueueView().guide:IsShown(), "no plan: This week")
   C.SetMassView("queue"); mock.run(0.2)
-  assert(not mg:IsShown() and C.QueueView().left:IsShown(), "back to the lists")
   FT.Queue.Clear()
   -- Today: the moves as cards, each with its button (Wolf Beta has no Desk: its Today has no moves)
   FT.Show("today"); mock.run(1)
@@ -4995,6 +4996,11 @@ step("layout", function()
   local seen = {}
   local total, cuts = 0, 0
   FT.S.showCraft = true
+  mock.realNames = true
+  -- (the names Wolf remembers are put back after: the steps after read "Item N")
+  local nameBook = FT.db.names and FT.db.names[GetLocale()] or {}
+  local namesWere = {}
+  for k, v in pairs(nameBook) do namesWere[k] = v end
   local pages = {
     { "today", "today" },
     { "make: raid prep", "radar", function() FT.ShowSub("make", "raid") end },
@@ -5428,7 +5434,7 @@ step("layout", function()
       if t.cut and not seen["cut|" .. t.text] then
         seen["cut|" .. t.text] = true
         cuts = cuts + 1
-        if cuts <= 40 then
+        if cuts <= 400 then
           local r = mock.layout.Rect(t.f)
           print(string.format("CUT [%s] %q  box %d, text %d, size %s  in %s", key, t.text:sub(1, 70), r[2] - r[1], mock.layout.TextWidth(t.f), tostring(t.f.__fsize), mock.layout.Where(t.f)))
         end
@@ -5536,6 +5542,9 @@ step("layout", function()
   assert((DEADENDS or 0) == 0, "no dead ends: every item hovers and clicks somewhere (DEADEND lines above)")
   for id, n in pairs(held) do inv.bags[id] = n end
   FT.Fire("FT_INVENTORY_CHANGED")
+  mock.realNames = nil
+  for k in pairs(nameBook) do nameBook[k] = nil end
+  for k, v in pairs(namesWere) do nameBook[k] = v end
 end)
 step("open item", function() FT.OpenItem(12363) end)
 mock.run(1)
@@ -8962,32 +8971,22 @@ step("v0.51", function()
         text = "A test story.", items = { 13926 }, seen = date("%Y-%m-%d", time()), scope = "all", url = "https://www.wowhead.com/x" } } }
       FT.Intel.Changed()
       TT.FillNews()
-      local st = TT.newsTile.stories and TT.newsTile.stories[1]
-      assert(st and st:IsShown() and st.head:GetText():find("A test story", 1, true), "the news tile lists this week's story as a headline")
-      assert(st.when:GetText():find("Wowhead", 1, true) and st.moves:GetText() ~= "", "its source on the first line, what it moved under it")
-      assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
+      -- (Update 125) the week's market: the newest story on one line (a click opens it), what went up and down under it
+      local nt = TT.newsTile
+      assert(nt.big:GetText():find("A test story", 1, true) and nt.click, "this week's story, one line, a click opens it")
+      assert(nt.title:GetText() == FT.L["This week's market"], "the tile's name")
+      local ups = nt.movers and nt.movers.up or {}
+      local downs = nt.movers and nt.movers.down or {}
+      local nu, nd = 0, 0
+      for _, r in ipairs(ups) do if r:IsShown() then nu = nu + 1; assert(r.id and r.pct:GetText():find("^%+"), "an item that went up") end end
+      for _, r in ipairs(downs) do if r:IsShown() then nd = nd + 1; assert(r.id and r.pct:GetText():find("^%-"), "an item that went down") end end
+      print("this week's market: " .. nu .. " up, " .. nd .. " down")
       FT.FEED.intel = { v = 1, entries = {} }
       FT.Intel.Changed()
       TT.FillNews()
-      assert(TT.newsTile.note:GetText():find("No hotfix"), "a quiet week says so")
+      assert(nt.big:GetText():find("No news this week", 1, true) and not nt.click, "a quiet week says so")
       FT.FEED.intel = keepIntel
       FT.Intel.Changed()
-      -- (Update 116) Coming up: a week-long event (the Faire) is said once, not on every day; a one-day event (the raids
-      -- opening) is on its own day, and the next one is said plainly
-      local keepEv = FT.SRC_EVENTS
-      local d0 = date("*t", time()); d0.hour, d0.min, d0.sec = 0, 0, 0
-      local midnight = time(d0)
-      FT.SRC_EVENTS = { { midnight - 86400, 7 * 24, "faire", "Darkmoon Faire", "Elwynn" }, { midnight + 86400 + 15 * 3600, 4, "holiday", "Test Day", "" } }
-      TT.coming2.nDays = 4
-      TT.FillSimple()
-      local whats = {}
-      for i = 1, 4 do whats[i] = TT.coming2.days[i].what:GetText() or "" end
-      local faires = 0
-      for _, w in ipairs(whats) do if w:find("Faire", 1, true) then faires = faires + 1 end end
-      assert(faires == 0, "the Faire is not on every day: " .. table.concat(whats, " | "))
-      assert(TT.coming2.note:GetText():find("Darkmoon Faire", 1, true), "the week-long event said once, under the days")
-      FT.SRC_EVENTS = keepEv
-      TT.FillSimple()
     end
     for _, x in ipairs(F.Consumables("onyxia")) do assert(not (x.c.raids or ""):lower():find("hyjal", 1, true), "Onyxia: no Natural flasks") end
     local hy = 0

@@ -103,28 +103,31 @@ local function BuildDetail(p)
     d.title = Line(d, 16, "text")
     d.title:SetPoint("TOPLEFT", 14, -12)
     d.title:SetPoint("RIGHT", -14, 0)
-    d.sub = Line(d, 12, "muted")
+    -- (Update 125) two short lines, not one long one cut off: what an hour brings, then the lap
+    d.sub = Line(d, 12, "text")
     d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -4)
     d.sub:SetPoint("RIGHT", -14, 0)
+    d.sub2 = Line(d, 11, "dim")
+    d.sub2:SetPoint("TOPLEFT", d.sub, "BOTTOMLEFT", 0, -3)
+    d.sub2:SetPoint("RIGHT", -14, 0)
     d.map = UI.Panel(d, "bg0", "line")
-    d.map:SetPoint("TOPLEFT", 14, -58)
+    d.map:SetPoint("TOPLEFT", 14, -70)
     d.map:SetPoint("RIGHT", -14, 0)
-    d.map:SetHeight(170)
+    d.map:SetHeight(160)
+    -- (the drawing keeps clear of the box's edges: nothing written inside it)
     d.canvas = CreateFrame("Frame", nil, d.map)
-    d.canvas:SetAllPoints()
-    d.mapNote = Line(d.map, 11, "dim")
-    d.mapNote:SetPoint("BOTTOMLEFT", 8, 6)
-    d.mapNote:SetText(L["The route's stops, in order; the gold one is where it starts."])
+    d.canvas:SetPoint("TOPLEFT", 4, -4)
+    d.canvas:SetPoint("BOTTOMRIGHT", -4, 4)
     -- what an hour brings, and what I'd do with it after: two columns
     d.left = CreateFrame("Frame", nil, d)
     d.left:SetPoint("TOPLEFT", d.map, "BOTTOMLEFT", 0, -10)
     d.left:SetPoint("RIGHT", d, "CENTER", -6, 0)
-    d.left:SetHeight(112)
+    d.left:SetHeight(120)
     d.right = CreateFrame("Frame", nil, d)
     d.right:SetPoint("TOPLEFT", d, "CENTER", 6, 0)
     d.right:SetPoint("TOP", d.left, "TOP")
     d.right:SetPoint("RIGHT", -14, 0)
-    d.right:SetHeight(112)
+    d.right:SetHeight(120)
     d.lh = Line(d.left, 12, "muted")
     d.lh:SetPoint("TOPLEFT")
     d.lh:SetText(L["What an hour brings, today"])
@@ -143,10 +146,16 @@ local function BuildDetail(p)
         a.r:SetPoint("RIGHT")
         a.l:SetPoint("RIGHT", a.r, "LEFT", -8, 0)
         d.lrows[i] = a
-        local b = Line(d.right, 12, "text")
-        b:SetPoint("TOPLEFT", 0, -6 - i * 20)
-        b:SetPoint("RIGHT")
-        d.rrows[i] = b
+        -- (Update 125) what to do, then why, on a line of its own (it was cut off on one)
+        if i <= 3 then
+            local b = Line(d.right, 12, "text")
+            b:SetPoint("TOPLEFT", 0, -20 - (i - 1) * 32)
+            b:SetPoint("RIGHT")
+            b.why = Line(d.right, 11, "dim")
+            b.why:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+            b.why:SetPoint("RIGHT")
+            d.rrows[i] = b
+        end
     end
     d.start = UI.Button(d, L["Start run"], 120, 30, "primary", function() T.Start() end)
     d.start:SetPoint("BOTTOMLEFT", 14, 14)
@@ -164,7 +173,7 @@ function T.Build(p)
     page = p
     T.bar = UI.GroupBar(p, "make")
     T.bar:SetPoint("TOPLEFT", 12, -8)
-    T.kind = UI.Segmented(p, { { "herb", L["Herbs"] }, { "ore", L["Ore"] }, { "both", L["Both"] } }, function(v)
+    T.kind = UI.Segmented(p, { { "herb", L["Herbs"] }, { "ore", L["Ore"] } }, function(v)
         state.kind = v
         T.Refresh()
     end, 22)
@@ -198,8 +207,11 @@ function T.Build(p)
         update = function(row, x)
             local r, e = x.r, x.e
             row.name:SetText(r.zone .. FT.C("dim", "  " .. L[KIND_WORD[r.kind]]))
-            row.gold:SetText(e.perHour > 0 and (FT.Money(math.floor(e.perHour), "short") .. FT.C("dim", L["/h"])) or FT.C("dim", L["no prices"]))
-            row.what:SetText(TopNames(e, 3) ~= "" and TopNames(e, 3) or FT.C("dim", L["nothing you can pick yet"]))
+            -- (Update 125) out of reach: what it brings once you can pick it, dimmed (it said "no prices")
+            local show = e
+            if e.share == 0 then show = FT.Gather.Eval(r, FT.Gather.TopSkill(r)) end
+            row.gold:SetText(show.perHour > 0 and FT.C(e.share == 0 and "dim" or "accent", FT.Money(math.floor(show.perHour), "short") .. L["/h"]) or FT.C("dim", L["no prices yet"]))
+            UI.FitBits(row.what, TopNames(show, 3))
             if not x.ok and e.need then
                 row.runs:SetText(FT.C("orange", string.format(L["Needs %s %d (you have %d)"], L[FT.Gather.SKILL[r.kind]], e.need, FT.Gather.Skill(r.kind))))
             else
@@ -241,15 +253,14 @@ function T.ShowDetail()
     -- (the finishing pass) nothing you can pick here yet: what it brings once you can, and the skill that takes
     local ahead = e.share == 0
     if ahead then
-        local top = 0
-        for _, t in ipairs(r.types) do top = math.max(top, t.skill or 0) end
+        local top = FT.Gather.TopSkill(r)
         e = FT.Gather.Eval(r, top)
-        detail.sub:SetText(string.format(L["Once you can pick it all (%s %d): about %s an hour at today's prices · a lap of %s yards"],
-            L[r.kind == "ore" and "Mining" or "Herbalism"], top, FT.Money(math.floor(e.perHour), "short"), FT.Num(r.len)))
+        detail.sub:SetText(string.format(L["About %s an hour, once you have %s %d"], FT.Money(math.floor(e.perHour), "short"),
+            L[r.kind == "ore" and "Mining" or "Herbalism"], top))
     else
-        detail.sub:SetText(string.format(L["About %s an hour at today's prices · %d nodes an hour you can pick · a lap of %s yards"],
-            FT.Money(math.floor(e.perHour), "short"), math.floor(e.nodes + 0.5), FT.Num(r.len)))
+        detail.sub:SetText(string.format(L["About %s an hour at today's prices"], FT.Money(math.floor(e.perHour), "short")))
     end
+    detail.sub2:SetText(string.format(L["%d nodes an hour · a %s-yard loop · the gold dot is the start"], math.floor(e.nodes + 0.5), FT.Num(r.len)))
     DrawRoute(detail.canvas, r)
     for i, row in ipairs(detail.lrows) do
         local it = e.items[i]
@@ -266,9 +277,11 @@ function T.ShowDetail()
         local it = e.items[i]
         if it and i <= 3 then
             local c = FT.Gather.CallFor(it.id)
-            fs:SetText(FT.C(COLOR[c.call] or "text", L[c.call]) .. "  " .. FT.ItemText(it.id, 18) .. FT.C("dim", ": " .. (c.why or "")))
+            fs:SetText(FT.C(COLOR[c.call] or "text", L[c.call]) .. "  " .. FT.ItemText(it.id, 26))
+            fs.why:SetText(c.why or "")
         else
             fs:SetText("")
+            fs.why:SetText("")
         end
     end
     local cur = FT.Gather.Current()
@@ -295,9 +308,15 @@ end
 
 function T.Refresh()
     if not list then return end
-    state.kind = state.kind or FT.Gather.MyKind()
-    T.kind:SetValue(state.kind)
+    if state.kind ~= "herb" and state.kind ~= "ore" then state.kind = FT.Gather.MyKind() end
     local h, m = FT.Gather.Skill("herb"), FT.Gather.Skill("ore")
+    -- one gathering profession: its routes, no switch; both or none: Herbs / Ore
+    local one = (h > 0) ~= (m > 0)
+    if one then state.kind = h > 0 and "herb" or "ore" end
+    T.kind:SetShown(not one)
+    T.who:ClearAllPoints()
+    if one then T.who:SetPoint("TOPLEFT", 14, -44) else T.who:SetPoint("LEFT", T.kind, "RIGHT", 14, 0) end
+    T.kind:SetValue(state.kind)
     T.who:SetText(string.format(L["For you: level %d · Herbalism %d · Mining %d"], FT.Gather.Level(), h, m))
     local rows = FT.Gather.List(state.kind)
     list:SetItems(rows, true)

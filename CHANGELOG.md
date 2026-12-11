@@ -1,5 +1,25 @@
 # Wolf
 
+## Update 125 - Fixes to Make gold and Today
+
+- **Gathering**: nothing is written over the route's drawing any more; the top line is two short ones (gold an hour,
+  then nodes, the loop and where it starts) instead of one cut off. "What I'd do with it after" gives each item two
+  lines (the call, then why), written for someone selling: HOLD only when the price really is low ("6g now, usually
+  9g: sell when it's back"), else SELL with how many sell a day, or SMELT / CRAFT when your recipe pays more. No more
+  "Buy under". A route you can't pick yet shows what it brings once you can (it said "no prices"). No Both: the
+  Herbs / Ore switch shows only if you have both professions, or neither. Show on my map draws the route in gold, the
+  same thickness at any zoom, and again once the map has opened.
+- **Mass craft, This week**: never more than the materials you hold and half of what's listed can make, 100 crafts
+  at most, and a fifth of your gold above the floor in materials to buy (it asked for thousands of Thorium Bars).
+  The plan is gone; My recipes is back (it went missing in 124).
+- **Events**: the button puts the event's item on the Wolf tab's Buy list, and says so ("On your Buy list").
+- **Invest**: the fund bar, the link to the Book and the old lanes are gone; ideas say why in plain words ("Buy"),
+  never "Buy under". More to come here.
+- **Today**: My calls last week and Coming up are gone (Events has what's coming). The news tile is This week's
+  market: what went up and what went down this week, each a click from its card, with the week's newest story on one
+  line over them (a click opens it whole).
+- A /reload is enough for this one.
+
 ## Update 124 - Make gold, rebuilt: from lists to loops
 
 **Restart the game for this one** (not just /reload): it adds new files.
