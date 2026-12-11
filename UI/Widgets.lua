@@ -1504,14 +1504,19 @@ end
 ---------------------------------------------------------------------------
 -- Small pieces
 ---------------------------------------------------------------------------
+-- (Update 128, Jay: "overpriced tags too small, fix tags in general size wise and legibility") every tag 20 high at
+-- least, its word 12 (13 on the item card's bigger ones), on a deeper chip so the word stands out from it
 function UI.Badge(parent, w, h)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(w or 64, h or 18)
-    f.baseW = w or 64
-    local chip = UI.RoundTex(f, "BACKGROUND", "muted", 0.15)
+    h = math.max(h or 18, 20)
+    w = math.max(w or 64, 64)
+    f:SetSize(w, h)
+    f.baseW = w
+    f.fontSize = h >= 22 and 13 or 12
+    local chip = UI.RoundTex(f, "BACKGROUND", "muted", 0.22)
     chip:SetAllPoints()
     f.bg = chip
-    local word = UI.Text(f, 10, "muted", "CENTER")
+    local word = UI.Text(f, f.fontSize, "muted", "CENTER")
     f.text = word
     f.text:SetPoint("CENTER", 0, 0)
     function f:Set(kind, label, strength, id)
@@ -1525,7 +1530,7 @@ function UI.Badge(parent, w, h)
         -- one of the six verdicts and its colour (a label of a card counts by what it means)
         local color = FT.SIGNAL_COLORS[label and FT.Verdict(label) and label or kind] or "muted"
         local strong = strength ~= nil and strength >= 3 -- (a strong call: a deeper chip)
-        UI.SetTexColor(self.bg, color, strong and 0.30 or 0.15)
+        UI.SetTexColor(self.bg, color, strong and 0.40 or 0.24)
         UI.SetTextColor(self.text, color)
         -- (Update 76, Jay's pick: A's rows) the row it sits on carries the verdict as an edge on its left: green for a
         -- buy, red for a sell, nothing for the quiet ones
@@ -1562,7 +1567,7 @@ function UI.Badge(parent, w, h)
         -- one spilled out of its column and past the window's edge
         self:SetWidth(self.baseW)
         local room = (self.baseW or 64) - 8
-        local base = UI.Size(self.fontSize or 10) -- (Update 85.1: the item card's tag is bigger)
+        local base = UI.Size(self.fontSize or 12) -- (Update 85.1: the item card's tag is bigger)
         local size = base
         self.text:SetFont(UI.FONT, size, "")
         while size > base - 4 and (self.text:GetStringWidth() or 0) > room do -- (the cleanup: 4, so RARE SPAWN fits)

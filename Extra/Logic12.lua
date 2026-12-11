@@ -368,11 +368,6 @@ end)
 for ev, wait in pairs({ FT_COOLDOWNS_CHANGED = 3, FT_RECIPES_CHANGED = 5, FT_INTEL_CHANGED = 5, FT_OWNED_CHANGED = 10, FT_INVENTORY_CHANGED = 20 }) do
     FT.On(ev, function() Breathe(wait) end)
 end
-function FT.Live.Line()
-    local t = math.max(FT.Live.at or 0, (FT.FEED and FT.FEED.built) or 0)
-    if t <= 0 then return nil end
-    return string.format(L["prices updated %s"], FT.Ago(t))
-end
 
 ---------------------------------------------------------------------------
 -- (Update 113, Jay: "new WoWHead update could shake up the market") Blizzard's crafting cost cuts of 9 December 2026

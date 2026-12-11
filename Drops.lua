@@ -17,7 +17,12 @@ local MAX_ROWS = 120
 local GROUP = 5
 local RUNS_AN_HOUR = 5                        -- a dungeon resets five times an hour
 local JACKPOT, JACKPOT_P = 20000, 0.05        -- 2g+ and under 5% of kills: a jackpot
-local PACE, PACE_ELITE = 90, 30               -- kills an hour, at your level
+-- kills an hour of ONE kind of mob, at your level. (Update 128, a player: "it always assumes perfect conditions...
+-- Dark Casters share a spawn with like 4 other enemies... I probably am able to kill 2-3 every 5 mins") one kind of
+-- mob, not every mob in the area: about one every two minutes (30 an hour), an elite one every five (12), and never
+-- more than half its spawns come back for you (other players tag the rest)
+local PACE, PACE_ELITE = 30, 12
+local SPAWN_SHARE = 0.5
 -- the raids and battlegrounds: not a farm
 local NOT_A_FARM = {
     ["Molten Core"] = true, ["Blackwing Lair"] = true, ["Onyxia's Lair"] = true, ["Zul'Gurub"] = true,
@@ -80,10 +85,11 @@ end
 D.Worth = Worth
 
 -- kills an hour at a mob: the pace, or what its spawns give (a rare spawn: its few)
+D.PACE = PACE
 function D.KillsAnHour(who)
     local pace = Elite(who) and PACE_ELITE or PACE
     if who and who.spawns and who.spawns > 0 and who.respawn and who.respawn > 0 then
-        return math.min(pace, who.spawns * 3600 / math.max(who.respawn, 60))
+        return math.min(pace, who.spawns * SPAWN_SHARE * 3600 / math.max(who.respawn, 60))
     end
     return pace
 end
@@ -448,6 +454,11 @@ FT.On("FT_MARKET_READY", function() FT.Debounce("warmDungeons", 6, D.WarmDungeon
 local Hot = {}
 FT.Hot = Hot
 local RISE, LIFT, HOT_MIN, HOT_MAX = 0.25, 1.4, 150000, 3
+-- (Update 128, Jay: "showing old cards and not alternating") hot means now: the rise is on today's price (not the
+-- week's average sale), it's confirmed on a second price read half an hour or more after the first (a scan, a shared
+-- scan, a live check - no /reload needed), the price under it is under 6 hours old, and a rise that has lasted a day
+-- is the item's new price, not news: it drops off
+local CONFIRM_AFTER, PRICE_FRESH, HOT_FOR = 1800, 6 * 3600, 24 * 3600
 local hotList, hotFor, hotJob
 
 local function HotDB()
@@ -457,20 +468,19 @@ local function HotDB()
 end
 
 -- an item's rise now: { now, usual, rise, since } or nil
-local function Rising(id, feedT, seen)
+local function Rising(id, _, seen)
     local rate = FT.Sales.Rate(id)
     if not (rate and (rate.sold or 0) >= 3) then seen[id] = nil return nil end
-    -- (now: what it really sold for, not above what it's listed at - a sale is the evidence; the worth ladder's own
-    -- cap at three times usual would hide a real jump)
-    local listed = FT.Price(id)
-    local now = rate.avgPrice and listed and math.min(rate.avgPrice, listed) or rate.avgPrice or listed
+    local now, at = FT.Price(id)
+    if not (now and at) or time() - at > PRICE_FRESH then return nil end
     local usual = FT.Hist.Typical(id, 14)
-    if not (now and usual and usual > 0) then return nil end
+    if not (usual and usual > 0) then return nil end
     local rise = now / usual - 1
     if rise < RISE then seen[id] = nil return nil end
     local s = seen[id]
-    if not s then seen[id] = { t = feedT, at = time() } return nil end -- (first read: wait for the next)
-    if s.t >= feedT then return nil end
+    if type(s) ~= "table" or not s.at then seen[id] = { t = at, at = time() } return nil end -- (first read: wait for the next)
+    if at < (s.t or 0) + CONFIRM_AFTER then return nil end
+    if time() - s.at > HOT_FOR then return nil end
     return { id = id, now = now, usual = usual, rise = rise, since = s.at, perDay = rate.perDay }
 end
 
@@ -498,8 +508,8 @@ local function MobLift(who, risers)
 end
 
 function Hot.Build()
-    if hotJob or not (FT.db and FT.Feed and FT.Feed.On and FT.Feed.On()) then return end
-    local feedT = FT.Feed.Time() or 0
+    if hotJob or not FT.db then return end
+    local feedT = FT.Feed and FT.Feed.Time and FT.Feed.Time() or 0
     local db = HotDB()
     local rows = FT.Market.Rows()
     if not rows then return end

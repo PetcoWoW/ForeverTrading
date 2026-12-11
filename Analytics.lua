@@ -894,14 +894,16 @@ local function BrainCall(s, own, b, health)
     else
         call.kind, call.strength = notHeld, b.strength or 1
         -- (85.4) OVERPRICED says the price to get in at
-        if b.verdict == "SELL" then call.text = string.format(L["Buy under %s"], FT.Money(b.under or 0, "short")) .. "  ·  " .. (b.plain or "")
+        -- (Update 128) said against normal, not as a copy of a price the row already prints
+        if b.verdict == "SELL" then call.text = L["Don't buy"] .. "  ·  " .. (b.where or (b.plain or ""))
+            .. ((b.where and b.plain) and ("  ·  " .. b.plain) or "")
         elseif b.entry or b.verdict == "HOLD" then call.text = b.none .. "  ·  " .. (b.plain or "")
         else call.text = b.say end
         call.other = L["Have some?"] .. " " .. b.have
         if call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
             -- (85.4) pushed up: OVERPRICED; hardly sells: no call (it isn't overpriced, there's just nothing to do)
             call.kind, call.strength, call.conf = health == "pumped" and "AVOID" or "WATCH", 2, "likely"
-            call.text = health == "pumped" and (string.format(L["Buy under %s"], FT.Money(b.under or 0, "short")) .. "  ·  " .. L["the price is being pushed up and may not hold"])
+            call.text = health == "pumped" and (L["Don't buy"] .. "  ·  " .. L["the price is being pushed up and may not hold"])
                 or L["Don't buy to resell: it hardly sells."]
         end
     end
@@ -1712,6 +1714,36 @@ function FT.TagOrder(rows, get, waitMax)
         if e.r <= 5 then out[#out + 1] = e.x end
     end
     return out
+end
+
+-- (Update 128, calls that follow the price) a list that changes while it's open re-sorts at most once a minute; in
+-- between its rows hold their places, except a row whose call changed (it goes where its new call puts it) and new
+-- rows (after the ones held). key: the list's own name; rows already sorted the way the list wants them.
+local steady = {}
+FT.STEADY_EVERY = 60
+function FT.Steady(key, rows, get)
+    get = get or function(x) return x.id, x.signal end
+    local now = GetTime()
+    local s = steady[key]
+    local fresh = not s or now - s.at >= FT.STEADY_EVERY
+    local pos, sig = {}, {}
+    if not fresh then
+        local keyed = {}
+        for i, x in ipairs(rows) do
+            local id, call = get(x)
+            local p = s.pos[id]
+            if p == nil or s.sig[id] ~= call then p = i - 0.5 end -- (moved by its new call, or new: its sorted place)
+            keyed[#keyed + 1] = { x = x, p = p, i = i }
+        end
+        table.sort(keyed, function(a, b) if a.p ~= b.p then return a.p < b.p end return a.i < b.i end)
+        for i, e in ipairs(keyed) do rows[i] = e.x end
+    end
+    for i, x in ipairs(rows) do
+        local id, call = get(x)
+        if id ~= nil then pos[id], sig[id] = i, call end
+    end
+    steady[key] = { at = fresh and now or s.at, pos = pos, sig = sig }
+    return rows
 end
 
 -- how many rows of a list show BUY (the "N to buy now" counts)

@@ -1,5 +1,43 @@
 # Wolf
 
+## Update 128 - Calls that follow the market, and a Snipe tab
+
+- **Calls follow the live market.** Your own searches, live checks and scans now update Wolf's calls for those items
+  right away, not once a day. Each call says how old its price is once that's over an hour. A call doesn't flip back
+  and forth on small moves, and a list re-sorts at most once a minute, so rows don't jump around while you read.
+  - Wolf still never scans by itself. When the hourly prices are the newest you have and over an hour old, the Scan
+    bar says a /reload brings newer ones.
+  - Live checks look at the items Today is telling you to buy or sell first, and wait 30 seconds after a search of
+    yours.
+- **Snipe tab** (the Wolf tab at the auction house): type an item (typos are fine, or shift-click it), set the most
+  you'll pay, press Snipe. Wolf searches that one item several times a second, shows its listings cheapest first, and
+  marks anything at your price. Each press of Buy (or your Next key) buys one listing; the game asks for a press per
+  purchase. Stop, or leaving the auction house, ends it.
+- **Today**:
+  - "My calls last week" and "Sell from your bags" are gone. Your auctions take the bags' spot.
+  - Your money shows what you have: gold, items and what's listed, plus what happened while you were away.
+  - News grows to fill its space, up to seven stories.
+- **Market**: item names have more room. Clicking an item's icon opens its card; clicking anywhere else on the row
+  shows its graph.
+- **Invest**:
+  - Levelers says each price once: how far under or over normal it is, not a second "buy under" price.
+  - Hold now lists only what's worth keeping, and says why first: it's selling out, its outlook, or how many levelers
+    use it. Then its vendor floor and how many sell a week.
+  - Hold for later is gone.
+- **Farm**:
+  - Hot cards use today's prices, need a second look 30 minutes later to show, and drop off after a day.
+  - Gold an hour is honest: kills an hour at a normal pace, spawns shared with other mobs, and other players tagging.
+    "1 in 32 kills" says what a drop really takes.
+  - Herb routes don't list ores, mining routes don't list herbs, and gear isn't counted as a gathering drop.
+- **Crates**: one row per crate - what fills it, what that costs, and what a Favor costs. Cheapest first.
+- **Tags** are bigger and easier to read.
+- **Item tooltip**: shows "Vendor" and "Auction" lines. When the game or another add-on already shows a vendor price,
+  Wolf doesn't add a second one, and its auction price is labelled Wolf.
+- **The "How X works" boxes** are gone from every section.
+- **Fixed**: the Scan bar no longer jumps between "sent to 5" and "sent to 6" Wolf users; it says "sending..." until
+  it's done.
+- A /reload is enough for this one.
+
 ## Update 127 - Back to Update 123
 
 - Updates 124, 125 and 126 are undone. Wolf is as it was in Update 123: its tabs, Today, Make gold, Invest and Raid &

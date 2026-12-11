@@ -82,7 +82,8 @@ local function PassFilters(id)
     return not filt.uncollected or Collected(id) == false
 end
 local page, list, countText, overview, itemView, center, mats
-local LEFT_W = 372
+-- (Update 128, Jay: "Market list item name cut off") wider, so names fit
+local LEFT_W = 436
 
 -- the list's categories in the auction house's order, each with a name for a client that doesn't give one;
 -- anything else is "Other"
@@ -488,6 +489,26 @@ local function NameCell(row)
     end
     f.star:SetPoint("LEFT", f.icon, "RIGHT", 5, 0)
     f:Fit(f.icon, 6)
+    -- (Update 128, a player: "clicking the icon opens the card, clicking anywhere else just focuses the graph") the
+    -- icon is its own button: the card. The rest of the row shows the item on the chart
+    f.iconHit = CreateFrame("Button", nil, f)
+    f.iconHit:SetAllPoints(f.icon)
+    f.iconHit:RegisterForClicks("LeftButtonUp")
+    f.iconHit:SetScript("OnClick", function(self)
+        local id = self:GetParent().id
+        if not id or UI.ItemClick(id) then return end
+        if T.Select then T.Select(id) end
+        if FT.Link and FT.ItemCard then FT.ItemCard.Show(id) end
+    end)
+    f.iconHit:SetScript("OnEnter", function(self)
+        local id = self:GetParent().id
+        if not id then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(FT.ItemText(id), 1, 1, 1)
+        GameTooltip:AddLine(L["Click: its card"], 0.6, 0.64, 0.7)
+        GameTooltip:Show()
+    end)
+    f.iconHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return f
 end
 
@@ -539,6 +560,7 @@ local function DrawItem(row, r)
     cell.icon:ClearAllPoints()
     cell.icon:SetPoint("LEFT", indent, 0)
     cell.icon:SetItem(r.id)
+    cell.id = r.id
     local watched = FT.db.watch[r.id] ~= nil
     cell.star:SetText(watched and "*" or "")
     local marks = r.child and "" or HoldMarks(r.id)
@@ -603,7 +625,7 @@ local function RowClick(r, button, row)
     end
     T.Select(r.id)
     if state.filter == "mine" and not r.child then ToggleOpen(r.id) end
-    if FT.Link then FT.ItemCard.Show(r.id) end
+    -- (Update 128) the row shows it on the chart; its icon opens the card (NameCell)
 end
 
 local LIST_COLS = {

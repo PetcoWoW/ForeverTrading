@@ -1,3 +1,15 @@
+**Wolf - Update 128: calls that follow the market, and a Snipe tab**
+
+- Wolf's calls now update as soon as your searches, live checks or scans bring a new price, not once a day. Each call
+  says how old its price is, and lists don't jump around. Wolf still never scans by itself.
+- Snipe tab at the auction house: type an item and the most you'll pay, press Snipe. Wolf searches it several times
+  a second, and one press of Buy gets a listing at your price.
+- Today: My calls and Sell from your bags are gone; Your money shows your gold, items and listings; News is bigger.
+- Market names have more room; clicking an icon opens the card, and clicking the row shows the graph. Bigger tags.
+- Invest: one price per Leveler, an honest Hold list, no Hold for later. Farm: fresher Hot cards and gold an hour
+  that counts shared spawns and other players. Crates read cleaner.
+- Tooltip shows Vendor and Auction without doubling the game's own vendor price. No more "How X works" boxes.
+
 **Wolf - Update 127: back to Update 123**
 
 - Updates 124 to 126 are undone: Wolf is as it was in Update 123, with its Scan bar on the auction house window.

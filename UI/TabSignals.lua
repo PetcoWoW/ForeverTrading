@@ -435,41 +435,6 @@ end
 
 T.LevelMatRows = LevelMatRows
 
--- (Update 84) Futures: what's worth holding for later - materials waiting on a recipe nobody has found yet, and
--- what Intel says is coming - each with what it's waiting for, its price against its floor, and the call
-local function FutureRows()
-    local out, seen = {}, {}
-    local match = FT.NameMatcher(T.search)
-    local function Row(id, why, buy, under, score)
-        if seen[id] or (match and not match(id)) then return end
-        local s = FT.An.Stats(id)
-        if not (s and s.price) or (FT.Tradeable and not FT.Tradeable(id)) then return end
-        seen[id] = true
-        local perDay = s.sales and s.sales.perDay or 0
-        out[#out + 1] = { id = id, fit = true,
-            reason = (buy and (FT.C("up", L["Buy a few"]) .. "  ·  ") or "") .. why
-                .. FT.C("dim", "  ·  " .. string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
-            value = FT.C(buy and "up" or "text", FT.Money(s.price, "short")),
-            -- (85.4) not a buy: OVERPRICED when it's over its usual (with the price to buy under), else no call (off)
-            signal = buy and "BUY" or ((s.avg and s.price > s.avg * 1.05) and "EXPENSIVE" or "WAIT"), strength = buy and 2 or 1,
-            rank = buy and 0 or 1, score = score or 0 }
-    end
-    for _, id in ipairs(FT.Bets and FT.Bets.Mats() or {}) do
-        local bet = FT.Bets.For(id)
-        if bet and bet.score >= 0.04 then Row(id, bet.why or L["waiting on a recipe nobody has found"], bet.buy, bet.act or bet.floor, bet.score * 1e5) end
-    end
-    if FT.Intel and FT.Intel.On("intel") then
-        for _, e in ipairs(FT.Intel.Entries()) do
-            if e.lean == "up" then
-                -- (Intel stays the brain's: the row says what it means, not the news itself)
-                for _, id in ipairs(e.items or {}) do Row(id, L["a change coming lifts it"], false, nil, (tonumber(e.strength) or 1) * 1e4) end
-            end
-        end
-    end
-    table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end return a.score > b.score end)
-    return out
-end
-T.FutureRows = FutureRows
 
 -- (95.11, the forecast lab, Dec 6) Hold: items selling close to what a vendor pays for them - little room to fall, so
 -- a slow or wrong call costs time, not gold (Jay's eggs: bought near the vendor price before the server leveled
@@ -478,6 +443,11 @@ T.FutureRows = FutureRows
 -- (yesterday 5x more expired than sold) lost that edge (16% each way) and are left out. Ranked by what says it may
 -- rise: selling out yesterday, the Outlook leaning up, levelers or the raids using it, 5-50 sold a day (the best band).
 local HOLD_MAX = 60
+-- (Update 128, Jay: "Hold section is repeating redundant information and doesn't provide anything accurate") only
+-- materials and consumables (gear near its vendor price is vendor fodder, not an investment), selling 5 a day or more,
+-- and only with a reason it may rise beyond being near its vendor price - that reason leads the row, so each says
+-- its own thing; the vendor floor and a week's sales follow, short
+local HOLD_KINDS = { [0] = true, [5] = true, [7] = true } -- consumables, reagents, trade goods
 local function HoldRows()
     local out = {}
     local match = FT.NameMatcher(T.search)
@@ -485,32 +455,39 @@ local function HoldRows()
     for _, r in ipairs(FT.Market.Rows() or {}) do
         local id, p = r.id, r.price
         local v = p and FT.VendorSell and FT.VendorSell(id)
-        if v and v > 0 and p >= v * 0.95 and p <= v * 1.5 and (not match or match(id))
+        if v and v > 0 and p >= v * 0.95 and p <= v * 1.5 and (not match or match(id)) and HOLD_KINDS[r.cls or -1]
             and not FT.VendorSkip(id, p) and (not FT.Tradeable or FT.Tradeable(id)) then
             local rate = FT.Sales.Rate(id)
             local perDay = rate and rate.perDay or 0
-            local press = FT.Feed and FT.Feed.Pressure and FT.Feed.Pressure(id)
-            if perDay >= 1 and press ~= "down" then
+            local press, pday = FT.Sales.Pressure(id)
+            if perDay >= 5 and press ~= "down" then
                 local score, why = 0, {}
-                if press == "up" then score = score + 2; why[#why + 1] = L["selling out yesterday"] end
+                if press == "up" then score = score + 2; why[#why + 1] = string.format(L["selling out %s"], FT.Sales.PressureWhen(pday)) end
                 local o = FT.Outlook and FT.Outlook.For(id)
                 if o and o.lean == "up" then score = score + 2; why[#why + 1] = (o.why and o.why[1]) or L["the Outlook leans up"] end
                 local profs = B and B.Profs and B.Profs(id)
-                if profs and next(profs) then score = score + 1; why[#why + 1] = L["levelers use it"] end
-                if perDay >= 5 and perDay < 50 then score = score + 1 end
-                -- how much the market takes: about a week of its sales
-                local week = math.max(1, math.floor(perDay * 7 + 0.5))
-                out[#out + 1] = { id = id, fit = true,
-                    reason = FT.C("teal", string.format(L["near its vendor floor (%s): little room to fall"], FT.Money(v, "short")))
-                        .. (why[1] and (FT.C("dim", "  ·  ") .. why[1]) or "")
-                        .. FT.C("dim", "  ·  " .. string.format(L["a week's sales: %s (%s)"], FT.Num(week), FT.Money(math.floor(week * p), "short"))),
-                    value = FT.Money(p, "short"),
-                    signal = score >= 2 and "STOCK" or "WAIT", strength = score >= 2 and 2 or 1,
-                    rank = score >= 2 and 0 or 1, score = score * 1e6 + math.min(perDay, 999) }
+                if profs and next(profs) then
+                    score = score + 1
+                    local names = {}
+                    for pf in pairs(profs) do names[#names + 1] = L[pf] or pf end
+                    table.sort(names)
+                    while #names > 2 do table.remove(names) end
+                    why[#why + 1] = string.format(L["%s levelers use it"], table.concat(names, ", "))
+                end
+                if perDay < 50 then score = score + 1 end
+                if score >= 2 and why[1] then
+                    local week = math.max(1, math.floor(perDay * 7 + 0.5))
+                    out[#out + 1] = { id = id, fit = true,
+                        reason = FT.C("teal", table.concat(why, "  ·  "))
+                            .. FT.C("dim", "  ·  " .. string.format(L["vendor floor %s"], FT.Money(v, "short"))
+                            .. "  ·  " .. string.format(L["%s sell a week"], FT.Num(week))),
+                        value = FT.Money(p, "short"),
+                        signal = "STOCK", strength = 2, rank = 0, score = score * 1e6 + math.min(perDay, 999) }
+                end
             end
         end
     end
-    table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end return a.score > b.score end)
+    table.sort(out, function(a, b) return a.score > b.score end)
     while #out > HOLD_MAX do table.remove(out) end
     return out
 end
@@ -595,7 +572,7 @@ local function MatRows()
     if matsShow == "level" then
         if T.levelProf then return LevelMatRows() end
         if T.investLane == "hold" then return HoldLaneRows() end
-        return T.investLane == "futures" and FutureRows() or LevelMatRows()
+        return LevelMatRows()
     end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
@@ -670,15 +647,15 @@ function T.RefreshMats()
     local rows = MatRows()
     -- (Update 118, Jay: "change that back to the invest tab") Invest's lanes again: no market essay, no crafts, items only
     f.list:SetEmptyText(T.investLane == "hold" and L["Nothing worth holding right now."]
-        or T.investLane == "futures" and L["Nothing to hold for later right now: no recipe waiting to be found, nothing coming that moves a price."]
         or L["No prices for leveling materials yet: they come with the next price update."])
     if f.lane then f.lane:SetValue(T.investLane or "level") end
     f.hint:SetText(T.investLane == "hold" and L["Worth holding: what should rise past the cut, and what you own that's still climbing."]
-        or T.investLane == "futures" and L["Worth holding for later: what a recipe nobody has found yet needs, and what's coming."]
         or L["What levelers burn, each with Wolf's call: buys first."])
     -- (Update 85, Jay) BUY first, then the rest; the count is the rows that show BUY
     local now = FT.BuyCount(rows)
     if T.investLane ~= "hold" or T.levelProf then rows = FT.TagOrder(rows) end
+    -- (Update 128) prices arriving while it's open don't reshuffle it: once a minute at most
+    rows = FT.Steady("invest:" .. (T.investLane or "level") .. ":" .. (T.levelProf or ""), rows)
     f.list:SetItems(rows, true)
     f.count:SetText(now > 0 and FT.C("up", string.format(L["%d to buy now"], now)) or "")
     -- (Update 77) the old line counting why each material wasn't a dip went with the dip-only list
@@ -1318,7 +1295,10 @@ local function HotRows()
         local bits = { L[x.dungeon or (w.zones and w.zones:match("^[^,]+")) or ""] or "", w.lv and string.format(L["level %s"], w.lv) or nil }
         local kept = {}
         for _, b in ipairs(bits) do if b and b ~= "" then kept[#kept + 1] = b end end
-        kept[#kept + 1] = FT.C("up", string.format(L["%s %s since %s"], FT.Name(r.id) or "?", FT.Pct(r.rise), FT.TimeOfDay(r.since)))
+        -- (Update 128) how long it has been up, not a clock time that reads like days ago
+        local lasted = time() - (r.since or time())
+        local how = lasted < 3600 and L["just now"] or string.format(L["for %dh"], math.floor(lasted / 3600))
+        kept[#kept + 1] = FT.C("up", string.format(L["%s %s, up %s"], FT.Name(r.id) or "?", FT.Pct(r.rise), how))
         kept[#kept + 1] = FT.C("dim", string.format(L["usually %s an hour"], FT.Money(math.floor(x.usual), "gold")))
         if r.perDay then kept[#kept + 1] = FT.C("dim", string.format(L["it sells %s a day"], FT.Num(math.floor(r.perDay + 0.5)))) end
         out[#out + 1] = {
@@ -1676,14 +1656,15 @@ function T.Build(p)
         f.hint:SetPoint("TOPLEFT", 190, -6)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)
         f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first."])
-        -- (Update 84, back in 118) Invest's three lanes: what levelers burn now, what's worth holding for later, Hold
+        -- (Update 84, back in 118) Invest's lanes: what levelers burn now, Hold. (Update 128, Jay: "Hold for later tab
+        -- useless": gone)
         f.lane = UI.Segmented(f, { { "level", L["Levelers"], tip = L["What the leveling routes use up now: the materials people buy to level their professions, each with Wolf's call."] },
-            { "futures", L["Futures"], tip = L["Worth holding for later: what a recipe nobody has found yet will need, and what's coming that moves a price."] },
             { "hold", L["Hold"], tip = L["What the brain expects to rise past the auction house's cut, what you own that's still climbing (keep it), and items selling near their vendor floor."] } }, function(v)
             T.investLane = v
             T.RefreshMats()
         end, 22)
         f.lane:SetPoint("TOPLEFT", 0, -2)
+        if T.investLane == "futures" then T.investLane = "level" end
         f.lane:SetValue(T.investLane or "level")
         f.hint:ClearAllPoints()
         f.hint:SetPoint("LEFT", f.lane, "RIGHT", 12, 0)

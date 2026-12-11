@@ -391,7 +391,7 @@ function F.Way(id)
             if #zones > 0 then c = { kind = "GATHER", text = string.format(L["Gather it: %s"], table.concat(zones, ", ")) } end
         elseif FT.Where and FT.Where.Get then
             -- a normal mob (not an elite, rare or boss) of your level or under that drops it 1% or more
-            local best, bestWho
+            local best, bestWho, bestChance, bestKph
             for _, d in ipairs(FT.Where.Get(id).drops or {}) do
                 local who = d.who
                 -- (a mob that's really out there: several spawns that come back - a rare like Baron Charr has none)
@@ -402,16 +402,20 @@ function F.Way(id)
                     if lo and lo <= level + 2 and hi >= level - 20 then
                         local kph = FT.Drops and FT.Drops.KillsAnHour and FT.Drops.KillsAnHour(who) or 60
                         local per = d.chance / 10000 * kph
-                        if per >= 1 and (not best or per > best) then best, bestWho = per, who end
+                        if per >= 0.5 and (not best or per > best) then best, bestWho, bestChance, bestKph = per, who, d.chance, kph end
                     end
                 end
             end
             if best then
                 local gh = best * price * (1 - FT.Cut())
                 if gh >= FARM_GOLD_HOUR then
-                    c = { kind = "FARM", perHour = best, goldHour = gh, who = bestWho,
-                        text = string.format(L["Farm it: %s in %s, about %d an hour (%s an hour now)"], bestWho.name or "?",
-                            bestWho.zones:match("^([^,]+)") or "?", math.floor(best + 0.5), FT.Money(math.floor(gh), "short")) }
+                    -- (Update 128, a player: "GPH is a scam, it always assumes perfect conditions") the odds first, then
+                    -- what they come to at a pace one player really keeps (Drops.lua: one kind of mob, shared spawns)
+                    local odds = math.max(1, math.floor(10000 / bestChance + 0.5))
+                    c = { kind = "FARM", perHour = best, goldHour = gh, who = bestWho, odds = odds,
+                        text = string.format(L["Farm it: %s in %s drops it 1 in %d kills. At %d kills an hour, about %s an hour."],
+                            bestWho.name or "?", bestWho.zones:match("^([^,]+)") or "?", odds, math.floor(bestKph + 0.5),
+                            FT.Money(math.floor(gh), "short")) }
                 end
             end
         end

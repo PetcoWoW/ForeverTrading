@@ -48,6 +48,24 @@ local function Sum(list, perHour, parts)
     return steady, rare
 end
 
+-- (Update 128, Jay: "High herbs" listing Arctic Ring and Desert Ring, "Small Thorium" listing Sungrass) a node loop's
+-- items are what its nodes give: the farm study's runs also logged what the farmer killed and picked on the way. An
+-- herb loop keeps herbs; a mining loop keeps ore, stone and gems, never herbs; gear is never a node's
+local HERB_SUB, METAL_SUB = 9, 7
+function S.NodeItems(sp)
+    local need = sp.needs and sp.needs:match("^(%a+)")
+    local out = {}
+    for _, x in ipairs(Parse(sp.items, 100)) do
+        local cls, sub = FT.ItemClass(x[1])
+        local keep = true
+        if cls == 2 or cls == 4 then keep = false -- (weapons, armor)
+        elseif need == "Herbalism" and cls == 7 and sub == METAL_SUB then keep = false
+        elseif need == "Mining" and cls == 7 and sub == HERB_SUB then keep = false end
+        if keep then out[#out + 1] = x end
+    end
+    return out
+end
+
 -- one spot, worth what it is today
 local function Row(sp)
     local lo, hi = sp.lv:match("(%d+)%-(%d+)")
@@ -55,7 +73,7 @@ local function Row(sp)
     local parts, skinParts = {}, {}
     local steady, rare, skin = 0, 0, 0
     if sp.kind == "nodes" then
-        steady, rare = Sum(Parse(sp.items, 100), 1, parts)
+        steady, rare = Sum(S.NodeItems(sp), 1, parts)
     else
         steady, rare = Sum(Parse(sp.items, 10000), sp.kph, parts)
         steady = steady + (sp.coin + sp.vend) * sp.kph

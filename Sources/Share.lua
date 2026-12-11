@@ -868,8 +868,12 @@ end)
 -- (Update 123) A scan, told: to the guild, the group and the Wolf users we know - once a scan
 ---------------------------------------------------------------------------
 local told = { t = 0, names = {}, guild = false } -- the last scan we told of, and who heard it by whisper
+-- (Update 128, the Scan bar's count went 5, 6, 5, 6 over and over: whispers go out one a second and the offline ones
+-- bounce back one by one) the count is said once every whisper has gone and had time to bounce; until then, sending
+local BOUNCE_WAIT = 3
 function X.Announced()
     if told.t == 0 then return nil end
+    if told.doneAt and GetTime() < told.doneAt then return nil, told.guild, true end
     return Size(told.names), told.guild
 end
 function X.Announce(t, count)
@@ -890,6 +894,9 @@ function X.Announce(t, count)
         end
     end
     table.sort(list, function(a, b) if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) > (b.t or 0) end return a.n < b.n end)
+    local whispers = math.min(ANNOUNCE_MAX, #list)
+    told.doneAt = GetTime() + math.max(0, whispers - WHISPER_BURST) * WHISPER_GAP + (whispers > 0 and BOUNCE_WAIT or 0)
+    if whispers > 0 then C_Timer.After(told.doneAt - GetTime() + 0.1, function() FT.Fire("FT_SHARE_ANNOUNCED") end) end
     for i = 1, math.min(ANNOUNCE_MAX, #list) do
         local name = list[i].n
         C_Timer.After(i <= WHISPER_BURST and 0 or (i - WHISPER_BURST) * WHISPER_GAP, function()

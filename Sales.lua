@@ -247,6 +247,34 @@ local function Better(own, feed)
     return own
 end
 
+-- (Update 128, calls that follow the price) supply pressure, dated: "up" (selling out: under half as much expired as
+-- sold), "down" (5x or more expired unsold than sold), or nil; and the day it's from. Today's from what Wolf saw sell
+-- and expire (6 hours watched at least, 5 sold or expired), else the price robot's last whole day while that day is
+-- yesterday; an older one has lapsed: a flag says what happened, not what happened once.
+local PRESS_WATCH, PRESS_MIN = 6 * 3600, 5
+function Sa.Pressure(itemID)
+    if not itemID then return nil end
+    local today = FT.Day()
+    local x = FT.db and Days(itemID)[today]
+    if x and (x.watched or 0) >= PRESS_WATCH and (x.sold or 0) + (x.expired or 0) >= PRESS_MIN then
+        if x.expired >= math.max(1, x.sold) * 5 then return "down", today end
+        if x.sold > 0 and x.expired < x.sold / 2 then return "up", today end
+        return nil, today
+    end
+    local F = FT.Feed
+    local press = F and F.Pressure and F.Pressure(itemID)
+    local ft = F and F.Time and F.Time()
+    if not (press and ft) then return nil end
+    local day = FT.Day(ft) - 1 -- (the robot's last whole day: the one before its snapshot)
+    if day < today - 1 then return nil end
+    return press, day
+end
+-- the day as a word: "today", "yesterday"
+function Sa.PressureWhen(day)
+    local d = FT.Day() - (day or 0)
+    return d <= 0 and FT.L["today"] or FT.L["yesterday"]
+end
+
 function Sa.Rate(itemID, days)
     if not itemID or not FT.db then return nil end
     return Better(RateOf(Days(itemID), days), FT.Feed and FT.Feed.Rate(itemID))

@@ -635,9 +635,12 @@ local function CrateBuzz()
     if not (CR and CR.SignalOn()) then return nil end
     for _, r in ipairs(CR.Rows()) do
         if r.signal and r.gap and r.gap >= 0.3 and r.cheapest then
-            return { id = r.cheapest.id, kind = "BUY", label = L["CRATES"], gold = "+" .. math.floor(r.gap * 100 + 0.5) .. "%", amount = 4e7,
-                what = string.format(L["Crates are filling again: %s is %s's cheapest fill, room to %s"], FT.ItemText(r.cheapest.id, 20), L[r.name],
-                    FT.Money(math.floor(r.cap), "short")),
+            -- (Update 128, Jay: crates "room to rise +934%" read as a forecast) what's happening, not how far it could go:
+            -- the crates' own week, and what a Favor costs with the cheapest fill
+            return { id = r.cheapest.id, kind = "BUY", label = L["CRATES"],
+                gold = r.buzz and ("+" .. math.floor(r.buzz * 100 + 0.5) .. "%") or "", amount = 4e7,
+                what = string.format(L["Empty crates are up this week. %s fills %s for %s a Favor."], FT.ItemText(r.cheapest.id, 20), L[r.name],
+                    FT.Money(math.floor(r.perFavor or 0), "short")),
                 tip = L["Empty Waylaid Crates are up this week: players are filling them, and they buy each crate's cheapest bundle. Make gold > Crates has every crate."] }
         end
     end
@@ -1342,9 +1345,7 @@ function T.BuildSimple(p, own)
     local row3 = CreateFrame("Frame", nil, p)
     row3:SetPoint("TOPLEFT", tonight, "BOTTOMLEFT", 0, -GAP)
     row3:SetPoint("BOTTOMRIGHT", -PAD, PAD + 16)
-    local bags = Tile(row3, L["Sell from your bags"], ICONS.bags)
-    bags.click = function() FT.ShowSub("you", "portfolio") end
-    T.bagsTile = bags
+    -- (Update 128, Jay: "remove Sell from your bags... move Your auctions to where it was") your auctions take its place
     local raid = Tile(row3, L["Raid night"], "Interface\\Icons\\INV_Misc_Head_Dragon_01")
     raid.click = function()
         FT.SelectTab("radar")
@@ -1374,35 +1375,20 @@ function T.BuildSimple(p, own)
 
     -- (Update 114, Jay: "if there's nothing there, it doesn't have to show you that") the top row: your money, then
     -- what sold and your auctions only when there's something, and Coming up in the rest
-    function T.LayoutTop(hasAway, hasAuc)
-        T.topHas = { away = hasAway and true or false, auc = hasAuc and true or false }
+    -- (Update 128, Jay: "clean up the top row and expand on Your money") the top row: your money, three columns wide,
+    -- then Coming up. What sold while you were away is a line in your money; your auctions sit at the bottom
+    function T.LayoutTop()
         local w = row1:GetWidth()
         if not w or w <= 0 then return end
         local cw = math.floor((w - 3 * GAP) / 4)
-        own:SetWidth(cw * 2 + GAP)
-        -- one of them at most (what sold first, else your auctions): Coming up keeps a column either way
-        local show = (hasAway and away) or (hasAuc and auc) or nil
-        local col = 2
-        for _, t in ipairs({ away, auc }) do
-            t:ClearAllPoints()
-            if t == show then
-                t:SetPoint("TOPLEFT", row1, "TOPLEFT", (cw + GAP) * 2, 0)
-                t:SetSize(cw, rowsH[1])
-                t:Show()
-                col = 3
-            else
-                t:Hide()
-            end
-        end
+        own:SetWidth(cw * 3 + GAP * 2)
+        away:Hide()
         local cg = T.coming2
         cg:ClearAllPoints()
-        cg:SetPoint("TOPLEFT", row1, "TOPLEFT", (cw + GAP) * col, 0)
-        cg:SetSize(w - (cw + GAP) * col, rowsH[1])
+        cg:SetPoint("TOPLEFT", row1, "TOPLEFT", (cw + GAP) * 3, 0)
+        cg:SetSize(w - (cw + GAP) * 3, rowsH[1])
     end
-    UI.OnSize(row1, function()
-        local h = T.topHas or {}
-        T.LayoutTop(h.away, h.auc)
-    end)
+    UI.OnSize(row1, function() T.LayoutTop() end)
     UI.OnSize(tonight, function(self, w)
         local cw = math.floor((w - 2 * GAP) / 3)
         local ch = rowsH[2] - 18
@@ -1423,29 +1409,32 @@ function T.BuildSimple(p, own)
         news:ClearAllPoints()
         news:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
         news:SetSize(third * 2 + GAP, h)
-        bags:ClearAllPoints()
-        bags:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
-        bags:SetSize(w - (third + GAP) * 2, h)
+        auc:ClearAllPoints()
+        auc:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
+        auc:SetSize(w - (third + GAP) * 2, h)
+        auc:Show()
+        T.newsRoom = h
     end)
 
-    -- the track record, top right of the money tile (when there's one to show)
-    T.record = CreateFrame("Button", nil, own)
-    T.record:SetPoint("TOPRIGHT", -14, -12)
-    T.record:SetSize(UI.RowH(190), UI.RowH(62))
-    UI.Fill(T.record, "bg0")
-    UI.Border(T.record, "line")
-    T.record.top = UI.Text(T.record, 11, "muted", "RIGHT")
-    T.record.top:SetPoint("TOPRIGHT", -10, -8)
-    T.record.top:SetText(L["My calls last week"])
-    T.record.mid = UI.Text(T.record, 13, "text", "RIGHT")
-    T.record.mid:SetPoint("TOPRIGHT", T.record.top, "BOTTOMRIGHT", 0, -4)
-    T.record.low = UI.Text(T.record, 11, "accent", "RIGHT")
-    T.record.low:SetPoint("TOPRIGHT", T.record.mid, "BOTTOMRIGHT", 0, -4)
-    T.record.low:SetText(L["See every one"] .. " >")
-    T.record:SetScript("OnClick", function() if FT.Trust and FT.Trust.ShowRecord then FT.Trust.ShowRecord() end end)
-    T.record:SetScript("OnEnter", function(self) self:SetAlpha(0.85) end)
-    T.record:SetScript("OnLeave", function(self) self:SetAlpha(1) end)
-    T.record:Hide()
+    -- (Update 128, Jay: "expand on the person's Your money and general info on their assets") where your money is, at
+    -- the top right of the money tile: gold, items, on the auction house
+    local assets = CreateFrame("Frame", nil, own)
+    assets:SetPoint("TOPRIGHT", -16, -14)
+    assets:SetSize(UI.RowH(330), UI.RowH(44))
+    assets.cols = {}
+    for i, name in ipairs({ "Gold", "Items", "Listed" }) do
+        local c = CreateFrame("Button", nil, assets)
+        c:SetSize(UI.RowH(110), UI.RowH(44))
+        c:SetPoint("TOPRIGHT", -(3 - i) * UI.RowH(110), 0)
+        c.label = UI.Text(c, 11, "muted", "RIGHT")
+        c.label:SetPoint("TOPRIGHT", 0, 0)
+        c.label:SetText(L[name])
+        c.value = UI.Text(c, 15, "text", "RIGHT")
+        c.value:SetPoint("TOPRIGHT", c.label, "BOTTOMRIGHT", 0, -4)
+        c:SetScript("OnClick", function() FT.ShowSub("you", "portfolio") end)
+        assets.cols[i] = c
+    end
+    T.assets = assets
 end
 
 -- what each tile says
@@ -1478,6 +1467,11 @@ function FillAway()
     FillRows(t, items, 2)
     t.go:SetText(#items > 0 and (L["All of it in Holdings"] .. " >") or "")
     t.has = mail >= 10000 or (sold and sold > 0) or false
+    -- (Update 128) said in your money's card: one line
+    local bits = {}
+    if sold and sold > 0 then bits[#bits + 1] = FT.C("up", "+" .. FT.Money(math.floor(sold), "gold")) .. FT.C("muted", " " .. L["sold"]) end
+    if mail >= 10000 then bits[#bits + 1] = FT.Money(math.floor(mail), "gold") .. FT.C("muted", " " .. L["at the mailbox"]) end
+    T.awayLine = #bits > 0 and (FT.C("muted", L["While you were away:"] .. " ") .. table.concat(bits, FT.C("dim", "  ·  "))) or nil
     local cells = T.AwayCells()
     local tips = {}
     for _, c in ipairs(cells) do tips[#tips + 1] = (c.head or "") .. (c.body and ("  " .. c.body) or "") end
@@ -1691,7 +1685,11 @@ local function FillNews()
     t.note:Hide()
     t.big:SetText("")
     t.sub:SetText("")
-    local shown = math.min(3, #rows)
+    -- (Update 128, Jay: "expand on news") the whole week's stories that fit the tile (it has the bottom row's height
+    -- now), each with up to four of the items it moved
+    local per = UI.RowH(40) + 6
+    local fit = math.max(3, math.min(7, math.floor(((T.newsRoom or 0) - 44) / per)))
+    local shown = math.min(fit, #rows)
     for n = 1, shown do
         local x = rows[n]
         local e = x.e
@@ -1715,7 +1713,7 @@ local function FillNews()
         end
         table.sort(moved, function(a, b) return math.abs(a.ch) > math.abs(b.ch) end)
         local bits = {}
-        for k = 1, math.min(3, #moved) do
+        for k = 1, math.min(4, #moved) do
             local m = moved[k]
             bits[#bits + 1] = (FT.Name(m.id) or ("#" .. m.id)) .. " " .. FT.C(m.ch < 0 and "down" or "up",
                 string.format("%+d%%", math.floor(m.ch * 100 + (m.ch < 0 and -0.5 or 0.5))))
@@ -1740,24 +1738,6 @@ local function FillNews()
 end
 T.FillNews = FillNews
 
-local function FillBags()
-    local t = T.bagsTile
-    local bags, total = T.BagRows()
-    -- (Update 114, Jay: "In your bags just literally shows 2 gold") what to sell and what it fetches, not a gold figure
-    -- that reads like the gold you carry
-    t.big:SetText(#bags > 0 and string.format(#bags == 1 and L["%d item"] or L["%d items"], #bags) or FT.C("dim", L["Nothing to sell"]))
-    t.sub:SetText(#bags > 0 and string.format(L["about %s at the auction house"], FT.Money(math.floor(total), "gold")) or "")
-    local items = {}
-    for i = 1, math.min(3, #bags) do
-        local b = bags[i]
-        local verb = FT.Verdict(b.label or b.signal)
-        items[#items + 1] = { id = b.id, name = FT.ItemText(b.id, 22) .. " x" .. FT.Num(b.qty),
-            right = verb == "CRAFT" and FT.C("purple", L["craft it"]) or FT.C("up", FT.Money(math.floor(b.value or 0), "short")) }
-    end
-    FillRows(t, items, 4)
-    t.go:SetText(#bags > 0 and (L["Sell smart: what to post first"] .. " >") or "")
-    t.click = function() FT.ShowSub("you", "portfolio"); if FT.Tabs.portfolio and FT.Tabs.portfolio.SetView then FT.Tabs.portfolio.SetView("sell") end end
-end
 
 
 -- (Update 117, Jay: "Everything should be connected") Today's cards are the brain's best moves: the same scored list
@@ -1791,9 +1771,10 @@ function T.BestMoves(n)
 end
 
 function T.FillSimple()
-    local away = FillAway()
-    local auc = FillAuctions()
-    T.LayoutTop(away, auc)
+    FillAway()
+    FillAuctions()
+    T.LayoutTop()
+    if T.FillMoney and T.own and T.own:IsShown() then pcall(T.FillMoney) end
     local moves = T.BestMoves(3)
     local seen = {}
     for _, x in ipairs(moves) do if x.id then seen[x.id] = true end end
@@ -1826,14 +1807,10 @@ function T.FillSimple()
         for _, x in ipairs(moves) do if not x.case then FT.Trust.Shown(x) end end
     end
     FillComing2()
-    FillBags()
     FillNews()
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
-    local live = FT.Live and FT.Live.Line()
-    T.tonight.floor:SetText((floorLine or "") .. (live and ((floorLine and floorLine ~= "") and FT.C("dim", "  ·  ") or "") .. FT.C("dim", live) or ""))
-    local rec = FT.Trust and FT.Trust.WeekLine and FT.Trust.WeekLine()
-    T.record:SetShown(rec ~= nil)
-    if rec then T.record.mid:SetText(rec) end
+    -- (Update 128) how fresh the prices are is said once, in the window's corner: not again here
+    T.tonight.floor:SetText(floorLine or "")
     if T.marketLine then
         local mt = FT.MarketIndex and FT.MarketIndex.Text()
         T.marketBtn:SetShown(mt ~= nil)
@@ -2366,7 +2343,7 @@ end
 local function EndAt(f)
     for _, t in ipairs({ T.update, T.since }) do
         t:ClearAllPoints()
-        t:SetPoint("RIGHT", f, "LEFT", -16, 0)
+        if f then t:SetPoint("RIGHT", f, "LEFT", -16, 0) else t:SetPoint("RIGHT", T.own, "RIGHT", -16, 0) end
     end
     T.update:SetPoint("TOPLEFT", T.worth, "TOPRIGHT", 18, -1)
     T.since:SetPoint("TOPLEFT", T.update, "BOTTOMLEFT", 0, -4)
@@ -2494,11 +2471,11 @@ function T.FillMoney()
     -- the character you're on, when it isn't your main: what it made today (small, by your money's label)
     local line = FT.CharGold and FT.CharGold.Line()
     T.charLine:ClearAllPoints()
-    T.charLine:SetPoint("TOPRIGHT", T.own, "TOPRIGHT", -(16 + (T.record:IsShown() and (T.record:GetWidth() + 16) or 0)), -12)
+    T.charLine:SetPoint("TOPRIGHT", T.own, "TOPRIGHT", -(16 + (T.assets and (T.assets:GetWidth() + 16) or 0)), -12)
     T.charLine:SetPoint("LEFT", T.label, "RIGHT", 16, 0)
     UI.FitBits(T.charLine, line or "")
     T.charBtn:SetShown(line ~= nil)
-    EndAt(T.record)
+    EndAt(T.assets)
     local worth = FT.Port.Worth()
     T.TickTo(worth)
     local lastMove, dayMove = FT.Port.WorthMoves()
@@ -2511,8 +2488,14 @@ function T.FillMoney()
     local gold = FT.Port.Gold and FT.Port.Gold() or 0
     local chars = 0
     for _, c in pairs(FT.db and FT.db.chars or {}) do if FT.SameSide(c.side) then chars = chars + 1 end end
-    UI.FitBits(T.since, FT.C("muted", string.format(L["%s in gold, %s in things you own"], FT.Money(math.floor(gold), "gold"),
-        FT.Money(math.max(0, math.floor(worth - gold)), "gold")) .. (chars > 1 and string.format(L[", across %d characters"], chars) or "")))
+    local listed = FT.Port.ListedWorth and FT.Port.ListedWorth() or 0
+    if T.assets then
+        local vals = { gold, math.max(0, worth - gold - listed), listed }
+        for i, c in ipairs(T.assets.cols) do c.value:SetText(FT.Money(math.floor(vals[i]), "gold")) end
+    end
+    -- (what sold while you were away, else how many characters it counts)
+    UI.FitBits(T.since, T.awayLine or FT.C("muted", chars > 1 and string.format(L["Across your %d characters on this side"], chars)
+        or L["This character"]))
     T.spark:Hide()
     return worth
 end

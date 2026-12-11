@@ -78,10 +78,12 @@ function SB.Draw()
         bar.fill:Hide()
         if result and time() - result.at <= SB.DONE_SHOW then
             -- who it went to (Sources/Share.lua): the guild, and Wolf users told by whisper (the offline ones drop off)
-            local sent, guild = nil, false
-            if FT.Share and FT.Share.Announced then sent, guild = FT.Share.Announced() end
+            local sent, guild, sending = nil, false, false
+            if FT.Share and FT.Share.Announced then sent, guild, sending = FT.Share.Announced() end
             local share
-            if sent then
+            if sending then
+                share = L["sending to Wolf users..."]
+            elseif sent then
                 local users = sent > 0 and string.format(sent == 1 and L["%d Wolf user"] or L["%d Wolf users"], sent)
                 share = guild and users and string.format(L["sent to your guild and %s"], users)
                     or guild and L["sent to your guild's Wolf users"]
@@ -96,6 +98,13 @@ function SB.Draw()
             local age = sc.PriceAge and sc.PriceAge() or math.huge
             local words = age == math.huge and FT.C("orange", L["No prices yet: press Scan"])
                 or FT.C(age > (sc.FRESH_FOR or 900) and "orange" or "dim", string.format(L["Prices from %s"], FT.Ago(time() - age)))
+            -- (Update 128) the newest prices are the hourly file's and it's over 70 minutes old: a newer one is very
+            -- likely downloaded already (the Den updates hourly, the companion every 15 minutes), and the game reads it
+            -- only at a /reload. Said here, quietly, never as a pop-up
+            local ft = FT.Feed and FT.Feed.Time and FT.Feed.Time()
+            if ft and age ~= math.huge and time() - ft > 70 * 60 and time() - age <= ft + 60 then
+                words = words .. FT.C("dim", "  ·  " .. L["a /reload brings the newest hourly prices"])
+            end
             UI.FitBits(bar.text, FT.C("accent", L["Wolf"]) .. "  " .. words)
         end
         b:SetLabel(L["Scan"])

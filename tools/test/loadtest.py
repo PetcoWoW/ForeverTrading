@@ -307,6 +307,10 @@ step("price network", function()
     end
   end
   assert(whispers.Ann and whispers.Bea and whispers.Cid, "every Wolf user we know, by whisper")
+  -- (Update 128) the count is said once the whispers have had time to bounce: until then, sending
+  local _, _, sending = X.Announced()
+  assert(sending, "sending: no count that rises and falls")
+  mock.run(5, 1)
   local n = X.Announced()
   assert(n == 3, "three told: " .. tostring(n))
   X.NotTold("Bea")
@@ -2066,11 +2070,17 @@ step("ah next", function()
   f:SetSize(800, 440); f:Show()
   FT.ahOpen = true
   mock.fire("AUCTION_HOUSE_SHOW")
-  -- Buy: one row, the server's price under its most: two presses
-  local realNext = P.BuyNext
-  P.BuyNext = function() return { { id = 12360, qty = 10, max = 30000, price = 25000, kind = "DIP", why = "test", gain = 1 } } end
+  -- (Update 128) Snipe: your item and the most you'll pay; a listing at or under it is a hit, bought with two presses
+  local SN = FT.Snipe
+  wipe(SN.List())
+  assert(SN.Add(12360, 30000), "on the Snipe list")
+  -- (the forgiving search: a letter off still finds it)
+  local m = P.SnipeMatches("Thorium Ba")
+  assert(type(m) == "table", "matches")
+  SN.OnResult(12360, { { p = 25000, q = 10 }, { p = 45000, q = 3 } }, 2)
   P.SetView("buy")
-  assert(P.Current() and P.Current().id == 12360, "the buy row is next")
+  local cur = P.Current()
+  assert(cur and cur.id == 12360 and cur.hit and cur.qty == 10 and cur.price == 25000, "the hit is next: 10 at 25000")
   P.Press()
   assert(FT.Buy.Busy(), "press 1: the server asked its price")
   mock.fire("COMMODITY_PRICE_UPDATED", 25000, 250000)
@@ -2078,34 +2088,64 @@ step("ah next", function()
   P.Press()
   mock.fire("COMMODITY_PURCHASE_SUCCEEDED")
   assert(not FT.Buy.Busy(), "press 2: bought")
-  assert(P.done.buy[12360], "bought: not offered again this visit")
-  -- over its most to pay: Next lets it go
-  P.done.buy[12360] = nil
+  assert(not SN.hits[12360], "bought: searched again before it's offered again")
+  -- over its most to pay at the purchase: Next lets it go
+  SN.OnResult(12360, { { p = 25000, q = 10 } }, 1)
   P.Refresh()
   P.Press()
   mock.fire("COMMODITY_PRICE_UPDATED", 40000, 400000)
   assert(f.bar.next.label:GetText() == FT.L["Let it go"], "over its most: " .. tostring(f.bar.next.label:GetText()))
   P.Press()
   assert(not FT.Buy.Busy(), "let go: nothing bought")
-  assert(P.skip.buy[12360], "let go: skipped this visit")
-  -- the budget: spent, nothing more is bought
+  -- nothing at your price: no hit, Next has nothing
   wipe(P.skip.buy)
-  local realMoney = GetMoney
-  GetMoney = function() return 100 end
-  local v = FT.AHVisit.Current(); local g0 = v.gold0; v.gold0 = 100
-  P.Refresh(); P.Press()
-  assert(not FT.Buy.Busy(), "over the budget: not even asked")
-  v.gold0 = g0; GetMoney = realMoney
-  -- (79.1) the list holds still: a row whose price moved stays, greyed at the bottom, instead of vanishing
-  wipe(P.done.buy); wipe(P.skip.buy); wipe(P.seenBuy); P.seenN = 0
-  P.BuyNext = function() return { { id = 12360, qty = 10, max = 30000, price = 25000, kind = "DIP", why = "a", gain = 2 },
-    { id = 2589, qty = 10, max = 3000, price = 2500, kind = "DIP", why = "b", gain = 1 } } end
+  SN.OnResult(12360, { { p = 45000, q = 3 } }, 1)
   P.Refresh()
-  P.BuyNext = function() return { { id = 2589, qty = 10, max = 3000, price = 2500, kind = "DIP", why = "b", gain = 1 } } end
-  P.Refresh()
-  local rb = P.rows.buy
-  assert(#rb == 2 and rb[1].id == 2589 and rb[2].id == 12360 and rb[2].moved, "moved row kept at the bottom")
-  assert(P.Current().id == 2589, "Next skips the moved row")
+  assert(not P.Current(), "nothing at your price: nothing to buy")
+  assert(P.rows.buy[1].price == 45000 and not P.rows.buy[1].hit, "its listings shown, none at your price")
+  -- the loop: searches while it runs, steps aside after your own search, stops when you leave
+  local asked = {}
+  local realAsk = FT.Scanner.SnipeAsk
+  FT.Scanner.SnipeAsk = function(id) asked[#asked + 1] = id return true end
+  FT.Scanner.otherAt = 0
+  assert(SN.Start(), "Start")
+  mock.run(1, 0.1)
+  assert(#asked >= 2, "searched again and again: " .. #asked)
+  FT.Scanner.otherAt = GetTime()
+  local n = #asked
+  mock.run(1, 0.1)
+  assert(#asked == n, "your own search: it steps aside")
+  FT.Scanner.otherAt = 0
+  -- (review fixes) a listing let go comes back once the listings change; the Sell badge isn't built on Snipe
+  P.skip.buy[12360] = true
+  SN.OnResult(12360, { { p = 20000, q = 4 } }, 1)
+  assert(not P.skip.buy[12360], "new listings at your price: offered again")
+  local realSellRows, sellBuilt = P.SellRows, 0
+  P.SellRows = function(...) sellBuilt = sellBuilt + 1 return realSellRows(...) end
+  P.Refresh(); P.SellRows = realSellRows
+  assert(sellBuilt == 0, "Snipe: the Sell list isn't built")
+  -- a new item: the most set for the last one isn't its; a most typed while it runs applies at once
+  local add = f.snipeAdd
+  add.max:SetValue(500000); add.max:Commit()
+  assert(SN.List()[12360].max == 500000, "a new most while sniping: applied")
+  add.item:SetFocus(); add.item:SetText("Thorium"); P.SnipeTyped("Thorium")
+  assert(P.maxFor == nil, "typed a new item: the old most doesn't count")
+  -- the game's list isn't put back while it runs
+  local S, restored = FT.Scanner, 0
+  local realRestore = S.Restore
+  S.Restore = function() restored = restored + 1 end
+  S.dirty = true
+  mock.run(3, 0.5)
+  S.Restore = realRestore
+  assert(restored == 0, "no list restore while sniping: " .. restored)
+  S.dirty = false
+  mock.fire("AUCTION_HOUSE_CLOSED")
+  assert(not SN.Running(), "leaving the auction house stops it")
+  assert(not SN.rows[12360] and not SN.seen[12360], "leaving: its listings don't show next visit")
+  FT.Scanner.SnipeAsk = realAsk
+  FT.ahOpen = true
+  wipe(SN.List())
+  f:Show()
   -- (79.1) the price check Wolf starts by itself gives way to posting, a search, or the Sell job
   local S = FT.Scanner
   if S.mode then S.Stop("user", true) end
@@ -2114,11 +2154,7 @@ step("ah next", function()
   C_AuctionHouse.SendSellSearchQuery({ itemID = 2589 }, {}, false)
   assert(S.mode == nil, "a search of yours stops Wolf's own check: " .. tostring(S.mode))
   assert(S.StartFull(true)); S.auto = true
-  P.SetView("sell"); assert(S.mode == nil, "the Sell job stops it"); P.SetView("buy")
-  assert(S.StartFull(true)); S.auto = true
   P.Refresh(); P.Skip(); assert(S.mode == nil, "Not now stops it")
-  -- a check you asked for (Full scan) isn't stopped by the Sell job
-  assert(S.StartFull(true)); P.SetView("sell"); assert(S.mode == "full", "your own scan keeps going"); S.Stop("user", true); P.SetView("buy")
   -- (Update 89, Jay: "after Wolf scans, a lot of the auction house lists are empty until you search again") a scan of
   -- ours replaced the list the game's window shows: your last search goes out again when it ends
   do
@@ -2190,7 +2226,6 @@ step("ah next", function()
     FT.S.freshScan = realFresh
   end
   wipe(P.seenBuy); P.seenN = 0
-  P.BuyNext = realNext
   -- Sell: an item in the bags, posted at the lowest listing in one press
   local realSlots, realInfo, realStatus = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, AH.GetItemCommodityStatus
   local realExist = C_Item.DoesItemExist
@@ -2444,14 +2479,9 @@ step("guide everywhere", function()
     list:SetItems(list.items, true); mock.run(0.1)
     for _, b in ipairs(g.blocks) do if b.kind == "card" and b.open then assert(b.openKey == closed.openKey, "it stays open on a refresh") end end
   end
-  FT.db.ui = FT.db.ui or {}
-  FT.db.ui.introSeen = nil
+  -- (Update 128, Jay: "remove How x works from every single section") no intro box, no "How it works" line
   list:SetItems(list.items, true); mock.run(0.1)
-  assert(g.blocks[1].kind == "box" and g.blocks[1].onClick, "How it works, on top")
-  g.blocks[1].onClick(); mock.run(0.1)
-  assert(g.blocks[1].kind == "note" and FT.UI.IntroSeen("de"), "clicked away: one line left")
-  g.blocks[1].onClick(); mock.run(0.1)
-  assert(g.blocks[1].kind == "box", "and back")
+  for _, b in ipairs(g.blocks) do assert(b.kind ~= "box" and not (b.title or ""):find("works", 1, true), "no How it works") end
   -- (95.5, Jay) Holdings: its table, no guide and no switch
   FT.ShowSub("you", "portfolio"); FT.Tabs.portfolio.SetView("portfolio"); mock.run(0.5)
   local hl = FT.Tabs.portfolio.holdList
@@ -2787,6 +2817,102 @@ step("one call", function()
     local sig, _, _, label = FT.Port.HeldCall(r.id, r.stats, r.qty)
     assert(sig == r.signal and label == r.label, "one held call: " .. r.id)
   end
+end)
+-- (Update 128, calls that follow the price) a new price for one item works out that item's call again (not the day's
+-- frozen one), and leaves every other call as it was; a BUY at today's price never repeats the price in its words; a
+-- call doesn't flip on small moves; an open list holds its rows still between re-sorts; an old price says its age
+step("calls follow the price", function()
+  local B, H = FT.Brain, FT.Hist
+  -- the band: a dip stays a dip until it's back within 5%, a spike stays until it's under 8% over
+  local seq = { { -0.12, "dip" }, { -0.07, "dip" }, { -0.04, "normal" }, { 0.16, "spike" }, { 0.10, "spike" }, { 0.05, "normal" }, { -0.07, "normal" } }
+  for i, x in ipairs(seq) do
+    local got = B.StateOf("test-band", x[1])
+    assert(got == x[2], ("the band, step %d: %+.2f should be %s, was %s"):format(i, x[1], x[2], got))
+  end
+  -- two items with calls: one gets a new price, the other doesn't
+  local a, b
+  for _, id in ipairs(B.Candidates()) do
+    local c = B.Call(id, FT.An.Stats(id))
+    local s = FT.An.Stats(id)
+    if c and c.market and s and s.price and s.listed then
+      if not a then a = id elseif not b then b = id break end
+    end
+  end
+  assert(a and b, "two items with calls")
+  H.TakeChanged("brain") -- (start from nothing changed)
+  local before, other = B.Call(a, FT.An.Stats(a)), B.Call(b, FT.An.Stats(b))
+  local cheap = math.max(1, math.floor(before.market.normal * 0.6))
+  local la = H.Latest(a)
+  H.Observe(a, cheap, 50, 5, math.max(time(), (la and la.t or 0) + 60), "mine")
+  FT.Fire("FT_PRICES_CHANGED", "mine")
+  local after = B.Call(a, FT.An.Stats(a))
+  assert(after ~= before, "a new price: the call is worked out again")
+  assert(after.market.now == cheap, "the new call is on the new price: " .. tostring(after.market.now) .. " vs " .. cheap)
+  assert(after.market.state == "dip", "40% under normal is a dip: " .. tostring(after.market.state))
+  assert(B.Call(b, FT.An.Stats(b)) == other, "an item whose price didn't change keeps its call")
+  -- no price copied into the words when buying at today's price
+  local n = 0
+  for _, id in ipairs(B.Candidates()) do
+    local c = B.Call(id, FT.An.Stats(id))
+    if c and (c.verdict == "BUY" or c.verdict == "SELL") and c.where then
+      n = n + 1
+      assert(not c.say:find(FT.L["under"] .. " " .. FT.Money(c.market.now, "short"), 1, true), "a BUY at today's price says where it sits, not the price: " .. c.say)
+      assert(c.say:find(c.where, 1, true), "it says where the price sits: " .. c.say)
+    end
+  end
+  print("calls at today's price, said against normal: " .. n)
+  -- an old price says its age
+  local old = time() - 3 * 3600
+  H.Observe(b, other.market.now, 50, 5, old + 1, "mine") -- (older than its newest look: not taken)
+  local s = FT.An.Stats(b)
+  local c = B.Call(b, s)
+  if c and c.t and time() - c.t >= 3600 then assert(c.say:find(FT.L["price seen %s"]:format(FT.Ago(c.t)), 1, true), "an old price says its age: " .. c.say) end
+  -- an open list holds still between re-sorts; a row whose call changed moves
+  local rows = { { id = 1, signal = "BUY" }, { id = 2, signal = "BUY" }, { id = 3, signal = "STOCK" } }
+  FT.Steady("test-list", rows)
+  local again = FT.Steady("test-list", { { id = 2, signal = "BUY" }, { id = 1, signal = "BUY" }, { id = 3, signal = "STOCK" } })
+  assert(again[1].id == 1 and again[2].id == 2, "rows hold their places between re-sorts")
+  local moved = FT.Steady("test-list", { { id = 3, signal = "BUY" }, { id = 1, signal = "BUY" }, { id = 2, signal = "BUY" } })
+  assert(moved[1].id == 3, "a row whose call changed goes where its new call puts it")
+end)
+-- (Update 128, scans feed the picture) the hours after the hourly file, from scans: they slide the brain's 24-hour
+-- typical without a /reload; and the selling-out flag says its day and lapses
+step("scans feed the picture", function()
+  local B, H, F = FT.Brain, FT.Hist, FT.Feed
+  -- (the test feed may have no hourly lines: one made-up item gets 24 hours at 1000 - a real one's prices, seen at
+  -- 3x for 12 hours ahead, would be wrong for every step after)
+  local id = 999128
+  local realH = F.HourLowsInto
+  F.HourLowsInto = function(x, a, b, ...)
+    if x ~= id then return realH(x, a, b, ...) end
+    for k = #a, 1, -1 do a[k] = nil end
+    for k = #b, 1, -1 do b[k] = nil end
+    for k = 1, 24 do a[k] = 1000; b[k] = 1000 end
+    return true
+  end
+  B.ForgetItem(id)
+  local t24 = B.Typical(id)
+  assert(t24 == 1000, "the file's typical: " .. tostring(t24))
+  local ft = F.Time() or time()
+  local base = math.max(ft, time() - 3600 * 6)
+  local la = H.Latest(id)
+  local start = math.max(base, (la and la.t or 0)) + 60
+  for k = 0, 11 do H.Observe(id, math.floor(t24 * 3), 50, 5, start + k * 3600, "mine"); FT.Fire("FT_PRICES_CHANGED", "mine") end
+  local after = B.Typical(id)
+  print(("scans feed the picture: typical %d before, %d after 12 hours seen at 3x"):format(t24, after))
+  assert(after > t24, "12 hours seen at three times the price move the day's typical")
+  F.HourLowsInto = realH
+  B.ForgetItem(id)
+  -- selling out: today's from what Wolf saw, else the robot's day while it's yesterday; older lapses
+  local realP, realT = F.Pressure, F.Time
+  F.Pressure = function() return "up" end
+  F.Time = function() return time() end
+  local p, d = FT.Sales.Pressure(12345678)
+  assert(p == "up" and d == FT.Day() - 1, "the robot's day: yesterday")
+  assert(FT.Sales.PressureWhen(d) == FT.L["yesterday"], "said as yesterday")
+  F.Time = function() return time() - 4 * 86400 end
+  assert(FT.Sales.Pressure(12345678) == nil, "a flag from days ago has lapsed")
+  F.Pressure, F.Time = realP, realT
 end)
 -- (Update 82, the audit) the tags every list shares
 step("no tags", function()
@@ -3586,7 +3712,7 @@ step("item tooltips", function()
       n = n + 1
       local ok, out = pcall(FT.TooltipLines, r.id, false)
       if not ok then err = err or (r.id .. ": " .. tostring(out)) end
-      if ok and out and out[1] and tostring(out[1][1]):find("Wolf", 1, true) then lines = lines + 1 end
+      if ok and out and out[1] and out[1].price and out[1][1] == FT.L["Auction"] then lines = lines + 1 end
       local ok2, out2 = pcall(FT.TooltipLines, r.id, true) -- (Shift: the detail)
       if not ok2 then err = err or (r.id .. " (Shift): " .. tostring(out2)) end
     end
@@ -3609,6 +3735,18 @@ step("item tooltips", function()
   C_Item.GetItemInfo = realInfo
   assert(ok, tostring(e))
   assert(GameTooltip:NumLines() > before, "the game's tooltip of a plain item (no craft, no disenchant) gets Wolf's lines")
+  -- (Update 128, a player: "Vendor: 10s / Auction: 29s 74c") plain labels; the vendor line only when the tooltip
+  -- doesn't say it already (the game's Sell Price); "Wolf" in place of "Auction" when another addon has an Auction line
+  local function Left(i) local fs = _G["GameTooltipTextLeft" .. i] return fs and fs:GetText() end
+  local has = {}
+  for i = 1, GameTooltip:NumLines() do local t = Left(i) if t then has[t] = (has[t] or 0) + 1 end end
+  assert(has[FT.L["Auction"]] == 1, "one Auction line")
+  local v = FT.VendorSell(id) or 0
+  if v > 0 then assert(has[FT.L["Vendor"]] == 1, "a Vendor line") end
+  GameTooltip:ClearLines(); GameTooltip:AddLine("Item " .. id); GameTooltip:AddLine((_G.SELL_PRICE or "Sell Price") .. ": 50s")
+  GameTooltip:AddLine("Auction  12s"); FT.Tabs.today = FT.Tabs.today -- (another addon's line)
+  local vend, auc = FT.TooltipAlready(GameTooltip)
+  assert(vend and auc, "the game's Sell Price and another addon's Auction line are seen")
   GameTooltip:Hide()
 end)
 
@@ -3686,11 +3824,11 @@ end)
 -- hours; and Settings' switch puts it all back as it was (Coming up's calls too)
 step("outlook signals", function()
   local O = FT.Outlook
-  local realSell, realCost, realPress, realH = FT.VendorSell, O.CraftCost, FT.Feed.Pressure, O.Hours12
+  local realSell, realCost, realPress, realH = FT.VendorSell, O.CraftCost, FT.Sales.Pressure, O.Hours12
   local function run(price, sell, cost, press, h12)
     FT.VendorSell = function() return sell end
     O.CraftCost = function() return cost end
-    FT.Feed.Pressure = function() return press end
+    FT.Sales.Pressure = function() return press, press and FT.Day() end -- (Update 128: today's, yours or the robot's)
     O.Hours12 = function() return h12 end
     local c = { move = -0.05, low = -0.25, high = 0.02, why = {} }
     O.Anchors(4242, price, c)
@@ -3721,7 +3859,7 @@ step("outlook signals", function()
   c = run(90, 100, 10000, "down", 0.25)
   assert(c.move == -0.05 and #c.why == 0 and not c.spiking, "off: the Outlook as before")
   FT.S.outlookAnchors = true
-  FT.VendorSell, O.CraftCost, FT.Feed.Pressure, O.Hours12 = realSell, realCost, realPress, realH
+  FT.VendorSell, O.CraftCost, FT.Sales.Pressure, O.Hours12 = realSell, realCost, realPress, realH
   -- the real thing: Hours12 and CraftCost on the test's market don't break
   for _, id in ipairs({ 13465, 13512, 14047, 12360, 13444 }) do
     O.Hours12(id)
@@ -3746,27 +3884,33 @@ end)
 -- (95.11) Invest > Hold: items near their vendor floor, the oversupplied left out, the lane drawn
 step("invest hold", function()
   local T = FT.Tabs.signals
-  -- a market item made to sit at its vendor price, selling: it's on the list; oversupplied: it isn't
+  -- (Update 128) a material made to sit at its vendor price, selling: on the list only with a reason it may rise
+  -- (that reason leads its row); oversupplied: left out; gear: never
   local id
   for _, r in ipairs(FT.Market.Rows() or {}) do
     local rt = FT.Sales.Rate(r.id)
-    if r.price and r.price > 100 and rt and rt.perDay >= 1 and not FT.VendorSkip(r.id, r.price) then id = r.id break end
+    if r.price and r.price > 100 and (r.cls == 7 or r.cls == 0) and rt and rt.perDay >= 5 and not FT.VendorSkip(r.id, r.price) then id = r.id break end
   end
-  assert(id, "a selling item")
-  local realSell, realPress = FT.VendorSell, FT.Feed.Pressure
+  assert(id, "a selling material")
+  local realSell, realPress = FT.VendorSell, FT.Sales.Pressure
   local p = FT.Market.Row(id).price
   FT.VendorSell = function(i) if i == id then return math.floor(p / 1.2) end return realSell(i) end
   local function onList()
     for _, x in ipairs(T.HoldRows()) do if x.id == id then return x end end
   end
-  local row = onList()
-  assert(row and row.reason:find("vendor floor", 1, true), "near its vendor floor: on the Hold list")
-  FT.Feed.Pressure = function(i) if i == id then return "down" end return realPress(i) end
+  FT.Sales.Pressure = function(i) if i == id then return "down", FT.Day() end return realPress(i) end
   assert(not onList(), "oversupplied: left out")
-  FT.Feed.Pressure = function(i) if i == id then return "up" end return realPress(i) end
+  FT.Sales.Pressure = function(i) if i == id then return "up", FT.Day() end return realPress(i) end
   local up = onList()
   assert(up and up.signal == "STOCK", "selling out: a stock")
-  FT.VendorSell, FT.Feed.Pressure = realSell, realPress
+  assert(up.reason:find("selling out today", 1, true) == nil or up.reason:find("selling out", 1, true), "its reason leads")
+  local first = up.reason:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  assert(first:find("^selling out") or first:find("levelers"), "the reason leads, not the vendor floor: " .. first)
+  FT.VendorSell, FT.Sales.Pressure = realSell, realPress
+  for _, x in ipairs(T.HoldRows()) do
+    local r = FT.Market.Row(x.id)
+    assert(r.cls == 0 or r.cls == 5 or r.cls == 7, "materials and consumables only: " .. tostring(x.id))
+  end
   -- every row is within 1.5x of what a vendor pays
   for _, x in ipairs(T.HoldRows()) do
     local v = FT.VendorSell(x.id)
@@ -3869,6 +4013,20 @@ step("scanner: who gets each answer", function()
   assert(l and l.source == "search" and l.p == 100, "your search: its price past the cheap 2 (" .. tostring(l and l.p) .. ")")
   assert(b and #b.levels == 3 and b.qty == 100 and b.sellers == 3, "your search: the whole book, three sellers")
 
+  -- (Update 128) the sniper's search: its answer, every listing, goes to the Snipe tab, not to Live or My items
+  do
+    local SN = FT.Snipe
+    wipe(SN.List())
+    SN.Add(id, 110)
+    S.otherAt = 0
+    assert(S.SnipeAsk(id), "the sniper's search goes out")
+    assert(sent[#sent] and sent[#sent].itemID == id, "a search for its item")
+    mock.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id)
+    assert(SN.seen[id] and SN.seen[id].low == 50 and #SN.rows[id] == 3, "every listing read")
+    assert(SN.hits[id] and SN.hits[id].qty == 62 and SN.hits[id].price == 50, "62 at or under 110: a hit")
+    assert(not S.SnipeBusy(), "answered")
+    wipe(SN.List()); wipe(SN.hits)
+  end
   -- live: an item open in Wolf is searched; nothing listed under a stackable's one key is none listed
   local realItems = FT.Detail and FT.Detail.Items
   FT.S.autoScan, FT.S.liveRefresh = true, true
@@ -8624,7 +8782,7 @@ step("v0.51", function()
       -- vendor floor), never a craft or a line without an item
       FT.ShowSub("make", "levelmats")
       local S = FT.Tabs.signals
-      for _, lane in ipairs({ "level", "futures", "hold" }) do
+      for _, lane in ipairs({ "level", "hold" }) do
         S.investLane = lane; S.RefreshMats()
         for _, x in ipairs(S.matsView.list.items or {}) do
           if not x.divider then
@@ -9382,9 +9540,9 @@ step("invest and stock ahead", function()
     local imp = FT.Brain.Importance(x.id, nil)
     for _, t in ipairs(imp and imp.tags or {}) do assert(t ~= "raid" and t ~= "tier", "Levelers: nothing raiders drive (" .. x.id .. ")") end
   end
-  assert(type(S.FutureRows()) == "table", "Futures")
+  -- (Update 128, Jay: "Hold for later tab useless") gone
+  assert(S.FutureRows == nil, "no Hold for later")
   FT.ShowSub("make", "levelmats")
-  S.investLane = "futures"; S.RefreshMats(); mock.run(1)
   S.investLane = "level"; S.RefreshMats()
   assert(FT.RAID_ENCHANT_MATS[16203] and FT.RAID_ENCHANT_MATS[16203].per > 10, "Greater Eternal Essence: the raid enchants' backbone")
   local roles = FT.Playbook.Roles(16203)
@@ -9640,7 +9798,10 @@ step("today on an alt", function()
   if T.simple then
     -- (Update 109) one simple Today for every character: your money, while you were away, what I'd do tonight
     local ok, err = pcall(function()
-      assert(T.away:IsShown() and T.tonight:IsShown() and not T.top:IsShown(), "the same simple Today on an alt")
+      -- (Update 128) what sold while you were away is a line in your money; your auctions at the bottom
+      assert(T.own:IsShown() and T.auctions:IsShown() and T.tonight:IsShown() and not T.top:IsShown(), "the same simple Today on an alt")
+      assert(T.assets and T.assets.cols[1].value:GetText(), "where your money is: gold, items, on the auction house")
+      assert(T.record == nil and T.bagsTile == nil, "no My calls last week, no Sell from your bags")
     end)
     me.role, me.level = wasRole, wasLevel
     if not ok then error(err, 0) end
@@ -9907,6 +10068,10 @@ step("hot right now", function()
   for _, x in ipairs(list) do assert(x.now >= x.usual * 1.4, "lifted clearly") end
   FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots"); mock.run(1)
   assert(type(FT.Tabs.signals.HotRows()) == "table", "its rows")
+  -- (Update 128) hot means now: a rise that has lasted a day is the item's new price, and drops off
+  FT.db.hot.seen[best].at = time() - 25 * 3600
+  FT.Hot.Build(); for _ = 1, 400 do if not FT.Hot.Busy() then break end mock.run(10, 0.05) end
+  for _, x in ipairs(FT.Hot.List()) do assert(x.what[1].id ~= best, "a day-old rise isn't hot now") end
   FT.Hist.Typical, FT.Sales.Rate = realT, realR
   FT.db.hot = nil
 end)

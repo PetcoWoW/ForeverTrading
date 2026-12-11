@@ -116,6 +116,48 @@ local function MedSorted(t)
     return (t[n / 2] + t[n / 2 + 1]) / 2
 end
 local hourA, hourB = {}, {}
+-- (Update 128) the hours after the hourly file's snapshot (and in the last day) that Wolf saw the item's price in:
+-- each hour's lowest look appended to `into`, oldest first; how many
+local seenHours = {}
+-- every item's lowest price each hour this session (the last day), as scans and checks bring them in: the items
+-- Wolf keeps look by look have their looks; this is for the rest
+local sessionHours = {}
+function B.NoteHour(id, t, p)
+    if not (id and t and p and p > 0) then return end
+    local h = floor(t / 3600)
+    local sh = sessionHours[id]
+    if not sh then sh = {}; sessionHours[id] = sh end
+    if not sh[h] or p < sh[h] then sh[h] = p end
+    local old = floor(time() / 3600) - 24
+    for k in pairs(sh) do if k < old then sh[k] = nil end end
+end
+function B.HoursSince(id, into)
+    local F, H = FT.Feed, FT.Hist
+    local ft = F and F.Time and F.Time() or 0
+    local from = math.max(ft, time() - 86400)
+    for k in pairs(seenHours) do seenHours[k] = nil end
+    local function Add(t, p)
+        if t and p and p > 0 and t > from then
+            local h = floor(t / 3600)
+            if not seenHours[h] or p < seenHours[h] then seenHours[h] = p end
+        end
+    end
+    local looks = H and H.Snaps and H.Snaps(id)
+    if looks then
+        for i = #looks.t, 1, -1 do
+            if looks.t[i] <= from then break end
+            Add(looks.t[i], looks.p[i])
+        end
+    end
+    local l = H and H.Latest and H.Latest(id)
+    if l and not l.gone then Add(l.t, l.p) end
+    for h, p in pairs(sessionHours[id] or {}) do Add(h * 3600 + 1800, p) end
+    local hours = {}
+    for h in pairs(seenHours) do hours[#hours + 1] = h end
+    table.sort(hours)
+    for _, h in ipairs(hours) do into[#into + 1] = seenHours[h] end
+    return #hours
+end
 -- the lowest listing's median over the last 24 hours, and over the 24 before (nil: no hourly prices)
 local function Typical(id)
     local c = hourCache[id]
@@ -123,6 +165,14 @@ local function Typical(id)
         c = false
         -- (Update 119, the lag) the hourly lows read straight into two lists used again and again
         if FT.Feed and FT.Feed.HourLowsInto and FT.Feed.HourLowsInto(id, hourA, hourB) then
+            -- (Update 128, scans feed the picture) the hours since the file's snapshot, from your scans, scans other
+            -- Wolf users sent and live checks: each hour's lowest look joins the newest end, and the 24-hour window
+            -- slides by as many (no /reload needed for "typical over a day" to move)
+            local added = B.HoursSince(id, hourA)
+            for _ = 1, added do
+                if #hourA > 24 then hourB[#hourB + 1] = table.remove(hourA, 1) end
+                if #hourB > 24 then table.remove(hourB, 1) end
+            end
             c = { MedSorted(hourA), MedSorted(hourB) }
         end
         hourCache[id] = c
@@ -180,8 +230,24 @@ local function Trend(id)
     return (recent and before) and recent / before - 1 or 0
 end
 
+-- (Update 128, scans feed the picture) what sells: Wolf's blended rate (what it saw sell, or the file's 7 days when
+-- those cover more hours), the same the pages show
 local function Rate(id)
+    if FT.Sales and FT.Sales.Rate then return FT.Sales.Rate(id) end
     return FT.Feed and FT.Feed.Rate and FT.Feed.Rate(id)
+end
+
+-- (Update 128, calls that follow the price) where the price sits against normal, with a band so a call doesn't flip
+-- on small moves: a dip is 10% under normal and stays a dip until the price is back within 5%; a spike is 15% over and
+-- stays one until it's under 8% over. Remembered per item for the session.
+local lastState = {}
+function B.StateOf(id, dev)
+    local st = dev <= -0.10 and "dip" or dev >= 0.15 and "spike" or "normal"
+    local was = id and lastState[id]
+    if was == "dip" and st == "normal" and dev <= -0.05 then st = "dip"
+    elseif was == "spike" and st == "normal" and dev >= 0.08 then st = "spike" end
+    if id then lastState[id] = st end
+    return st
 end
 
 function B.Market(id, s)
@@ -218,7 +284,9 @@ function B.Market(id, s)
     local dev = now / normal - 1
     local m = { now = now, normal = normal, dev = dev, trend = trend, vol = vol, noise = noise, typical = t24 or now,
         perDay = rate and rate.perDay, step = step }
-    m.state = dev <= -0.10 and "dip" or dev >= 0.15 and "spike" or "normal"
+    -- (Update 128, calls that follow the price) when the price under the call was seen
+    m.t = s and s.t or select(2, FT.Price(id))
+    m.state = B.StateOf(id, dev)
     m.move = trend <= -0.07 and "falling" or trend >= 0.07 and "rising" or "flat"
     m.growing = trend >= 0.07 and (vol or 0) >= 0.10 and dev >= 0
     return m
@@ -403,7 +471,7 @@ Importance = function(id, mk)
     local crate = FT.Crates and FT.Crates.Fill and FT.Crates.Fill(id)
     if crate and crate.gap and crate.gap >= 0.25 then
         steady = steady + (crate.signal and 0.25 or 0.08)
-        why[#why + 1] = string.format(L["the cheapest fill for %s crates: they could push it to %s"], L[crate.name], M(crate.cap))
+        why[#why + 1] = string.format(L["the cheapest fill for %s crates"], L[crate.name])
         conf = max(conf, crate.signal and 0.6 or 0.45)
         tags[#tags + 1] = "crate"
     else
@@ -628,6 +696,24 @@ local function Invalidate()
 end
 B.Invalidate = Invalidate
 
+-- (Update 128, calls that follow the price) a call is the fast part: where today's price sits against the item's
+-- picture (its normal, trend, sales, who buys it - the slow part, read from the hourly file and kept). A new price for
+-- an item forgets that item's call, and the calls of what it goes into (their cost moved), so the next ask works them
+-- out again on the new price. The slow part is redone only when its own inputs change: a new hourly file, a new day.
+local function ForgetItem(id)
+    if not id then return end
+    local l = FT.Hist and FT.Hist.Latest and FT.Hist.Latest(id)
+    if l and not l.gone then B.NoteHour(id, l.t, l.p) end
+    callCache[id] = nil
+    econCache[id] = nil
+    hourCache[id] = nil -- (its hours since the file moved too)
+    for _, g in ipairs(UsedIn(id)) do
+        if g.output then callCache[g.output] = nil; econCache[g.output] = nil end
+    end
+end
+B.ForgetItem = ForgetItem
+local function CallsChanged() FT.Debounce("brainChanged", 2, function() FT.Fire("FT_BRAIN_READY") end) end
+
 -- worked out ahead, a little each frame, so the lists that ask hundreds of calls open at once
 local warming
 local function Warm()
@@ -671,7 +757,30 @@ local function Warm()
 end
 B.Warm = Warm
 FT.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(12, Warm) end)
-FT.On("FT_SCAN_DONE", function(mode) if mode == "mine" then return end Invalidate(); FT.Debounce("brainWarm", 3, Warm) end)
+-- a new hourly file (read at login or /reload): the slow part too. Any other scan: only what its prices changed
+FT.On("FT_SCAN_DONE", function(mode)
+    if mode == "feed" then Invalidate(); FT.Debounce("brainWarm", 3, Warm) end
+end)
+FT.On("FT_LOGIN", function() if FT.Hist and FT.Hist.TakeChanged then FT.Hist.TakeChanged("brain") end end)
+FT.On("FT_PRICES_CHANGED", function(src)
+    if src == "vendor" or src == "clear" then Invalidate(); CallsChanged() return end
+    if not (FT.Hist and FT.Hist.TakeChanged) then return end
+    local changed, n, all = FT.Hist.TakeChanged("brain")
+    if all then
+        -- (a whole market came in: every call again, worked out ahead a little each frame as at login; each item's
+        -- hour noted first)
+        if FT.Hist.EachSince then FT.Hist.EachSince(time() - 3600, function(x, p, _, t) B.NoteHour(x, t, p) end) end
+        wipe(callCache); wipe(econCache); wipe(hourCache)
+        FT.Debounce("brainWarm", 3, Warm)
+        return
+    else
+        if n == 0 then return end
+        for id in pairs(changed) do ForgetItem(id) end
+    end
+    CallsChanged()
+end)
+-- (the auction house checked one item: its call, at once)
+FT.On("FT_LIVE_UPDATED", function(id) if id then ForgetItem(id); CallsChanged() end end)
 
 local SIZE_STR = { full = 3, half = 2, small = 1 }
 -- (Update 85.1) the brain's reasons that didn't pay on their own (the backtest: a recipe nobody has found +0% three
@@ -702,7 +811,7 @@ function B.Call(id, s)
             stepped = mk.normal
             mk.normal = mk.step
             mk.dev = mk.now / mk.normal - 1
-            mk.state = mk.dev <= -0.10 and "dip" or mk.dev >= 0.15 and "spike" or "normal"
+            mk.state = B.StateOf(id, mk.dev)
         end
         local o = B.Reconcile(imp, mk)
         -- the floor check: an upside nobody can price, sitting near what it costs to make (or its three-week low)
@@ -820,10 +929,28 @@ function B.Call(id, s)
         if stepped then why[#why + 1] = string.format(L["stepped up from %s and held: %s is normal now"], M(stepped), M(mk.normal)) end
         local verb = ({ BUY = o.size == "small" and L["Buy a few"] or L["Buy"], SELL = L["Sell"], WAIT = L["Not now"], HOLD = L["Keep"],
             STOCK = L["Stock up"] })[o.verdict]
-        local price = ((o.verdict == "BUY" or o.verdict == "STOCK") and o.act) and (" " .. L["under"] .. " " .. M(o.act))
-            or (o.verdict == "SELL" and o.act) and (" " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]) or ""
+        -- (Update 128, Jay: "Buy under shows same info as the normal price and price on the right") a price goes in the
+        -- words only when it's a target away from today's (a pickup price under it, a sell price over it). Buying or
+        -- selling at today's price says where that price sits against normal instead: the row prints both numbers
+        local price, where = "", nil
+        if (o.verdict == "BUY" or o.verdict == "STOCK") and o.act and o.act < mk.now * 0.995 then
+            price = " " .. L["under"] .. " " .. M(o.act)
+        elseif o.verdict == "SELL" and o.act and o.act > mk.now * 1.005 then
+            price = " " .. L["at"] .. " " .. M(o.act) .. " " .. L["or more"]
+        elseif o.verdict == "BUY" or o.verdict == "SELL" or o.verdict == "STOCK" then
+            local pc = floor(abs(mk.dev) * 100 + 0.5)
+            where = mk.dev <= -0.03 and string.format(L["%d%% under normal"], pc)
+                or mk.dev >= 0.03 and string.format(L["%d%% over normal"], pc) or L["at its normal price"]
+        end
         local plain = L[PLAIN[o.tag] or o.tag]
+        -- (the reason no longer repeats which side of normal it is: the line just said)
+        if where and o.tag == "dip" then plain = L["dips like this come back"]
+        elseif where and o.tag == "highsell" then plain = L["highs like this fall back"]
+        elseif where then plain = plain:gsub(", " .. L["cheap now"] .. "$", "") end
         if o.tag == "dip" and imp.tags[1] and imp.dir == "up" then plain = plain .. ", " .. L["and it has buyers ahead"] end
+        -- (Update 128) how old the price under the call is, once it's over an hour: the call is as good as that price
+        local ageBit = ""
+        if mk.t and time() - mk.t >= 3600 then ageBit = "  ·  " .. string.format(L["price seen %s"], FT.Ago(mk.t)) end
         -- (85.4, Jay) HOLD says when to sell: at the price its spikes reach (15% over its normal)
         local sellAt = math.floor(mk.normal * 1.15)
         local holdWord = string.format(L["Hold, sell at %s or more"], M(sellAt))
@@ -844,7 +971,8 @@ function B.Call(id, s)
             end
         end
         c = { verdict = o.verdict, size = o.size, tag = o.tag, act = o.act, entry = entry, have = have, none = none,
-            say = verb .. price .. "  ·  " .. plain, plain = plain, why = why, imp = imp, market = mk,
+            say = verb .. price .. "  ·  " .. (where and (where .. "  ·  ") or "") .. plain .. ageBit, plain = plain,
+            t = mk.t, where = where, why = why, imp = imp, market = mk,
             strength = SIZE_STR[o.size] or 1, rule = "b_" .. o.tag, outlook = ol, paths = web and web.paths or nil, want = wantTag, dip = o.dip,
             -- (85.4) the price to get in at, for an OVERPRICED call: its entry, else its normal price
             under = math.floor(entry or mk.normal), sellAt = sellAt }

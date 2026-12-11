@@ -818,6 +818,7 @@ local function LookUpByName(id)
     return true
 end
 S.otherAt = 0
+S.YIELD_AFTER = 30
 
 -- what's on screen, all taking turns: the item window's, the open page's, the
 -- auction house tab's next rows, and when nothing else your watchlist
@@ -834,6 +835,9 @@ local function OnScreen()
     for _, id in ipairs(front or {}) do Add(id) end -- (the auction house tab's rows go first)
     local windows = FT.Detail and FT.Detail.Items and FT.Detail.Items() -- (item windows)
     for _, id in ipairs(windows or {}) do Add(id) end
+    -- (Update 128, calls that follow the price) then the items behind Today's buys and sells: their calls are the
+    -- ones a stale price hurts most
+    if S.CallIds then for _, id in ipairs(S.CallIds()) do Add(id) end end
     local page = FT.IsShown and FT.IsShown() and FT.Tabs and FT.Tabs[FT.currentTab] -- (the open page)
     if page then
         local many = page.LiveItems and page.LiveItems()
@@ -882,10 +886,13 @@ local function LiveRound()
     if not (list and list[1]) then
         live.head = nil
         -- nothing left to check: the game's window gets back what it showed
-        if S.dirty and not S.mode and GetTime() - (live.sentAt or 0) > 2 then S.Restore() end
+        -- (Update 128: not while the sniper runs - a restore a second would crowd its searches out)
+        if S.dirty and not S.mode and GetTime() - (live.sentAt or 0) > 2
+            and not (FT.Snipe and FT.Snipe.Running and FT.Snipe.Running()) then S.Restore() end
         return
     end
-    live.blocked = FT.atrScanning or S.mode ~= nil -- (a scan, ours or Auctionator's, goes first)
+    -- (a scan, ours or Auctionator's, goes first; and the sniper's searches while it runs)
+    live.blocked = FT.atrScanning or S.mode ~= nil or (FT.Snipe and FT.Snipe.Running and FT.Snipe.Running()) or false
     if live.blocked then return end
     local now = GetTime()
     if list[1] ~= live.head then live.head, live.turn, live.sentAt = list[1], 0, 0 end
@@ -907,7 +914,10 @@ local function LiveRound()
         end
         if Resting(list[turn], now) then return end -- (all of them resting)
     end
-    if now - (S.otherAt or 0) < 4 or GameBusy() or not CanAsk() then return end
+    -- (Update 128, Jay: "make it non intrusive when they don't wanna scan and just search") your own searches come
+    -- first: Wolf's checks wait until you've left the auction house alone for half a minute (your searches already
+    -- bring their prices in)
+    if now - (S.otherAt or 0) < S.YIELD_AFTER or GameBusy() or not CanAsk() then return end
     local byName = live.browseFor and now - live.browseAt < 10
     if byName then return end -- (our search by name answers first)
     local id = list[turn]
@@ -974,6 +984,31 @@ local function ToMine(id, item, n, whole, more)
     return true
 end
 
+-- (Update 128, the Snipe tab) a search the sniper sent: its answer, every listing, goes to FT.Snipe (true: taken)
+local snipe = { waiting = false }
+function S.SnipeAsk(id)
+    if not (FT.ahOpen and Modern() and id) or snipe.waiting and GetTime() - snipe.sentAt < 5 then return false end
+    if S.mode or live.waiting or not CanAsk() then return false end
+    if not Ask(AH.SendSearchQuery, S.KeyFor(id), Cheapest(), false) then return false end
+    snipe.waiting, snipe.id, snipe.sentAt = true, id, GetTime()
+    return true
+end
+function S.SnipeBusy() return snipe.waiting and GetTime() - snipe.sentAt < 5 end
+local function ToSnipe(id, item, n, whole, stackable)
+    if not (snipe.waiting and snipe.id == id) then return false end
+    snipe.isStack = stackable
+    snipe.waiting = false
+    if n > 0 then
+        SaveItem(id, item, n, whole, "live")
+        FT.Market.Touch(id)
+        FT.Fire("FT_LIVE_UPDATED", id) -- (the brain's call for it follows the price)
+    elseif not snipe.isStack then
+        LookUpByName(id) -- (gear: its versions by name, once; the key found is the next search's)
+    end
+    if FT.Snipe and FT.Snipe.OnResult then FT.Snipe.OnResult(id, item and item.rows or {}, n) end
+    return true
+end
+
 -- Live waiting on this item (true: taken). Stackable goods have one key: nothing under it is none listed. Gear has a
 -- key per version: nothing under this one leaves what we know, and looks it up by name (else rests two minutes).
 local function ToLive(id, item, n, whole, stackable)
@@ -997,7 +1032,7 @@ end
 local function OnCommodity(id)
     if not id then return end
     local item, n, whole = ReadCommodity(id)
-    if ToMine(id, item, n, whole, { kind = "commodity" }) or ToLive(id, item, n, whole, true) then return end
+    if ToSnipe(id, item, n, whole, true) or ToMine(id, item, n, whole, { kind = "commodity" }) or ToLive(id, item, n, whole, true) then return end
     if n > 0 then SaveItem(id, item, n, whole, "search") end
 end
 
@@ -1005,7 +1040,7 @@ local function OnItemKey(key)
     if type(key) ~= "table" or not key.itemID then return end
     local id = key.itemID
     local item, n, whole = ReadItemKey(key)
-    if ToMine(id, item, n, whole, { kind = "item", key = key }) or ToLive(id, item, n, whole, false) then return end
+    if ToSnipe(id, item, n, whole, false) or ToMine(id, item, n, whole, { kind = "item", key = key }) or ToLive(id, item, n, whole, false) then return end
     if n > 0 then SaveItem(id, item, n, whole, "search") end
 end
 
@@ -1078,6 +1113,8 @@ local ROUTES = {
     AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED = function() -- the server is busy: live slows down for two minutes
         live.slowUntil = GetTime() + 120
         live.waiting = false
+        snipe.waiting = false
+        if FT.Snipe and FT.Snipe.Dropped then FT.Snipe.Dropped() end
     end,
 }
 events:SetScript("OnEvent", function(_, event, ...)
@@ -1211,6 +1248,19 @@ function S.BookIds()
     local T = FT.Tabs and FT.Tabs.desk
     local ok, list = pcall(function() return T and T.list or (FT.Desk and FT.Desk.List and (FT.Desk.List())) end)
     for _, x in ipairs(ok and list or {}) do Add(x.id) end
+    return ids
+end
+
+-- the items behind Today's BUY and SELL calls (6 at most)
+function S.CallIds()
+    local ids = {}
+    local T = FT.Tabs and FT.Tabs.desk
+    local ok, list = pcall(function() return T and T.list or (FT.Desk and FT.Desk.List and (FT.Desk.List())) end)
+    for _, x in ipairs(ok and type(list) == "table" and list or {}) do
+        local v = x.verdict or x.signal or x.kind
+        if type(x.id) == "number" and (v == "BUY" or v == "SELL") then ids[#ids + 1] = x.id end
+        if #ids >= 6 then break end
+    end
     return ids
 end
 

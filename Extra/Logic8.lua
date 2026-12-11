@@ -213,30 +213,31 @@ function V.Build(page)
     f.box:SetPoint("BOTTOMRIGHT", 0, 0)
     f.list = UI.List(f.box, {
         rowHeight = UI.RowH(46), setup = RowSetup,
+        -- (Update 128, Jay: "Crate information needs to be presented better") the crate first, then what fills it and
+        -- for how much; on the right what a Favor costs that way (the number to compare crates by). No "room to rise"
+        -- (it read as a forecast): the tooltip says how far crate demand can push a fill. One tag: FILL (or
+        -- OVERPRICED when the fill costs more than it should)
         update = function(row, r)
             local c = r.cheapest
             row.icon:SetItem(c and c.id or r.crate)
-            UI.FitBits(row.name, (c and (FT.Num(c.qty) .. " x " .. FT.ItemText(c.id, 26)) or L["no fill priced yet"])
-                .. FT.C("dim", "  ·  " .. L[r.name] .. " (" .. string.format(L["%d Favor"], r.favor) .. ")"))
+            UI.FitBits(row.name, L[r.name] .. FT.C("dim", "  ·  " .. string.format(L["%d Favor"], r.favor)))
             local bits = {}
-            if r.gap then
-                bits[#bits + 1] = FT.C(r.gap >= 0.5 and "up" or "text", string.format(L["room to rise %s"], "+" .. Pct(r.gap)))
-                    .. FT.C("dim", " " .. string.format(L["to %s (then %s is cheaper)"], FT.Money(math.floor(r.cap), "short"), FT.ItemText(r.next.id, 18)))
+            if c then
+                bits[#bits + 1] = FT.C("text", string.format(L["Fill with %s %s"], FT.Num(c.qty), FT.ItemText(c.id, 26)))
+                    .. (c.cost and FT.C("dim", " (" .. FT.Money(math.floor(c.cost), "short") .. ")") or "")
+            else
+                bits[#bits + 1] = FT.C("dim", L["no fill priced yet"])
             end
             if r.held and r.held > 0 then bits[#bits + 1] = FT.C("accent", string.format(L["you hold %s"], FT.Num(r.held))) end
-            if r.signal then bits[#bits + 1] = FT.C("up", L["crates filling up"]) end
+            if r.signal and r.buzz then bits[#bits + 1] = FT.C("up", string.format(L["empty crates %s this week"], "+" .. Pct(r.buzz))) end
             UI.FitBits(row.line, table.concat(bits, FT.C("dim", "  ·  ")))
-            row.price:SetText(c and c.cost and FT.Money(math.floor(c.cost), "short") or FT.C("dim", "—"))
-            row.sub:SetText(r.perFavor and string.format(L["%s a Favor"], FT.Money(math.floor(r.perFavor), "short")) or "")
-            -- the call on the fill: the brain's, which now weighs the crates too
+            row.price:SetText(r.perFavor and string.format(L["%s a Favor"], FT.Money(math.floor(r.perFavor), "short")) or FT.C("dim", "-"))
+            row.sub:SetText(r.cratePrice and string.format(L["crate %s included"], FT.Money(r.cratePrice, "short")) or "")
             local b = FT.Brain and c and FT.Brain.Call(c.id, FT.An.Stats(c.id))
-            -- (85.4, Jay: every row a call) the fill pricier than it should be: OVERPRICED; otherwise FILL - buy the
-            -- cheapest fill and turn the crate in (what this page is for)
             local kind, label = "BUY", L["FILL"]
-            if b and b.verdict == "BUY" then label = nil
-            elseif b and b.verdict == "SELL" then kind, label = "EXPENSIVE", nil end
+            if b and b.verdict == "SELL" then kind, label = "EXPENSIVE", nil end
             if not c then kind, label = "WATCH", nil end
-            row.badge:Set(kind, label, b and b.size == "full" and 3 or 1, c and c.id)
+            row.badge:Set(kind, label, 1, c and c.id)
         end,
         onClick = function(r)
             local id = r.cheapest and r.cheapest.id or r.crate
@@ -250,8 +251,8 @@ function V.Build(page)
             for _, x in ipairs(r.fills) do
                 GameTooltip:AddDoubleLine(FT.Num(x.qty) .. " x " .. (FT.Name(x.id) or "?"), x.cost and FT.Money(math.floor(x.cost), "short") or "—", 0.85, 0.87, 0.9, 1, 1, 1)
             end
-            if r.gap then
-                GameTooltip:AddLine(string.format(L["Crate fillers buy the cheapest. If filling grows, it can climb to %s each before the next one is the cheaper fill."], FT.Money(math.floor(r.cap), "short")), 0.6, 0.64, 0.7, true)
+            if r.gap and r.next then
+                GameTooltip:AddLine(string.format(L["Crate fillers buy the cheapest fill. It stays the cheapest up to %s each; past that, %s is."], FT.Money(math.floor(r.cap), "short"), FT.Name(r.next.id) or "?"), 0.6, 0.64, 0.7, true)
             end
             if r.cratePrice then
                 GameTooltip:AddLine(string.format(L["An empty crate: %s%s"], FT.Money(r.cratePrice, "short"), r.buzz and (", " .. FT.Pct(r.buzz) .. " " .. L["this week"]) or ""), 0.6, 0.64, 0.7, true)
@@ -281,7 +282,14 @@ function V.Refresh()
     UI = FT.UI
     local rows = CR.Rows()
     local on, n = CR.SignalOn()
-    UI.FitBits(f.hint, on and FT.C("up", string.format(L["Crates are filling again: %d empty crates up a quarter this week. Their cheapest fills are buys."], n))
-        or L["Every Waylaid Crate's cheapest fill: how far crate demand can push it, gold per Favor, what you hold. Widest room first."])
-    f.list:SetItems(rows, true)
+    UI.FitBits(f.hint, on and FT.C("up", string.format(L["Crates are filling again: %d empty crates up a quarter this week."], n))
+        or L["Every Waylaid Crate, its cheapest fill and what a Favor costs that way. Cheapest Favor first."])
+    -- (Update 128) cheapest Favor first: the number a crate filler compares
+    local sorted = {}
+    for i, r in ipairs(rows) do sorted[i] = r end
+    table.sort(sorted, function(a, b)
+        if (a.perFavor ~= nil) ~= (b.perFavor ~= nil) then return a.perFavor ~= nil end
+        return (a.perFavor or 0) < (b.perFavor or 0)
+    end)
+    f.list:SetItems(sorted, true)
 end

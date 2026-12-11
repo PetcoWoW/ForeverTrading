@@ -287,14 +287,15 @@ local function Anchors(id, price, c)
         table.insert(why, 1, string.format(L["up %s in 12 hours: 75%% of jumps like it faded within 6 hours"], P(m)))
     end
     -- supply
-    local press = FT.Feed and FT.Feed.Pressure and FT.Feed.Pressure(id)
+    local press, pday = FT.Sales.Pressure(id)
+    local when = pday and FT.Sales.PressureWhen(pday) or L["yesterday"]
     if press == "down" then
         c.move, c.low = c.move - 0.05, c.low - 0.05
-        table.insert(why, 1, L["5x more expired unsold than sold yesterday: 65% of those fell"])
+        table.insert(why, 1, string.format(L["5x more expired unsold than sold %s: 65%% of those fell"], when))
         c.press = press
     elseif press == "up" then
         c.move, c.high = c.move + 0.04, c.high + 0.04
-        why[#why + 1] = L["selling out: under half as much expired as sold yesterday"]
+        why[#why + 1] = string.format(L["selling out: under half as much expired as sold %s"], when)
         c.press = press
     end
     -- the craft cost

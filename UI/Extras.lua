@@ -505,8 +505,10 @@ local function TipLines(itemID, detail)
     local call = FT.Call(itemID)
     local sig, reason = call and call.kind or "NODATA", call and call.text
     if s.price then
-        local _, name, age = FT.PriceTag(s.source, s.t)
-        out[#out + 1] = { "|cfff0b90bWolf|r " .. name, FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or "") }
+        -- (Update 128, a player: "Vendor: 10s / Auction: 29s 74c") plain words: the auction price and how old it is;
+        -- the label and a vendor line are settled when the lines go on a tooltip (AddLines), so nothing is said twice
+        local _, _, age = FT.PriceTag(s.source, s.t)
+        out[#out + 1] = { L["Auction"], FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or ""), price = true }
         -- 2: what to do with it (CASH OUT, HODL...), today's move beside it
         -- (Update 83) one of the four verbs; nothing to do says no word (the move still shows)
         -- (Update 85) and the quiet WAIT stays out of tooltips: lists say it, a tooltip says what to do
@@ -680,14 +682,41 @@ local function LinesFor(tt, itemID)
     return lines
 end
 
+-- (Update 128) what the tooltip already says: the game's "Sell Price" (or another addon's Vendor line), another
+-- addon's Auction line. Wolf's own lines never repeat them: no Vendor line when the vendor price is there, and
+-- "Wolf" in place of "Auction" when another addon already has an Auction line
+local function Already(tt)
+    local name = tt.GetName and tt:GetName()
+    local vendor, auction = false, false
+    if not name then return vendor, auction end
+    local sell = type(_G.SELL_PRICE) == "string" and _G.SELL_PRICE or "Sell Price"
+    for i = 2, tt:NumLines() do
+        local fs = _G[name .. "TextLeft" .. i]
+        local t = fs and Plain(fs:GetText())
+        if t then
+            if t:find(sell, 1, true) == 1 or t:find("^Vendor") then vendor = true end
+            if t:find("^Auction") then auction = true end
+        end
+    end
+    -- (the game's sell price can be a money line of its own, with no words to read)
+    if not vendor and tt.shownMoneyFrames and tt.shownMoneyFrames > 0 then vendor = true end
+    return vendor, auction
+end
+FT.TooltipAlready = Already -- (for the tests)
+
 local function AddLines(tt, itemID)
     if not itemID or not FT.S or not FT.S.tooltip then return end
     if tt.IsForbidden and tt:IsForbidden() then return end
     local lines = LinesFor(tt, itemID)
     if not lines or #lines == 0 then return end
+    local hasVendor, hasAuction = Already(tt)
     local first = tt:NumLines() + 1
     for _, l in ipairs(lines) do
-        if l[2] then tt:AddDoubleLine(l[1], l[2], 0.8, 0.82, 0.86, 1, 1, 1)
+        if l.price then
+            local v = FT.VendorSell and FT.VendorSell(itemID) or 0
+            if not hasVendor and v > 0 then tt:AddDoubleLine(L["Vendor"], FT.Money(v, "short"), 0.8, 0.82, 0.86, 1, 1, 1) end
+            tt:AddDoubleLine(hasAuction and "|cfff0b90bWolf|r" or L["Auction"], l[2], 0.8, 0.82, 0.86, 1, 1, 1)
+        elseif l[2] then tt:AddDoubleLine(l[1], l[2], 0.8, 0.82, 0.86, 1, 1, 1)
         else tt:AddLine(l[1], 0.8, 0.82, 0.86) end
     end
     UnderAuctionator(tt, first, tt:NumLines())
