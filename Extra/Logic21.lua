@@ -92,7 +92,7 @@ local function GroupStates()
         local r = g and F.Read(id)
         if r then
             local a = acc[g]
-            if not a then a = { day = {}, p24 = {}, l24 = {}, p6 = {}, fell = {} }; acc[g] = a end
+            if not a then a = { day = {}, p24 = {}, l24 = {}, p6 = {}, fell = {}, sample = id }; acc[g] = a end
             if r.vwap then a.day[#a.day + 1] = r.vwap / r.usual end
             if r.p24 and r.l24 then
                 a.p24[#a.p24 + 1], a.l24[#a.l24 + 1] = r.p24, r.l24
@@ -102,7 +102,7 @@ local function GroupStates()
         end
     end
     for g, a in pairs(acc) do
-        local s = { name = groupOf[g], state = "quiet" }
+        local s = { name = groupOf[g], state = "quiet", sample = a.sample }
         if #a.day >= 3 then s.day = Med(a.day) end
         if #a.p24 >= G_MIN then
             s.p24, s.l24 = Med(a.p24), Med(a.l24)
@@ -125,7 +125,7 @@ function E.Alerts()
     local out = {}
     local rank = { falling = 1, watching = 2, settling = 3 }
     for g, s in pairs(GroupStates()) do
-        if s.state ~= "quiet" then out[#out + 1] = { key = g, name = s.name, state = s.state, p24 = s.p24, l24 = s.l24 } end
+        if s.state ~= "quiet" then out[#out + 1] = { key = g, name = s.name, state = s.state, p24 = s.p24, l24 = s.l24, sample = s.sample } end
     end
     table.sort(out, function(a, b)
         if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end

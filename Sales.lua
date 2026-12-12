@@ -270,11 +270,6 @@ function Sa.Pressure(itemID)
     return press, day
 end
 -- the day as a word: "today", "yesterday"
-function Sa.PressureWhen(day)
-    local d = FT.Day() - (day or 0)
-    return d <= 0 and FT.L["today"] or FT.L["yesterday"]
-end
-
 function Sa.Rate(itemID, days)
     if not itemID or not FT.db then return nil end
     return Better(RateOf(Days(itemID), days), FT.Feed and FT.Feed.Rate(itemID))

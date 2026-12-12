@@ -3740,48 +3740,44 @@ step("item asks", function()
 end)
 
 
--- (95.11) Invest > Hold: items near their vendor floor, the oversupplied left out, the lane drawn
-step("invest hold", function()
-  local T = FT.Tabs.signals
-  -- (Update 128) a material made to sit at its vendor price, selling: on the list only with a reason it may rise
-  -- (that reason leads its row); oversupplied: left out; gear: never
-  local id
-  for _, r in ipairs(FT.Market.Rows() or {}) do
-    local rt = FT.Sales.Rate(r.id)
-    if r.price and r.price > 100 and (r.cls == 7 or r.cls == 0) and rt and rt.perDay >= 5 and not FT.VendorSkip(r.id, r.price) then id = r.id break end
-  end
-  assert(id, "a selling material")
-  local realSell, realPress = FT.VendorSell, FT.Sales.Pressure
-  local p = FT.Market.Row(id).price
-  FT.VendorSell = function(i) if i == id then return math.floor(p / 1.2) end return realSell(i) end
-  local function onList()
-    for _, x in ipairs(T.HoldRows()) do if x.id == id then return x end end
-  end
-  FT.Sales.Pressure = function(i) if i == id then return "down", FT.Day() end return realPress(i) end
-  assert(not onList(), "oversupplied: left out")
-  FT.Sales.Pressure = function(i) if i == id then return "up", FT.Day() end return realPress(i) end
-  local up = onList()
-  assert(up and up.signal == "STOCK", "selling out: a stock")
-  assert(up.reason:find("selling out today", 1, true) == nil or up.reason:find("selling out", 1, true), "its reason leads")
-  local first = up.reason:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  assert(first:find("^selling out") or first:find("levelers"), "the reason leads, not the vendor floor: " .. first)
-  FT.VendorSell, FT.Sales.Pressure = realSell, realPress
-  for _, x in ipairs(T.HoldRows()) do
-    local r = FT.Market.Row(x.id)
-    assert(r.cls == 0 or r.cls == 5 or r.cls == 7, "materials and consumables only: " .. tostring(x.id))
-  end
-  -- every row is within 1.5x of what a vendor pays
-  for _, x in ipairs(T.HoldRows()) do
-    local v = FT.VendorSell(x.id)
-    local pr = FT.Market.Row(x.id).price
-    assert(v and pr >= v * 0.95 and pr <= v * 1.5, "near the floor: " .. tostring(x.id))
-  end
-  -- the lane draws
-  FT.ShowSub("make", "levelmats"); mock.run(0.5)
-  T.investLane = "hold"
-  T.RefreshMats(); mock.run(0.5)
-  print("invest hold: " .. #T.HoldRows() .. " items near their vendor floor")
-  T.investLane = "level"
+-- (Update 131) Make gold's lanes: Crafts that pay (a ready cooldown first, on its character), Markets to watch (a
+-- group on the move, the study's buys), Levelers; Hold is gone
+step("make gold lanes", function()
+  local T, E, F, CR = FT.Tabs.signals, FT.Engine, FT.Feed, FT.Craft
+  local keepReady = CR.ReadyCooldowns
+  CR.ReadyCooldowns = function() return { { who = "Aggrend", name = "Mooncloth", recipe = { output = 14342 }, profit = 61000, days = 4, at = time() - 50000 } } end
+  local rows = T.CraftLaneRows()
+  CR.ReadyCooldowns = keepReady
+  assert(rows[1] and rows[1].id == 14342 and rows[1].reason:find("Aggrend", 1, true), "Crafts that pay: the ready cooldown first, on its character")
+  for _, x in ipairs(rows) do assert(x.signal == "CRAFT", "only crafts") end
+  -- Markets to watch: a group falling, and a clean dip the study backs
+  local saveRead, saveIDs, savePrice = F.Read, F.ReadIDs, FT.Price
+  local reads, ids = {}, {}
+  for k = 1, 9 do if k % 5 ~= 0 then reads[991000 + k] = { usual = 1000, vwap = 1000, swing = 0.2, thru = 0.7, salesx = 1 }; ids[991000 + k] = true end end
+  reads[991001].vwap = 800
+  F.Read = function(id) return reads[id] end
+  F.ReadIDs = function() return ids end
+  FT.Price = function(id) return reads[id] and reads[id].vwap, time() - 60, "mine", 10 end
+  local ok, err = pcall(function()
+    E.Forget(); F.House().t = (F.House().t or 0) + 1
+    local w = T.WatchLaneRows()
+    local dip
+    for _, x in ipairs(w) do if x.id == 991001 then dip = x end end
+    assert(dip and dip.signal == "BUY", "Markets to watch: the clean dip")
+    for id in pairs(ids) do reads[id].p24, reads[id].l24 = 0.88, 1.4 end
+    F.House().t = F.House().t + 1
+    w = T.WatchLaneRows()
+    assert(w[1] and w[1].title and w[1].title:find("falling", 1, true) and w[1].signal == "AVOID", "a falling group leads")
+    for _, x in ipairs(w) do assert(x.signal ~= "BUY", "no buys in a falling group") end
+    -- the lanes draw
+    FT.ShowSub("make", "levelmats"); mock.run(0.3)
+    for _, lane in ipairs({ "crafts", "watch", "level" }) do T.investLane = lane; T.RefreshMats(); mock.run(0.2) end
+  end)
+  F.Read, F.ReadIDs, FT.Price = saveRead, saveIDs, savePrice
+  F.House().t = (F.House().t or 0) + 1
+  E.Forget()
+  T.investLane = "crafts"
+  assert(ok, err)
 end)
 
 

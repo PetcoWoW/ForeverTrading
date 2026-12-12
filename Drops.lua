@@ -144,28 +144,6 @@ function D.BestSpot(level)
     bestCache, bestFor, bestLevel = best, rows, level
     return best
 end
--- (95.14, Jay: "smooth it all") the same, for a caller that can do without it for now (the Outlook's farm anchor, in
--- the brain's background calls): what's known (nil before the first), and every mob weighed a few ms a frame - all
--- 4,000 at once was ~50 ms in one frame 12 s after login
-local bestJob
-function D.BestSpotSoon(level)
-    level = level or (FT.Me and FT.Me.MainLevel()) or 60
-    local rows = FT.Market.Rows()
-    if bestFor == rows and bestLevel == level then return bestCache end
-    if bestJob or not rows then return nil end
-    local ids = {}
-    for n in pairs(FT.SRC_N or {}) do ids[#ids + 1] = n end
-    local best
-    bestJob = FT.Job("farm:best", #ids, function(k)
-        if FT.Market.Rows() ~= rows then bestJob = nil return false end
-        best = BestOf(ids[k], level, best)
-    end, function()
-        bestJob = nil
-        if FT.Market.Rows() == rows then bestCache, bestFor, bestLevel = best, rows, level end
-    end, 2)
-    return nil
-end
-
 -- a world drop: lowest level, about 1 in how many kills (nil: not one)
 function D.World(id)
     local s = FT.SRC_WORLD and FT.SRC_WORLD[id]

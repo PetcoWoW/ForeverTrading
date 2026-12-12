@@ -352,3 +352,48 @@ end)
         assert(both <= 1, "one call per item you hold")
         FT.Outlook.For, FT.Port.Holdings = keepFor, keepHold
       end
+
+
+-- (95.11) Invest > Hold: items near their vendor floor, the oversupplied left out, the lane drawn
+step("invest hold", function()
+  local T = FT.Tabs.signals
+  -- (Update 128) a material made to sit at its vendor price, selling: on the list only with a reason it may rise
+  -- (that reason leads its row); oversupplied: left out; gear: never
+  local id
+  for _, r in ipairs(FT.Market.Rows() or {}) do
+    local rt = FT.Sales.Rate(r.id)
+    if r.price and r.price > 100 and (r.cls == 7 or r.cls == 0) and rt and rt.perDay >= 5 and not FT.VendorSkip(r.id, r.price) then id = r.id break end
+  end
+  assert(id, "a selling material")
+  local realSell, realPress = FT.VendorSell, FT.Sales.Pressure
+  local p = FT.Market.Row(id).price
+  FT.VendorSell = function(i) if i == id then return math.floor(p / 1.2) end return realSell(i) end
+  local function onList()
+    for _, x in ipairs(T.HoldRows()) do if x.id == id then return x end end
+  end
+  FT.Sales.Pressure = function(i) if i == id then return "down", FT.Day() end return realPress(i) end
+  assert(not onList(), "oversupplied: left out")
+  FT.Sales.Pressure = function(i) if i == id then return "up", FT.Day() end return realPress(i) end
+  local up = onList()
+  assert(up and up.signal == "STOCK", "selling out: a stock")
+  assert(up.reason:find("selling out today", 1, true) == nil or up.reason:find("selling out", 1, true), "its reason leads")
+  local first = up.reason:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  assert(first:find("^selling out") or first:find("levelers"), "the reason leads, not the vendor floor: " .. first)
+  FT.VendorSell, FT.Sales.Pressure = realSell, realPress
+  for _, x in ipairs(T.HoldRows()) do
+    local r = FT.Market.Row(x.id)
+    assert(r.cls == 0 or r.cls == 5 or r.cls == 7, "materials and consumables only: " .. tostring(x.id))
+  end
+  -- every row is within 1.5x of what a vendor pays
+  for _, x in ipairs(T.HoldRows()) do
+    local v = FT.VendorSell(x.id)
+    local pr = FT.Market.Row(x.id).price
+    assert(v and pr >= v * 0.95 and pr <= v * 1.5, "near the floor: " .. tostring(x.id))
+  end
+  -- the lane draws
+  FT.ShowSub("make", "levelmats"); mock.run(0.5)
+  T.investLane = "hold"
+  T.RefreshMats(); mock.run(0.5)
+  print("invest hold: " .. #T.HoldRows() .. " items near their vendor floor")
+  T.investLane = "level"
+end)
