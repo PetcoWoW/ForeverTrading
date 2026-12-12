@@ -246,8 +246,10 @@ end
 -- The ways a message goes
 ---------------------------------------------------------------------------
 -- the guild, then the group (a raid or a party)
+-- (Update 132) the realm's Wolf channel first, when we're in it (Sources/Net.lua): "C"
 local function Broadcasts()
     local ways = {}
+    if FT.Net and FT.Net.ChanID and FT.Net.ChanID() then ways[#ways + 1] = "C" end
     if InGuild() then ways[#ways + 1] = "GUILD" end
     if IsInRaid and IsInRaid() then
         ways[#ways + 1] = "RAID"
@@ -266,7 +268,11 @@ local function SayOn(lane, channel, ...)
     local api = C_ChatInfo and C_ChatInfo.SendAddonMessage
     if not api then return false, "no API" end
     local chatType, target = channel, nil
-    if IsWhisper(channel) then
+    if channel == "C" then
+        target = FT.Net and FT.Net.ChanID and FT.Net.ChanID()
+        if not target then return false, "no channel" end
+        chatType = "CHANNEL"
+    elseif IsWhisper(channel) then
         chatType, target = "WHISPER", channel:sub(3)
         whisperedAt[target] = GetTime()
     end
@@ -975,6 +981,7 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if kind == "T" then return end
     X.Met(sender)
     if channel == "WHISPER" then channel = "W:" .. Short(sender) end
+    if channel == "CHANNEL" then channel = "C" end
     if STREAM[kind] then return STREAM[kind](sender, f) end
     Log("heard", kind, "from", Short(sender), "on", channel)
     -- a newer exchange than ours: not understood
@@ -987,6 +994,7 @@ end)
 ---------------------------------------------------------------------------
 local function WayName(key)
     if key == "GUILD" then return L["guild"] end
+    if key == "C" then return L["the server's Wolf channel"] end
     if key == "W" then return L["whisper"] end
     return L["group"]
 end

@@ -29,6 +29,7 @@ local AGREE_WITHIN = 2 * 3600
 local FARM_EVERY = 30 * 60
 local DEAL_GAP = 30 * 60      -- the same item's deal said again at most this often
 local DEALS_AN_HOUR = 6
+local QUEUE_MAX = 300         -- (Update 132) messages waiting to go, at most
 
 local queue = {}
 local bestOf = {} -- (v0.51) the pooled loot's index: "F" / "O" -> item -> { key, per, c } (Index below)
@@ -50,11 +51,106 @@ local function IsMe(sender)
 end
 local function Fighting() return InCombatLockdown and InCombatLockdown() end
 
+---------------------------------------------------------------------------
+-- (Update 132) The realm's Wolf channel: every Wolf on this server joins one unlisted channel with a password,
+-- hidden from every chat window (its notices filtered out), so the network reaches every Wolf user on the server and
+-- side, not only your guild and group (Jay checked in game that Forever carries addon messages in a custom channel).
+-- A name that can't be joined moves us to the next; every 10 minutes one on a later name tries the first again, so
+-- the network comes back together. Settings > Exchange "Share with every Wolf on the server" turns it off (guild and
+-- group only, as before). Nothing is shown or said in chat, ever.
+---------------------------------------------------------------------------
+local CHAN_NAMES = { "WolfPackNetA", "WolfPackNetB", "WolfPackNetC" }
+local CHAN_PASS = "howl131"
+local chan = { index = 0, name = nil, id = nil, tries = 0, failed = nil }
+N.chan = chan
+local function RealmOn() return On() and FT.S.netRealm ~= false end
+local function OurChannel(name)
+    if type(name) ~= "string" or (FT.Secret and FT.Secret(name)) then return false end
+    return name:find("WolfPackNet", 1, true) ~= nil
+end
+N.OurChannel = OurChannel
+local function HideChannel(name)
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        local frame = _G["ChatFrame" .. i]
+        if frame and ChatFrame_RemoveChannel then pcall(ChatFrame_RemoveChannel, frame, name) end
+    end
+end
+local filtered
+local function Filter(_, _, _, _, _, channelString, _, _, _, _, baseName)
+    return OurChannel(baseName) or OurChannel(channelString)
+end
+local function LiveID(name)
+    if not (name and GetChannelName) then return nil end
+    local ok, id = pcall(GetChannelName, name)
+    return ok and type(id) == "number" and id > 0 and id or nil
+end
+function N.ChanID()
+    if not RealmOn() then return nil end
+    if chan.id and LiveID(chan.name) ~= chan.id then chan.id = nil end
+    return chan.id
+end
+function N.JoinChannel()
+    if not RealmOn() or chan.failed or chan.id then return end
+    if not filtered and ChatFrame_AddMessageEventFilter then
+        filtered = true
+        for _, ev in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_JOIN",
+            "CHAT_MSG_CHANNEL_LEAVE" }) do pcall(ChatFrame_AddMessageEventFilter, ev, Filter) end
+    end
+    chan.index = chan.index + 1
+    local name = CHAN_NAMES[chan.index]
+    if not name then chan.failed = true return end
+    chan.name, chan.tries = name, chan.tries + 1
+    local join = JoinTemporaryChannel or JoinChannelByName
+    if join then pcall(join, name, CHAN_PASS) end
+    C_Timer.After(3 * chan.tries, function()
+        if chan.name ~= name then return end
+        chan.id = LiveID(name)
+        if chan.id then
+            chan.tries = 0
+            HideChannel(name)
+            FT.Fire("FT_NET_CHANNEL")
+        elseif chan.tries < 3 then
+            chan.index = chan.index - 1 -- (a slow login: the same name again)
+            N.JoinChannel()
+        else
+            chan.tries = 0
+            N.JoinChannel() -- (taken: the next name)
+        end
+    end)
+end
+function N.LeaveChannel()
+    if chan.name and LeaveChannelByName then pcall(LeaveChannelByName, chan.name) end
+    chan.index, chan.name, chan.id, chan.tries, chan.failed = 0, nil, nil, 0, nil
+end
+FT.On("FT_READY", function()
+    C_Timer.After(15, N.JoinChannel)
+    -- on a later name, or out of it: back to the first now and then
+    FT.Ticker(600, function()
+        if not RealmOn() then if chan.name then N.LeaveChannel() end return end
+        if not N.ChanID() or chan.index > 1 then N.LeaveChannel(); N.JoinChannel() end
+    end)
+end)
+FT.On("FT_SETTINGS_CHANGED", function()
+    if RealmOn() and not chan.name then N.JoinChannel() elseif not RealmOn() and chan.name then N.LeaveChannel() end
+end)
+
+-- where a message goes: the realm's channel when we're in it (it reaches the guild and group too); else the guild,
+-- then the group. Each entry: { chatType, target }
 local function Channels()
     local out = {}
-    if IsInGuild and IsInGuild() then out[#out + 1] = "GUILD" end
-    if IsInRaid and IsInRaid() then out[#out + 1] = "RAID" elseif IsInGroup and IsInGroup() then out[#out + 1] = "PARTY" end
+    local id = N.ChanID()
+    if id then out[1] = { "CHANNEL", id } return out end
+    if IsInGuild and IsInGuild() then out[#out + 1] = { "GUILD" } end
+    if IsInRaid and IsInRaid() then out[#out + 1] = { "RAID" } elseif IsInGroup and IsInGroup() then out[#out + 1] = { "PARTY" } end
     return out
+end
+N.Channels = Channels
+-- (dungeons, battlegrounds, raids: the channel waits, as in a fight)
+local function Held()
+    if InCombatLockdown and InCombatLockdown() then return true end
+    local inInst, kind = false, nil
+    if IsInInstance then inInst, kind = IsInInstance() end
+    return inInst and kind ~= "none" and kind ~= nil
 end
 
 -- v0.50: every message ends with the sender's Wolf version ("v0.50"): a newer one heard means one chat line
@@ -72,13 +168,19 @@ local function Push(...)
     if tag then parts[#parts + 1] = tag end
     local text = table.concat(parts, "\t")
     if #text > 250 then return end
-    for _, ch in ipairs(Channels()) do queue[#queue + 1] = { ch, text } end
+    for _, ch in ipairs(Channels()) do queue[#queue + 1] = { ch[1], text, ch[2] } end
+    -- (a busy realm: the oldest go first, the queue never grows past QUEUE_MAX)
+    while #queue > QUEUE_MAX do table.remove(queue, 1) end
 end
 
 local function Pump()
-    if #queue == 0 or Fighting() or not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+    if #queue == 0 or Fighting() or Held() or not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
     local m = table.remove(queue, 1)
-    pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], m[1])
+    -- (a channel left since it was queued: the guild instead)
+    if m[1] == "CHANNEL" and not N.ChanID() then
+        if IsInGuild and IsInGuild() then m[1], m[3] = "GUILD", nil else return end
+    end
+    pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], m[1], m[3])
 end
 
 -- what's in the queue (for the Settings line and the tests)
@@ -426,7 +528,7 @@ end
 ---------------------------------------------------------------------------
 FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" or not sender or IsMe(sender) or not On() then return end
-    if channel ~= "GUILD" and channel ~= "PARTY" and channel ~= "RAID" then return end
+    if channel ~= "GUILD" and channel ~= "PARTY" and channel ~= "RAID" and channel ~= "CHANNEL" then return end
     local kind, proto, a, b, c, d, e = strsplit("\t", text)
     if proto ~= PROTO then return end
     if FT.Share and FT.Share.Met then FT.Share.Met(sender) end

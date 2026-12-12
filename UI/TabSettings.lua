@@ -215,6 +215,9 @@ local SETTINGS = {
     -- (Update 109) the one switch
     sharePrices = { "check", "Share prices",
         tip = "Your auction house scans go to other Wolf users on your server, and theirs come to you: your guild, your group, and Wolf users you've met. Only what someone saw at the auction house travels, as hidden messages in the background, never in a fight. Off: nothing goes out or comes in." },
+    -- (Update 132) the server's hidden Wolf channel: every Wolf user on the server and side, not only guild and group
+    netRealm = { "check", "Share with every Wolf on the server",
+        tip = "Prices go to and come from every Wolf user on your server and side, through a hidden channel that never shows in chat. Off: your guild and group only." },
     netDeals = { "check", "Their deals in chat", tip = "A watchlist deal another Wolf user found: one line in chat (6 an hour at most)." },
     -- (Update 69) which pages get used, counted with no names: helps decide what Wolf keeps and what it folds away
     shareUsage = { "check", "Share which pages I use",
@@ -463,7 +466,7 @@ local SECTIONS = {
         "watchLive", "watchMaterials", "farmTips", "undercutAlert" } },
     { "Signals", "right", rows = { "minProfit", "minMargin", "sellAbove", "buyBelow", "avgDays", "holdTrends", "outlookAnchors",
         "spikeGuard", "spikeAbove", "fallBelow", "floodAbove", "dealBelow", "dealMin" } },
-    { "Exchange", "right", rows = { "sharePrices", "netDeals", "shareUsage", AskRow } },
+    { "Exchange", "right", rows = { "sharePrices", "netRealm", "netDeals", "shareUsage", AskRow } },
     { "Data", "right", rows = { "keepDaily", "trackAll", "keepDays", FootprintRow, UnseenRow, ReloadRow } },
     { "About", "right", basic = true, rows = { AboutRows } },
 }

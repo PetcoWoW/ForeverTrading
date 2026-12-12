@@ -291,6 +291,7 @@ FT.DEFAULTS = {
     shareSend = true,       -- give our fresh scan to guild and group members who ask
     shareAsk = true,        -- (Update 109) under Share prices: ask by itself when the market's prices are an hour old
     sharePrices = true,     -- (Update 109) the one switch: the network - our scans out, others' in, guild, group and beyond
+    netRealm = true,        -- (Update 132) the server's hidden Wolf channel: every Wolf user on the server and side
     -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
     -- Auctionator") off: Wolf reads the auction house only when you press Scan. On: the arrival check (freshScan),
     -- the open item's live price (liveRefresh), as before 89.9
