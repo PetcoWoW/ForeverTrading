@@ -1,0 +1,93 @@
+-- the recipes
+9101:Potion A | tailoring 9101 x1 | 2 materials | incomplete nil | id 501 | by Crafty, Jay
+9101:Potion A2 | Alchemy 9101 x1 | 1 materials | incomplete nil | id 502 | by Jay
+9105:Elixir B | Alchemy 9105 x2 | 1 materials | incomplete nil | id nil | by Jay
+9107:Silk Sash | tailoring 9107 x1 | 2 materials | incomplete nil | id 504 | by Crafty, Jay
+9109:Loser | Alchemy 9109 x1 | 1 materials | incomplete nil | id nil | by Jay
+9113:Vendor Thing | Tailoring 9113 x1 | 1 materials | incomplete nil | id nil | by Jay
+9114:Slow Seller | Tailoring 9114 x1 | 1 materials | incomplete nil | id nil | by Jay
+9115:Spiky | Tailoring 9115 x1 | 1 materials | incomplete nil | id nil | by Jay
+9117:Good One | Tailoring 9117 x1 | 2 materials | incomplete nil | id nil | by Jay
+by output 9101: 2, 9119: nil; best 9101: 9101:Potion A2
+professions: Alchemy, Tailoring, tailoring
+each item: 9107 9101 9108 9101 9102 9103 9101 9104 9105 9106 9109 9111 9113 9112 9114 9116 9115 9110 9117 9118 9110
+-- the cheapest way
+9102 xnil: 10 ah nil
+9102 x3: 10 ah nil
+9102 x5: 10.8 ah nil
+9102 x40: 10 ah nil
+9103 xnil: 25 vendor nil
+9104 x2: 28 vendor~ nil
+9116 xnil: 5 vendor~ nil
+9108 xnil: 450 vendor nil
+9101 xnil: 56 craft 9101:Potion A2
+9107 xnil: 300 ah nil
+9112 x3: 50 ah nil
+9118 xnil: 60 vendor nil
+9106 xnil: nil nil nil
+not crafting: 9107 300
+-- each recipe
+9101:Potion A: cost 67 complete true missing nil sell 95 raw 100 spike nil revenue 90.25 via ah vendor nil lost nil profit 23.25 margin 0.257618 roi 0.347015
+  9102 x4: 10.5 ah nil = 42
+  9103 x1: 25 vendor nil = 25
+  liquidity=high signal=WATCH strength=1 reason=Small profit: 23|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t (26%) sell=SELL sellStrength=2 sellReason=sell? 100 risks=
+  the same again: true; materials to follow: 9102
+9101:Potion A2: cost 56 complete true missing nil sell 95 raw 100 spike nil revenue 90.25 via ah vendor nil lost nil profit 34.25 margin 0.379501 roi 0.611607
+  9104 x2: 28 vendor~ nil = 56
+  liquidity=high signal=WATCH strength=1 reason=Small profit: 34|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t (38%) sell=SELL sellStrength=2 sellReason=sell? 100 risks=
+  the same again: true; materials to follow: 
+9105:Elixir B: cost 0 complete false missing 9106 sell 300 raw 300 spike nil revenue 570 via ah vendor 80 lost nil profit nil margin nil roi nil
+  9106 x3: nil nil nil = nil
+  liquidity=low signal=NODATA strength=0 reason=No price for Item 9106 sell=SELL sellStrength=2 sellReason=sell? 300 risks=falling fast
+  the same again: true; materials to follow: 9106
+9107:Silk Sash: cost 506 complete true missing nil sell 300 raw 300 spike nil revenue 285 via ah vendor nil lost nil profit -221 margin -0.775439 roi -0.436759
+  9101 x1: 56 craft 9101:Potion A2 = 56
+  9108 x1: 450 vendor nil = 450
+  liquidity=medium signal=AVOID strength=3 reason=Loses 2|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 21|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t per craft sell=SELL sellStrength=2 sellReason=sell? 300 risks=
+  the same again: true; materials to follow: 
+9109:Loser: cost 1000 complete true missing nil sell 50 raw 50 spike nil revenue 47.5 via ah vendor nil lost nil profit -952.5 margin -20.0526 roi -0.9525
+  9111 x1: 1000 ah nil = 1000
+  liquidity=low signal=AVOID strength=3 reason=Loses 9|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 53|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t per craft sell=SELL sellStrength=2 sellReason=sell? 50 risks=
+  the same again: true; materials to follow: 9111
+9113:Vendor Thing: cost 100 complete true missing nil sell 400 raw 400 spike nil revenue 900 via vendor vendor 900 lost nil profit 800 margin 0.888889 roi 8
+  9112 x2: 50 ah nil = 100
+  liquidity=low signal=CRAFT strength=3 reason=Profit 8|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t (89%) sell=SELL sellStrength=2 sellReason=sell? 400 risks=
+  the same again: true; materials to follow: 9112
+9114:Slow Seller: cost 15 complete true missing nil sell 200 raw 200 spike nil revenue 186 via ah vendor 10 lost 4 profit 171 margin 0.919355 roi 11.4
+  9116 x3: 5 vendor~ nil = 15
+  liquidity=medium signal=RISKY strength=2 reason=flooded; more sellers sell=SELL sellStrength=2 sellReason=sell? 200 risks=flooded; more sellers
+  the same again: true; materials to follow: 
+9115:Spiky: cost 40 complete true missing nil sell 600 raw 900 spike true revenue 570 via ah vendor nil lost nil profit 530 margin 0.929825 roi 13.25
+  9110 x2: 20 ah nil = 40
+  liquidity=high signal=CRAFT strength=3 reason=Profit 5|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t (93%)  ||  |cbuyout? counted at 6|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t|r sell=SELL sellStrength=2 sellReason=sell? 900 risks=
+  the same again: true; materials to follow: 9110
+9117:Good One: cost 140 complete true missing nil sell 2000 raw 2000 spike nil revenue 1900 via ah vendor nil lost nil profit 1760 margin 0.926316 roi 12.5714
+  9118 x2: 60 vendor nil = 120
+  9110 x1: 20 ah nil = 20
+  liquidity=high signal=CRAFT strength=3 reason=Profit 17|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 60|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t (93%) sell=SELL sellStrength=2 sellReason=sell? 2000 risks=
+  the same again: true; materials to follow: 9110
+-- you craft it
+9101: |cyou craft it: +34|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each|r | 9101:Potion A2 | 34.25
+9105: |cyou craft it (Jay)|r | 9105:Elixir B | nil
+9107: |cyou craft it: no profit now|r | 9107:Silk Sash | -221
+9113: |cyou craft it: +8|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t each|r | 9113:Vendor Thing | 800
+9117: |cyou craft it: +17|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 60|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each|r | 9117:Good One | 1760
+9119: nil | nil | nil
+9999: nil | nil | nil
+asked again: true
+-- finding
+find: Good One nil nil
+db:77001: 9101:Potion A Potion A
+db:77002: 9101:Potion A Potion A
+db:77003: db:77003 Bolt
+db:1: nil nil
+-- where a recipe comes from
+9101:Potion A: items 9110 9111 trainer nil vendor Bob line line of 9110 ah 9111@1000/3
+9117:Good One: items  trainer true vendor nil line nil ah nil
+9113:Vendor Thing: items  trainer true vendor nil line nil ah nil
+-- margin history
+today-3: revenue 85.5 cost 57 profit 28.5 start true
+today-2: revenue 85.5 cost 61 profit 24.5 start true
+today-1: revenue 104.5 cost 61 profit 43.5 start true
+today+0: revenue 90.25 cost 67 profit 23.25 start true
+default days: 4

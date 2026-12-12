@@ -1,0 +1,2 @@
+-- A spare file (kept in the file list: a new or removed file makes players restart the game to update).
+-- Its dungeon data moved to Wolf Data (WolfData/Dungeons.lua).

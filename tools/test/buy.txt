@@ -1,0 +1,75 @@
+-- a stack or gear
+2589: true
+15215: false
+7078: true
+4306: true
+12345: false
+2589: true
+99999: true
+nil: nil
+-- a stack, at the server's price
+start: true, busy true
+tell: A purchase is waiting for the server.
+again: false
+asked [Buy] Buy 20 x |cItem 14047|r for 5|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t? / 26|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. | ok Buy
+tell: Answer the question about the purchase first.
+again while it asks: false
+tell: A purchase is waiting for the server.
+again, waiting for the server: false
+print: Bought: 20 x |cItem 14047|r for 5|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t.
+fire FT_AH_BOUGHT 14047 20 520
+live search 14047
+busy: false
+-- dearer than the book, then the price changes, then it fails
+asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cDearer than the listings showed (20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each): some were bought meanwhile.|r | ok Buy
+asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t? / 31|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cThe price changed: it was 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t, now 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t.|r | ok Buy after 1.2
+tell: The purchase didn't go through.
+live search 14047
+busy: false
+-- too dear; gone; the quote runs out; kept
+tell: Not enough gold: 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t needed.
+the window closed
+the window closed
+tell: The price isn't available any more: the lots changed. Try again.
+live search 14047
+asked [Buy] Buy 10 x |cItem 14047|r for 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. /  / |cDearer than the listings showed (20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each): some were bought meanwhile.|r | ok Buy
+tell: The server's price ran out: press Buy again.
+the window closed
+busy: true
+kept: busy false
+-- gear: its cheapest buyout, not yours, one item
+asked the server for 15215
+asked [Buy] Buy out [Sword] for 11|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t? / Its cheapest auction with a buyout right now. /  / |cDearer than the listings showed (10|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t each): some were bought meanwhile.|r | ok Buy
+another's completed: busy true
+print: Bought out: |cItem 15215|r for 11|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t.
+fire FT_AH_BOUGHT 15215 1 110000
+live search 15215
+busy: false
+-- gear: none yet, then none at all; too dear; refused
+asked the server for 15215
+more may come: busy true
+tell: No auction of it to buy out right now.
+busy: false
+asked the server for 15215
+tell: Not enough gold: 9|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t needed.
+asked the server for 15215
+asked [Buy] Buy out |cItem 15215|r for 9|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t? / Its cheapest auction with a buyout right now. | ok Buy
+tell: The purchase didn't go through.
+live search 15215
+busy: false
+-- blocked; the server too busy; no answer; closing
+the game's window
+searched in the game's window: 14047
+tell: The game stopped Wolf's purchase this time: its own window is searching the item - buy there.
+tell: The auction house is busy: try again in a few seconds.
+live search 14047
+no answer, not asked yet: busy false
+asked [Buy] Buy 5 x |cItem 14047|r for 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. | ok Buy
+tell: No answer from the server about the purchase: check your bags and mailbox.
+live search 14047
+no answer after buying: busy false
+asked [Buy] Buy 5 x |cItem 14047|r for 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t? / 20|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each - the server's price right now. | ok Buy
+the window closed
+busy: false
+tell: Talk to an auctioneer to buy.
+away: false

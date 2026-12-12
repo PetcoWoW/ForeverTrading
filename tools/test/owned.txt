@@ -1,0 +1,66 @@
+-- read at the auction house
+print: Undercut: [Linen Cloth] - yours 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t, now 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t.
+print: Undercut: [Thorium Bar] - yours 25|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t, now 24|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t.
+print: Undercut: [Essence of Fire] - yours 2|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t, now 1|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t.
+print: Undercut: [Purple Lotus] - yours 40|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t, now 30|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t.
+6 auctions, live true
+#501 item 2589 x20 unit 30 | left 35997 | others' low 25, ahead 40, sure true, bait - | undercut 25
+  wait at 24: 40 cheaper than yours; at 400 a day, about 166 sell in the 10 h yours has left - yours too, likely. Waiting costs nothing; posting again costs a deposit.
+#502 item 12359 x5 unit 2500 | left 5397 | others' low 2400, ahead 11, sure true, bait 1500 | undercut 2400
+  repost at 2399: 11 cheaper than yours; at 2.0 a day, only about 0 sell in the 1 h yours has left - yours likely won't. Take it off and post it again at 23|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 99|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t (the deposit is lost, a new one is paid).
+#503 item 7078 x2 unit 20000 | left 28800 | others' low 15000, ahead nil, sure false, bait - | undercut 15000
+  low at 14999: Under the lowest would be 1|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t 49|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t: far under its normal price (or the vendor's). Better to wait for the cheap ones to go, or let yours run out.
+#504 item 14047 x10 unit 900 | left 597 | others' low nil, ahead nil, sure false, bait - | undercut nil
+#505 item 4306 x3 unit 300 sold | left 0 | others' low -, ahead -, sure -, bait - | undercut nil
+#506 item 8831 x4 unit 4000 | left 19997 | others' low 3000, ahead 6, sure true, bait - | undercut 3000
+  low at 2999: Under the lowest would be 29|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 99|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t: far under its normal price (or the vendor's). Better to wait for the cheap ones to go, or let yours run out.
+mine of 2589: 20 at 30, low 25
+mine of 12359: 5 at 2500, low 2400
+mine of 7078: 2 at 20000, low 15000
+mine of 4306: none
+mine of 999: none
+-- a letter: one ended; one taken off before the list comes; one posted
+ended, its count: 5
+#507 item 2592 x1 unit 50
+#501 item 2589 x20 unit 30
+#504 item 14047 x10 unit 900
+#505 item 4306 x3 unit 300 sold
+#506 item 8831 x4 unit 4000
+-- away from the auction house, 20 minutes later
+4 auctions, live false
+#507 item 2592 x1 unit 50 | left 42000
+#501 item 2589 x20 unit 30 | left 34797
+#505 item 4306 x3 unit 300 sold | left 0
+#506 item 8831 x4 unit 4000 | left 18797
+-- taking one off
+asked: Cancel the auction | Take 20 x [Linen Cloth] off the auction house?
+It comes back by mail; the deposit isn't returned. | Cancel the auction / Keep it
+cancel: true
+busy: true
+print: |c[debug]|r owned: CancelAuction called, auction 501
+print: |c[debug]|r owned: event AUCTION_CANCELED 501
+print: Taken off: 20 x [Linen Cloth] (it comes by mail).
+print: Take it from your mailbox: back in your bags, the Sell page has it first, at a copper under the lowest.
+print: |c[debug]|r owned: asked the server, ready true ok true try 1
+waiting to post again: true, busy false
+print: |cItem 2589|r is back in your bags: the Sell page has it first, at a copper under the lowest.
+-- refused
+asked: Cancel the auction | Take 2 x [Essence of Fire] off the auction house?
+It comes back by mail; the deposit isn't returned. | Cancel the auction / Keep it
+print: |c[debug]|r owned: CancelAuction called, auction 503
+print: |c[debug]|r ah: red message Not enough money
+print: |c[debug]|r ah: event SHOW_ERROR 7 7
+tell: The auction wasn't cancelled. (Not enough money; 7)
+print: |c[debug]|r owned: asked the server, ready true ok true try 1
+-- the game's own line
+asked: Cancel the auction | Take 10 x [Runecloth] off the auction house?
+It comes back by mail; the deposit isn't returned. | Cancel the auction / Keep it
+print: |c[debug]|r owned: CancelAuction called, auction 504
+print: |c[debug]|r owned: system line Auction cancelled.
+print: Taken off: 10 x [Runecloth] (it comes by mail).
+print: |c[debug]|r owned: asked the server, ready true ok true try 1
+-- kept after all
+asked: Cancel the auction | Take 4 x [Purple Lotus] off the auction house?
+It comes back by mail; the deposit isn't returned. | Cancel the auction / Keep it
+busy after keeping it: false
+a sold one: false

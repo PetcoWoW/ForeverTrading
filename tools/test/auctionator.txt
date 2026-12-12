@@ -1,0 +1,91 @@
+-- there and allowed
+loaded true, on true
+turned off: on false, db nil
+at Blackwater: db nil
+-- its prices
+2770: entry true, newest -1, now 1000 1, from 2 days ago today-1=1050/1050/nil, all 2
+2771: entry true, newest 0, now nil, from 2 days ago today0=9/9/nil, all 1
+2772: entry true, newest nil, now 400 nil, from 2 days ago nil, all nil
+2773: entry true, newest -1, now 300 1, from 2 days ago today-1=320/320/nil, all 1
+2774: entry false, newest -, now nil, from 2 days ago nil, all nil
+9999: entry false, newest -, now nil, from 2 days ago nil, all nil
+scan days: today-1; again: true
+keeps: nil
+keeps: 21
+keeps (it errs): nil
+-- our scan button
+closed: false
+no frames: false
+summary errs, full starts: true summary,full
+print: [debug] Auctionator's scan didn't start: ours instead
+ours instead
+summary starts: true
+not with it: false
+-- a search in its Shopping tab
+no api: false
+searched by WolfOfBootyBay: Peacebloom, Silverleaf
+api: true
+api errs: false
+-- its scans, as ours
+  read: 3 500 Bob 2589
+  read: 1 70 Al 2592
+  read: 5 9 nil nil
+  read: nil / nil
+  saved whole: 3 from auctionator, now true
+print: Took Auctionator's full scan: no need to scan again.
+said: FT_SCAN_DONE auctionator
+said: FT_SCAN_DONE auctionator
+said: FT_SCAN_DONE auctionator
+  saved summary: 2 from auctionator, at now
+print: Took Auctionator's scan: 2 items (3 with every gear version), no need to scan again.
+said: FT_SCAN_DONE auctionator
+said: FT_SCAN_DONE auctionator
+  read: 3 500 Bob 2589
+  read: 1 70 Al 2592
+  read: 5 9 nil nil
+  read: nil / nil
+  taken in: 3 from auctionator
+-- its last scan, at login
+never scanned: nil nil
+from the future: nil
+yesterday: true
+had it: nil
+  saved: 162 items (2770..5160, 9642 up, 5001 at 101 x1) from auctionator, at true
+print: Took Auctionator's last scan (1d ago): 162 items.
+said: FT_SCAN_DONE auctionator
+ours newer: nil, asked: 162
+  saved: 162 items (2770..5160, 9642 up, 5001 at 101 x1) from auctionator, at true
+print: Took Auctionator's last scan (1d ago): 162 items.
+said: FT_SCAN_DONE auctionator
+taken: 162
+a search, not a scan: nil
+-- what it sends
+said: FT_SCAN_START auctionator
+after fs_start: scanning true
+said: FT_SCAN_START auctionator
+after is_start: scanning true
+said: FT_SCAN_FAILED auctionator
+after fs_fail: scanning false
+said: FT_SCAN_FAILED auctionator
+after is_fail: scanning false
+  read: 3 500 Bob 2589
+  read: 1 70 Al 2592
+  read: 5 9 nil nil
+  read: nil / nil
+  saved whole from auctionator
+print: Took Auctionator's full scan: no need to scan again.
+said: FT_SCAN_DONE auctionator
+after fs_done: scanning false
+  saved summary: 1 from auctionator
+print: Took Auctionator's scan: 1 items (2 with every gear version), no need to scan again.
+said: FT_SCAN_DONE auctionator
+after is_done: scanning false
+after other: scanning false
+-- what it saves
+observed 2589 700 3 true auctionator
+  read: 3 500 Bob 2589
+  read: 1 70 Al 2592
+  read: 5 9 nil nil
+  read: nil / nil
+  taken in: 3 from auctionator
+hooked: true

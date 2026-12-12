@@ -1,0 +1,47 @@
+# Wolf's news watcher (Update 132): every 10 minutes, Wowhead's news feed - WoW: Forever's stories that can move
+# auction house prices - into news.json on this repo's "news" branch (never main: a story is not a new Wolf). The
+# price robot reads that file into the hourly price file, and Wolfs pass new stories to each other. A public repo's
+# scheduled runs cost nothing; GitHub may start one a few minutes late. Run it by hand from the Actions tab too.
+name: news
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: The news branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q --depth 1 origin news 2>/dev/null; then
+            git worktree add -q /tmp/news FETCH_HEAD
+            ( cd /tmp/news && git checkout -q -B news )
+          else
+            git worktree add -q --detach /tmp/news
+            ( cd /tmp/news && git checkout -q --orphan news && git rm -rq . 2>/dev/null || true )
+          fi
+      - name: Read Wowhead
+        run: node tools/news/watch.mjs /tmp/news/news.json
+      - name: Save it when it changed
+        run: |
+          cd /tmp/news
+          git add news.json 2>/dev/null || exit 0
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -qm "news $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin news

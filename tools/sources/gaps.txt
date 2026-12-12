@@ -1,0 +1,3 @@
+# Sold on the auction house, no source in ForeverDB, Wolf's recipes or hand.json: 2
+15410	Scale of Onyxia	class 7.6
+275940	Solidified Mana Shard	class 15.0

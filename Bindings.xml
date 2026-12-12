@@ -1,0 +1,18 @@
+<Bindings>
+	<!-- (Update 109, time to click) Wolf's own keys: Esc > Key Bindings > Wolf. The game reads this file by itself. -->
+	<Binding name="WOLFOFBOOTYBAY_TOGGLE" header="WOLFOFBOOTYBAY" category="ADDONS">
+		WolfOfBootyBay_Toggle()
+	</Binding>
+	<Binding name="WOLFOFBOOTYBAY_SEARCH" category="ADDONS">
+		WolfOfBootyBay_Search()
+	</Binding>
+	<Binding name="WOLFOFBOOTYBAY_CARD" category="ADDONS">
+		WolfOfBootyBay_CardUnderMouse()
+	</Binding>
+	<Binding name="WOLFOFBOOTYBAY_NEXT" category="ADDONS">
+		WolfOfBootyBay_AHNext()
+	</Binding>
+	<Binding name="WOLFOFBOOTYBAY_MAKE" category="ADDONS">
+		WolfOfBootyBay_MakeNext()
+	</Binding>
+</Bindings>

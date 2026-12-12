@@ -1,0 +1,713 @@
+{
+ "_about": "Forever knowledge the databases don't carry. Each item: kind (gather/scarce/disenchant/workshop/made/special), text shown in Wolf, and src (where it was checked).",
+ "merchantsFavor": {
+  "256729": "A",
+  "256730": "A",
+  "256731": "A",
+  "256732": "A",
+  "256733": "A",
+  "256734": "A",
+  "256735": "A",
+  "248196": "H",
+  "248197": "H",
+  "248198": "H",
+  "248199": "H",
+  "248200": "H",
+  "248201": "H",
+  "248202": "H"
+ },
+ "items": {
+  "10939": {
+   "text": "Disenchanting gear of item level 31-35 (Greater Magic Essence)."
+  },
+  "10978": {
+   "text": "Disenchanting rare gear of item level 21-25."
+  },
+  "10998": {
+   "text": "Disenchanting gear of item level 36-40."
+  },
+  "11082": {
+   "text": "Disenchanting gear of item level 36-40."
+  },
+  "11083": {
+   "text": "Disenchanting gear of item level 36-45."
+  },
+  "11084": {
+   "text": "Disenchanting rare gear of item level 31-35."
+  },
+  "11134": {
+   "text": "Disenchanting gear of item level 41-45."
+  },
+  "11135": {
+   "text": "Disenchanting gear of item level 46-50."
+  },
+  "11137": {
+   "text": "Disenchanting gear of item level 46-55."
+  },
+  "11138": {
+   "text": "Disenchanting rare gear of item level 36-40."
+  },
+  "11139": {
+   "text": "Disenchanting rare gear of item level 41-45."
+  },
+  "11174": {
+   "text": "Disenchanting gear of item level 51-55."
+  },
+  "11175": {
+   "text": "Disenchanting gear of item level 56-60."
+  },
+  "11176": {
+   "text": "Disenchanting gear of item level 56-60."
+  },
+  "11177": {
+   "text": "Disenchanting rare gear of item level 46-50."
+  },
+  "11178": {
+   "text": "Disenchanting rare gear of item level 51-55."
+  },
+  "14343": {
+   "text": "Disenchanting rare gear of item level 56-60."
+  },
+  "14344": {
+   "text": "Disenchanting rare gear of item level 61+."
+  },
+  "16202": {
+   "text": "Disenchanting gear of item level 61-65."
+  },
+  "16203": {
+   "text": "Disenchanting gear of item level 61+."
+  },
+  "20725": {
+   "text": "Disenchanting epic gear of item level 56+ (and some rare high-level gear)."
+  },
+  "274030": {
+   "text": "Disenchanting items from Hyjal Summit or Barrow Deeps, nothing else.",
+   "kind": "disenchant",
+   "src": "its item text (Blizzard)"
+  },
+  "8171": {
+   "text": "Skinning beasts level 50-60: a rare extra beside Rugged Leather (Leatherworking cures it with Refined Deeprock Salt)."
+  },
+  "8368": {
+   "text": "Skinning wolves: a rare extra."
+  },
+  "15415": {
+   "text": "Skinning blue dragonkin (Azshara, Winterspring)."
+  },
+  "15409": {
+   "text": "Made with a Salt Shaker (Leatherworking 250) from Deeprock Salt, once every 3 days.",
+   "kind": "made",
+   "made": {
+    "by": 15846,
+    "from": 8150,
+    "days": 3
+   }
+  },
+  "6291": {
+   "text": "Fishing in the starting zones' waters (skill 1+)."
+  },
+  "12238": {
+   "text": "Fishing off Darkshore's coast."
+  },
+  "13754": {
+   "text": "Fishing in level 45-60 zones' open water (Feralas, Tanaris, Azshara, Stranglethorn's coast)."
+  },
+  "13755": {
+   "text": "Fishing in the winter months, level 45-60 zones' open water."
+  },
+  "13757": {
+   "text": "Fishing in level 45-60 zones' open water."
+  },
+  "13758": {
+   "text": "Fishing in level 35-55 zones' open water."
+  },
+  "13759": {
+   "text": "Fishing at night in level 45-60 zones."
+  },
+  "13760": {
+   "text": "Fishing by day in level 45-60 zones."
+  },
+  "13888": {
+   "text": "Fishing off level 45-60 coasts (Feralas, Tanaris, Azshara)."
+  },
+  "13889": {
+   "text": "Fishing in level 45-60 zones' rivers and lakes."
+  },
+  "13893": {
+   "text": "Fishing off level 45-60 coasts (Tanaris, Azshara, Feralas)."
+  },
+  "13890": {
+   "text": "Fishing: a rare catch."
+  },
+  "273295": {
+   "text": "Fishing: a Forever seasonal catch.",
+   "src": "item data"
+  },
+  "4365": {
+   "text": "Engineering made it in Classic; Forever replaced it with the SAF-T and EZ-Thro line, so only old stock."
+  },
+  "4374": {
+   "text": "Engineering made it in Classic; Forever replaced it with the SAF-T and EZ-Thro line, so only old stock."
+  },
+  "6714": {
+   "text": "Its schematic is a world drop (enemies of level 9-37 and Message in a Bottle)."
+  },
+  "6951": {
+   "text": "Rogues make it (Poisons)."
+  },
+  "2887": {
+   "text": "Drops from wolves: grey, worth its vendor price."
+  },
+  "238645": {
+   "text": "Reward of the quest Main Course (New Avalon, Eastern Plaguelands).",
+   "src": "warcraft.wiki.gg Main Course"
+  },
+  "8350": {
+   "text": "An old Classic item: no longer obtainable."
+  },
+  "9718": {
+   "text": "Quest item: the Blade of Heroes chain."
+  },
+  "11602": {
+   "text": "A key from Blackrock Depths."
+  },
+  "9147": {
+   "text": "An old Classic item: no longer obtainable."
+  },
+  "1339": {
+   "text": "An old Classic item: no longer obtainable."
+  },
+  "23712": {
+   "text": "Pet: from a code card (not in game)."
+  },
+  "23713": {
+   "text": "Pet: from a code card (not in game)."
+  },
+  "268502": {
+   "text": "A Forever companion pet. New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "274964": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "247884": {
+   "text": "An Enchanting material new in Forever. New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "260629": {
+   "text": "A Forever drink. New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "260632": {
+   "text": "A Forever drink. New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "260633": {
+   "text": "A Forever drink. New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "279277": {
+   "text": "Used at a Fathom Stone to call the guardian of the Mathystral Ruins. New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one.",
+   "src": "metaforge.app item page"
+  },
+  "279938": {
+   "text": "A camp object: a Skinner makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "276101": {
+   "text": "Quest item (Zizplink)."
+  },
+  "287966": {
+   "text": "Forever's own version of the Minor Healing Potion (Forever moved the healing potions)."
+  },
+  "289302": {
+   "text": "Quest reward (Quel'Serrar's quest)."
+  },
+  "289303": {
+   "text": "Quest reward (the Hunter epic quest)."
+  },
+  "286640": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "286641": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "249399": {
+   "text": "Scarce: a rare bonus while picking tier-1 herbs (Earthroot, Mageroyal, Briarthorn, Bruiseweed: about 1 in 10-12). Alchemists make Cerulean Dye from it.",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249424": {
+   "text": "Scarce: a rare bonus while picking tier-2 herbs (level 45 zones). Alchemists make Magenta Dye from it.",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249274": {
+   "text": "Scarce: a rare bonus while picking tier-3 herbs (level 60 zones). Alchemists make Viridian Dye from it.",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249391": {
+   "text": "Scarce: a rare bonus while mining tier-1 veins. Alchemists make Sulfuric Acid from it.",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249425": {
+   "text": "Scarce: a rare bonus while mining tier-2 veins (level 45 zones). Engineers make Sandpaper from it.",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249426": {
+   "text": "Scarce: a rare bonus while mining tier-3 veins (level 60 zones). Miners smelt it with Coal into Azerothium Bar (Mining 275).",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249427": {
+   "text": "Scarce: a rare bonus while skinning beasts of level 10-26 (the Barrens gave the most in the beta).",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249428": {
+   "text": "Scarce: a rare bonus while skinning beasts of mid levels (tier 2, level 45 items).",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "249429": {
+   "text": "Scarce: a rare bonus while skinning level 50-60 beasts (tier 3).",
+   "kind": "scarce",
+   "src": "forevergoldguide.com scarce materials; conquestcapped.com Cerulean Dye; mmonster.co Pristine Leather"
+  },
+  "248822": {
+   "text": "Mount Hyjal: a bonus while picking herbs there (not its own node, so herb tracking won't show it).",
+   "src": "gamewave.fr Death Lotus"
+  },
+  "248815": {
+   "text": "Heavy Thorium Veins in Mount Hyjal's Scourge area.",
+   "src": "wow-professions.com Forever mining"
+  },
+  "279947": {
+   "text": "A camp object: an Herbalist makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279962": {
+   "text": "A camp object: an Herbalist makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279964": {
+   "text": "A camp object: an Herbalist makes it from a Blueprint (Forever camping; it needs a campfire nearby). Its Blueprint drops from Shadetooth (Excavation Site, Wetlands).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279965": {
+   "text": "A camp object: a Fisher makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279966": {
+   "text": "A camp object: a Fisher makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279967": {
+   "text": "A camp object: a Fisher makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279969": {
+   "text": "A camp object: a Skinner makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "279979": {
+   "text": "A camp object: a Skinner makes it from a Blueprint (Forever camping; it needs a campfire nearby).",
+   "src": "wow-professions.com camping guide; warcrafttavern.com camping objects"
+  },
+  "6360": {
+   "text": "Fishing: a rare catch."
+  },
+  "280399": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "281599": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "282023": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "282029": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "284066": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "284161": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "284587": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "284699": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "284848": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "286609": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "286612": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "287042": {
+   "text": "New in Forever and not documented anywhere yet: Wolf's loot log names its source as soon as a Wolf user loots one."
+  },
+  "5379": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one."
+  },
+  "3776": {
+   "kind": "made",
+   "text": "Made by rogues (Poisons, from the rogue trainer).",
+   "src": "Classic: rogue poisons are a rogue craft"
+  },
+  "9186": {
+   "kind": "made",
+   "text": "Made by rogues (Poisons, from the rogue trainer).",
+   "src": "Classic: rogue poisons are a rogue craft"
+  },
+  "127": {
+   "kind": "special",
+   "text": "Starting gear: Orc, Tauren and Troll hunters begin with it.",
+   "src": "Wowhead comments on item 127 (Trapper's Shirt, Pants, Boots: the Horde hunter starting outfit); Forever: unchanged from Classic (metaforge)"
+  },
+  "6126": {
+   "kind": "special",
+   "text": "Starting gear: Orc, Tauren and Troll hunters begin with it.",
+   "src": "Wowhead comments on item 127 (Trapper's Shirt, Pants, Boots: the Horde hunter starting outfit); Forever: unchanged from Classic (metaforge)"
+  },
+  "6127": {
+   "kind": "special",
+   "text": "Starting gear: Orc, Tauren and Troll hunters begin with it.",
+   "src": "Wowhead comments on item 127 (Trapper's Shirt, Pants, Boots: the Horde hunter starting outfit); Forever: unchanged from Classic (metaforge)"
+  },
+  "13343": {
+   "kind": "special",
+   "text": "An unused item from the game's data (a pet stone that does nothing): no known way to get one.",
+   "src": "tcrf.net, World of Warcraft unused items: Pet Stone"
+  },
+  "813": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "5361": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "5362": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "6455": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "6651": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "20030": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "280400": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "286290": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "286300": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  },
+  "291874": {
+   "text": "No database has a source for it yet: Wolf's loot log names it as soon as a Wolf user loots one.",
+   "src": "not in ForeverDB, the cMaNGOS data or the Forever wikis (Dec 9, 2026); Jay: maybe future content"
+  }
+ },
+ "rules": [
+  {
+   "name": "^Craftsman's Writ: ",
+   "text": "From a Sealed Journeyman's, Expert's or Artisan's Writ (mobs, chests, dungeons). Deliver its item for supply-faction rep.",
+   "src": "icy-veins.com sealed writs; conquestcapped.com writs guide"
+  },
+  {
+   "name": "^Sealed (Journeyman|Expert|Artisan)'s Writ",
+   "text": "Drops from enemies, treasure chests and dungeons; opens into one Craftsman's Writ of its rank.",
+   "src": "icy-veins.com sealed writs"
+  },
+  {
+   "name": "^Scroll of (Imbue|Cryoblast|Greater Cryoblast|Frog Familiar|Cat Familiar|Rat Familiar|Khadgar|Minor Evocation|Confuse Beast|the Saber|Polymorph)",
+   "text": "A Mage deciphers it (Comprehend Scroll) from the undeciphered scrolls enemies drop anywhere; also in a Bundle of Scrolls (library Research).",
+   "src": "warcrafttavern.com mage scrolls; method.gg comprehension guide"
+  },
+  {
+   "name": "^(Thendal|Grove Scoundrel)",
+   "text": "Starting gear of a new Skyborne character (Zephras Isle).",
+   "src": "warcraft.wiki.gg Zephras Isle storyline; metaforge armor list"
+  },
+  {
+   "name": "^(Recruit|Squire|Footpad|Neophyte|Apprentice|Acolyte|Novice|Thug|Brawler|Rugged Trapper|Primitive|Deprecated|OLD)['s ]",
+   "class": "4",
+   "text": "Starting gear of a new character: only from players who kept theirs.",
+   "src": "warcraft.wiki.gg Category:Starting items"
+  },
+  {
+   "name": "^(Worn|Bent|Battleworn|Handcrafted) (Shortsword|Staff|Mace|Axe|Dagger|Hammer|Wooden Buckler|Wooden Shield|Battleaxe)",
+   "text": "Starting weapon of a new character: only from players who kept theirs.",
+   "src": "warcraft.wiki.gg Category:Starting items"
+  },
+  {
+   "name": "^Monster - ",
+   "text": "A creature's weapon model that reached players: a rarity, not obtainable.",
+   "src": "item data (Monster - items are creature models)"
+  },
+  {
+   "name": "^\\d+ Pound ",
+   "text": "Fishing: a rare heavy catch, worth its vendor price.",
+   "src": "Classic fishing"
+  },
+  {
+   "name": "^(Huge Quartz Gem|Silver Necklace|Gold Nugget|Bent Spoon|Piece of Coral|Scallop Shell|Shiny Dinglehopper|Primitive Rock Tool|Empty Sea Snail Shell|Old Teamster's Skull)$",
+   "text": "Drops from creatures and containers: grey, worth its vendor price.",
+   "src": "item data (junk quality)"
+  },
+  {
+   "class": "12",
+   "text": "A quest item: it comes from its quest, and only someone doing that quest needs it.",
+   "src": "item data (quest class)"
+  },
+  {
+   "class": "7.12",
+   "name": "(Dust|Essence|Shard|Crystal|Residue)$",
+   "text": "Disenchanting (Enchanting): from uncommon and better gear of its level.",
+   "src": "Classic enchanting"
+  }
+ ],
+ "lists": {
+  "_about": "Item lists by name (the robot finds their ids): what each event pulls",
+  "faire": {
+   "src": "method.gg Darkmoon Faire in WoW Forever; warcrafttavern.com Classic Darkmoon Faire",
+   "names": [
+    "Small Furry Paw",
+    "Torn Bear Pelt",
+    "Soft Bushy Tail",
+    "Vibrant Plume",
+    "Evil Bat Eye",
+    "Glowing Scorpid Blood",
+    "Copper Modulator",
+    "Whirring Bronze Gizmo",
+    "Green Firework",
+    "Mechanical Repair Kit",
+    "Thorium Widget",
+    "Coarse Weightstone",
+    "Heavy Grinding Stone",
+    "Big Black Mace",
+    "Dense Grinding Stone",
+    "Embossed Leather Boots",
+    "Toughened Leather Armor"
+   ]
+  },
+  "pvp": {
+   "src": "the PvP study (pvpStudy below)",
+   "names": [
+    "Free Action Potion",
+    "Swiftness Potion",
+    "Major Healing Potion",
+    "Living Action Potion",
+    "EZ-Thro Dark Bomb",
+    "EZ-Thro Thorium Grenade",
+    "SAF-T Bomb",
+    "Tru-Trigger Frag Bomb",
+    "EZ-Thro Mana Bomb",
+    "Limited Invulnerability Potion",
+    "Greater Stoneshield Potion",
+    "Major Rejuvenation Potion",
+    "Flask of the Titans",
+    "Greater Shadow Protection Potion",
+    "Greater Fire Protection Potion",
+    "Heavy Runecloth Bandage",
+    "Major Mana Potion",
+    "Mighty Rage Potion",
+    "Noggenfogger Elixir",
+    "Goblin Sapper Charge"
+   ]
+  },
+  "pvpMats": {
+   "src": "Wolf's recipes (what the PvP kit is made of)",
+   "names": [
+    "EZ-Thro Shell",
+    "SAF-T Tube",
+    "Pristine Scale",
+    "Azerothium Bar",
+    "Dense Blasting Powder",
+    "Thorium Widget",
+    "Runecloth",
+    "Thorium Bar"
+   ]
+  }
+ },
+ "npcZones": {
+  "_about": "creatures with no spawn in ForeverDB: the instance they're in (raid bosses spawned by events)",
+  "11502": "Molten Core",
+  "12056": "Molten Core",
+  "12057": "Molten Core",
+  "11982": "Molten Core",
+  "11988": "Molten Core",
+  "12098": "Molten Core",
+  "12259": "Molten Core",
+  "12264": "Molten Core",
+  "11583": "Blackwing Lair",
+  "10184": "Onyxia's Lair",
+  "15727": "Temple of Ahn'Qiraj",
+  "15339": "Ruins of Ahn'Qiraj",
+  "14834": "Zul'Gurub",
+  "16011": "Naxxramas",
+  "15990": "Naxxramas"
+ },
+ "pvpStudy": {
+  "_about": "The PvP study (Nov 27; v0.51): what battlegrounds burn through, ranked by how many use it. conf: confirmed (a Forever source or Forever's item data), likely (Classic guides).",
+  "items": [
+   {
+    "name": "Free Action Potion",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Immune to stuns and slows for 30 sec: drink before a fight",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026); icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "Swiftness Potion",
+    "roles": "flag carriers, everyone",
+    "conf": "confirmed",
+    "note": "+50% run speed: flags, bases, getting away",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Major Healing Potion",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "The main potion heal (all potions share 2 min)",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026); icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "Living Action Potion",
+    "roles": "everyone 47+",
+    "conf": "confirmed",
+    "note": "Breaks a stun or slow you're already in",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026); icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "EZ-Thro Dark Bomb",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Fire and a 4 sec stun, no Engineering needed",
+    "src": "Blizzard item data (the PvP study): use level 1, no Engineering needed"
+   },
+   {
+    "name": "EZ-Thro Thorium Grenade",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Fire and a 3 sec stun, no Engineering needed",
+    "src": "Blizzard item data (the PvP study): use level 1, no Engineering needed"
+   },
+   {
+    "name": "SAF-T Bomb",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Fire and a 3 sec stun, no Engineering needed",
+    "src": "Blizzard item data (the PvP study): use level 1, no Engineering needed"
+   },
+   {
+    "name": "Tru-Trigger Frag Bomb",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "An 8 yd 2 sec stun, no Engineering needed",
+    "src": "Blizzard item data (the PvP study): use level 1, no Engineering needed"
+   },
+   {
+    "name": "EZ-Thro Mana Bomb",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Burns mana and silences: for healers and casters",
+    "src": "Blizzard item data (the PvP study): use level 1, no Engineering needed"
+   },
+   {
+    "name": "Limited Invulnerability Potion",
+    "roles": "casters, healers",
+    "conf": "confirmed",
+    "note": "Immune to physical attacks for 6 sec: when a rogue or warrior jumps you",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Greater Stoneshield Potion",
+    "roles": "melee, flag carriers",
+    "conf": "confirmed",
+    "note": "+2,000 armor for 2 min",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Major Rejuvenation Potion",
+    "roles": "healers",
+    "conf": "confirmed",
+    "note": "Health and mana at once",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Flask of the Titans",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "+1,200 health: the flask PvP players pick",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Greater Shadow Protection Potion",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Absorbs shadow damage: against warlocks and priests",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Greater Fire Protection Potion",
+    "roles": "everyone",
+    "conf": "confirmed",
+    "note": "Absorbs fire damage: against mages and bombs",
+    "src": "rankedboost.com WoW Forever PvP buffs (checked Nov 10, 2026)"
+   },
+   {
+    "name": "Heavy Runecloth Bandage",
+    "roles": "everyone",
+    "conf": "likely",
+    "note": "Between fights, out of combat",
+    "src": "icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "Major Mana Potion",
+    "roles": "casters, healers",
+    "conf": "likely",
+    "note": "Mana mid-fight",
+    "src": "icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "Mighty Rage Potion",
+    "roles": "warriors",
+    "conf": "likely",
+    "note": "Rage and strength for a burst",
+    "src": "icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "Noggenfogger Elixir",
+    "roles": "everyone",
+    "conf": "likely",
+    "note": "Slow fall and a smaller target",
+    "src": "icy-veins.com Classic PvP class guides (consumables)"
+   },
+   {
+    "name": "Goblin Sapper Charge",
+    "roles": "engineers",
+    "conf": "likely",
+    "note": "Big area damage; engineers only",
+    "src": "icy-veins.com Classic PvP class guides (consumables)"
+   }
+  ]
+ }
+}

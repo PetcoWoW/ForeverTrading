@@ -1,0 +1,56 @@
+-- built
+building: true
+rows 21, errors 1 (a broken record)
+9201: 1000 ch1 0.02041 ch7 0.1111 qty 20 days 6 last today0 cls 7/0 gone nil atr nil spark 800 850 900 950 980 1000
+9202: 500 ch1 0.25 ch7 0.25 qty 4 days 1 last today0 cls 7/0 gone nil atr nil spark 500
+9203: 240 ch1 -0.07692 ch7 -0.2 qty 9 days 3 last today-1 cls 7/0 gone nil atr nil spark 300 260 240
+9206: 150 ch1 0.25 ch7 0.5 qty 1 days 3 last today0 cls 7/0 gone nil atr nil spark 100 120 150
+9207: 4000 ch1 0 ch7 -0.2 qty 0 days 1 last today-2 cls 4/1 gone true atr nil spark 4000
+9209: 50 ch1 0 ch7 0 qty 30 days 1 last today0 cls 2/7 gone nil atr nil spark 50
+9220: 900 ch1 0 ch7 -0.1 qty 5 days 5 last today0 cls 7/0 gone nil atr nil spark 1000 1000 900 900 900
+9221: 1160 ch1 0 ch7 0.1485 qty 6 days 5 last today0 cls 7/0 gone nil atr nil spark 1010 1010 1160 1160 1160
+9222: 1020 ch1 0 ch7 0 qty 7 days 5 last today0 cls 7/0 gone nil atr nil spark 1020 1020 1020 1020 1020
+9223: 930 ch1 0 ch7 -0.09709 qty 8 days 5 last today0 cls 7/0 gone nil atr nil spark 1030 1030 930 930 930
+9224: 1190 ch1 0 ch7 0.1442 qty 9 days 5 last today0 cls 7/0 gone nil atr nil spark 1040 1040 1190 1190 1190
+9225: 1050 ch1 0 ch7 0 qty 10 days 5 last today0 cls 7/0 gone nil atr nil spark 1050 1050 1050 1050 1050
+9226: 960 ch1 0 ch7 -0.09434 qty 11 days 5 last today0 cls 7/0 gone nil atr nil spark 1060 1060 960 960 960
+9227: 1220 ch1 0 ch7 0.1402 qty 12 days 5 last today0 cls 7/0 gone nil atr nil spark 1070 1070 1220 1220 1220
+9228: 1080 ch1 0 ch7 0 qty 13 days 5 last today0 cls 7/0 gone nil atr nil spark 1080 1080 1080 1080 1080
+9229: 990 ch1 0 ch7 -0.09174 qty 14 days 5 last today0 cls 7/0 gone nil atr nil spark 1090 1090 990 990 990
+9230: 1250 ch1 0 ch7 0.1364 qty 15 days 5 last today0 cls 7/0 gone nil atr nil spark 1100 1100 1250 1250 1250
+9231: 1110 ch1 0 ch7 0 qty 16 days 5 last today0 cls 7/0 gone nil atr nil spark 1110 1110 1110 1110 1110
+9301: 700 ch1 0.01449 ch7 0.1667 qty 12 days 3 last today-1 cls 7/0 gone nil atr true spark 600 650 690
+9303: 950 ch1 nil ch7 nil qty nil days 0 last today-30 cls 7/0 gone nil atr true spark 
+9305: 1200 ch1 0.09091 ch7 nil qty nil days 1 last today-2 cls 7/0 gone nil atr true spark 1100
+-- again in part
+same row kept: true; new row: true
+9201: 1200 ch1 0.2245 ch7 0.3333 qty 20 days 6 last today0 cls 7/0 gone nil atr nil spark 800 850 900 950 980 1200
+9210: 99 ch1 0.1 ch7 0.1 qty 3 days 2 last today0 cls 7/0 gone nil atr nil spark 90 99
+-- one item
+9202: 555 ch1 0.3875 ch7 0.3875 qty 4 days 1 last today0 cls 7/0 gone nil atr nil spark 555
+-- read off them
+depth: 22 16 3
+mood: 40 of 15; kept: true
+words false: no data muted
+words 80: Extreme greed up
+words 75: Extreme greed up
+words 60: Greed up
+words 55: Greed up
+words 50: Neutral muted
+words 45: Fear down
+words 30: Fear down
+words 25: Extreme fear down
+words 0: Extreme fear down
+biggest listings: 9201 9230 9231 9227
+movers ch1+: 9201
+movers ch1-: 9203
+movers ch7+: 9224 9201
+movers ch7-: 9203
+worked out ch1+: 9201
+worked out ch1-: 9203
+worked out ch7+: 9201 9224
+worked out ch7-: 9203
+traded 9201: 1200 x 15 = 1.8e+04, spark 6
+traded 9224: 1190 x 12 = 1.428e+04, spark 5
+traded 9222: 1020 x 3 = 3060, spark 5
+errors said: 

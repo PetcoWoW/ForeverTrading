@@ -1,0 +1,23 @@
+-- the queue
+count a 3 b 3 c 9999 none 0 nil 0; size 4
+set to 0: size 3
+have 9411: 6, 9413: 1
+-- the plan
+a x3 makes 6: profit 60 revenue 810 | can 0 scarce 9413 cash 140 mine 0 crew nil net 270 raw 156.8 adds 113.2 perDay 10 batch 3 cost 250 each 20 buy 266 yours 544 days 6
+b x3 makes 3: profit -15 revenue 90 | can 0 scarce 9414 cash 0 mine 0 crew nil net 30 raw 23.75 adds 6.25 perDay nil batch nil cost 35 each -5 buy nil yours nil days nil
+c x9999 makes 9999: profit nil revenue nil | can 0 scarce 9415 cash 20 mine 0 crew nil net nil raw 19 adds nil perDay 0.5 batch 1 cost nil each nil buy 2e+05 yours nil days 9.999e+04
+  9415: need 39996 have 3 buy 39993 unit 5 ah via nil cost 2e+05
+  9413: need 6 have 1 buy 5 unit 40 craft via b cost 200
+  9411: need 12 have 6 buy 6 unit 20 ah via nil cost 132
+  9414: need 3 have 0 buy 3 unit nil nil via nil cost nil
+  9412: need 3 have 10 buy 0 unit 50 vendor via nil cost 0
+totals: buy=2.003e+05 revenue=900 profit=45 crafts=1e+04 missing=1 withYours=544
+-- one recipe's materials
+mats: 9413:4/1/3=120 9412:2/10/0=0 9411:6/6/0=0
+mats: 9415:4/3/1=5
+mats: 
+-- no crew
+can 0 mine 0 crew nil cash 80 buy 80
+-- a recipe gone, one learned since
+after: a=2 learned=5
+cleared: size 0

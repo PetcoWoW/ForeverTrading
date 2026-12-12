@@ -1,0 +1,107 @@
+-- the helpers
+kind: nil commodity nil nil
+valid: true false; price: 12 1 nil
+deposit: 600 1200; hours: 2 8 24 8
+text: Post 20 x [Linen Cloth] at 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 5|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. For 8 hours. / Deposit 6|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t (back when it sells), the auction house's cut: 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 4|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 75|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. /  / Under its usual / Flooded
+-- a stack posted
+fire FT_SELL_STATE 
+asked [Post an auction] Post 20 x [Linen Cloth] at 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 5|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. For 8 hours. / Deposit 6|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t (back when it sells), the auction house's cut: 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 4|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 75|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+post: true, busy true
+tell: Finish the purchase or posting under way first.
+again while it asks: false
+print: |c[debug]|r sell: called Post commodity 2 20 25 - the game answered nil
+print: |c[debug]|r sell: event AUCTION_CREATED
+print: Posted: 20 x [Linen Cloth] at 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each.
+in my auctions: #9101 2589 x20 at 25 for 28800s
+posted again: 2589
+journal: 2589 x20, deposit 600
+fire FT_AH_POSTED 2589 20 25
+fire FT_SELL_STATE 
+live search 2589
+print: |c[debug]|r owned: asked the server, ready true ok true try 1
+busy after: false
+-- a sword, warned, posted anyway, the game's chat line
+fire FT_SELL_STATE 
+asked [Post an auction] Post 1 x [Sword] at 15|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t each? / For all: 15|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t. For 24 hours. / Deposit 12|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t (back when it sells), the auction house's cut: 75|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. / You get 14|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t 25|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t when it all sells. /  / Far over its usual | ok Post (primary, after 1.2) | -
+print: |c[debug]|r sell: question shown
+print: |c[debug]|r sell: called Post item 3 1 150000 - the game answered nil
+print: |c[debug]|r sell: event POST_WARNING
+asked [Post an auction] |cThe auction house warns: this price is far from the normal one. Post anyway?|r /  / Post 1 x [Sword] at 15|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t each? / For all: 15|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t. For 24 hours. / Deposit 12|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t (back when it sells), the auction house's cut: 75|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. / You get 14|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t 25|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t when it all sells. /  / Far over its usual | ok Post anyway (down, after 1.2) | -
+print: |c[debug]|r sell: called Confirm item 3 1 150000 - the game answered nil
+print: |c[debug]|r sell: system line Auction created.
+print: Posted: 1 x [Sword] at 15|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t each.
+in my auctions: #nil 15215 x1 at 150000 for 86400s
+posted again: 15215
+journal: 15215 x1, deposit 1200
+fire FT_AH_POSTED 15215 1 150000
+fire FT_SELL_STATE 
+live search 15215
+-- refused
+fire FT_SELL_STATE 
+asked [Post an auction] Post 5 x [Silk] at 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t each? / For all: 15|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 75|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 14|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+print: |c[debug]|r sell: called Post commodity 1 5 300 - the game answered nil
+print: |c[debug]|r ah: red message Not enough room
+print: |c[debug]|r ah: event SHOW_ERROR 3 3
+fire FT_SELL_STATE 
+live search 4306
+tell: The posting didn't go through: check the auction house window. (Not enough room; 3)
+-- the bags changed while it asked
+fire FT_SELL_STATE 
+asked [Post an auction] Post 5 x [Silk] at 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t each? / For all: 15|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 75|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 14|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 25|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+tell: Your bags changed: the posting is cancelled. Check it and press Post again.
+the window closed
+busy: true
+fire FT_SELL_STATE 
+then kept: busy false
+-- the bags changed, seen on the click
+fire FT_SELL_STATE 
+asked [Post an auction] Post 50 x [Silk] at 3|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t each? / For all: 1|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 7|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 1|TInterface\MoneyFrame\UI-GoldIcon:0:0:1:0|t 42|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+tell: Your bags changed: the posting is cancelled. Check it and press Post again.
+fire FT_SELL_STATE 
+busy: false
+-- warned, then kept
+fire FT_SELL_STATE 
+asked [Post an auction] Post 5 x [Linen Cloth] at 2|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 0|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+print: |c[debug]|r sell: called Post commodity 1 5 2 - the game answered nil
+print: |c[debug]|r sell: event POST_WARNING
+asked [Post an auction] |cThe auction house warns: this price is far from the normal one. Post anyway?|r /  / Post 5 x [Linen Cloth] at 2|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 0|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 10|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post anyway (down, after 1.2) | -
+fire FT_SELL_STATE 
+busy: false
+-- blocked by the game
+fire FT_SELL_STATE 
+asked [Post an auction] Post 5 x [Linen Cloth] at 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 7|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 43|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+print: |c[debug]|r sell: called Post commodity 1 5 30 - the game answered nil
+the game's window
+tell: The game stopped Wolf's posting this time: post it in the game's Sell tab (Wolf's price still holds).
+fire FT_SELL_STATE 
+busy: false
+-- no answer
+fire FT_SELL_STATE 
+asked [Post an auction] Post 5 x [Linen Cloth] at 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 7|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 43|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+print: |c[debug]|r sell: called Post commodity 1 5 30 - the game answered nil
+print: |c[debug]|r owned: asked the server, ready true ok true try 2
+print: |c[debug]|r owned: asked the server, ready true ok true try 3
+print: |c[debug]|r owned: asked the server, ready true ok true try 4
+tell: No answer from the server about the posting: look in the auction house window.
+fire FT_SELL_STATE 
+live search 2589
+busy: false
+-- not enough gold; nothing to post; the auction house closes while it asks
+tell: Not enough gold for the deposit: 5|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t needed.
+post: false
+post: false
+fire FT_SELL_STATE 
+asked [Post an auction] Post 5 x [Linen Cloth] at 30|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t each? / For all: 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 50|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. For 2 hours. / Deposit — (back when it sells), the auction house's cut: 7|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t. / You get 1|TInterface\MoneyFrame\UI-SilverIcon:0:0:1:0|t 43|TInterface\MoneyFrame\UI-CopperIcon:0:0:1:0|t when it all sells. | ok Post (primary) | -
+print: |c[debug]|r sell: question shown
+the window closed
+fire FT_SELL_STATE 
+busy: false
+tell: Talk to an auctioneer to sell.
+away: false

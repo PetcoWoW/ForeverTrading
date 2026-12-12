@@ -1,0 +1,141 @@
+{
+ "v": 1,
+ "entries": [
+  {
+   "id": "wh-384207",
+   "kind": "rule",
+   "text": "Holy Paladin, Restoration Shaman and Warrior Buffs Coming Next Week - Upcoming WoW: Forever Class Tuning Incoming",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384207/holy-paladin-and-restoration-shaman-buffs-coming-next-week-upcoming-wow-forever",
+   "seen": "2026-12-12",
+   "strength": 2,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384203",
+   "kind": "rule",
+   "text": "More Changes to Anara Chillwind in Hyjal Summit - WoW: Forever Hotfixes for December 11th",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384203/more-changes-to-anara-chillwind-in-hyjal-summit-wow-forever-hotfixes-for",
+   "seen": "2026-12-12",
+   "strength": 2,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384200",
+   "kind": "rule",
+   "text": "Adjustments to WoW: Forever Consumables Now Live - Duration Increases and Reductions to Herb Costs",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384200/adjustments-to-wow-forever-consumables-now-live-duration-increases-and",
+   "seen": "2026-12-11",
+   "strength": 2,
+   "scope": "all",
+   "groups": [
+    709
+   ]
+  },
+  {
+   "id": "wh-384199",
+   "kind": "rule",
+   "text": "Josh Greenfield Announces Significant Reduction to Consumable Cost Coming in WoW: Forever",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384199/josh-greenfield-announces-significantly-reduction-to-consumable-cost-coming-in",
+   "seen": "2026-12-11",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384196",
+   "kind": "rule",
+   "text": "Mage and Priest Shields Buffed in Latest Hotfixes for WoW: Forever",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384196/mage-and-priest-shields-buffed-in-latest-hotfixes",
+   "seen": "2026-12-11",
+   "strength": 2,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384192",
+   "kind": "rule",
+   "text": "Reset Cheese Fixed on Drakkisath in UBRS - WoW: Forever Hotfixes for December 10th",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384192/reset-cheese-fixed-on-drakkisath-in-ubrs-wow-forever-hotfixes-for-december-10th",
+   "seen": "2026-12-11",
+   "strength": 2,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384190",
+   "kind": "rule",
+   "text": "Massive WoW: Forever Raid Nerfs to Barrow Deeps and Hyjal Summit - 25% Melee Damage Across the Board",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384190/massive-wow-forever-raid-nerfs-to-barrow-deeps-and-hyjal-summit",
+   "seen": "2026-12-10",
+   "strength": 2,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384181",
+   "kind": "rule",
+   "text": "Josh \"Aggrend\" Greenfield Responds to WoW: Forever's Raid Difficulty",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384181/josh-aggrend-greenfield-responds-to-wow-forevers-raid-difficulty",
+   "seen": "2026-12-10",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384170",
+   "kind": "rule",
+   "text": "Farm Reputation with Trash Runs to Unlock Later Raid Bosses Faster in WoW: Forever",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384170/farm-reputation-with-trash-runs-to-unlock-later-raid-bosses-faster-in-wow",
+   "seen": "2026-12-10",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384169",
+   "kind": "rule",
+   "text": "New Cloth Healing Pants Grant Double Spell Power at Night in WoW: Forever",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384169/new-cloth-healing-pants-grant-double-spell-power-at-night-in-wow-forever",
+   "seen": "2026-12-10",
+   "strength": 2,
+   "scope": "all",
+   "groups": [
+    705
+   ]
+  },
+  {
+   "id": "wh-384166",
+   "kind": "rule",
+   "text": "World Buffs Apply in All Capital Cities - WoW: Forever Hotfixes for December 9th, 2026",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384166/world-buffs-apply-in-all-capital-cities-wow-forever-hotfixes-for-december-9th",
+   "seen": "2026-12-09",
+   "strength": 2,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384159",
+   "kind": "rule",
+   "text": "Forever Raid Compendium: Barrow Deeps, Onyxia's Lair, and Hyjal Summit",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384159/forever-raid-compendium-barrow-deeps-onyxias-lair-and-hyjal-summit",
+   "seen": "2026-12-09",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  }
+ ]
+}

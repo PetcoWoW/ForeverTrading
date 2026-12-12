@@ -1,0 +1,53 @@
+-- a classic trade window
+skill: Tailoring 225
+cooldown: Mooncloth 3600
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 incomplete=true name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+needs: {Bolt of Silk Cloth={} Mooncloth={Moonwell} Runecloth Bag={}}
+skill: Tailoring 225
+cooldown: Mooncloth 3600
+-- read again, its reagent loaded
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5} {itemID=8170 qty=2}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+-- a part of it shown
+skill: Tailoring 225
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5} {itemID=8170 qty=2}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+-- a linked window, another's profession
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5} {itemID=8170 qty=2}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+-- the enchanting window
+  Enchanting (Enchanting): {diff=optimal icon=2002 name=Enchant Bracer - Stamina outputQty=1 reagents={{itemID=10940 qty=3}}} {diff=trivial icon=2003 name=Runed Copper Rod output=6218 outputQty=1 reagents={{itemID=2840 qty=1} {itemID=10940 qty=1}}}
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5} {itemID=8170 qty=2}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+-- the modern window
+skill: Alchemy 285
+while the window still lists Tailoring's:
+  Enchanting (Enchanting): {diff=optimal icon=2002 name=Enchant Bracer - Stamina outputQty=1 reagents={{itemID=10940 qty=3}}} {diff=trivial icon=2003 name=Runed Copper Rod output=6218 outputQty=1 reagents={{itemID=2840 qty=1} {itemID=10940 qty=1}}}
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5} {itemID=8170 qty=2}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+skill: Alchemy 285
+then:
+  Alchemy (Alchemy): {icon=3301 id=301 name=Swiftness Potion output=2459 outputQty=1 reagents={{itemID=2452 qty=1} {itemID=2450 qty=1} {itemID=3371 qty=1}}} {icon=3302 id=302 name=Transmute: Arcanite output=12360 outputQty=1 reagents={{itemID=12359 qty=1} {itemID=12363 qty=1}}} {icon=3304 id=304 name=Elixir of Giants output=9206 outputQty=3 reagents={{itemID=8838 qty=1}}}
+  Enchanting (Enchanting): {diff=optimal icon=2002 name=Enchant Bracer - Stamina outputQty=1 reagents={{itemID=10940 qty=3}}} {diff=trivial icon=2003 name=Runed Copper Rod output=6218 outputQty=1 reagents={{itemID=2840 qty=1} {itemID=10940 qty=1}}}
+  Tailoring (Tailoring): {cooldown=3600 diff=medium icon=1003 name=Mooncloth output=14342 outputQty=1 reagents={{itemID=14256 qty=2}}} {diff=difficult icon=1004 name=Runecloth Bag output=14046 outputQty=1.5 reagents={{itemID=14048 qty=5} {itemID=8170 qty=2}}} {diff=optimal icon=1002 name=Bolt of Silk Cloth output=4305 outputQty=1 reagents={{itemID=4306 qty=4}}}
+needs: {Bolt of Silk Cloth={} Elixir of Giants={} Major Healing Potion={} Mooncloth={Moonwell} Runecloth Bag={} Swiftness Potion={Alchemy Lab} Transmute: Arcanite={}}
+-- a recipe chosen in the classic window
+expanded 0
+selected 18
+offset 13
+scroll bar 208
+window updated
+open: true
+print: Open the Tailoring window: the recipe is chosen there by itself.
+closed: false
+expanded 0
+selected 4
+offset 3
+scroll bar 48
+window updated
+-- bags and bank
+bags: {[2589]=27 [4306]=12 [7078]=1} bound {[6948]=true}
+item 2589 x27 at 0/1, 2 slots: {{0 1 20} {0 2 7}}
+item 4306 x12 at 1/1, 1 slots: {{1 1 12}}
+item 7078 x1 at 1/2, 1 slots: {{1 2 1}}
+bank before it's open: nil
+bank: {[2589]=40 [4306]=5 [12359]=3} bound {[18563]=true}
+bank, a stack taken: {[4306]=5 [12359]=3}
+bank once closed (as it was): {[4306]=5 [12359]=3}
+-- a merchant
+vendor prices: {[2678]=5 [3371]=4 [4291]=500}

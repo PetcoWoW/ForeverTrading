@@ -1,0 +1,25 @@
+-- what's held
+9501: 16 - Bank 1/0/0/0, Jay 5/10/0/0
+9502: 5 - Bank 0/0/0/3, Jay 2/0/0/0
+9503: 4 - Jay 0/0/4/0
+9505: 7 - ? 0/7/0/0
+9507: 1 - ? 0/0/0/1
+each: 9501 9502 9503 9505 9507; kept: true
+9501: count 16 here 15 away 1
+9502: count 5 here 2 away 3
+9503: count 4 here 4 away 0
+9999: count 0 here 0 away 0
+here nil: 0, away nil: 0
+mail gold me 700 alt 2500; gold 65545
+-- priced, the most valuable first
+9502 x5 @400 = 2000 ch7 nil HOLD 1 held 9502 x5 PILE
+9501 x16 @100 = 1600 ch7 0.25 HOLD 1 held 9501 x16 nil
+9503 x4 @50 = 200 ch7 -0.5 HOLD 1 held 9503 x4 nil
+9507 x1 @1 = 1 ch7 nil HOLD 1 held 9507 x1 nil
+total 3801, a week ago 3681
+-- worth by day
+today-3: 2780
+today-2: 2940
+today-1: 2940
+today0: 3100
+14 days: 14
