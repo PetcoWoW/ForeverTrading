@@ -1,5 +1,34 @@
 # Wolf
 
+## Update 131 - Calls you can trust
+
+- **A new engine behind every call.** The old brain, the Outlook and their guesses are gone. Every call now comes from a
+  short list of rules tested on four weeks of every US WoW Forever auction house's real prices:
+  - **Buy** a clean dip: an item trading 15% or more under its usual price while it's still selling normally. Dips like
+    that bounced 10%+ within three days 71% of the time.
+  - **Buy** a lone cheap listing: one listing far under its usual low while the item trades normally (a snipe).
+  - **Trap**: a dip with two or more warning signs - most listings aren't selling, buyers have gone quiet, it's being
+    dumped, a far bigger drop than its usual swings, an item that rarely moves this much, or its whole group is down.
+    Wolf says which, in plain words.
+  - **No buys while a group crashes.** When a whole group (herbs, cloth...) falls, or listings pile up while prices
+    hold, Wolf stops calling buys in it until it settles, then calls again at the new price.
+  - No price targets and no sell-by dates. Old chart signals like RSI are gone: they didn't predict anything here.
+- **Your next moves:** what you hold that's falling for a reason comes first, then the buys the rules back, sized to
+  what sells and to your gold, then the crafts your materials cover. A cooldown craft (Mooncloth, Arcanite, salt) only
+  shows when it's ready, on the character who has it.
+- **Make gold:** three lanes - **Crafts that pay** (ready cooldowns, and what your characters make for more than its
+  materials), **Markets to watch** (groups on the move, your watchlist, the buys the rules back right now) and
+  **Levelers**. Hold is gone.
+- **Holdings:** one tag per item instead of three that could disagree.
+- **Farm:** farms paying under 5g an hour (less for low levels) are hidden until you ask for them, and each spot shows
+  its best drop's odds and how many an hour.
+- **News:** an opened story stays inside its tile, with "< All news" at the top to go back.
+- **Enchanting (and every profession):** what the recipe you picked costs in materials, by the Create button, and a
+  **Search mats** button while the auction house is open. An enchant's tooltip shows its materials' cost too.
+- **Lighter:** about a quarter less memory, and no more stutters at login. Old saved data nothing used (3 MB on a big
+  install) is cleared.
+- **Fixed:** bars were treated as ore; text like "But down -22%".
+
 ## Update 130 - A cleaner Today
 
 - **Your money:** your total, with its change since yesterday under it. On the right, gold, items and what's listed as

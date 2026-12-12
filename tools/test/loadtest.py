@@ -119,6 +119,50 @@ end
 collectgarbage("collect")
 print(string.format("memory after login: %d KB (the test's world included)", collectgarbage("count")))
 -- (Update 131) the engine: the price study's rule table (Extra\Logic21.lua), on reads put in by hand
+-- (Update 131, a player's feedback) what a recipe's materials cost, by the Create button of the profession window,
+-- and "Search mats" while the auction house is open; an enchant's tooltip says the same
+step("enchant materials", function()
+  local EM = FT.EnchantMats
+  local savePrice, saveSearch, saveAh, saveVO = FT.Price, FT.SearchItems, FT.ahOpen, FT.VendorOnly
+  FT.VendorOnly = function() return false end
+  CraftFrame = CreateFrame("Frame", "CraftFrame", UIParent)
+  CraftCreateButton = CreateFrame("Button", "CraftCreateButton", CraftFrame)
+  CraftFrame:Show()
+  local sel = 1
+  GetCraftSelectionIndex = function() return sel end
+  GetCraftNumReagents = function() return 2 end
+  GetCraftReagentInfo = function(i, r) return "x", nil, r == 1 and 2 or 1, 0 end
+  GetCraftReagentItemLink = function(i, r) return r == 1 and "|Hitem:10940::|h[Strange Dust]|h" or "|Hitem:10938::|h[Lesser Magic Essence]|h" end
+  FT.Price = function(id) if id == 10940 then return 1500 elseif id == 10938 then return 4000 end return savePrice(id) end
+  local searched
+  FT.SearchItems = function(ids) searched = ids return true end
+  local ok, err = pcall(function()
+    FT.ahOpen = false
+    local st = EM.Attach("craft")
+    assert(st, "attached to the Enchanting window")
+    EM.Refresh("craft")
+    local text = st.text:GetText() or ""
+    local m = EM.Selected("craft")
+    assert(text:find("Materials", 1, true), "the materials' cost under the recipe: " .. text .. tostring(m and #m))
+    assert(not st.go:IsShown(), "no search button away from the auction house")
+    FT.ahOpen = true
+    EM.Refresh("craft")
+    assert(st.go:IsShown(), "Search mats at the auction house")
+    st.go:GetScript("OnClick")(st.go)
+    assert(searched and #searched == 2 and searched[1] == 10940, "it searches the recipe's materials")
+    local total = EM.Cost({ { 10940, 2 }, { 10938, 1 } })
+    assert(total == 7000, "2 dust and an essence: 70s (" .. tostring(total) .. ")")
+    -- an enchant's tooltip
+    local lines = {}
+    local tt = { AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " " .. tostring(b) end, Show = function() end }
+    EM.AddSpell(tt, 4290)
+    assert(lines[1] and lines[1]:find("materials", 1, true), "the enchant's tooltip has its materials' cost")
+  end)
+  FT.Price, FT.SearchItems, FT.ahOpen, FT.VendorOnly = savePrice, saveSearch, saveAh, saveVO
+  CraftFrame:Hide()
+  assert(ok, err)
+end)
+
 step("the engine: the study's rule table", function()
   local F, E = FT.Feed, FT.Engine
   local saveRead, saveIDs, savePrice, saveDaily = F.Read, F.ReadIDs, FT.Price, FT.Hist.Daily

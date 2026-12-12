@@ -1,3 +1,15 @@
+**Wolf - Update 131: calls you can trust**
+
+- A new engine behind every call: simple rules tested on four weeks of real prices from every US Forever auction house.
+  Buy a clean dip or a lone cheap listing; a dip with warning signs is called a trap, with the reasons in plain words.
+- When a whole group crashes (herbs, cloth...), Wolf stops calling buys in it until it settles.
+- Next moves: what you hold that's falling first, then the buys the rules back, then crafts your materials cover.
+- Make gold: Crafts that pay, Markets to watch and Levelers. Hold is gone.
+- Enchanting (and every profession): the recipe's materials cost by the Create button, and Search mats at the auction
+  house. Enchant tooltips show the cost too.
+- Farm hides copper-an-hour farms and shows drop odds. News opens inside its tile. One tag per Holdings item.
+- About a quarter less memory, and no stutters at login.
+
 **Wolf - Update 130: a cleaner Today**
 
 - Your money: the total and its change, with gold, items and listed over one bar.
