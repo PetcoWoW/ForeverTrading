@@ -13,8 +13,12 @@ const KEEP_DAYS = 14, MAX = 60;
 
 // what makes a story market news, and how much (the first match sets the strength)
 const STRONG = /\b(hotfix(es)?|nerf(s|ed)?|buff(s|ed)?|recipe|reagent|crafting|profession|drop rate|vendor|auction|flask|patch notes|removed|added)\b/i;
-const MEDIUM = /\b(raid|dungeon|elixir|potion|herb|ore|cloth|leather|enchant|alchemy|blacksmith|tailor|engineer|leatherwork|cooking|fishing|mining|skinning|herbalism|loot|bag|consumable|world buff)\b/i;
+const MEDIUM = /\b(raids?|dungeons?|elixirs?|potions?|herbs?|ores?|cloth|leather|enchant\w*|alchemy|blacksmith\w*|tailor\w*|engineer\w*|leatherwork\w*|cooking|fishing|mining|skinning|herbalism|loot|bags?|world buffs?)\b/i;
+const COST = /\b(consumables?|costs?|cheaper|reduction|prices?)\b/i;
 const NOT_MARKET = /\b(podcast|community spotlight|fan (art|comic)|giveaway|interview|cosplay|stream schedule)\b/i;
+// class tuning moves no prices, unless it's about what they craft or buy
+const CLASS = /\b(paladins?|shamans?|warriors?|mages?|priests?|druids?|rogues?|hunters?|warlocks?|tanks?|healers?|talents?|specs?|shields?)\b/i;
+const GOODS = /\b(recipes?|reagents?|crafting|professions?|consumables?|flasks?|potions?|elixirs?|herbs?|ores?|cloth|leather|enchant\w*|vendors?|drops?|auction|gold)\b/i;
 
 // the groups a story touches, by its words
 const GROUPS = [
@@ -26,6 +30,7 @@ const GROUPS = [
   [/\b(elementals?|elemental (fire|water|earth|air)|essence of (fire|water|earth|air))\b/i, [710]],
   [/\b(cook(ing)?|meats?|fish(ing)?|foods?)\b/i, [708]],
   [/\b(flasks?|phials?)\b/i, [3]],
+  [/\b(consumables?)\b/i, [1, 2, 3]],
   [/\b(potions?|alchemy)\b/i, [1, 709]],
   [/\b(elixirs?)\b/i, [2, 709]],
 ];
@@ -46,7 +51,8 @@ export function readFeed(xml) {
 export function toEntry(it, now = Date.now()) {
   const forever = it.cats.some((c) => /forever/i.test(c)) || /\bWoW: Forever\b/i.test(it.title);
   if (!forever || NOT_MARKET.test(it.title)) return null;
-  const strength = STRONG.test(it.title) ? 2 : MEDIUM.test(it.title) ? 1 : 0;
+  if (CLASS.test(it.title) && !GOODS.test(it.title)) return null;
+  const strength = STRONG.test(it.title) || COST.test(it.title) ? 2 : MEDIUM.test(it.title) ? 1 : 0;
   if (!strength) return null;
   const m = it.link.match(/^https:\/\/www\.wowhead\.com\/news=(\d+)\//);
   if (!m) return null;
@@ -60,9 +66,10 @@ export function toEntry(it, now = Date.now()) {
     groups: [...groups] };
 }
 
-export function merge(old, fresh, now = Date.now()) {
+export function merge(old, fresh, now = Date.now(), dropped = new Set()) {
   const byId = new Map();
-  for (const e of (old && Array.isArray(old.entries) ? old.entries : [])) byId.set(e.id, e);
+  // (a story still in the feed that no longer counts as market news - the rules got stricter - goes)
+  for (const e of (old && Array.isArray(old.entries) ? old.entries : [])) if (!dropped.has(e.id)) byId.set(e.id, e);
   for (const e of fresh) if (e) byId.set(e.id, { ...byId.get(e.id), ...e });
   const cut = new Date(now - KEEP_DAYS * 86400e3).toISOString().slice(0, 10);
   const entries = [...byId.values()].filter((e) => e.seen >= cut).sort((a, b) => (a.seen < b.seen ? 1 : a.seen > b.seen ? -1 : 0)).slice(0, MAX);
@@ -77,7 +84,14 @@ if (process.argv[1] && process.argv[1].endsWith("watch.mjs")) {
   if (!items.length) { console.error("news: the feed had no stories (kept the file as it was)"); process.exit(0); }
   let old = null;
   try { old = JSON.parse(fs.readFileSync(out, "utf8")); } catch { /* a first run */ }
-  const next = merge(old, items.map((it) => toEntry(it)));
+  const dropped = new Set();
+  const fresh = items.map((it) => {
+    const e = toEntry(it);
+    const m = !e && it.link.match(/^https:\/\/www\.wowhead\.com\/news=(\d+)\//);
+    if (m) dropped.add(`wh-${m[1]}`);
+    return e;
+  });
+  const next = merge(old, fresh, Date.now(), dropped);
   const before = JSON.stringify(old && old.entries), after = JSON.stringify(next.entries);
   if (before === after) { console.log("news: nothing new"); process.exit(0); }
   fs.writeFileSync(out, JSON.stringify(next, null, 1) + "\n");
