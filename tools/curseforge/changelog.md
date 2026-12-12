@@ -1,3 +1,11 @@
+**Wolf - Update 129: a smarter sniper**
+
+- Snipe a whole area: pick Cloth, Herbs, Metal and stone and more, and Wolf watches up to 300 items at once. A dip
+  well under the normal price gets its listings checked straight away, and Buy takes the hit.
+- Stays inside the server's 100-searches-a-minute limit: every search counted, none dropped, the sniper first.
+- Pauses after a hit so your Buy goes through. Pressing Buy, or turning the mouse wheel over it, searches again at once.
+- Fixed item names not showing on the Wolf tab's rows.
+
 **Wolf - Update 128: calls that follow the market, and a Snipe tab**
 
 - Wolf's calls now update as soon as your searches, live checks or scans bring a new price, not once a day. Each call

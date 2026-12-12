@@ -2108,6 +2108,7 @@ step("ah next", function()
   local realAsk = FT.Scanner.SnipeAsk
   FT.Scanner.SnipeAsk = function(id) asked[#asked + 1] = id return true end
   FT.Scanner.otherAt = 0
+  SN.holdUntil = 0 -- (Update 129: the hit above held the next search for the Buy; past it)
   assert(SN.Start(), "Start")
   mock.run(1, 0.1)
   assert(#asked >= 2, "searched again and again: " .. #asked)
@@ -3983,6 +3984,99 @@ end)
 
 -- (Dec 2026, the standalone rewrite) the scanner's router: every answer from the auction house goes to whoever asked
 -- for it - My items, Live, else it's yours - and a whole-house read keeps who sells what
+-- (Update 129) the sniper: the server's 100 searches a minute kept, searches spread once the budget's in use, a pause
+-- after a hit for your Buy, a press that searches when there's nothing to buy, and an area watched 100 items a search
+step("snipe budget and areas", function()
+  local S, AH, SN, P = FT.Scanner, C_AuctionHouse, FT.Snipe, FT.SnipePanel
+  local wasAuto = FT.S.autoScan
+  FT.S.autoScan = false
+  if S.mode then S.Stop("user", true) end
+  mock.fire("AUCTION_HOUSE_SHOW"); mock.run(3, 0.1)
+  if S.mode then S.Stop("user", true) end
+  S.SetOnline(false); S.SetOnline(true) -- (at the auction house the game's way: the watch on its searches is on)
+  -- (the budget's minute, shortened here: a test's clock that ran two minutes moved every later step's timing)
+  local realWindow = S.BUDGET_WINDOW
+  S.BUDGET_WINDOW = 0.5
+  mock.run(0.6, 0.1)
+  -- every search counts, whoever sends it (the game's own window too)
+  local n0 = S.Spent()
+  AH.SearchForFavorites({})
+  assert(S.Spent() == n0 + 1, "a search anyone sends is counted: " .. n0 .. " -> " .. S.Spent())
+  -- the budget: 90 a minute, the last 15 the sniper's
+  for _ = S.Spent() + 1, 76 do S.NoteSearch() end
+  assert(not S.Room("live") and not S.Room("mine") and S.Room("snipe"), "76 used: live and My items wait, the sniper may go")
+  assert(SN.Gap() == SN.STEADY, "the budget in use: searches spread out (" .. SN.Gap() .. ")")
+  for _ = S.Spent() + 1, 90 do S.NoteSearch() end
+  assert(not S.Room("snipe"), "90 used: nothing more this minute")
+  assert(not S.SnipeAsk(2589), "the sniper waits for room")
+  mock.run(0.6, 0.1)
+  assert(S.Spent() == 0 and S.Room("live"), "a minute on: the budget is back")
+  S.BUDGET_WINDOW = realWindow
+  assert(SN.Gap() == SN.GAP, "plenty of room: fast")
+  -- searches the server never answers: after three, a press sends them
+  SN.Answered()
+  for _ = 1, 3 do SN.Unanswered(false) end
+  assert(SN.needsPress, "three unanswered: they need a press")
+  SN.Unanswered(true)
+  SN.Answered()
+  assert(not SN.needsPress, "an answer: the timer sends them again")
+
+  -- an area: the busiest items of a kind with a price Wolf trusts
+  local keep = {}
+  for _, k in ipairs({ "SearchForItemKeys", "GetBrowseResults", "SendSearchQuery", "GetNumCommoditySearchResults",
+    "GetCommoditySearchResultInfo", "HasFullCommoditySearchResults" }) do keep[k] = AH[k] end
+  local realRows, realPrice = FT.Market.Rows, SN.AreaPrice
+  FT.Market.Rows = function() return { { id = 2589, cls = 7, sub = 5 }, { id = 2592, cls = 7, sub = 5 }, { id = 2840, cls = 7, sub = 7 } } end
+  SN.AreaPrice = function(id) if id == 2589 then return 100, 200 elseif id == 2592 then return 300, 500 end return 50, 80 end
+  local swept, searched, browse, rows = {}, {}, {}, {}
+  AH.SearchForItemKeys = function(keys) swept[#swept + 1] = keys end
+  AH.GetBrowseResults = function() return browse end
+  AH.SendSearchQuery = function(key) searched[#searched + 1] = key end
+  AH.GetNumCommoditySearchResults = function() return #rows end
+  AH.GetCommoditySearchResultInfo = function(_, i) return rows[i] end
+  AH.HasFullCommoditySearchResults = function() return true end
+  S.otherAt = 0
+  assert(SN.Area("cloth"), "an area starts")
+  assert(SN.AreaCount() == 2 and SN.Running(), "cloth: its two items (not the ore)")
+  mock.run(0.5, 0.1)
+  assert(#swept == 1 and #swept[1] == 2, "one search asks the cheapest of both")
+  browse = { { itemKey = { itemID = 2589 }, minPrice = 80, totalQuantity = 5 }, { itemKey = { itemID = 2592 }, minPrice = 450, totalQuantity = 9 } }
+  mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(SN.dips[2589] and not SN.dips[2592], "80 under Wolf's 100: a dip; 450 over 300: not")
+  local areaRows = P.SnipeRows()
+  assert(#areaRows == 1 and areaRows[1].checking and areaRows[1].none, "the dip shows, being checked")
+  mock.run(0.5, 0.1)
+  assert(#searched >= 1 and searched[#searched].itemID == 2589, "the dip's listings are searched next")
+  rows = { { unitPrice = 80, quantity = 5 }, { unitPrice = 90, quantity = 3 }, { unitPrice = 140, quantity = 20 } }
+  mock.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+  assert(SN.hits[2589] and SN.hits[2589].qty == 8, "8 at or under 100: a hit")
+  assert(SN.holdUntil > GetTime(), "a new hit: the next search waits, the server's for your Buy")
+  local nSent = #swept + #searched
+  mock.run(1, 0.1)
+  assert(#swept + #searched == nSent, "nothing sent during the hold")
+  P.view = "buy"
+  P.rows.buy = P.SnipeRows()
+  local cur = P.Current("buy")
+  assert(cur and cur.id == 2589 and cur.hit and cur.buyQty == 8 and cur.max == 100, "Buy takes the hit")
+  -- nothing to buy: a press searches now (the timer's gap and the hold don't apply; the budget does)
+  wipe(SN.hits); wipe(SN.dips)
+  SN.holdUntil = 0
+  mock.run(0.3, 0.1) -- (the sweep in flight answered or past)
+  browse = {}
+  mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  local before = #swept + #searched
+  assert(SN.PressSearch(), "a press sends the next search")
+  assert(#swept + #searched == before + 1, "one search, at once")
+  -- one item again: the area's watch ends
+  SN.Stop()
+  SN.OneItem()
+  assert(SN.area == nil and SN.AreaCount() == 0, "back to one item")
+  mock.run(6, 0.5) -- (the search in flight lapses)
+  assert(not S.SnipeBusy(), "nothing left waiting")
+  for k, v in pairs(keep) do AH[k] = v end
+  FT.Market.Rows, SN.AreaPrice = realRows, realPrice
+  FT.S.autoScan = wasAuto
+end)
 step("scanner: who gets each answer", function()
   local S, AH, H = FT.Scanner, C_AuctionHouse, FT.Hist
   local wasAuto, wasLive = FT.S.autoScan, FT.S.liveRefresh
@@ -5373,8 +5467,24 @@ step("layout", function()
   mock.fire("AUCTION_HOUSE_SHOW")
   FT.Fire("FT_AH_BOUGHT", 12360, 20, 20 * 30000)
   FT.Fire("FT_AH_POSTED", 7080, 5, 80000)
-  for _, view in ipairs({ "buy", "sell", "mine" }) do
-    FT.SnipePanel.SetView(view)
+  for _, view in ipairs({ "buy", "area", "sell", "mine" }) do
+    if view == "area" then
+      -- (Update 129) an area being watched: a hit, and a dip being checked
+      local SN, SP = FT.Snipe, FT.SnipePanel
+      SP.SetView("buy")
+      SP.SnipeMode("area")
+      SN.area, SN.usual = "cloth", { [14047] = 2000, [4306] = 900 }
+      SN.areaMax[14047], SN.areaMax[4306] = 1300, 600
+      SN.hits[14047] = { id = 14047, price = 900, qty = 40, max = 1300, t = GetTime() }
+      SN.dips[4306] = { low = 450, t = GetTime() }
+      SP.Refresh()
+    else
+      if FT.Snipe.area then
+        FT.Snipe.OneItem(); wipe(FT.Snipe.hits); wipe(FT.Snipe.dips)
+        FT.SnipePanel.SnipeMode("one")
+      end
+      FT.SnipePanel.SetView(view)
+    end
     mock.layout.Settle(ah)
     local found, texts = mock.layout.Overlaps(ah)
     local shots = os and os.getenv and os.getenv("WOLF_SHOTS")

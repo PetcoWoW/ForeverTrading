@@ -1,5 +1,22 @@
 # Wolf
 
+## Update 129 - A smarter sniper
+
+- **An area.** On the Snipe tab, pick "An area" and one of Cloth, Herbs, Metal and stone, Leather, Enchanting,
+  Elemental, Meat and fish, Potions/elixirs/food, or All trade goods. Wolf watches up to 300 of that area's busiest
+  items at once - one search asks the cheapest price of 100 of them. When one is listed well under its normal price,
+  Wolf searches its listings straight away; whatever is at or under Wolf's price is a hit, and Buy takes it. Wolf's
+  price is a deep cut under the item's normal price, and only for items with a few days of prices it trusts (one seller
+  can't fake a normal price to trigger it).
+- **Stays inside the server's search limit.** The game takes 100 searches a minute. Wolf now counts every search - yours,
+  other add-ons', its own - stays under 90, and keeps the last 15 for the sniper. Searches go fast while there's room,
+  then spread out evenly, so none get dropped. Wolf's own price checks wait while you snipe.
+- **Waits for your Buy.** After a new hit, the sniper pauses a moment so the server is free when you press Buy.
+- **Press or scroll to search.** With nothing to buy, pressing Buy (or your Next key, or turning the mouse wheel over Buy)
+  sends the next search right away. If the server stops answering Wolf's own timed searches, the tab says so and your
+  presses keep it going.
+- **Fixed:** item names on the Wolf tab's rows had no room to show.
+
 ## Update 128 - Calls that follow the market, and a Snipe tab
 
 - **Calls follow the live market.** Your own searches, live checks and scans now update Wolf's calls for those items

@@ -37,6 +37,38 @@ end
 local function Modern() return AH ~= nil and AH.SendSearchQuery ~= nil and AH.SendBrowseQuery ~= nil end
 S.Supported = Modern
 local function CanAsk() return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() end
+S.CanAsk = CanAsk
+
+-- (Update 129) The server's search budget: "Search queries are restricted to 100 calls per minute"
+-- (warcraft.wiki.gg, C_AuctionHouse.SendSearchQuery; AHSentinel measured the same on Forever). Past it the server
+-- drops searches - so every search counts (yours, other add-ons', Wolf's), Wolf keeps under BUDGET in any minute,
+-- and the last SNIPE_RESERVE of them only the sniper may use.
+S.BUDGET, S.BUDGET_WINDOW, S.SNIPE_RESERVE = 90, 60, 15
+S.SEARCH_KINDS = { SendBrowseQuery = true, SendSearchQuery = true, SendSellSearchQuery = true,
+    SearchForFavorites = true, SearchForItemKeys = true }
+local spent, spentHead, spentTail = {}, 1, 0 -- times of the searches, oldest at spentHead, newest at spentTail
+local function Prune()
+    local cut = GetTime() - S.BUDGET_WINDOW
+    while spentHead <= spentTail and spent[spentHead] < cut do
+        spent[spentHead] = nil
+        spentHead = spentHead + 1
+    end
+    if spentHead > spentTail then spent, spentHead, spentTail = {}, 1, 0 end -- (empty: start over, no holes)
+end
+function S.NoteSearch()
+    spentTail = spentTail + 1
+    spent[spentTail] = GetTime()
+end
+-- searches in the last minute
+function S.Spent()
+    Prune()
+    return spentTail - spentHead + 1
+end
+-- room for one more: the sniper's ("snipe") may use the whole budget, everything else stops SNIPE_RESERVE short
+function S.Room(prio)
+    local cap = prio == "snipe" and S.BUDGET or S.BUDGET - S.SNIPE_RESERVE
+    return S.Spent() < cap
+end
 local function Cheapest()
     local byPrice = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
     return { { sortOrder = byPrice, reverseSort = false } }
@@ -659,7 +691,7 @@ local function ByName() S.stage, S.waiting, S.retries = "name", false, 0 end
 
 local function MineAsk()
     local id = S.queue[S.idx]
-    if not CanAsk() then return end
+    if not CanAsk() or not S.Room("mine") then return end
     S.current = id
     local ok
     if S.stage == "name" then
@@ -809,7 +841,7 @@ end
 
 -- gear with nothing under its key: its versions looked up by name, once
 local function LookUpByName(id)
-    if live.named[id] or GameWindowUp() then return false end
+    if live.named[id] or GameWindowUp() or not S.Room("live") then return false end
     local name = FT.Name(id)
     if not name then return false end
     live.named[id] = true
@@ -917,7 +949,7 @@ local function LiveRound()
     -- (Update 128, Jay: "make it non intrusive when they don't wanna scan and just search") your own searches come
     -- first: Wolf's checks wait until you've left the auction house alone for half a minute (your searches already
     -- bring their prices in)
-    if now - (S.otherAt or 0) < S.YIELD_AFTER or GameBusy() or not CanAsk() then return end
+    if now - (S.otherAt or 0) < S.YIELD_AFTER or GameBusy() or not CanAsk() or not S.Room("live") then return end
     local byName = live.browseFor and now - live.browseAt < 10
     if byName then return end -- (our search by name answers first)
     local id = list[turn]
@@ -986,14 +1018,48 @@ end
 
 -- (Update 128, the Snipe tab) a search the sniper sent: its answer, every listing, goes to FT.Snipe (true: taken)
 local snipe = { waiting = false }
-function S.SnipeAsk(id)
-    if not (FT.ahOpen and Modern() and id) or snipe.waiting and GetTime() - snipe.sentAt < 5 then return false end
-    if S.mode or live.waiting or not CanAsk() then return false end
+local sweep = { waiting = false }
+-- (Update 129) a search of the sniper's still unanswered after 5 seconds: never answered (the timer's ones count
+-- towards "needs a press")
+local function Overdue(t)
+    if t.waiting and GetTime() - t.sentAt >= 5 then
+        t.waiting = false
+        if FT.Snipe and FT.Snipe.Unanswered then FT.Snipe.Unanswered(t.pressed) end
+    end
+end
+local function SnipeFree()
+    Overdue(snipe); Overdue(sweep)
+    return not (snipe.waiting or sweep.waiting)
+end
+-- pressed: sent from your key press (Buy, or the mouse wheel over it)
+function S.SnipeAsk(id, pressed)
+    if not (FT.ahOpen and Modern() and id) or not SnipeFree() then return false end
+    if S.mode or live.waiting or not CanAsk() or not S.Room("snipe") then return false end
     if not Ask(AH.SendSearchQuery, S.KeyFor(id), Cheapest(), false) then return false end
-    snipe.waiting, snipe.id, snipe.sentAt = true, id, GetTime()
+    snipe.waiting, snipe.id, snipe.sentAt, snipe.pressed = true, id, GetTime(), pressed
     return true
 end
-function S.SnipeBusy() return snipe.waiting and GetTime() - snipe.sentAt < 5 end
+-- (Update 129) an area's sweep: the cheapest price of up to 100 items in one search (the browse list's answer)
+function S.SweepAsk(keys, pressed)
+    if not (FT.ahOpen and Modern() and AH.SearchForItemKeys and keys and keys[1]) or not SnipeFree() then return false end
+    if S.mode or live.waiting or not CanAsk() or not S.Room("snipe") then return false end
+    if not Ask(AH.SearchForItemKeys, keys, Cheapest()) then return false end
+    sweep.waiting, sweep.sentAt, sweep.pressed, sweep.n = true, GetTime(), pressed, #keys
+    return true
+end
+function S.SnipeBusy() return not SnipeFree() end
+-- the sweep's answer (true: taken)
+local function TakeSweep(added)
+    if not sweep.waiting then return false end
+    local rows = added or (AH.GetBrowseResults and AH.GetBrowseResults()) or {}
+    if not added then sweep.waiting = false end
+    -- each item's cheapest goes into Wolf's prices too, as a search of yours would
+    local sum, now = S.NewSummary(), time()
+    S.AddBrowse(sum, rows)
+    for id, e in pairs(sum.items) do FT.Hist.Observe(id, e.p, e.q, nil, now, "search") end
+    if FT.Snipe and FT.Snipe.OnSweep then FT.Snipe.OnSweep(rows) end
+    return true
+end
 local function ToSnipe(id, item, n, whole, stackable)
     if not (snipe.waiting and snipe.id == id) then return false end
     snipe.isStack = stackable
@@ -1059,6 +1125,7 @@ function BrowseWhole() return not AH.HasFullBrowseResults or AH.HasFullBrowseRes
 
 local function OnBrowse(added)
     if TakeBrowse(added) then return end
+    if TakeSweep(added) then return end
     local rows = added or (AH.GetBrowseResults and AH.GetBrowseResults()) or {}
     -- Live's search by name: the cheapest version's key is searched next
     local want = live.browseFor
@@ -1113,7 +1180,7 @@ local ROUTES = {
     AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED = function() -- the server is busy: live slows down for two minutes
         live.slowUntil = GetTime() + 120
         live.waiting = false
-        snipe.waiting = false
+        snipe.waiting, sweep.waiting = false, false
         if FT.Snipe and FT.Snipe.Dropped then FT.Snipe.Dropped() end
     end,
 }
@@ -1126,7 +1193,7 @@ end)
 -- Searches that aren't ours: yours, another addon's
 ---------------------------------------------------------------------------
 -- what replaces the game's browse list, and the searches of yours that can be asked again
-local BROWSE_KINDS = { SendBrowseQuery = true, ReplicateItems = true, RequestMoreBrowseResults = true }
+local BROWSE_KINDS = { SendBrowseQuery = true, ReplicateItems = true, RequestMoreBrowseResults = true, SearchForItemKeys = true }
 local REPLAY = { SendBrowseQuery = true, SendSearchQuery = true, SearchForFavorites = true }
 S.BROWSE_KINDS, S.REPLAY = BROWSE_KINDS, REPLAY
 
@@ -1159,6 +1226,7 @@ end
 -- a request to the auction house that isn't ours
 local REPLACES_BROWSE = { SendBrowseQuery = true, ReplicateItems = true }
 local function NotOurs(name, ...)
+    if S.SEARCH_KINDS[name] then S.NoteSearch() end -- (Update 129: every search counts, whoever sent it)
     if S.sending then
         -- ours: a scan's searches, or any browse of ours, replace what the game's window shows
         if S.mode or BROWSE_KINDS[name] or name == "SendSearchQuery" then S.dirty = true end

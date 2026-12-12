@@ -34,8 +34,8 @@ that matter: what to do, why, how sure it is, and the worst case. No spreadsheet
 - **Make gold:** flips, investing, farm spots, dungeon runs, crafting for profit and disenchanting deals.
 - **Level it up, every profession, 1 to 300:** the trainer before each rank, the vendor goods to bring, and one
   click to craft each step.
-- **Snipe:** at the auction house, type an item and the most you'll pay. Wolf re-reads its listings several times a
-  second, and one press buys one at your price.
+- **Snipe:** at the auction house, type an item and the most you'll pay, or pick a whole area like Cloth or Herbs.
+  Wolf re-reads the listings as fast as the server allows, and a press of Buy takes what's at your price.
 - **Raid & PvP:** your role's raid kit as a plan: what to buy, what's cheaper to craft, what you already have.
 - **Holdings:** what everything you own is worth across all your characters.
 - **Little helpers:** the quest reward worth the most gets a gold mark, enchanters hear about customers asking in

@@ -46,17 +46,19 @@ local function RowSetup(row)
     row.mark:SetPoint("BOTTOMLEFT", 1, 4)
     row.icon = UI.Icon(row, 26)
     row.icon:SetPoint("LEFT", 10, 0)
+    -- (Update 129) the chip first: the name ends at its left (made after it, the name ran to the row's left edge -
+    -- no room at all)
+    row.chip = Chip(row)
+    row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -8)
     row.name = UI.Text(row, 12, "text")
     row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 44, -6)
-    row.name:SetPoint("RIGHT", row.chip or row, "LEFT", -8, 0)
+    row.name:SetPoint("RIGHT", row.chip, "LEFT", -8, 0)
     row.line = UI.Text(row, 11, "dim")
     row.line:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
     row.line:SetPoint("RIGHT", row, "RIGHT", -100, 0)
     row.note = UI.Text(row, 10, "dim")
     row.note:SetPoint("TOPLEFT", row.line, "BOTTOMLEFT", 0, -2)
     row.note:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-    row.chip = Chip(row)
-    row.chip:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -8)
     -- (Update 79) a gold edge: listed well under its price right now
     row.hot = CreateFrame("Frame", nil, row)
     row.hot:SetPoint("TOPLEFT", 2, -2)
@@ -552,6 +554,30 @@ P.Shape = Shape
 function P.SnipeRows()
     local SN = FT.Snipe
     if not SN then return {} end
+    -- (Update 129) an area: one row an item - what's checked and at Wolf's price (a hit) first, then dips being
+    -- looked at; the deepest under its normal price first
+    if SN.area then
+        local out = {}
+        for hid, h in pairs(SN.hits) do
+            local usual = SN.usual and SN.usual[hid]
+            out[#out + 1] = { id = hid, max = h.max, kind = "SNIPE", price = h.price, qty = h.qty, hit = true, area = true,
+                buyQty = h.qty, usual = usual, cut = usual and (1 - h.price / usual) or 0 }
+        end
+        for did, d in pairs(SN.dips) do
+            if not SN.hits[did] then
+                local usual = SN.usual and SN.usual[did]
+                out[#out + 1] = { id = did, max = SN.areaMax[did] or 0, kind = "SNIPE", price = d.low, qty = 0, hit = false,
+                    area = true, checking = true, none = true, usual = usual, cut = usual and (1 - d.low / usual) or 0 }
+            end
+        end
+        table.sort(out, function(a, b)
+            if a.hit ~= b.hit then return a.hit end
+            if a.cut ~= b.cut then return a.cut > b.cut end
+            return a.id < b.id
+        end)
+        for i = 41, #out do out[i] = nil end
+        return out
+    end
     local id, x = SN.Target()
     if not id then return {} end
     local out, under = {}, 0
@@ -928,7 +954,11 @@ function P.Press()
     -- (Update 79) no buy on old prices while fresh ones are coming
     if view == "buy" and Scanning() then return end
     local x = P.Current(view)
-    if not x then return end
+    if not x then
+        -- (Update 129) Snipe with nothing to buy: the press sends the next search now
+        if view == "buy" and FT.Snipe and FT.Snipe.PressSearch() then P.DrawBar() end
+        return
+    end
     local job = view
     inPress = true
     if job == "buy" then
@@ -1055,7 +1085,20 @@ function P.DrawBar()
     -- (Update 128: Snipe buys what's at your price; no size to pick)
     bar.size:Hide()
     bar.custom:Hide()
-    if panel.snipeAdd then
+    if panel.snipeAdd and P.snipeMode == "area" then
+        -- (Update 129) the area being watched: how many items, how often, and what a press does when searches need one
+        local SN, add = FT.Snipe, panel.snipeAdd
+        local on = SN.Running() and SN.area ~= nil
+        add.go:SetLabel(on and L["Stop"] or L["Snipe"])
+        add.icon:Hide()
+        local a = SN.area and SN.AreaOf(SN.area)
+        local pace = on and SN.Pace()
+        local bits = a and (a[2] .. FT.C("dim", "  ·  " .. string.format(L["%s items"], FT.Num(SN.AreaCount()))
+            .. "  ·  " .. (on and (pace and string.format(L["%.1f searches a second"], pace) or L["reading..."]) or L["stopped"])
+            .. (on and (SN.sweeps or 0) > 0 and ("  ·  " .. string.format(L["swept %s times"], FT.Num(SN.sweeps))) or ""))) or ""
+        if on and SN.needsPress then bits = FT.C("accent", L["The server wants a press for each search: press Buy, or turn the mouse wheel over it."]) end
+        UI.FitBits(add.status, bits)
+    elseif panel.snipeAdd then
         local SN, add = FT.Snipe, panel.snipeAdd
         local on = SN and SN.Running()
         local id, x = SN.Target()
@@ -1067,6 +1110,9 @@ function P.DrawBar()
         UI.FitBits(add.status, id and (FT.ItemText(id, 30) .. FT.C("dim", "  ·  " .. string.format(L["at or under %s"], FT.Money(x.max, "short"))
             .. (on and ("  ·  " .. (pace and string.format(L["read %.1f times a second"], pace) or L["reading..."])) or ("  ·  " .. L["stopped"]))
             .. (seen and ("  ·  " .. string.format(L["%s listings"], FT.Num(seen.n))) or ""))) or "")
+        if on and SN.needsPress then
+            UI.FitBits(add.status, FT.C("accent", L["The server wants a press for each search: press Buy, or turn the mouse wheel over it."]))
+        end
     end
     bar.size:SetValue(P.custom and "custom" or P.Size())
     -- (Update 128) the Snipe view reads its own item live: the house's price age means nothing there
@@ -1105,11 +1151,15 @@ function P.DrawBar()
     if not x then
         bar.icon:SetIcon(EMPTY_ICON)
         UI.FitBits(bar.title, ({ buy = (FT.Snipe and FT.Snipe.Running()) and L["Sniping: nothing at your price yet."]
+                or (P.snipeMode == "area" and L["Pick an area, then Snipe: Wolf watches all of it for dips."])
                 or L["Type an item, set the most you'll pay, then Snipe."], sell = L["Nothing to post right now."],
             mine = L["Nothing to take off: your auctions are fine."] })[view])
         UI.FitBits(bar.detail, FT.ahOpen and "" or L["Talk to an auctioneer: Next works at the auction house."])
         bar.next:SetLabel(L[NEXT_LABEL[view]])
-        bar.next:SetUsable(false)
+        -- (Update 129) while sniping, Buy with nothing to buy searches now (the server may want a press for each)
+        local sniping = view == "buy" and FT.Snipe and FT.Snipe.Running()
+        bar.next:SetUsable(sniping and FT.ahOpen and true or false)
+        if sniping then UI.FitBits(bar.detail, L["Press Buy (or turn the mouse wheel over it) to search again now."]) end
         bar.skip:SetUsable(false)
         return
     end
@@ -1148,6 +1198,9 @@ local function Build(parent)
     -- auctions choice here (Holdings sells), and the head says what it is
     f.seg:Hide()
     f.head:SetText(L["Snipe"])
+    -- (Update 129) one item you pick, or a whole area Wolf watches for dips
+    f.mode = UI.Segmented(f, { { "one", L["One item"] }, { "area", L["An area"] } }, function(v) P.SnipeMode(v) end, 22)
+    f.mode:SetPoint("LEFT", f.head, "RIGHT", 14, 0)
     -- (Update 79) how many of your buys are ready to sell, on the Sell choice
     local sellBtn = f.seg.buttons[2]
     f.badge = CreateFrame("Frame", nil, sellBtn)
@@ -1176,6 +1229,9 @@ local function Build(parent)
     bar.icon = UI.Icon(bar, 28)
     bar.icon:SetPoint("BOTTOMLEFT", 10, 10 + 2 * (FT.S and tonumber(FT.S.textSize) or 0))
     bar.next = UI.Button(bar, L["Next"], 130, 30, "primary", function() P.Press() end)
+    -- (Update 129, from AHSentinel) the mouse wheel over Buy presses it: each turn buys a hit, or sends the next search
+    bar.next:EnableMouseWheel(true)
+    bar.next:SetScript("OnMouseWheel", function() P.Press() end)
     bar.next:SetPoint("BOTTOMRIGHT", -10, 9)
     -- (Update 79) the size of each buy, right above Next
     bar.size = UI.Segmented(bar, { { label = L["Buy"] }, { 25, "25%" }, { 50, "50%" }, { 75, "75%" }, { 100, "100%" }, { "custom", L["Custom"] } },
@@ -1260,6 +1316,17 @@ local function Build(parent)
     -- (Update 128, Jay: "keep the snipe tab super simple, it's just designed for snipes") a row: one listing, its price
     -- each and how many; at or under your price it's green and Buy takes it
     local snipeList = List("buy", function(row, x)
+        if x.area then
+            -- (Update 129) an area's row: the item, its cheapest, how far under normal
+            row.name:SetText(FT.ItemText(x.id, 30) .. "  " .. FT.C(x.hit and "up" or "text", FT.Money(x.price, "short")))
+            UI.FitBits(row.line, (x.usual and string.format(L["%d%% under normal (%s)"], math.floor(x.cut * 100 + 0.5), FT.Money(math.floor(x.usual), "short")) or "")
+                .. FT.C("dim", "  ·  " .. string.format(L["Wolf's price %s"], FT.Money(x.max, "short"))))
+            UI.FitBits(row.note, x.hit and FT.C("up", string.format(L["%s at or under it"], FT.Num(x.qty))) or FT.C("dim", L["checking its listings..."]))
+            row.chip:Paint(x.hit and "up" or "muted", x.hit and L["BUY"] or "")
+            row.hot:SetShown(x.hit and x.cut >= 0.4 or false)
+            row:SetAlpha(x.hit and 1 or 0.6)
+            return
+        end
         row.name:SetText(FT.C(x.hit and "up" or "text", FT.Money(x.price, "short")) .. FT.C("dim", "  " .. L["each"]))
         UI.FitBits(row.line, string.format(L["%s listed"], FT.Num(x.qty)))
         UI.FitBits(row.note, x.hit and FT.C("up", L["at or under your price"]) or "")
@@ -1267,6 +1334,11 @@ local function Build(parent)
         row.hot:SetShown(x.hit and x.n == 1 or false)
         row:SetAlpha(x.hit and 1 or 0.6)
     end, function(x)
+        if x.area then
+            GameTooltip:AddLine(string.format(L["Wolf's price: %s each or less - a deep cut under its normal %s. Buy takes every listing at or under it, the cheapest first."],
+                FT.Money(x.max), FT.Money(math.floor(x.usual or 0))), 0.6, 0.64, 0.7, true)
+            return
+        end
         GameTooltip:AddLine(string.format(L["Your price: %s each or less. Buy takes every listing at or under it, the cheapest first."], FT.Money(x.max)), 0.6, 0.64, 0.7, true)
     end, L["Type an item, set the most you'll pay, then Snipe. Its listings show here and refresh fast."])
     -- the top: the item (Wolf's forgiving search: a letter off still finds it), your price, Snipe
@@ -1294,6 +1366,19 @@ local function Build(parent)
     add.max:SetPoint("LEFT", add.maxLabel, "RIGHT", 8, 0)
     add.go = UI.Button(add, L["Snipe"], 96, 26, "primary", function() P.SnipePressed() end)
     add.go:SetPoint("TOPRIGHT", 0, 0)
+    -- (Update 129) an area: which kind of item Wolf watches all of
+    local areas = {}
+    for i, a in ipairs(FT.Snipe.AREAS) do areas[i] = { a[1], a[2] } end
+    add.area = UI.Dropdown(add, 220, areas, function(v) P.areaPick = v end)
+    add.area:SetPoint("TOPLEFT", 0, -1)
+    add.area:SetValue(P.areaPick)
+    add.area:Hide()
+    add.areaNote = UI.Text(add, 11, "muted")
+    add.areaNote:SetPoint("LEFT", add.area, "RIGHT", 12, 0)
+    add.areaNote:SetPoint("RIGHT", add.go, "LEFT", -12, 0)
+    add.areaNote:SetText(L["Wolf's price for each: a deep cut under normal"])
+    if add.areaNote.SetWordWrap then add.areaNote:SetWordWrap(false) end
+    add.areaNote:Hide()
     -- the item being sniped, and how fast it's read
     add.icon = UI.Icon(add, 20)
     add.icon:SetPoint("BOTTOMLEFT", 0, 2)
@@ -1436,6 +1521,7 @@ function P.SnipePressed()
     local add = panel and panel.snipeAdd
     if not add then return end
     local SN = FT.Snipe
+    if P.snipeMode == "area" then return P.AreaPressed() end
     local id = P.snipePick or P.SnipeMatches(add.item:GetText())[1]
     local target = SN.Target()
     if SN.Running() and (not id or id == target) then SN.Stop(); P.Refresh() return end
@@ -1461,6 +1547,38 @@ function P.SnipePressed()
     SN.Snipe(id, max)
     P.Refresh()
 end
+-- (Update 129) one item or an area: the top shows the item box and your price, or the area to watch
+P.snipeMode, P.areaPick = "one", "cloth"
+function P.SnipeMode(v)
+    v = v == "area" and "area" or "one"
+    local SN = FT.Snipe
+    if v ~= P.snipeMode and SN.Running() then SN.Stop() end
+    P.snipeMode = v
+    if FT.db then FT.db.snipeMode = v end
+    local add = panel and panel.snipeAdd
+    if add then
+        local area = v == "area"
+        add.item:SetShown(not area); add.maxLabel:SetShown(not area); add.max:SetShown(not area)
+        add.area:SetShown(area); add.areaNote:SetShown(area)
+        add.drop:Hide()
+        add.area:SetValue(P.areaPick)
+    end
+    if panel and panel.mode then panel.mode:SetValue(v) end
+    P.Refresh()
+end
+function P.AreaPressed()
+    local SN = FT.Snipe
+    if SN.Running() and SN.area == P.areaPick then SN.Stop(); P.Refresh() return end
+    if not FT.ahOpen then
+        FT.Tell(L["Talk to an auctioneer: sniping works at the auction house."])
+        return
+    end
+    if not SN.Area(P.areaPick) then
+        FT.Tell(L["Wolf has no prices it trusts for that area yet: a few days of prices bring them."])
+        return
+    end
+    P.Refresh()
+end
 -- a shift-click while the box has the focus puts the item in it
 if hooksecurefunc and ChatEdit_InsertLink then
     hooksecurefunc("ChatEdit_InsertLink", function(link)
@@ -1474,7 +1592,12 @@ end
 
 -- the panel inside the auction house (parent: the tab's frame), or beside it
 function P.Get(parent)
-    if not panel then panel = Build(parent or UIParent) end
+    if not panel then
+        panel = Build(parent or UIParent)
+        -- (Update 129) the last way you sniped: one item or an area, and which
+        if FT.db then P.areaPick = FT.db.snipeArea or P.areaPick end
+        P.SnipeMode(FT.db and FT.db.snipeMode or "one")
+    end
     return panel
 end
 
@@ -1490,6 +1613,7 @@ function P.SetView(view)
     if not panel then return end
     panel.seg:SetValue(view)
     panel.head:SetText(({ buy = L["Snipe"], sell = L["Sell"], mine = L["Your auctions"] })[view])
+    panel.mode:SetShown(view == "buy")
     for k, v in pairs(panel.views) do v:SetShown(k == view) end
     P.Refresh()
 end
@@ -1511,7 +1635,7 @@ end
 P.SumText = SumText
 
 local SUB = {
-    buy = "Pick an item and the most you'll pay. Wolf reads its listings fast: when one is at your price, press Buy.",
+    buy = "One item at your price, or a whole area at Wolf's. When something's there, press Buy.",
     sell = "Your bags: posted at the lowest listing, never under its floor.",
     mine = "Your auctions: what's beaten, and what taking one off costs.",
 }
