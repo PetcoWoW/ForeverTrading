@@ -1,5 +1,16 @@
 # Wolf
 
+## Update 130 - A cleaner Today
+
+- **Your money:** your total, with its change since yesterday under it. On the right, gold, items and what's listed as
+  three numbers over one bar split the same way. On an alt, what it made today sits in the small line under the change.
+- **Your next moves:** one panel. The best move right now leads - bigger, its gold big, marked BEST NOW - and the
+  others are a line each: the tag, the item, what to do, the gold with how long it takes and how sure Wolf is, and a
+  button that does it. Nothing gets cut off mid-sentence any more.
+- **News that moves prices:** the story that moved prices most leads, with its moves shown big. The rest are a line
+  each, their moves as small pills. Click a story and it opens right there: what it said, each item it moved (its price
+  then and now, how much you hold, Wolf's call) and its source to copy. Close folds it back.
+
 ## Update 129 - A smarter sniper
 
 - **An area.** On the Snipe tab, pick "An area" and one of Cloth, Herbs, Metal and stone, Leather, Enchanting,

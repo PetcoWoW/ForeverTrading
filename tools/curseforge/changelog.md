@@ -1,3 +1,10 @@
+**Wolf - Update 130: a cleaner Today**
+
+- Your money: the total and its change, with gold, items and listed over one bar.
+- Your next moves: one panel, the best move first and bigger, the rest a line each with a button that does it.
+- News: the story that moved prices most leads; click any story to open it in place - each item it moved, then and
+  now, what you hold and Wolf's call - and Close to fold it back.
+
 **Wolf - Update 129: a smarter sniper**
 
 - Snipe a whole area: pick Cloth, Herbs, Metal and stone and more, and Wolf watches up to 300 items at once. A dip

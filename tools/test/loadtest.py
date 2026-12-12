@@ -2657,11 +2657,12 @@ step("today: alt line", function()
   -- (89.5: one Today for all - the alt's line is the small one by your gold, as before Update 85)
   -- (Wolf Beta, no book: a leveling alt gets the road strip, its line in the label)
   local TD = FT.Tabs.today
-  local line = (((TD.book or TD.simple) and not TD.Alt()) and TD.charLine:GetText() or TD.label:GetText()) or ""
+  -- (Update 130, H1: the alt's line is the small one under your money's change)
+  local line = (((TD.book or TD.simple) and not TD.Alt()) and TD.since:GetText() or TD.label:GetText()) or ""
   assert(line:find("level 34", 1, true), "the alt's line: " .. line)
   c.role = "main"
   FT.Tabs.today.FillWorth()
-  assert((FT.Tabs.today.charLine:GetText() or "") == "", "your main: the usual")
+  assert(not (FT.Tabs.today.since:GetText() or ""):find("level 34", 1, true), "your main: the usual")
   c.role, c.level = role, level
   table.remove(FT.db.transit)
 end)
@@ -8977,10 +8978,33 @@ step("v0.51", function()
         text = "A test story.", items = { 13926 }, seen = date("%Y-%m-%d", time()), scope = "all", url = "https://www.wowhead.com/x" } } }
       FT.Intel.Changed()
       TT.FillNews()
-      local st = TT.newsTile.stories and TT.newsTile.stories[1]
-      assert(st and st:IsShown() and st.head:GetText():find("A test story", 1, true), "the news tile lists this week's story as a headline")
-      assert(st.when:GetText():find("Wowhead", 1, true) and st.moves:GetText() ~= "", "its source on the first line, what it moved under it")
+      -- (Update 130, M1) one story: it leads - its headline, where it's from, its moves (or that there are none yet)
+      -- (other news this week - the recipe changes above - may lead: it's the story that moved prices most; ours is
+      -- the lead or a line under it)
+      local lead = TT.newsTile.lead
+      assert(lead and lead:IsShown() and lead.head:GetText() ~= "", "the news tile leads with a story")
+      assert(lead.cells[1]:IsShown() or lead.none:GetText() ~= "", "what it moved, or that nothing has yet")
+      local ours = lead.e and lead.e.id == "t-news" and lead or nil
+      for _, r in ipairs(TT.newsTile.stories or {}) do if r:IsShown() and r.e and r.e.id == "t-news" then ours = r end end
+      -- (its headline, cut to the room the tile has at this window size)
+      assert(ours and ours.head:GetText():find("^A test"), "this week's story is on the tile")
+      assert(ours.when:GetText():find("Wowhead", 1, true), "where it's from")
       assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
+      -- (E2) a click opens it in place: what it said, its source to copy; Close folds it back
+      ours:GetScript("OnClick")(ours)
+      local open = TT.newsTile.open
+      assert(open and open:IsShown() and open.e.id == "t-news", "a click opens the story in place")
+      assert(open.note:GetText() == "A test story." and open.copy:IsShown(), "what it said, and its link to copy")
+      open.close:GetScript("OnClick")(open.close)
+      assert(not open:IsShown() and lead:IsShown(), "Close folds it back")
+      -- a second story: one line under the lead, its moves as pills or "No price move yet"
+      table.insert(FT.FEED.intel.entries, { id = "t-news2", kind = "rule", lean = "up", strength = 1, src = "blizzard",
+        text = "Another story.", items = { 99999999 }, seen = date("%Y-%m-%d", time()), scope = "all" })
+      FT.Intel.Changed()
+      TT.FillNews()
+      local st = TT.newsTile.stories and TT.newsTile.stories[1]
+      assert(st and st:IsShown() and st.head:GetText() ~= "", "the other story: a line of its own")
+      assert(st.quiet:GetText() ~= "" or st.pills[1]:IsShown(), "its moves as pills, or none yet")
       FT.FEED.intel = { v = 1, entries = {} }
       FT.Intel.Changed()
       TT.FillNews()
