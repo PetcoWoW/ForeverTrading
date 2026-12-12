@@ -249,6 +249,8 @@ function E.Call(id)
         rule = "e_" .. tag, trap = tag == "trap" or nil, flags = x.flags, group = gs, dip = x.dip and plain or nil }
     cache[id] = c
     if verdict ~= "HOLD" then Log(id, c) end
+    -- a buy that follows a BUY is Wolf's (Extra\UI9.lua keeps their score)
+    if verdict == "BUY" and FT.Trust and FT.Trust.Said then FT.Trust.Said(id) end
     return c
 end
 

@@ -662,11 +662,8 @@ function An.Stats(itemID)
     s.days = days14
     -- how many days this item has history at all (liquidity can't be judged on a day or two)
     s.span = daily[1] and (today - daily[1].day + 1) or 0
-    -- the last 30 closes, and today's price when today has no close yet: its hype (RSI) and how much it moves
-    local recent = { unpack(closes, math.max(1, #closes - 29)) }
-    if s.price and recent[1] and daily[#daily].day ~= today then recent[#recent + 1] = s.price end
-    s.rsi = An.RSI(recent, 14)
-    s.vol = An.Volatility(recent)
+    -- (Update 131, the price study) no RSI and no volatility here any more: RSI's "oversold" read slightly worse, not
+    -- better, and the engine takes an item's normal swing from the robot. (A copy of 30 closes for every item asked.)
 
     local book = FT.Hist.Book(itemID)
     MarketNow(s, itemID, book)
@@ -1105,7 +1102,8 @@ function An.ScoreDay()
     end)
     return graded
 end
-FT.On("FT_MARKET_READY", function() FT.Debounce("scoreDay", 20, function() pcall(An.ScoreDay) end) end)
+-- (Update 131) the rulebook's rules no longer make the calls (the engine does), so they aren't graded at each login
+-- any more (6 MB of throwaway work on a big saved file); An.ScoreDay stays for the tests
 
 -- the market's own history as a starting record (all items' jumps and dips, from An.LearnKinds), weighed as up
 -- to 10 calls: real graded calls soon outweigh it

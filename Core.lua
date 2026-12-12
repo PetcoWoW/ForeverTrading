@@ -524,6 +524,10 @@ local function InitDB()
         end
         db.score76 = true
     end
+    -- (Update 131, Jay's saved file: 3 MB in 27,211 small tables nothing reads) saved data of what's gone: the suffix
+    -- prices (gone in Update 123), the Outlook's book
+    for _, r in pairs(db.realms) do if type(r) == "table" then r.sfx = nil end end
+    db.outlook = nil
     db.version = 6
     FT.db = db
     FT.S = db.settings

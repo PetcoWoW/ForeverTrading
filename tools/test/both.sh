@@ -25,7 +25,7 @@ done
 # (Update 119) login memory and frames, as the game's memory list sees them: the peak with garbage, the slowest frame
 if [[ -z "$1" ]]; then
   ( python3 "$T/W/tools/test/memtest.py" "$T/W" "$T/hourly.lua" --seconds 120 --top 0 \
-      --budget-held 56000 --budget-peak 100000 --budget-frame 60 > "$T/outM" 2>&1; echo "exit $?" >> "$T/outM" ) &
+      --budget-held 44000 --budget-peak 75000 --budget-frame 40 > "$T/outM" 2>&1; echo "exit $?" >> "$T/outM" ) &
 fi
 wait
 fail=0
