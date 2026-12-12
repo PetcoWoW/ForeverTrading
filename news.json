@@ -2,17 +2,6 @@
  "v": 1,
  "entries": [
   {
-   "id": "wh-384207",
-   "kind": "rule",
-   "text": "Holy Paladin, Restoration Shaman and Warrior Buffs Coming Next Week - Upcoming WoW: Forever Class Tuning Incoming",
-   "src": "wowhead",
-   "url": "https://www.wowhead.com/news=384207/holy-paladin-and-restoration-shaman-buffs-coming-next-week-upcoming-wow-forever",
-   "seen": "2026-12-12",
-   "strength": 2,
-   "scope": "all",
-   "groups": []
-  },
-  {
    "id": "wh-384203",
    "kind": "rule",
    "text": "More Changes to Anara Chillwind in Hyjal Summit - WoW: Forever Hotfixes for December 11th",
@@ -24,16 +13,30 @@
    "groups": []
   },
   {
+   "id": "wh-384202",
+   "kind": "rule",
+   "text": "Blizzard Increasing Item Level of Some Drops in Barrow Deeps and Hyjal Summit Raids",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384202/blizzard-increasing-item-level-of-some-drops-in-barrow-deeps-and-hyjal-summit",
+   "seen": "2026-12-12",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  },
+  {
    "id": "wh-384200",
    "kind": "rule",
    "text": "Adjustments to WoW: Forever Consumables Now Live - Duration Increases and Reductions to Herb Costs",
    "src": "wowhead",
    "url": "https://www.wowhead.com/news=384200/adjustments-to-wow-forever-consumables-now-live-duration-increases-and",
    "seen": "2026-12-11",
-   "strength": 2,
+   "strength": 3,
    "scope": "all",
    "groups": [
-    709
+    709,
+    1,
+    2,
+    3
    ]
   },
   {
@@ -43,20 +46,13 @@
    "src": "wowhead",
    "url": "https://www.wowhead.com/news=384199/josh-greenfield-announces-significantly-reduction-to-consumable-cost-coming-in",
    "seen": "2026-12-11",
-   "strength": 1,
+   "strength": 3,
    "scope": "all",
-   "groups": []
-  },
-  {
-   "id": "wh-384196",
-   "kind": "rule",
-   "text": "Mage and Priest Shields Buffed in Latest Hotfixes for WoW: Forever",
-   "src": "wowhead",
-   "url": "https://www.wowhead.com/news=384196/mage-and-priest-shields-buffed-in-latest-hotfixes",
-   "seen": "2026-12-11",
-   "strength": 2,
-   "scope": "all",
-   "groups": []
+   "groups": [
+    1,
+    2,
+    3
+   ]
   },
   {
    "id": "wh-384192",
@@ -116,6 +112,17 @@
    ]
   },
   {
+   "id": "wh-384180",
+   "kind": "rule",
+   "text": "Over 300 New Items Discovered from the WoW: Forever's Newest Raids",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384180/over-300-new-items-discovered-from-the-wow-forevers-newest-raids",
+   "seen": "2026-12-10",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  },
+  {
    "id": "wh-384166",
    "kind": "rule",
    "text": "World Buffs Apply in All Capital Cities - WoW: Forever Hotfixes for December 9th, 2026",
@@ -132,6 +139,18 @@
    "text": "Forever Raid Compendium: Barrow Deeps, Onyxia's Lair, and Hyjal Summit",
    "src": "wowhead",
    "url": "https://www.wowhead.com/news=384159/forever-raid-compendium-barrow-deeps-onyxias-lair-and-hyjal-summit",
+   "seen": "2026-12-09",
+   "strength": 1,
+   "scope": "all",
+   "groups": []
+  },
+  {
+   "id": "wh-384158",
+   "kind": "rule",
+   "text": "Darkmoon Decks Become Available Today Before Raids Open",
+   "title": "Darkmoon Decks Become Available Today Before Raids Open",
+   "src": "wowhead",
+   "url": "https://www.wowhead.com/news=384158/darkmoon-decks-become-available-today-before-raids-open",
    "seen": "2026-12-09",
    "strength": 1,
    "scope": "all",
