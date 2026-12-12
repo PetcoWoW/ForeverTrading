@@ -1,3 +1,14 @@
+**Wolf - Update 133: Craft, rebuilt; prices side by side**
+
+- Tooltips: Vendor, Auction and Disenchant side by side, the best one green (the auction house after its cut); slow
+  sellers say so; the vendor price shows once.
+- Craft: pick a profession, then Make (every recipe by gold a day, what you don't know dimmed with Learn, what a day's
+  batch takes) or Grow (your route to 300, and the recipes to unlock: Merchant's Favor and crates, vendors, drops,
+  trainers).
+- Mass craft is a cart in Craft's corner: every profession's batches, what's short, one shopping list, the next craft.
+- Make gold opens on Crafts that pay: the four best crafts in Forever as cards, then every profession's by gold a day.
+- Today as rebuilt the night of Update 132: your money, Right now, your moves, nothing in chat.
+
 **Wolf - Update 132: the market, live**
 
 - Every Wolf on your server shares prices through one hidden channel (nothing shows in chat): what anyone sees at the

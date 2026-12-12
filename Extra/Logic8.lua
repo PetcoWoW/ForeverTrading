@@ -173,6 +173,9 @@ local UI -- (FT.UI: the UI files load after this one; set when the view is built
 local V = {}
 FT.CratesView = V
 local f
+-- (Update 133) every list built (Make gold's, and Craft > Grow's since crates moved there): the newest is the one
+-- shown; Refresh fills whichever is on screen
+local built = {}
 
 local function RowSetup(row)
     row.icon = UI.Icon(row, 28)
@@ -269,6 +272,7 @@ function V.Build(page)
     f.list:SetPoint("TOPLEFT", 1, -1)
     f.list:SetPoint("BOTTOMRIGHT", -1, 4)
     f.list:SetEmptyText(L["No crate fills with prices yet: they come with the next price update."])
+    built[#built + 1] = f
     return f
 end
 
@@ -278,6 +282,7 @@ function V.Show(on)
 end
 
 function V.Refresh()
+    for _, b in ipairs(built) do if b:IsShown() then f = b end end
     if not (f and f:IsShown()) then return end
     UI = FT.UI
     local rows = CR.Rows()

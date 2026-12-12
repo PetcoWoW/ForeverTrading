@@ -243,11 +243,13 @@ function methods:AddLine(t)
     local l, r = TipLine(self, self.__n)
     l:SetText(tostring(t)); l:Show(); r:SetText(""); r:Hide()
 end
-function methods:AddDoubleLine(a, b)
+function methods:AddDoubleLine(a, b, lr, lg, lb, rr, rg, rb)
     self.__lines = self.__lines or {}; table.insert(self.__lines, tostring(a) .. " | " .. tostring(b))
     self.__n = (self.__n or 0) + 1
     local l, r = TipLine(self, self.__n)
     l:SetText(tostring(a)); l:Show(); r:SetText(tostring(b)); r:Show()
+    -- (Update 133) the colours, for the tests (the price block's green)
+    l.__tipColor = { lr or 1, lg or 1, lb or 1 }; r.__tipColor = { rr or 1, rg or 1, rb or 1 }
 end
 function methods:ClearLines() self.__lines = {}; self.__n = 0 end
 

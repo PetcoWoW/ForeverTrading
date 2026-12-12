@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.132"
+local RELEASE = "v0.133"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. (Dec 7, Jay: "let's not do point updates anymore... even a hotfix will just go to the next whole number") every
 -- release, a hotfix too, is the next whole update (RELEASE and the TOC's version); this stays 0

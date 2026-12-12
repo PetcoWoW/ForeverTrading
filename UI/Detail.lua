@@ -77,20 +77,7 @@ function UI.RiskHead(s)
     return head
 end
 
--- on a chart's top bar, at the right: the item's Wowhead page (it was More: the item window, which showed nothing
--- new)
-function UI.MoreButton(chart, getID)
-    local b = UI.Button(chart, L["Wowhead"], 10, 18, "default", function()
-        local id = getID()
-        if id then FT.Farm.Wowhead(id) end
-    end)
-    b.label:SetFont(UI.FONT, UI.Size(11), "")
-    b:FitText(14)
-    b:SetPoint("TOPRIGHT", -3, -2)
-    b:SetFrameLevel(chart:GetFrameLevel() + 14)
-    b:SetTip(L["Wowhead"], L["Its page on Wowhead (WoW Forever): a link to copy into your browser."])
-    return b
-end
+-- (Update 133) UI.MoreButton, the Wowhead button on Craft's profit chart, went with the chart: tools/archive/update-133.
 
 ---------------------------------------------------------------------------
 -- An item, opened: on the Market page. (The old window's calls stay, doing nothing: no item windows are open.)

@@ -33,16 +33,16 @@ FT.GROUPS = {
     -- should just fall under invest if there is anything worth"); its page is off the bar (old links still open it)
     -- (Update 118, Jay: "just change that back to the invest tab") Invest again, with its Levelers, Futures and Hold
     -- lanes; Best right now's list stays on Today
-    make = { { "levelmats", "Invest", "signals", "make", flip = "level", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
+    -- (Update 133, Jay's G1) Crafts that pay first: every recipe in Forever, every profession's, by gold a day
+    make = { { "crafts", "Crafts that pay", "cpay" },
+        { "levelmats", "Invest", "signals", "make", flip = "level", full = true, show = function() return not FT.Ladder or FT.Ladder.Open("levelmats") end },
         { "de", "Enchanting", "signals", "make", flip = "de", nobar = true },
-        -- (Update 80) Waylaid Crates: every crate's cheapest fill and how far crate demand can push it (Extra/Logic8.lua)
-        { "crates", "Crates", "signals", "make", flip = "crates", show = function() return not FT.Ladder or FT.Ladder.Open("crates") end },
+        -- (Update 80) Waylaid Crates went to Craft > Grow (Update 133, Jay: crates are the rep route to recipes)
         { "spots", "Farm", "signals", "farm", farm = "spots" },
         -- (Update 115, Jay: the dungeons "doesn't seem that useful in terms of practicality") off the bar
         { "dungeons", "Dungeons", "signals", "farm", farm = "dungeons", nobar = true },
-        -- (Update 85, Jay) Mass craft: making a lot of one thing is a way to make gold (it sat in Craft's middle).
-        -- (88.1, Jay: "too close to the start, inconvenient to click") last, after Dungeons
-        { "mass", "Mass craft", "mass" } },
+        -- (Update 85) Mass craft was a section here; (Update 133, Jay) it's Craft's cart now, open over any view
+    },
     -- (Update 69) Holdings, Trades (the journal), Sessions; Characters is a view inside Holdings
     -- (Update 75) what to buy for raid night or PvP
     raidpvp = { { "raid", "Raid", "radar" }, { "pvp", "PvP", "pvp" } },
@@ -53,9 +53,9 @@ FT.GROUPS = {
         { "sessions", "Your runs", "sessions", show = function() return FT.Session and FT.Session.List and #FT.Session.List() > 0 end } },
 }
 -- the group a page belongs to (the tab that lights up for it)
-local GROUP_OF = { signals = "make", mass = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
+local GROUP_OF = { signals = "make", cpay = "make", portfolio = "you", sessions = "you", sell = "you", radar = "raidpvp", pvp = "raidpvp" }
 local groupBars = { make = {}, you = {}, raidpvp = {} }
-local groupLast = { make = "levelmats", you = "portfolio", raidpvp = "raid" }
+local groupLast = { make = "crafts", you = "portfolio", raidpvp = "raid" }
 -- (Update 72) a section of Make gold by its old name (Flip it, Farm it, Craft it), and by a Flip / Farm mode
 local OLD_MAKE = { make = "levelmats", dips = "levelmats", farm = "spots", craft = "craft", raid = "radar", pvp = "pvp", drops = "drops", gather = "gather" }
 local FARM_KEY = { spots = "spots", drops = "spots", dungeons = "dungeons", all = "spots" }
@@ -840,6 +840,14 @@ end
 
 -- a section of a group: its page, then its view; every bar of the group shows it
 function FT.ShowSub(group, key)
+    -- (Update 133) Mass craft and Waylaid Crates moved to Craft: the cart, and Grow's crate route
+    if group == "make" and (key == "mass" or key == "crates") then
+        FT.SelectTab("craft")
+        local C = FT.Tabs.craft
+        if key == "mass" and C and C.ToggleCart then C.ToggleCart(true) end
+        if key == "crates" and C and C.ShowCrates then C.ShowCrates(true) end
+        return
+    end
     if group == "make" and OLD_MAKE[key] then
         if key == "craft" then FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end return end
         -- (Update 73) Raids and PvP: tabs of their own
@@ -1143,7 +1151,7 @@ end
 -- open a recipe on the Craft page
 function FT.OpenRecipe(key)
     FT.Show("craft")
-    OpenThing(FT.Tabs.craft, { "Select" }, key)
+    OpenThing(FT.Tabs.craft, { "Open", "Select" }, key)
 end
 
 -- the page on screen follows new data (once things have settled)

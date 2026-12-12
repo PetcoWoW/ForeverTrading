@@ -792,10 +792,14 @@ step("disenchant", function()
   tt:AddLine(_G.ITEM_SOULBOUND or "Soulbound")
   mock.tdp(tt, { id = blue })
   local all = table.concat(tt.__lines or {}, " // ")
-  assert(all:find(FT.L["Disenchant it: %s"]:gsub("%%s", ""), 1, true) or all:find(FT.L["Vendor it: %s beats disenchanting (%s)"]:sub(1, 10), 1, true),
-    "a soulbound blue: its disenchant line: " .. all)
+  assert(all:find(FT.L["Disenchant"], 1, true), "a soulbound blue: its Disenchant line: " .. all)
+  -- (Update 133) soulbound: the block, Vendor and Disenchant, no auction price and no call
   local bl = FT.TooltipBound(blue)
-  assert(bl and bl[1] and #bl == 1, "only that line (no price, no call)")
+  assert(bl and bl[1], "the block")
+  local kinds = {}
+  for _, l in ipairs(bl) do kinds[#kinds + 1] = l.kind end
+  assert(not table.concat(kinds, ","):find("auction"), "no auction line on a soulbound item: " .. table.concat(kinds, ","))
+  assert(bl[#bl].kind == "de", "Disenchant last: " .. table.concat(kinds, ","))
   -- past the tables' item levels: the top row
   local realGear = FT.SRC_GEAR[blue]
   FT.SRC_GEAR[blue] = 3000 + 78
@@ -2479,11 +2483,13 @@ end)
 step("guide view", function()
   local function Kinds(g) local k = {} for _, b in ipairs(g.blocks) do k[b.kind] = (k[b.kind] or 0) + 1 end return k end
   -- Level it up: a section a rank, the trainer box before Artisan, a card a step with every material
+  -- (Update 133) Grow draws the route as plain steps; the guide's blocks (a section a rank, a card a step with every
+  -- material) still come from the same plan
   FT.Show("craft"); mock.run(0.5)
   local C = FT.Tabs.craft
-  C.SetView("level"); C.SetProf("Tailoring"); C.RefreshPlan(); mock.run(0.5)
-  local g = C.routeView.guide
-  assert(g:IsShown() and not C.routeView.list:IsShown(), "Steps: the guide, not the list")
+  C.SetProf("Tailoring"); C.SetView("level"); mock.run(0.5)
+  local plan = FT.Level.PlanWay("Tailoring", "guide", 1, nil, nil)
+  local g = { blocks = C.GuideBlocks(plan, FT.Level.Checklist(plan)) }
   local k = Kinds(g)
   assert((k.section or 0) >= 2 and (k.card or 0) >= 5, "sections and step cards")
   local sawArtisan, sawVest
@@ -2495,9 +2501,6 @@ step("guide view", function()
     end
   end
   assert(sawArtisan, "an Artisan section")
-  local f = g:Find(function(b) return b.kind == "card" end)
-  assert(f and f:IsShown() and f:GetHeight() >= 34, "a card drawn")
-  f:GetScript("OnEnter")(f); f:GetScript("OnLeave")(f)
   -- Raid night: the kit as buy / craft / have
   FT.Show("radar"); mock.run(0.5)
   local R = FT.Tabs.radar
@@ -2507,19 +2510,14 @@ step("guide view", function()
   assert((rk.box or 0) == 1 and (rk.card or 0) >= 3, "Raid night: before raid night, and the kit's cards")
   R.SetSection("consumables"); mock.run(0.2)
   assert(not R.guide:IsShown(), "Consumables: the lists again")
-  -- Mass craft: the plan
+  -- (Update 133) Mass craft: the cart over Craft (its old page's plan view: tools/archive/update-133)
   local key
   for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" and r.key:sub(1, 3) == "db:" then key = r.key break end end
   FT.Queue.Clear(); FT.Queue.Set(key, 4); mock.run(0.5)
   FT.ShowSub("make", "mass"); mock.run(0.5)
-  C.SetMassView("plan"); mock.run(0.5)
-  local mg = C.QueueView().guide
-  assert(mg:IsShown() and not C.QueueView().left:IsShown(), "The plan: the guide in the lists' place")
-  local secs = {}
-  for _, b in ipairs(mg.blocks) do if b.kind == "section" then secs[#secs + 1] = b.title end end
-  assert(secs[1] == FT.L["1. Buy"] and secs[2] == FT.L["2. Craft"] and secs[3] == FT.L["3. Sell"], "buy, craft, sell")
-  C.SetMassView("queue"); mock.run(0.2)
-  assert(not mg:IsShown() and C.QueueView().left:IsShown(), "back to the lists")
+  assert(FT.currentTab == "craft" and C.cart:IsVisible(), "Make gold > Mass craft opens Craft's cart")
+  assert(#(C.cart.list.items or {}) == 1, "the batch in it")
+  C.ToggleCart(false)
   FT.Queue.Clear()
   -- Today: the moves as cards, each with its button (Wolf Beta has no Desk: its Today has no moves)
   FT.Show("today"); mock.run(1)
@@ -2561,9 +2559,9 @@ step("guide everywhere", function()
     if f then assert(f.badge and f.badge:IsShown() and (f.badge.text:GetText() or "") ~= "", name .. ": the tag drawn") end
   end
   FT.ShowSub("make", "de"); mock.run(1); check("Enchanting", FT.EnchantView.Frame().list, true); tags("Enchanting", FT.EnchantView.Frame().list)
-  FT.ShowSub("make", "crates"); mock.run(1); tags("Crates", FT.Tabs.signals.cratesView.list)
+  FT.ShowSub("make", "crates"); mock.run(1); tags("Crates", FT.Tabs.craft.cratesBox.view.list)
   FT.ShowSub("make", "levelmats"); mock.run(1); tags("Invest", FT.Tabs.signals.matsView.list)
-  FT.ShowSub("make", "crates"); mock.run(1); check("Crates", FT.Tabs.signals.cratesView.list, true)
+  FT.ShowSub("make", "crates"); mock.run(1); check("Crates", FT.Tabs.craft.cratesBox.view.list, true)
   FT.ShowSub("make", "spots"); mock.run(1); check("Spots", FT.Tabs.signals.farmView.list, true)
   FT.ShowSub("make", "dungeons"); mock.run(1); check("Dungeons", FT.Tabs.signals.farmView.list, true)
   FT.ShowSub("make", "levelmats"); mock.run(1); check("Invest", FT.Tabs.signals.matsView.list, true)
@@ -2717,9 +2715,11 @@ step("craft: chips and production", function()
     assert(r120[1].days > d12, "more crafts take longer to sell")
     FT.Queue.Set(key, 12)
   end
+  -- (Update 133) Mass craft is Craft's cart: the old view name opens it
   T.SetView("queue")
-  T.prodSel = key
-  T.RefreshQueue()
+  assert(T.cart:IsVisible(), "the cart, open")
+  T.RefreshCart()
+  T.ToggleCart(false)
   -- what it's missing is on the auction house tab's Buy list
   local onBuy = false
   for _, x in ipairs(FT.SnipePanel.BuyNext()) do if x.kind == "MAKE" then onBuy = true end end
@@ -2730,16 +2730,12 @@ step("craft: chips and production", function()
   assert(#found > 0 and #found <= 8, "recipes by name: " .. #found)
   local profs = {}
   for _, x in ipairs(T.FindRecipes("leather")) do profs[x.r.prof] = true end
-  T.findShow("leather")
-  T.findShow("zzzzqq")
-  T.findShow("")
   T.AddRecipe(found[1].r)
   assert(FT.Queue.Count(found[1].r.key) == 1, "added from the finder")
   mock.run(0.5)
-  T.RefreshQueue()
+  T.RefreshCart()
   FT.Queue.Clear()
   mock.run(0.5)
-  T.SetProf("all")
   T.SetView("recipes")
 end)
 -- (Update 80) the character you're on: an alt's line on Today; gold mailed to your own isn't "made"
@@ -2994,10 +2990,12 @@ step("crates", function()
   FT.Tabs.market.ShowItem(2772)
   mock.run(0.3)
   FT.S.itemView = nil
-  -- Make gold > Crates shows
+  -- (Update 133) crates moved to Craft > Grow: the old way there opens them there
   FT.ShowSub("make", "crates")
   mock.run(0.3)
-  assert(FT.Tabs.signals.cratesView:IsShown(), "the Crates view")
+  assert(FT.currentTab == "craft" and FT.Tabs.craft.cratesBox:IsVisible(), "the crates, in Craft")
+  FT.Tabs.craft.ShowCrates(false)
+  assert(not FT.Tabs.craft.cratesBox:IsShown(), "back to Grow")
   FT.ShowSub("make", "dips")
 end)
 -- (Update 78) Wolf's window beside the auction house while you're there, back in place after
@@ -3679,7 +3677,9 @@ step("item tooltips", function()
       n = n + 1
       local ok, out = pcall(FT.TooltipLines, r.id, false)
       if not ok then err = err or (r.id .. ": " .. tostring(out)) end
-      if ok and out and out[1] and out[1].price and out[1][1] == FT.L["Auction"] then lines = lines + 1 end
+      local auc
+      for _, l in ipairs(ok and out or {}) do if l.price and l[1] == FT.L["Auction"] then auc = true end end
+      if auc then lines = lines + 1 end
       local ok2, out2 = pcall(FT.TooltipLines, r.id, true) -- (Shift: the detail)
       if not ok2 then err = err or (r.id .. " (Shift): " .. tostring(out2)) end
     end
@@ -3715,6 +3715,89 @@ step("item tooltips", function()
   local vend, auc = FT.TooltipAlready(GameTooltip)
   assert(vend and auc, "the game's Sell Price and another addon's Auction line are seen")
   GameTooltip:Hide()
+end)
+
+-- (Update 133, a player: "Vendor / Auction / Disenchanting ... make the most profitable option GREEN") the price block:
+-- the three side by side, the best one (the auction house after its cut) green; the game's Sell Price held back into it
+step("tooltip price block", function()
+  local B = FT.TipPriceBlock
+  local realV, realE = FT.VendorSell, nil
+  -- vendor 1g 44s 63c, auction 1g 80s (1g 71s after the cut), disenchant 1g 25s: Auction is the green one
+  FT.VendorSell = function() return 14463 end
+  local b = B(999001, { price = 18000, source = "scan", t = time() }, 12500)
+  FT.VendorSell = realV
+  assert(#b == 3 and b[1].kind == "vendor" and b[2].kind == "auction" and b[3].kind == "de", "Vendor, Auction, Disenchant in that order")
+  assert(b[2].best and not b[1].best and not b[3].best, "Auction green")
+  assert(b[1][1] == FT.L["Vendor"] and b[3][1] == FT.L["Disenchant"], "plain labels")
+  -- the cut counts: 1g 50s on the auction house (1g 42s 50c after it) loses to 1g 44s 63c at a vendor
+  FT.VendorSell = function() return 14463 end
+  b = B(999001, { price = 15000, source = "scan", t = time() }, 12500)
+  FT.VendorSell = realV
+  assert(b[1].best and not b[2].best, "Vendor green once the cut counts")
+  -- disenchanting wins
+  FT.VendorSell = function() return 500 end
+  b = B(999001, { price = 9000, source = "scan", t = time() }, 20000)
+  FT.VendorSell = realV
+  assert(b[3].best, "Disenchant green")
+  -- one option isn't a choice
+  FT.VendorSell = function() return 0 end
+  b = B(999001, { price = 9000, source = "scan", t = time() }, nil)
+  FT.VendorSell = realV
+  assert(#b == 1 and not b[1].best, "a lone auction price: not green")
+  -- slow: under one sale a day
+  local realRate = FT.Sales.Rate
+  FT.Sales.Rate = function() return { perDay = 0.2, hours = 48, sold = 3 } end
+  FT.VendorSell = function() return 100 end
+  b = B(999001, { price = 9000, source = "scan", t = time() }, nil)
+  FT.Sales.Rate, FT.VendorSell = realRate, realV
+  assert(b[2][2]:find(FT.L["slow"], 1, true), "a slow seller says so: " .. b[2][2])
+  -- on the tooltip: the best line's both sides green; the game's Sell Price held back and said in the block
+  local id
+  for _, r in ipairs(FT.Market.Rows()) do
+    if FT.Price(r.id) and (FT.VendorSell(r.id) or 0) > 0 and not FT.Craft.ByOutput(r.id) then id = r.id break end
+  end
+  assert(id, "a priced item with a vendor price")
+  local tt = GameTooltip
+  tt:ClearLines(); tt:SetOwner(UIParent, "ANCHOR_RIGHT"); tt:AddLine("Item " .. id)
+  tt.wolfSellPrice = FT.VendorSell(id)
+  local realInfo = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(x) local t = { realInfo(x) } t[14] = 0 return unpack(t, 1, 14) end
+  FT.TooltipAdd(tt, id)
+  C_Item.GetItemInfo = realInfo
+  local labels, greens = {}, 0
+  for i = 1, tt:NumLines() do
+    local l = _G["GameTooltipTextLeft" .. i]
+    local t = l and l:GetText()
+    if t then labels[#labels + 1] = t end
+    local c = l and l.__tipColor
+    if c and c[2] > 0.8 and c[1] < 0.3 then greens = greens + 1 end
+  end
+  local joined = table.concat(labels, " // ")
+  local v1, a1 = joined:find(FT.L["Vendor"], 1, true), joined:find(FT.L["Auction"], 1, true)
+  assert(v1 and a1 and v1 < a1, "Vendor right above Auction: " .. joined)
+  local nv = 0
+  for _, t in ipairs(labels) do if t == FT.L["Vendor"] then nv = nv + 1 end end
+  assert(nv == 1, "the vendor price once: " .. joined)
+  assert(greens == 1, "one green line: " .. greens)
+  -- the hold-back itself: the line skipped where the client allows it, only with Wolf's tooltip on
+  local hooks = {}
+  local realTDP = TooltipDataProcessor
+  _G.TooltipDataProcessor = { AddLinePreCall = function(k, fn) hooks[#hooks + 1] = fn end, AddTooltipPostCall = realTDP and realTDP.AddTooltipPostCall }
+  local realEnum = Enum.TooltipDataLineType
+  Enum.TooltipDataLineType = Enum.TooltipDataLineType or { SellPrice = 11 }
+  Enum.TooltipDataLineType.SellPrice = Enum.TooltipDataLineType.SellPrice or 11
+  FT.TooltipFoldSell()
+  _G.TooltipDataProcessor = realTDP
+  Enum.TooltipDataLineType = realEnum
+  assert(hooks[1], "the pre-call is set")
+  tt.wolfSellPrice = nil
+  assert(hooks[1](tt, { price = 1234 }) == true and tt.wolfSellPrice == 1234, "held back, its price kept")
+  FT.S.tooltip = false
+  tt.wolfSellPrice = nil
+  assert(not hooks[1](tt, { price = 1234 }), "Wolf's tooltip off: the game's line stays")
+  FT.S.tooltip = true
+  tt.wolfSellPrice = nil
+  tt:Hide()
 end)
 
 -- (95.6, a CurseForge request: "the ability to copy an item name that we are looking at in the market for easy copy
@@ -5072,6 +5155,15 @@ step("layout", function()
     end },
     { "make: dips again", "signals", function() FT.Tabs.signals.SetMatsShow("all"); FT.Tabs.signals.SetFlipMode("deals") end },
     { "craft again", "craft", function() FT.Tabs.craft.SetView("recipes") end },
+    -- (Update 133) Make gold > Crafts that pay (G1); Craft's cart with a batch in it (C3)
+    { "make: crafts that pay", "cpay" },
+    { "craft: cart", "craft", function()
+      local k
+      for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" then k = r.key break end end
+      FT.Queue.Set(k, 6)
+      FT.Tabs.craft.SetView("queue")
+    end },
+    { "craft after the cart", "craft", function() FT.Queue.Clear(); FT.Tabs.craft.SetView("recipes") end },
     { "make: raids", "radar", function() FT.ShowSub("make", "raid") end },
     { "make: pvp", "pvp", function() FT.ShowSub("make", "pvp") end },
     -- (Update 70) spots for one character with no gathering profession: the "N more need..." line
@@ -8678,7 +8770,7 @@ step("v0.51", function()
   -- (Update 75) five: Spots, Drops and Gathering are one Farm. (Update 83) and your runs (were Sessions) after the farming
   -- (Update 85) and Mass craft. (88.1, Jay) last, after Dungeons
   -- (Update 118) Invest (levelmats) first; Enchanting and Dungeons off the bar, reachable by link
-  assert(table.concat(keys, ",") == "levelmats,de,crates,spots,dungeons,mass", "Make gold's sections: " .. table.concat(keys, ","))
+  assert(table.concat(keys, ",") == "crafts,levelmats,de,spots,dungeons", "Make gold's sections (Update 133: Crafts that pay first; Crates and Mass craft went to Craft): " .. table.concat(keys, ","))
   -- (Update 75) Raid & PvP is one tab; Holdings last
   assert(table.concat(FT.TAB_ORDER, ",") == "today,market,make,craft,raidpvp,you,settings", "the top tabs: " .. table.concat(FT.TAB_ORDER, ","))
   FT.ShowSub("make", "raid"); assert(FT.currentTab == "radar", "the old Make gold > Raids opens the Raids tab")
@@ -9298,50 +9390,28 @@ step("level up route", function()
   local T = FT.Tabs.craft
   T.SetView("level")
   mock.run(2)
-  -- the page's Up to: typed, the route stops there; emptied, 300 again
+  -- (Update 133, Jay's C2) Grow: the last steps done, the one you're on, the rest with what they still cost; the "Up
+  -- to" box and the rows a material went (tools/archive/update-133)
   T.SetProf("Tailoring"); T.RefreshPlan()
-  assert(T.routeCtrl, "Level it up's route, with its controls")
-  do
-    T.routeCtrl.to:SetText("225")
-    T.routeCtrl.to:GetScript("OnEnterPressed")(T.routeCtrl.to)
-    assert(T.routePlan and T.routePlan.to == 225, "Up to 225 on the page: " .. tostring(T.routePlan and T.routePlan.to))
-    T.routeCtrl.to:SetText("")
-    T.routeCtrl.to:GetScript("OnEnterPressed")(T.routeCtrl.to)
-    assert(T.routePlan and T.routePlan.to == 300, "emptied: 300")
-    -- (89.9, Jay: "changing the number doesn't do anything") typed, no Enter: the route follows a moment later
-    T.routeCtrl.to:SetText("200")
-    T.routeCtrl.to:GetScript("OnTextChanged")(T.routeCtrl.to, true)
-    mock.run(1, 0.1)
-    assert(T.routePlan and T.routePlan.to == 200, "typed 200: " .. tostring(T.routePlan and T.routePlan.to))
-    for _, r in ipairs(T.routePlan.steps) do assert((r.to or r.st.to) <= 200, "nothing past 200") end
-    T.routeCtrl.to:SetText("")
-    T.routeCtrl.to:GetScript("OnEditFocusLost")(T.routeCtrl.to)
-    assert(T.routePlan and T.routePlan.to == 300, "emptied, clicked away: 300")
-    -- (89.11, Jay: "show what mats you have and how much you're missing") the steps' lines say it
-    local seen = {}
-    T.RefreshPlan()
-    mock.run(0.5, 0.1)
-    for _, r in ipairs(T.routeView.list.rows or {}) do
-      local sub = r.cells and r.cells.name and r.cells.name.sub
-      local tx = sub and sub:GetText()
-      if type(tx) == "string" and tx:find("missing ", 1, true) then seen.missing = true end
-    end
-    assert(seen.missing, "a step's materials: what's missing")
-    -- (89.12, Jay: "Crimson Silk Vest shows only dye and silk cloth, not the thread") every material its own row
-    local items = T.routeView.list.items or {}
-    for i, x in ipairs(items) do
-      if x.kind == "step" then
-        local want, got = {}, {}
-        for _, m in ipairs(x.mats) do want[m.id] = true end
-        local j = i + 1
-        while items[j] and items[j].kind == "need" do
-          if items[j].depth == 0 then got[items[j].id] = true end
-          j = j + 1
-        end
-        for id in pairs(want) do assert(got[id], x.row.st.name .. ": a row for each material - missing " .. id) end
-      end
-    end
+  mock.run(0.5, 0.1)
+  local items = T.growLeft.list.items or {}
+  local done, now, rest = 0, 0, 0
+  for _, x in ipairs(items) do
+    if x.done then done = done + 1 elseif x.now then now = now + 1 else rest = rest + 1 end
+    assert(x.range:find("–", 1, true) and x.what:find("×", 1, true), "a step: its range and how many of what")
   end
+  assert(done >= 1 and done <= 2 and now == 1 and rest > 0, string.format("done %d, now %d, rest %d", done, now, rest))
+  assert(T.routePlan and T.routePlan.to == 300 and T.routePlan.skill == 150, "the route from your 150 to 300")
+  assert((T.growLeft.matsLeft:GetText() or ""):find(FT.L["Mats left:"], 1, true), "what's left to buy, under it")
+  -- Cheapest route / Fastest route: the guide's path
+  local chip
+  for _, c2 in ipairs(T.growChips and T.growChips() or {}) do if c2.key == "guide" then chip = c2 end end
+  assert(chip, "the Fastest route chip")
+  chip:GetScript("OnClick")(chip)
+  assert(T.routePlan and T.routePlan.prof == "Tailoring", "the guide's path")
+  -- the recipes to unlock: grouped, heads first
+  local ur = T.growRight.list.items or {}
+  if ur[1] then assert(ur[1].kind == "head", "a source's head first") end
   local mats = FT.Level.Mats()
   print("leveling mats: " .. #mats .. ", first " .. tostring(mats[1] and mats[1].call))
   FT.ShowSub("make", "make")
@@ -9710,90 +9780,136 @@ step("item card", function()
 end)
 
 -- (Update 85, Jay) Mass craft is Make gold's, after Invest; Craft keeps Profit crafts and Level it up
-step("mass craft", function()
+-- (Update 133, Jay's G1) Make gold > Crafts that pay: the best four as cards, the rest listed, every profession's
+step("crafts that pay", function()
+  FT.ShowSub("make", "crafts"); mock.run(0.5)
+  assert(FT.currentTab == "cpay", "Make gold opens on Crafts that pay: " .. tostring(FT.currentTab))
+  local P = FT.Tabs.cpay
+  local rows = P.Rows()
+  assert(#rows > 10, "what pays: " .. #rows)
+  for i = 2, #rows do assert((rows[i - 1].daily or 0) >= (rows[i].daily or 0), "by gold a day") end
+  for i = 1, 4 do assert(P.cards[i].c == rows[i] and P.cards[i]:IsShown(), "card " .. i .. ": the " .. i .. " best") end
+  assert(P.list.items[1] == rows[5], "the list goes on after the cards")
+  local profs = {}
+  for _, c in ipairs(rows) do profs[c.recipe.prof] = true end
+  local n = 0
+  for _ in pairs(profs) do n = n + 1 end
+  assert(n >= 3, "every profession's: " .. n)
+  -- New in Forever: Forever's own only
+  for _, ch in ipairs(P.chips) do if ch.key == "newOnly" then ch:GetScript("OnClick")(ch) end end
+  for _, c in ipairs(P.Rows()) do assert((c.recipe.output or 0) >= 200000, "Forever's own") end
+  for _, ch in ipairs(P.chips) do if ch.key == "newOnly" then ch:GetScript("OnClick")(ch) end end
+  -- a card's Show me: the recipe in Craft
+  local card = P.cards[1]
+  card.btn:GetScript("OnClick")(card.btn, "LeftButton")
+  assert(FT.currentTab == "craft" and FT.Tabs.craft.pick.x and FT.Tabs.craft.pick.x.r.key == rows[1].recipe.key, "Show me: Craft, it picked")
+end)
+
+-- (Update 133, Jay's C1-C3) Craft: the professions' chips with your skill, Make | Grow, Mass craft as a cart. (The old
+-- Mass craft page's test - My recipes, the Pack's, the picked recipe's materials: tools/archive/update-133.)
+step("craft 133", function()
   FT.Show("today")
+  -- the old ways to Mass craft open the cart over Craft
   FT.ShowSub("make", "mass")
-  assert(FT.currentTab == "mass", "Make gold > Mass craft: " .. tostring(FT.currentTab))
-  FT.SelectTab("craft")
-  FT.Tabs.craft.SetView("queue")
-  assert(FT.currentTab == "mass", "the old way there gets there")
+  local T = FT.Tabs.craft
+  assert(FT.currentTab == "craft" and T.cart:IsVisible(), "Make gold > Mass craft: Craft's cart: " .. tostring(FT.currentTab))
+  T.ToggleCart(false)
+  T.SetView("queue")
+  assert(T.cart:IsVisible(), "the old view name too")
+  T.ToggleCart(false)
+  -- Make gold keeps Invest and Farm; Mass craft and Crates moved
+  for _, e in ipairs(FT.GROUPS.make) do assert(e[1] ~= "mass" and e[1] ~= "crates", "off Make gold: " .. e[1]) end
+  -- Make | Grow
   local opts = {}
-  for _, b in ipairs(FT.Tabs.craft.viewSeg and FT.Tabs.craft.viewSeg.buttons or {}) do if b.value then opts[#opts + 1] = b.value end end
-  if #opts > 0 then assert(table.concat(opts, ",") == "recipes,level", "Craft's two: " .. table.concat(opts, ",")) end
-  -- (Update 87, Jay: "it isn't showing the recipes the person has already") your recipes that pay, under the queue:
-  -- a click puts one in; one added before Wolf knew you had it moves to yours once it does
-  do
-    local T = FT.Tabs.craft
-    FT.ShowSub("make", "mass")
-    -- (88.1) your recipes have their own list: My recipes
-    T.SetMassView("mine")
-    local f = T.QueueView and T.QueueView() or nil
-    local adds = 0
-    if f then for _, x in ipairs(f.list.items or {}) do if x.add then adds = adds + 1 end end end
-    local known
-    for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.known and c.recipe and (c.profit or 0) > 0 then known = c break end end
-    if f and not known then
-      -- (the test's characters know none that pay: one of the list, as if known)
-      local queued = {}
-      for _, x in ipairs(FT.Queue.Plan()) do queued[x.r.output] = true end
-      for _, c in ipairs(FT.Craft.ProfitCrafts() or {}) do if c.recipe and (c.profit or 0) > 0 and not queued[c.id] then known = c break end end
-      if known then
-        known.known = true
-        T.RefreshQueue()
-        adds = 0
-        for _, x in ipairs(f.list.items or {}) do if x.add then adds = adds + 1 end end
-        local row
-        for _, x in ipairs(f.list.items or {}) do if x.add then row = x break end end
-        assert(row, "your recipe that pays: listed to add")
-        f.list.opts.onClick(row, "LeftButton")
-        assert(FT.Queue.Count(row.r.key) > 0, "a click puts it in Mass craft")
-        assert(T.massView == "queue", "and shows Mass craft, with it in")
-        T.SetMassView("mine")
-        FT.Queue.Set(row.r.key, 0)
-        known.known = false
-      end
-    end
-    if f and known then assert(adds > 0, "your recipes that pay: listed under Mass craft") end
-    -- a game-list key finds the known recipe making the same thing
-    for id, d in pairs(FT.RECIPE_DB or {}) do
-      local r = FT.Craft.Find("db:" .. id)
-      for _, k in ipairs(FT.Craft.List()) do
-        if k.output == d[2] then assert(r and next(r.knownBy) ~= nil, "a recipe of yours, added from the game's list: yours") break end
-      end
-    end
-    T.SetMassView("queue")
-    -- (89.6, Jay: "the materials aren't resetting when changing recipes") two recipes in: the materials are the one
-    -- picked's, and change with the pick
-    local two = {}
-    for _, r in ipairs(FT.Craft.List()) do
-      local e = FT.Craft.Eval(r)
-      if e and e.parts and #e.parts > 0 then
-        local ids = {}
-        for _, pt in ipairs(e.parts) do ids[pt.itemID] = true end
-        local overlap = false
-        for _, t in ipairs(two) do for id in pairs(t.ids) do if ids[id] then overlap = true end end end
-        if not overlap then two[#two + 1] = { r = r, ids = ids } end
-      end
-      if #two >= 2 then break end
-    end
-    if f and #two == 2 then
-      local saved = {}
-      for _, x in ipairs(FT.Queue.Plan()) do saved[x.r.key] = x.crafts FT.Queue.Set(x.r.key, 0) end
-      FT.Queue.Set(two[1].r.key, 3); FT.Queue.Set(two[2].r.key, 2)
-      for k = 1, 2 do
-        T.prodSel = two[k].r.key
-        T.RefreshQueue()
-        for _, m in ipairs(f.mats.items or {}) do
-          assert(two[k].ids[m.id], "the picked recipe's materials only: " .. tostring(m.id))
-        end
-        assert(#(f.mats.items or {}) > 0, "its materials")
-      end
-      FT.Queue.Set(two[1].r.key, 0); FT.Queue.Set(two[2].r.key, 0)
-      for key, n in pairs(saved) do FT.Queue.Set(key, n) end
-      T.RefreshQueue()
-    end
-    print("mass craft: " .. adds .. " of your recipes listed to add")
+  for _, b in ipairs(T.viewSeg and T.viewSeg.buttons or {}) do if b.value then opts[#opts + 1] = b.value end end
+  if #opts > 0 then assert(table.concat(opts, ",") == "make,grow", "Craft's two: " .. table.concat(opts, ",")) end
+  -- the chips: every crafting profession, yours with your skill
+  local c = FT.db.chars[FT.charKey]
+  local saved = c.profs
+  c.profs = { Engineering = 265, Tailoring = 300 }
+  T.SetProf(nil); T.SetView("recipes"); mock.run(0.3)
+  local eng, alc
+  for _, ch in ipairs(T.ProfChips()) do
+    if ch:IsShown() and ch.key == "Engineering" then eng = ch end
+    if ch:IsShown() and ch.key == "Alchemy" then alc = ch end
   end
+  assert(eng and alc, "a chip a crafting profession")
+  assert((eng.label:GetText() or ""):find("265", 1, true) and eng.has, "yours: its skill on it")
+  assert(not alc.has, "one you don't have: no skill")
+  -- Make on Engineering: every recipe, by gold a day; what you don't know, dimmed with Learn
+  T.SetProf("Engineering"); T.Refresh(); mock.run(0.3)
+  local rows, total = T.MakeRows()
+  assert(total > 50, "Engineering's recipes: " .. total)
+  for i = 2, #rows do
+    if not rows[i].ready and not rows[i - 1].ready then
+      assert((rows[i - 1].daily or -1) >= (rows[i].daily or -1), "by gold a day")
+    end
+  end
+  for _, x in ipairs(rows) do assert(x.profit and x.profit > 0, "Pays: only what pays") end
+  -- Pays off: all of them; New in Forever: Forever's own
+  local chips = T.growChips()
+  local pays, newOnly
+  for _, ch in ipairs(chips) do if ch.key == "pays" then pays = ch end if ch.key == "newOnly" then newOnly = ch end end
+  pays:GetScript("OnClick")(pays)
+  local all = T.MakeRows()
+  assert(#all == total, "Pays off: every recipe of it: " .. #all .. " of " .. total)
+  newOnly:GetScript("OnClick")(newOnly)
+  for _, x in ipairs(T.MakeRows()) do assert(x.new, "New in Forever only") end
+  newOnly:GetScript("OnClick")(newOnly)
+  pays:GetScript("OnClick")(pays)
+  -- the row's button: + Mass craft on a recipe you know, Learn on one you don't (it opens Grow there)
+  T.SetProf("Engineering"); T.Refresh(); mock.run(0.3)
+  local list = T.makeList
+  local knownX, unknownX
+  for _, x in ipairs(list.items or {}) do
+    if x.known and not knownX then knownX = x end
+    if not x.known and not unknownX then unknownX = x end
+  end
+  -- (the test's characters know no Engineering: one row as if known, another stays unknown)
+  if not knownX and list.items[1] then knownX = list.items[1]; knownX.known = true end
+  if unknownX == knownX then unknownX = list.items[2] end
+  FT.Queue.Clear()
+  if knownX then
+    list:Refresh()
+    local row
+    for _, r in ipairs(list.rows or {}) do if r.item == knownX or (r.cells and r.cells.act and r.cells.act.btn.x == knownX) then row = r end end
+    assert(row, "its row on screen")
+    local b = row.cells.act.btn
+    assert(b.label:GetText() == FT.L["+ Mass craft"], "known: + Mass craft")
+    b:GetScript("OnClick")(b, "LeftButton")
+    assert(FT.Queue.Count(knownX.r.key) == T.BatchOf(knownX), "in Mass craft, a day's batch")
+    -- the picked panel: what it takes for the batch
+    T.Select(knownX.r.key)
+    local d = T.pick
+    assert(d.x == knownX and d.name:IsShown(), "picked on the right")
+    assert((d.for1:GetText() or ""):find(tostring(T.BatchOf(knownX)), 1, true), "for the batch: " .. tostring(d.for1:GetText()))
+    assert((d.add.label:GetText() or ""):find(FT.L["Mass craft"], 1, true), "Add N to Mass craft")
+    -- the cart: the batch, its profit, the shopping list for all
+    T.ToggleCart(true)
+    assert(#(T.cart.list.items or {}) == 1, "one batch in the cart")
+    assert((T.cart.shop.label:GetText() or ""):find("1", 1, true), "Shopping list for all 1")
+    assert(T.cartBtn.count:GetText() == "1", "the cart button counts it")
+    T.ToggleCart(false)
+    FT.Queue.Clear()
+  end
+  if unknownX then
+    list:Refresh()
+    for _, r in ipairs(list.rows or {}) do
+      local b = r.cells and r.cells.act and r.cells.act.btn
+      if b and b.x == unknownX then
+        assert(b.label:GetText() == FT.L["Learn ›"], "unknown: Learn: " .. tostring(b.label:GetText()) .. " known " .. tostring(unknownX.known))
+        b:GetScript("OnClick")(b, "LeftButton")
+        assert(T.View() == "level", "Learn opens Grow")
+      end
+    end
+  end
+  -- a recipe opened from elsewhere: its profession and it picked, even when it doesn't pay
+  local any
+  for _, r in ipairs(FT.Craft.AllRecipes()) do if r.prof == "Alchemy" then any = r break end end
+  FT.OpenRecipe(any.key)
+  assert(T.View() == "recipes" and T.pick.x and T.pick.x.r.key == any.key, "opened: Alchemy, it picked")
+  c.profs = saved
+  T.SetProf(nil)
 end)
 
 -- (Update 85, Jay) the shopping list, Auctionator or not: first on the auction house tab's Buy list, counting down

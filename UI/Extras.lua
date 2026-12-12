@@ -494,24 +494,48 @@ local function Into(itemID)
     for _, o in ipairs(out) do if not best or o[2] > best[2] then best = o end end
     return best and best[1]
 end
+-- (Update 133) the price block: { label, value, kind = "vendor" | "auction" | "de", best = true on the one that pays
+-- most }. The auction house counts after its cut; an item that sells under one a day says "slow" by its price.
+local SLOW_PER_DAY = 1
+function FT.TipPriceBlock(itemID, s, de, noAuction)
+    local out = {}
+    local vendor = FT.VendorSell and FT.VendorSell(itemID) or 0
+    local price = not noAuction and s and s.price or nil
+    local net = price and price * (1 - FT.Cut()) or 0
+    local best, bestV = nil, 0
+    if vendor > bestV then best, bestV = "vendor", vendor end
+    if net > bestV then best, bestV = "auction", net end
+    if de and de > bestV then best, bestV = "de", de end
+    if vendor > 0 then out[#out + 1] = { L["Vendor"], FT.Money(math.floor(vendor), "short"), kind = "vendor", best = best == "vendor" } end
+    if price then
+        local _, _, age = FT.PriceTag(s.source, s.t)
+        local rate = FT.Sales and FT.Sales.Rate and FT.Sales.Rate(itemID)
+        local slow = rate and (rate.hours or 0) >= 12 and (rate.perDay or 0) < SLOW_PER_DAY
+        out[#out + 1] = { L["Auction"], FT.Money(price, "short") .. (slow and FT.C("down", "  " .. L["slow"]) or "")
+            .. (age and FT.C("dim", "  " .. age) or ""), kind = "auction", price = true, best = best == "auction" }
+    end
+    if de then out[#out + 1] = { L["Disenchant"], FT.Money(math.floor(de), "short"), kind = "de", best = best == "de" } end
+    -- one option alone isn't a choice: nothing green
+    if #out < 2 then for _, l in ipairs(out) do l.best = nil end end
+    return out
+end
+
 local function TipLines(itemID, detail)
     local s = FT.An.Stats(itemID)
     local rs = FT.Craft.ByOutput(itemID)
     local de = FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(itemID)
     if not s.price and not rs and not de and not Into(itemID) then return false end
     local out = {}
-    -- 1: our price, like Auctionator's line it sits under: "Wolf API      8g 05s  1h"
-    -- (Update 74) the one call (the item page's), not the sell side alone
     local call = FT.Call(itemID)
     local sig, reason = call and call.kind or "NODATA", call and call.text
+    -- (Update 133, a player: "if all of the info on price was grouped up next to each other ... and then you make the
+    -- most profitable option GREEN") Vendor, Auction and Disenchant, one under the other; the best one green (the
+    -- auction house after its cut). After a dungeon: disenchant the green Disenchants, vendor the green Vendors,
+    -- auction the rest. (The old "Sell it: X beats disenchanting (Y)" line: tools/archive/update-133.)
+    local block = FT.TipPriceBlock(itemID, s, de)
+    for _, l in ipairs(block) do out[#out + 1] = l end
     if s.price then
-        -- (Update 128, a player: "Vendor: 10s / Auction: 29s 74c") plain words: the auction price and how old it is;
-        -- the label and a vendor line are settled when the lines go on a tooltip (AddLines), so nothing is said twice
-        local _, _, age = FT.PriceTag(s.source, s.t)
-        out[#out + 1] = { L["Auction"], FT.Money(s.price, "short") .. (age and FT.C("dim", "  " .. age) or ""), price = true }
-        -- 2: what to do with it (CASH OUT, HODL...), today's move beside it
-        -- (Update 83) one of the four verbs; nothing to do says no word (the move still shows)
-        -- (Update 85) and the quiet WAIT stays out of tooltips: lists say it, a tooltip says what to do
+        -- what to do with it (CASH OUT, HODL...), today's move beside it (Update 83/85: no quiet WAIT in a tooltip)
         local tv = FT.Verdict(sig)
         local word = (sig ~= "NODATA" and tv ~= "WAIT") and FT.SignalText(sig) or ""
         if word ~= "" then
@@ -519,7 +543,7 @@ local function TipLines(itemID, detail)
                 s.ch1 and (FT.Pct(s.ch1) .. FT.C("dim", " " .. L["today"])) or "" }
         end
     end
-    -- 3: a craft's profit, or what it disenchants for
+    -- a craft's profit, or (its materials not priced yet) what it disenchants into
     local second
     if rs and rs[1] then
         local e = FT.Craft.Eval(rs[1])
@@ -528,19 +552,8 @@ local function TipLines(itemID, detail)
                 .. FT.C("dim", " " .. L["after the cut"])
         end
     end
-    -- (89.8) its materials have no price yet: still say what it breaks into
     if not second and not de and Into(itemID) then
         second = string.format(L["Disenchants into %s"], FT.Name(Into(itemID)) or "?")
-    end
-    if not second and de then
-        -- worth disenchanting, or worth more sold as it is (auction house after its cut, or a vendor)?
-        local asIs = math.max(s.price and s.price * (1 - FT.Cut()) or 0, FT.VendorSell(itemID) or 0)
-        if asIs > 0 and asIs >= de then
-            second = string.format(L["Sell it: %s beats disenchanting (%s)"], FT.Money(math.floor(asIs), "short"), FT.Money(math.floor(de), "short"))
-        else
-            second = string.format(L["Disenchant it: %s"], FT.Money(math.floor(de), "short"))
-                .. (asIs > 0 and FT.C("dim", " " .. string.format(L["(sells for %s)"], FT.Money(math.floor(asIs), "short"))) or "")
-        end
     end
     if second then out[#out + 1] = { second } end
     -- Shift: the reason, how much sells, the week
@@ -561,14 +574,8 @@ local function TipLines(itemID, detail)
 end
 local function BoundLines(itemID)
     local de = FT.Enchant and FT.Enchant.Value and FT.Enchant.Value(itemID)
-    local vendor = FT.VendorSell and FT.VendorSell(itemID) or 0
-    if de then
-        if vendor > 0 and vendor >= de then
-            return { { string.format(L["Vendor it: %s beats disenchanting (%s)"], FT.Money(math.floor(vendor), "short"),
-                FT.Money(math.floor(de), "short")) } }
-        end
-        return { { string.format(L["Disenchant it: %s"], FT.Money(math.floor(de), "short")) } }
-    end
+    -- (Update 133) soulbound: the same block, Vendor and Disenchant, the better one green
+    if de then return FT.TipPriceBlock(itemID, nil, de, true) end
     local into = Into(itemID)
     if into then return { { string.format(L["Disenchants into %s"], FT.Name(into) or "?") } } end
     return false
@@ -703,24 +710,68 @@ local function Already(tt)
     return vendor, auction
 end
 FT.TooltipAlready = Already -- (for the tests)
+-- (Update 133) another addon's Vendor line (not the game's Sell Price)
+local function AddonVendor(tt)
+    local name = tt.GetName and tt:GetName()
+    if not name then return false end
+    for i = 2, tt:NumLines() do
+        local fs = _G[name .. "TextLeft" .. i]
+        local t = fs and Plain(fs:GetText())
+        if t and t:find("^Vendor") then return true end
+    end
+    return false
+end
 
+local GREEN = { 0.25, 0.85, 0.35 }
 local function AddLines(tt, itemID)
     if not itemID or not FT.S or not FT.S.tooltip then return end
     if tt.IsForbidden and tt:IsForbidden() then return end
+    local folded = tt.wolfSellPrice -- (Update 133) the game's Sell Price line, held back to sit in Wolf's block
+    tt.wolfSellPrice = nil
     local lines = LinesFor(tt, itemID)
-    if not lines or #lines == 0 then return end
-    local hasVendor, hasAuction = Already(tt)
+    if (not lines or #lines == 0) and not folded then return end
+    local _, hasAuction = Already(tt)
+    -- another addon's own Vendor line (Auctionator's) stays the one; the game's Sell Price, where the client wouldn't
+    -- let Wolf hold it back, is said again in the block: the numbers side by side matter more
+    local hasVendor = AddonVendor(tt)
     local first = tt:NumLines() + 1
-    for _, l in ipairs(lines) do
-        if l.price then
-            local v = FT.VendorSell and FT.VendorSell(itemID) or 0
-            if not hasVendor and v > 0 then tt:AddDoubleLine(L["Vendor"], FT.Money(v, "short"), 0.8, 0.82, 0.86, 1, 1, 1) end
-            tt:AddDoubleLine(hasAuction and "|cfff0b90bWolf|r" or L["Auction"], l[2], 0.8, 0.82, 0.86, 1, 1, 1)
+    local saidVendor = false
+    for _, l in ipairs(lines or {}) do
+        if l.kind then
+            local skip = l.kind == "vendor" and hasVendor
+            if not skip then
+                local label = (l.kind == "auction" and hasAuction) and "Wolf" or l[1]
+                local lc, vc = l.best and GREEN or { 0.8, 0.82, 0.86 }, l.best and GREEN or { 1, 1, 1 }
+                if l.kind == "auction" and hasAuction and not l.best then label = "|cfff0b90bWolf|r" end
+                tt:AddDoubleLine(label, l[2], lc[1], lc[2], lc[3], vc[1], vc[2], vc[3])
+                if l.kind == "vendor" then saidVendor = true end
+            end
         elseif l[2] then tt:AddDoubleLine(l[1], l[2], 0.8, 0.82, 0.86, 1, 1, 1)
         else tt:AddLine(l[1], 0.8, 0.82, 0.86) end
     end
+    -- the game's sell price was held back and Wolf had nothing to say about the item: say it here, as it was
+    if folded and not saidVendor and not hasVendor and folded > 0 then
+        tt:AddDoubleLine(L["Vendor"], FT.Money(folded, "short"), 0.8, 0.82, 0.86, 1, 1, 1)
+    end
     UnderAuctionator(tt, first, tt:NumLines())
 end
+FT.TooltipAdd = AddLines -- (for the tests)
+
+-- (Update 133) the game's "Sell Price" line is held back on Wolf's tooltips: Wolf says it in its own block, next to the
+-- auction price (with Wolf's tooltip lines off, the game's line stays). Only where the client lets an addon skip a line.
+local function FoldSellPrice()
+    local pre = TooltipDataProcessor and TooltipDataProcessor.AddLinePreCall
+    local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice
+    if not (pre and kind) then return end
+    pre(kind, function(tt, data)
+        if not (FT.S and FT.S.tooltip and FT.S.tipSellInBlock ~= false) then return end
+        if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+        if tt.IsForbidden and tt:IsForbidden() then return end
+        tt.wolfSellPrice = data and tonumber(data.price) or 0
+        return true
+    end)
+end
+FT.TooltipFoldSell = FoldSellPrice -- (for the tests)
 
 -- the game's item tooltip and the one a chat link opens: our lines after the game has set them
 local function HookTooltips()
@@ -750,6 +801,7 @@ FT.On("FT_READY", function()
     FT.UpdateMinimap()
     pcall(MakeBroker)
     pcall(HookTooltips)
+    pcall(FoldSellPrice)
 end)
 
 -- /wolf debug: one chat line per part of Wolf - where you are, the data it has, what its pages hold

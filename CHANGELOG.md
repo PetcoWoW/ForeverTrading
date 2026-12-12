@@ -1,5 +1,28 @@
 # Wolf
 
+## Update 133 - Craft, rebuilt; prices side by side
+
+- **Tooltips: Vendor, Auction, Disenchant, side by side.** Every item's prices sit together, and the one that pays most
+  is green (the auction house counts after its cut). After a dungeon: disenchant the green Disenchants, vendor the
+  green Vendors, auction the rest. A slow seller says "slow" by its price. The game's own Sell Price line is folded
+  into Wolf's, so the vendor price shows once, next to the auction price. Soulbound gear gets Vendor and Disenchant.
+  (A player's request.)
+- **Craft, rebuilt (your picks, C1-C3).** Pick a profession on top - yours show your skill - then **Make** or **Grow**.
+  **Make**: every recipe of it by the gold it makes a day, profit a craft and how many sell a day; recipes you don't
+  know yet are dimmed with Learn; Pays, Can make now and New in Forever filter it; pick one for what it takes for a
+  day's batch, what you're short of and at what price, Add to Mass craft and Make 1 now. **Grow**: your route to 300 -
+  the steps done, the one you're on, the rest with what they still cost, mats left and the shopping list, cheapest or
+  fastest - and the recipes to unlock, by where they come from: Merchant's Favor and Waylaid Crates, vendors, drops,
+  quests, trainers. The crate route (every crate's cheapest fill) opens from there.
+- **Mass craft is a cart.** Its button sits in Craft's corner with a count; it opens over whatever you're on: every
+  profession's batches (your other characters' too), what's short, the mats to buy and the profit, one shopping list
+  for all of it, and the next craft to make.
+- **Make gold > Crafts that pay (your pick, G1)**, first: the four best crafts in WoW Forever right now as cards, then
+  the rest - every profession's, by gold a day, with which you know and which are new in Forever. A click opens the
+  recipe in Craft; Learn it opens where to get it. Make gold is now Crafts that pay, Invest and Farm.
+- **Today's fix reaches everyone:** Update 132's Today (your money, Right now, two moves, no old tiles, no chat
+  lines) came to the companion the same night; this update brings it to CurseForge.
+
 ## Update 132 - The market, live
 
 - **Every Wolf on your server, together.** Wolf joins one hidden channel with every other Wolf on your server and
