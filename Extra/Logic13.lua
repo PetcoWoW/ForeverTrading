@@ -199,6 +199,8 @@ function I.Entries()
         end
     end
     Take(Base().entries, "base")
+    -- (Update 132) stories other Wolfs passed on (the price file's own, when it has them, come after and win)
+    if FT.Net and FT.Net.NewsEntries then Take(FT.Net.NewsEntries(), "net") end
     local f = Feed()
     if f then Take(f.entries, "feed") end
     -- (Update 113) what recipe changes do to their materials (Extra\Logic12.lua): each material's own entry

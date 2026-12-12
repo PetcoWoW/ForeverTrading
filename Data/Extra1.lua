@@ -20,6 +20,9 @@ local function Take()
     if type(den) ~= "table" then return false end
     for _, name in ipairs(RECIPES) do
         if FT[name] == nil and type(den[name]) == "table" then FT[name] = den[name] end
+        -- (Update 132: the companion puts the Den beside the full Wolf too) Wolf's own recipes are the ones used: the
+        -- Den's copy is let go, so it isn't held twice
+        if FT[name] ~= den[name] then den[name] = nil end
     end
     local daily = den.FEED
     if Usable(daily) then

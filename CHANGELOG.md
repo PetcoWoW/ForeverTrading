@@ -1,5 +1,37 @@
 # Wolf
 
+## Update 132 - The market, live
+
+- **Every Wolf on your server, together.** Wolf joins one hidden channel with every other Wolf on your server and
+  side - nothing ever shows in chat. Prices anyone sees at the auction house (their searches, scans, another addon's
+  scans) reach everyone within a minute, so everyone's prices are minutes old without anyone scanning more. Settings >
+  Exchange can keep it to your guild and group. Every message is checked: one the game holds back waits and goes
+  again, never lost.
+- **Crashes caught live.** When Wolfs see five or more items of a group (herbs, ore, cloth...) sitting 8%+ under
+  their last day, the group turns Falling at once - an hour sooner than the price robot's read - Wolf stops calling
+  buys in it, and one chat line says so (once in six hours a group; no sound, no window).
+- **Today, simpler and live (your pick, C2).** Your money across the top; **Right now**: the moving group's chart -
+  a smooth gold line with a soft glow, what sold under it, its usual as a dashed line, where the fall began, 1D / 1W /
+  1M and a read-out on hover - with every moving group beside it (a tap charts it), how many Wolfs are on your server
+  and how fresh the prices are, and the news that moves prices under them; then your moves. Coming up and Your
+  auctions left Today.
+- **News every 10 minutes.** Wolf reads Wowhead's WoW: Forever news every 10 minutes for what moves prices -
+  hotfixes, nerfs, recipes, drops, vendors, consumables - and ties each story to the groups it touches; Wolfs pass new
+  stories to each other.
+- **Make gold:** no more Keep, Pass or Not yet - rows say what the market is doing: Falling, Watch, Settled, Steady or
+  Buy. **Markets to watch** grew: the day's biggest moves, what's selling far faster than usual at a steady price, and
+  books thinning under a steady price. **Levelers** lists everything the leveling routes burn again. **Crafts that
+  pay** moved to the Craft tab: ready cooldowns first, marked READY.
+- **Raid & PvP:** a click on a flask or any consumable opens its card (the web) again.
+- **Your money, honest:** what vendors sell counts at what a vendor pays, unless your own sales prove more; your
+  listings count by how likely they are to sell.
+- **Clicks:** Alt-click an item (bags, chat links, the auction house): its price card in your chat box, for you to
+  send. Shift-click an item link in chat: its card in Wolf. Settings > General turns them off.
+- **Snipe:** one press of yours a minute also reads the whole group that's moving, for the live crash line.
+- **Steadier:** a page that breaks says so in a small card at its foot and the rest of Wolf works; Wolf says in chat
+  when Wolf Data, Wolf's Den or Wolf itself is out of step. The companion puts Wolf's Den in beside Wolf.
+- Charts drawn the way Midas draws them (Rebo's Midas, MIT: its smooth line, credited in media/).
+
 ## Update 131 - Calls you can trust
 
 - **A new engine behind every call.** The old brain, the Outlook and their guesses are gone. Every call now comes from a

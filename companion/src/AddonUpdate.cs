@@ -148,7 +148,9 @@ namespace WolfPrices
                 // (1.4.1) Wolf current but Wolf Data not there - Wolf came by an older companion, which put in Wolf's
                 // folder only: the zip again, for Wolf Data alone (once a Wolf: a zip without it isn't asked twice)
                 var dataToc = Path.GetFullPath(Path.Combine(f.Addon, "..", "WolfData", "WolfData.toc"));
-                if (wolfCurrent && (File.Exists(dataToc) || dataTriedFor == commit)) return last;
+                // (1.5) and the same for Wolf's Den
+                var denToc = Path.GetFullPath(Path.Combine(f.Addon, "..", "WolfDen", "WolfDen.toc"));
+                if (wolfCurrent && ((File.Exists(dataToc) && File.Exists(denToc)) || dataTriedFor == commit)) return last;
 
                 var work = Path.Combine(Path.GetTempPath(), "WolfPrices-update");
                 if (Directory.Exists(work)) Directory.Delete(work, true);
@@ -164,6 +166,7 @@ namespace WolfPrices
                     throw new Exception("the download didn't look like Wolf (kept the one there)");
 
                 var data = Path.Combine(unpacked, "WolfData");
+                var den = Path.Combine(unpacked, "WolfDen");
                 if (wolfCurrent)
                 {
                     dataTriedFor = commit;
@@ -172,6 +175,7 @@ namespace WolfPrices
                         Beside(f, data, "WolfData");
                         Log.Write("put in Wolf Data beside Wolf (a game restart loads it)");
                     }
+                    DenIfMissing(f, den);
                     try { Directory.Delete(work, true); } catch { }
                     return last;
                 }
@@ -189,6 +193,7 @@ namespace WolfPrices
                 // own licence): put in or updated with it; a new folder loads at the game's next launch, and Wolf works
                 // without it until then
                 if (Directory.Exists(data)) Beside(f, data, "WolfData");
+                DenIfMissing(f, den);
                 last.Updated = version;
                 last.UpdatedAt = Fmt.Now();
                 Log.Write("updated Wolf to " + version + (gameRunning ? " (a /reload loads it)" : ""));
@@ -218,6 +223,18 @@ namespace WolfPrices
                 Put(file, Path.Combine(f.Addon, rel));
             }
             Put(Path.Combine(src, "WolfOfBootyBay.toc"), Toc(f));
+        }
+
+        // (companion 1.5, Update 132, Jay: "can the Den be pushed to everyone with the next companion update, for my
+        // people that don't use CurseForge?") Wolf's Den, put in beside Wolf when it isn't there yet. One that is there
+        // is CurseForge's (its hourly prices): never written over
+        static void DenIfMissing(Found f, string den)
+        {
+            if (!Directory.Exists(den)) return;
+            var to = Path.GetFullPath(Path.Combine(f.Addon, "..", "WolfDen"));
+            if (File.Exists(Path.Combine(to, "WolfDen.toc"))) return;
+            Beside(f, den, "WolfDen");
+            Log.Write("put in Wolf's Den beside Wolf (a game restart loads it)");
         }
 
         // another addon of the zip, into its own folder beside Wolf's, each file swapped whole

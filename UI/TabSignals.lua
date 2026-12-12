@@ -387,6 +387,14 @@ local function LevelMatRows()
         if next(profs) ~= nil and not raidDriven and (not prof or profs[prof]) and (not match or match(id)) then
             local s = FT.An.Stats(id)
             local b = s and s.price and B.Call(id, s)
+            -- (Update 132, Jay: "Levelers had more recommendations before") an item the robot doesn't read (under 10
+            -- sales a day) has no engine call: it's listed anyway, at today's price against its usual, so the lane
+            -- shows everything the routes burn again - the study's buys still come first
+            if s and s.price and not (b and b.market) and not (b and b.verdict == "SKIP") then
+                local normal = s.fair or s.avg or s.price
+                b = { verdict = "HOLD", tag = "thin", plain = L["sells under 10 a day: no call, today's price"], say = nil,
+                    market = { now = s.price, normal = normal, perDay = s.sales and s.sales.perDay or 0 }, strength = 1 }
+            end
             -- (Update 131) the engine's call is the call (the old rulebook's veto went with it)
             if b and b.verdict ~= "SKIP" and b.market and not FT.VendorSkip(id, s.price) then
                 local mk = b.market
@@ -411,8 +419,9 @@ local function LevelMatRows()
                         string.format(L["sells %s a day"], FT.Num(math.floor(perDay + 0.5)))),
                     value = FT.C(verdict == "BUY" and "up" or "text", FT.Money(mk.now, "short")) .. FT.C("dim", "  " ..
                         string.format(L["normal %s"], FT.Money(math.floor(mk.normal), "short"))),
-                    signal = (verdict == "BUY" and "BUY") or (b.trap or (b.tag or ""):find("^group_")) and "AVOID"
-                        or (verdict == "WAIT" and "WATCH") or "FAIR",
+                    -- (Update 132, Jay) what the market is doing, never Keep / Pass / Not yet
+                    signal = (verdict == "BUY" and "BUY") or (b.trap or (b.tag or ""):find("^group_")) and "FALLING"
+                        or (verdict == "WAIT" and "WATCHING") or "STEADY",
                     strength = b.strength or 1, why = b.why,
                     rank = rank, score = -rank * 1e6 + math.min(perDay * (mk.now or 0) / 10000, 99999),
                 }
@@ -516,7 +525,8 @@ local function WatchLaneRows()
         if not (c and c.market) then return end
         seen[id] = true
         local mk = c.market
-        local sig = (c.verdict == "BUY" and "BUY") or ((c.trap or c.tag:find("^group_")) and "AVOID") or (c.verdict == "WAIT" and "WATCH") or "FAIR"
+        -- (Update 132, Jay: "remove Keep, Pass and Not yet from Markets to watch") what it's doing, in its own words
+        local sig = (c.verdict == "BUY" and "BUY") or ((c.trap or c.tag:find("^group_")) and "FALLING") or (c.verdict == "WAIT" and "WATCHING") or "STEADY"
         local pd = FT.Sales.PerDayText(FT.Sales.Rate(id))
         out[#out + 1] = { id = id, fit = true, signal = sig, strength = c.strength or 1, rank = rank,
             reason = (sig == "BUY" and FT.C("up", c.plain) or c.plain) .. (c.where and FT.C("dim", "  ·  " .. c.where) or "")
@@ -525,7 +535,7 @@ local function WatchLaneRows()
     end
     for _, a in ipairs(E.Alerts()) do
         out[#out + 1] = { id = a.sample, title = string.format("%s: %s", a.name or L["a group"], L[GROUP_WORD[a.state]]), fit = true, rank = -1,
-            signal = a.state == "settling" and "FAIR" or "AVOID", strength = 2,
+            signal = a.state == "settling" and "SETTLED" or (a.state == "watching" and "WATCHING") or "FALLING", strength = 2,
             reason = a.p24 and string.format(L["price %+d%% on its last 24 hours, listings %+d%%"], math.floor((a.p24 - 1) * 100 + 0.5), math.floor(((a.l24 or 1) - 1) * 100 + 0.5)) or "" }
     end
     for _, h in ipairs(FT.Port and FT.Port.Rows and FT.Port.Rows() or {}) do
@@ -533,6 +543,10 @@ local function WatchLaneRows()
         if c and (c.trap or (c.tag or ""):find("^group_")) then Row(h.id, 0) end
     end
     for id in pairs(FT.db.watch or {}) do Row(id, 1) end
+    -- (Update 132, Jay: "Markets to watch is really good... a very default list, expand on it") beyond the buys: the
+    -- day's biggest moves on busy items, what's selling far faster than usual at a steady price, and books thinning
+    -- out under a steady price (the study's one mild up sign: 27% rose 5%+ against 16%) - each with what it means
+    local moved, fast, thin = {}, {}, {}
     for id in pairs(F and F.ReadIDs and F.ReadIDs() or {}) do
         local r = F.Read(id)
         local now = r and FT.Price(id)
@@ -540,6 +554,31 @@ local function WatchLaneRows()
             local c = E.Call(id)
             if c and c.verdict == "BUY" then Row(id, 2) end
         end
+        if r and r.vwap and r.usual > 0 then
+            local dev = r.vwap / r.usual - 1
+            if math.abs(dev) >= 0.10 then moved[#moved + 1] = { id = id, dev = dev } end
+            if r.salesx and r.salesx >= 1.8 and math.abs(dev) < 0.05 then fast[#fast + 1] = { id = id, x = r.salesx } end
+            if r.l24 and r.l24 <= 0.7 and r.p24 and r.p24 >= 0.98 then thin[#thin + 1] = { id = id, l = r.l24 } end
+        end
+    end
+    table.sort(moved, function(a, b) return math.abs(a.dev) > math.abs(b.dev) end)
+    for i = 1, math.min(12, #moved) do Row(moved[i].id, 3) end
+    local function Plain(id, rank, sig, reason)
+        if seen[id] or (match and not match(id)) then return end
+        local c = E.Call(id)
+        if not (c and c.market) then return end
+        seen[id] = true
+        local mk = c.market
+        out[#out + 1] = { id = id, fit = true, signal = sig, strength = 1, rank = rank, reason = reason,
+            value = FT.C("text", FT.Money(mk.now or mk.normal, "short")) .. FT.C("dim", "  " .. string.format(L["usual %s"], FT.Money(math.floor(mk.normal), "short"))) }
+    end
+    table.sort(fast, function(a, b) return a.x > b.x end)
+    for i = 1, math.min(8, #fast) do
+        Plain(fast[i].id, 4, "WATCHING", string.format(L["selling %.1fx its usual at a steady price: buyers are in"], fast[i].x))
+    end
+    table.sort(thin, function(a, b) return a.l < b.l end)
+    for i = 1, math.min(8, #thin) do
+        Plain(thin[i].id, 5, "WATCHING", string.format(L["listings down %d%% on the day at a steady price: a mild up sign"], math.floor((1 - thin[i].l) * 100 + 0.5)))
     end
     table.sort(out, function(a, b) return a.rank < b.rank end)
     return out
@@ -549,9 +588,8 @@ T.WatchLaneRows = WatchLaneRows
 local function MatRows()
     if matsShow == "level" then
         if T.levelProf then return LevelMatRows() end
-        if T.investLane == "crafts" then return CraftLaneRows() end
-        if T.investLane == "watch" then return WatchLaneRows() end
-        return LevelMatRows()
+        if T.investLane == "level" then return LevelMatRows() end
+        return WatchLaneRows()
     end
     local profs = YourProfs()
     local th = (FT.S.buyBelow or 15) / 100
@@ -1664,15 +1702,17 @@ function T.Build(p)
         f.hint:SetText(L["What levelers burn, each with Wolf's call: buys first."])
         -- (Update 84, back in 118) Invest's lanes: what levelers burn now, Hold. (Update 128, Jay: "Hold for later tab
         -- useless": gone)
-        f.lane = UI.Segmented(f, { { "crafts", L["Crafts that pay"], tip = L["Ready cooldowns, and what your characters can make for more than its materials, that sells every day."] },
+        -- (Update 132, Jay: "Crafts that pay is a little redundant... could just go to Craft") two lanes: the ready
+        -- cooldowns and profit crafts are the Craft tab's
+        f.lane = UI.Segmented(f, {
             { "watch", L["Markets to watch"], tip = L["Groups on the move (falling, piling up, settled), your watchlist, and the buys the price study backs right now."] },
             { "level", L["Levelers"], tip = L["What the leveling routes use up now: the materials people buy to level their professions, each with Wolf's call."] } }, function(v)
             T.investLane = v
             T.RefreshMats()
         end, 22)
         f.lane:SetPoint("TOPLEFT", 0, -2)
-        if T.investLane == "futures" or T.investLane == "hold" then T.investLane = "crafts" end
-        f.lane:SetValue(T.investLane or "crafts")
+        if T.investLane == "futures" or T.investLane == "hold" or T.investLane == "crafts" then T.investLane = "watch" end
+        f.lane:SetValue(T.investLane or "watch")
         f.hint:ClearAllPoints()
         f.hint:SetPoint("LEFT", f.lane, "RIGHT", 12, 0)
         f.hint:SetPoint("RIGHT", f.count, "LEFT", -12, 0)

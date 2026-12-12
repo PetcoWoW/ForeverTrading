@@ -379,11 +379,11 @@ end
 ---------------------------------------------------------------------------
 local L = FT.L
 local GUIDE_MAX = 60
-local ORDER = { "BUY", "CRAFT", "STOCK", "SELL", "KEEP", "HOLD", "WAIT", "PASS" }
+local ORDER = { "BUY", "CRAFT", "STOCK", "SELL", "FALLING", "WATCHING", "SETTLED", "KEEP", "HOLD", "STEADY", "WAIT", "PASS" }
 local TITLE = { BUY = "Buy now", CRAFT = "Craft it", STOCK = "Stock up", SELL = "Sell", KEEP = "Keep", HOLD = "Keep",
-    WAIT = "Not yet", PASS = "Pass" }
+    WAIT = "Not yet", PASS = "Pass", FALLING = "Falling", WATCHING = "Watch it", SETTLED = "Settled", STEADY = "Steady" }
 local VERB = { BUY = "Buy", CRAFT = "Craft", STOCK = "Stock", SELL = "Sell", KEEP = "Keep", HOLD = "Keep", WAIT = "Watch",
-    PASS = "Pass" }
+    PASS = "Pass", FALLING = "Falling", WATCHING = "Watch", SETTLED = "Settled", STEADY = "Steady" }
 
 local function TextOf(fs)
     if not fs then return nil end

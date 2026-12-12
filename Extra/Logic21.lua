@@ -116,16 +116,81 @@ local function GroupStates()
     end
     return groups
 end
+---------------------------------------------------------------------------
+-- 4b (Update 132) Live: the group, from the prices Wolfs see right now
+---------------------------------------------------------------------------
+-- The robot reads the market once an hour. Between its reads, every price a Wolf on the server sees at the auction
+-- house (their searches, scans, the channel) is held against that item's last 24 hours of lows; when five or more
+-- of a group's items seen in the last 90 minutes sit 8%+ under theirs (the median), the group is falling now - the
+-- same line the robot's read uses, an hour sooner. Crashes grind (the study: 5% bounce within 12 hours), so a live
+-- price back up doesn't end the robot's "falling": the next read does.
+local LIVE_FRESH, LIVE_EVERY = 90 * 60, 60
+local live, liveAt, liveSig = {}, 0, ""
+local lowsA, lowsB, liveBuf = {}, {}, {}
+local function LiveStates(force)
+    local now = time()
+    if not force and now - liveAt < LIVE_EVERY then return live end
+    liveAt = now
+    wipe(live)
+    local F = FT.Feed
+    local h = F and F.House and F.House()
+    if not (h and F.ReadIDs and FT.Hist and FT.Hist.Latest) then return live end
+    local feedT = h.t or 0
+    local acc = {}
+    for id in pairs(F.ReadIDs()) do
+        local x = FT.Hist.Latest(id)
+        if x and not x.gone and x.p and x.source ~= "feed" and x.t > feedT and now - x.t <= LIVE_FRESH then
+            local g = Group(id)
+            if g and F.HourLowsInto(id, lowsA, lowsB) and #lowsA >= 12 then
+                wipe(liveBuf)
+                for i = 1, #lowsA do liveBuf[i] = lowsA[i] end
+                local base = Med(liveBuf)
+                if base and base > 0 then
+                    local a = acc[g]
+                    if not a then a = { r = {}, t = 0 }; acc[g] = a end
+                    a.r[#a.r + 1] = x.p / base
+                    if x.t > a.t then a.t = x.t end
+                end
+            end
+        end
+    end
+    for g, a in pairs(acc) do
+        if #a.r >= G_MIN then live[g] = { p = Med(a.r), n = #a.r, t = a.t } end
+    end
+    return live
+end
+E.LiveStates = LiveStates
+
+local merged, mergedAt, mergedLive = {}, nil, nil
+local function Merged()
+    local robot = GroupStates()
+    local lv = LiveStates()
+    if mergedAt == groupsAt and mergedLive == liveAt then return merged end
+    mergedAt, mergedLive = groupsAt, liveAt
+    wipe(merged)
+    for g, s in pairs(robot) do merged[g] = s end
+    for g, l in pairs(lv) do
+        local s = merged[g]
+        local m = {}
+        if s then for k, v in pairs(s) do m[k] = v end else m.name, m.state, m.sample = groupOf[g], "quiet", nil end
+        m.live = l
+        if l.p <= G_FALL and m.state ~= "falling" then m.state, m.p24, m.liveFall = "falling", l.p, true end
+        merged[g] = m
+    end
+    return merged
+end
+
 function E.GroupState(id)
     local g = Group(id)
-    return g and GroupStates()[g] or nil
+    return g and Merged()[g] or nil
 end
+function E.GroupOf(g) return Merged()[g] end
 -- every group not quiet: { { key, name, state, p24, l24 }, ... } worst first (Today's alert)
 function E.Alerts()
     local out = {}
     local rank = { falling = 1, watching = 2, settling = 3 }
-    for g, s in pairs(GroupStates()) do
-        if s.state ~= "quiet" then out[#out + 1] = { key = g, name = s.name, state = s.state, p24 = s.p24, l24 = s.l24, sample = s.sample } end
+    for g, s in pairs(Merged()) do
+        if s.state ~= "quiet" then out[#out + 1] = { key = g, name = s.name, state = s.state, p24 = s.p24, l24 = s.l24, sample = s.sample, live = s.live } end
     end
     table.sort(out, function(a, b)
         if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
@@ -258,3 +323,170 @@ end
 function E.Forget(id) if id then cache[id] = nil else wipe(cache) end end
 FT.On("FT_LIVE_UPDATED", function(id) if type(id) == "number" then cache[id] = nil else wipe(cache) end end)
 FT.On("FT_SCAN_DONE", function() wipe(cache) end)
+
+---------------------------------------------------------------------------
+-- (Update 132) What Today's "Right now" draws: the groups that move, and a group's line
+---------------------------------------------------------------------------
+-- every group with a read (5+ of its items), the moving ones first, then by how far it is off its last 24 hours:
+-- { { key, name, state, change, live, sample }, ... }
+function E.Movers(n)
+    local out = {}
+    local rank = { falling = 1, watching = 2, settling = 3, quiet = 4 }
+    for g, s in pairs(Merged()) do
+        local ch = s.live and s.live.p or s.p24
+        if ch and s.name then
+            out[#out + 1] = { key = g, name = s.name, state = s.state, change = ch - 1, live = s.live, sample = s.sample, l24 = s.l24 }
+        end
+    end
+    table.sort(out, function(a, b)
+        if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
+        return math.abs(a.change) > math.abs(b.change)
+    end)
+    if n then for i = #out, n + 1, -1 do out[i] = nil end end
+    return out
+end
+
+-- A group's line: its items' prices against their usual (1 = usual), the median of its items at each point, and how
+-- many sold. range "1D": the last 48 hours, hour by hour (the robot's hourly lows), then now (the live median);
+-- "1W" and "1M": day by day (the feed's daily lows). A point too few items saw is nil: a gap, drawn as one.
+-- { values = { [i] = v|nil }, sold = { [i] = n }, times = { [i] = t }, n = points, turn = i (where it started to fall) }
+local series = setmetatable({}, { __mode = "v" })
+local SERIES_ITEMS = 40
+local function ItemsOf(g)
+    local F = FT.Feed
+    local ids = {}
+    for id in pairs(F.ReadIDs()) do if Group(id) == g then ids[#ids + 1] = id end end
+    if #ids > SERIES_ITEMS then
+        local rate = {}
+        for _, id in ipairs(ids) do local r = F.Read(id); rate[id] = r and r.usual or 0 end
+        table.sort(ids, function(a, b) return rate[a] > rate[b] end)
+        for i = #ids, SERIES_ITEMS + 1, -1 do ids[i] = nil end
+    end
+    return ids
+end
+local function BaseOf(id)
+    local low = UsualLow(id)
+    if low then return low end
+    local F = FT.Feed
+    if F.HourLowsInto(id, lowsA, lowsB) and #lowsA >= 6 then
+        wipe(liveBuf)
+        for i = 1, #lowsA do liveBuf[i] = lowsA[i] end
+        return Med(liveBuf)
+    end
+    return nil
+end
+function E.Series(g, range)
+    local F = FT.Feed
+    local h = F and F.House and F.House()
+    if not (g and h and F.ReadIDs) then return nil end
+    range = range or "1D"
+    local key = g .. ":" .. range .. ":" .. (h.t or 0) .. ":" .. liveAt
+    local c = series[key]
+    if c then return c end
+    local cols, sold, times = {}, {}, {}
+    local n = 0
+    if range == "1D" then
+        for _, id in ipairs(ItemsOf(g)) do
+            local base = BaseOf(id)
+            local hr = base and base > 0 and F.Hourly(id)
+            if hr and hr.hours then
+                for i, x in ipairs(hr.hours) do
+                    times[i] = x.t
+                    if i > n then n = i end
+                    if x.p and x.p > 0 then
+                        cols[i] = cols[i] or {}
+                        local col = cols[i]
+                        col[#col + 1] = x.p / base
+                    end
+                    if x.n then sold[i] = (sold[i] or 0) + x.n end
+                end
+            end
+        end
+    else
+        local days = range == "1W" and 7 or 30
+        local today = FT.Day()
+        local from = today - days + 1
+        local lows = {}
+        n = days
+        for i = 1, days do times[i] = (FT.Day0() or 0) + (from + i - 1) * 86400 + 43200 end
+        for _, id in ipairs(ItemsOf(g)) do
+            local base = BaseOf(id)
+            if base and base > 0 then
+                wipe(lows)
+                if F.LowsInto(id, from, lows) then
+                    for d, low in pairs(lows) do
+                        local i = d - from + 1
+                        if i >= 1 and i <= days then
+                            cols[i] = cols[i] or {}
+                            local col = cols[i]
+                            col[#col + 1] = low / base
+                        end
+                    end
+                end
+                local sd = F.SoldDays(id)
+                if sd then
+                    for rd, v in pairs(sd) do
+                        local d = math.floor((rd * 86400 + 43200 - (FT.Day0() or 0)) / 86400)
+                        local i = d - from + 1
+                        if i >= 1 and i <= days then sold[i] = (sold[i] or 0) + v end
+                    end
+                end
+            end
+        end
+    end
+    local values = {}
+    for i = 1, n do
+        local col = cols[i]
+        if col and #col >= 3 then values[i] = Med(col) end
+    end
+    -- now: the live median, when Wolfs saw the group since the robot's read
+    local lv = LiveStates()[g]
+    if range == "1D" and lv then
+        n = n + 1
+        values[n], times[n], sold[n] = lv.p, lv.t, nil
+    end
+    -- where it turned: the last point at its level before the fall (a falling group only)
+    local s = Merged()[g]
+    local turn
+    if s and s.state == "falling" then
+        local top
+        for i = 1, n do if values[i] and (not top or values[i] >= top) then top = values[i]; turn = i end end
+        if turn and turn >= n - 1 then turn = nil end
+    end
+    c = { values = values, sold = sold, times = times, n = n, turn = turn, range = range, state = s and s.state, name = s and s.name or groupOf[g] }
+    series[key] = c
+    return c
+end
+
+-- a price came in: the live states again (at most once a minute); a group that starts falling now says so in chat,
+-- once in six hours (no sound, no window - a chat line), and every call is worked out again
+local told = {}
+local function LiveCheck()
+    local before = liveSig
+    LiveStates(true)
+    local parts = {}
+    for g, l in pairs(live) do parts[#parts + 1] = g .. (l.p <= G_FALL and "f" or "q") end
+    table.sort(parts)
+    liveSig = table.concat(parts, ",")
+    if liveSig == before then return end
+    wipe(cache)
+    for g, l in pairs(live) do
+        local s = Merged()[g]
+        if s and s.liveFall and (not told[g] or time() - told[g] > 6 * 3600) then
+            told[g] = time()
+            if FT.S and FT.S.chatGroups ~= false then
+                FT.Tell(string.format(L["%s are falling across the server: %d%% under their last day, seen by Wolfs just now. Wolf holds its buy calls on them until they settle."],
+                    s.name or "?", math.floor((1 - l.p) * 100 + 0.5)))
+            end
+        end
+    end
+    FT.Fire("FT_GROUPS_CHANGED")
+end
+local liveDirty = false
+E.LiveCheck = LiveCheck
+FT.On("FT_PRICES_CHANGED", function(source) if source ~= "feed" then liveDirty = true end end)
+FT.On("FT_READY", function()
+    FT.Ticker(LIVE_EVERY, function()
+        if liveDirty then liveDirty = false; LiveCheck() end
+    end)
+end)

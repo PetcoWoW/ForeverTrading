@@ -4,7 +4,7 @@ local L = FT.L
 
 -- The version being released: a copy straight from the repository (not packaged) has no version in its TOC yet
 -- (the packager puts the tag there) and shows this one. Set it with every release.
-local RELEASE = "v0.131"
+local RELEASE = "v0.132"
 -- (Update 85.4, Jay) the hotfix of this update: shown after its number ("Update 85.4"), so you can tell which one you
 -- have. (Dec 7, Jay: "let's not do point updates anymore... even a hotfix will just go to the next whole number") every
 -- release, a hotfix too, is the next whole update (RELEASE and the TOC's version); this stays 0
@@ -291,6 +291,9 @@ FT.DEFAULTS = {
     shareSend = true,       -- give our fresh scan to guild and group members who ask
     shareAsk = true,        -- (Update 109) under Share prices: ask by itself when the market's prices are an hour old
     sharePrices = true,     -- (Update 109) the one switch: the network - our scans out, others' in, guild, group and beyond
+    chatGroups = true,      -- (Update 132) a group that starts falling across the server: one chat line
+    altCard = true,         -- (Update 132) Alt-click an item: its price card in your chat box
+    shiftCard = true,       -- (Update 132) Shift-click a chat item link: its card in Wolf
     netRealm = true,        -- (Update 132) the server's hidden Wolf channel: every Wolf user on the server and side
     -- (89.9, Jay: "make it so it doesn't automatically scan in the auction house, the player can choose like
     -- Auctionator") off: Wolf reads the auction house only when you press Scan. On: the arrival check (freshScan),

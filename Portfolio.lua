@@ -189,14 +189,57 @@ local function PricesTime()
     return t > 0 and t or nil
 end
 
--- your listings on the auction house at market price (not sold yet): posting moves an item there, it stays yours
+-- (Update 132, Midas's lesson: your money says what it's really worth) an item a vendor sells - any amount, to
+-- anyone - is worth what a vendor pays you for it: its auction house listings are asks that rarely sell (a stack of
+-- throwing knives "worth" 2g each made a fortune that wasn't). Only your own sales can prove more: the best you sold
+-- one for in your journal, never over today's price
+local proven, provenOK = {}, false
+FT.On("FT_JOURNAL_CHANGED", function() provenOK = false end)
+local function Proven(id)
+    if not provenOK then
+        provenOK = true
+        wipe(proven)
+        local evs = FT.Journal and FT.Journal.Events and FT.Journal.Events() or {}
+        local from = time() - 30 * 86400
+        for _, e in ipairs(evs) do
+            if e.k == "S" and e.id and e.t >= from and (e.q or 0) > 0 then
+                local unit = e.v / e.q
+                if unit > (proven[e.id] or 0) then proven[e.id] = unit end
+            end
+        end
+    end
+    return proven[id]
+end
+function P.UnitValue(id, s)
+    s = s or FT.An.Stats(id)
+    local price = s and s.price
+    if not price then return nil end
+    if FT.VendorItem and FT.VendorItem(id) then
+        local v = FT.VendorSell and FT.VendorSell(id) or 0
+        local p = Proven(id)
+        if p and p > v then return math.min(p, price) end
+        return v
+    end
+    return price
+end
+-- what share of a listing is likely to sell: its sell-through, as the robot reads it (a busy material keeps most of
+-- its value, a slow listing much less); unknown: 60%
+local function SellOdds(id)
+    local r = FT.Feed and FT.Feed.Read and FT.Feed.Read(id)
+    if r and r.thru then return math.max(0.3, math.min(1, r.thru + 0.2)) end
+    return 0.6
+end
+P.SellOdds = SellOdds
+
+-- your listings on the auction house (not sold yet): posting moves an item there, it stays yours. (Update 132) each
+-- counted at what it's worth (above) times the odds it sells
 function P.ListedWorth()
     local total = 0
     if not (FT.Owned and FT.Owned.List) then return 0 end
     for _, b in ipairs((FT.Owned.List())) do
         if b.itemID and not b.sold then
-            local s = FT.An.Stats(b.itemID)
-            if s and s.price then total = total + s.price * (b.qty or 1) end
+            local v = P.UnitValue(b.itemID)
+            if v then total = total + v * (b.qty or 1) * SellOdds(b.itemID) end
         end
     end
     return total
@@ -206,8 +249,8 @@ end
 function P.Worth()
     local total = 0
     for id, h in pairs(P.Holdings()) do
-        local s = FT.An.Stats(id)
-        if s and s.price then total = total + s.price * h.total end
+        local v = P.UnitValue(id)
+        if v then total = total + v * h.total end
     end
     return total + P.ListedWorth() + P.Gold()
 end

@@ -263,9 +263,10 @@ function T.Build(p)
             row.ch:SetText(Change(m.ch7))
             row.chip:SetMove(x.move)
         end,
-        -- (Update 75) a click shows how it's made, here (its page is a button on the card)
-        onClick = function(x) if x.header then return end if not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
-        clickHint = L["its details on the right"],
+        -- (Update 75) a click showed how it's made, here; (Update 132, Jay: "when I click on any of the flasks it should
+        -- just prompt the card with the web, as the default") its web card, as everywhere else
+        onClick = function(x) if x.header then return end if not UI.ItemClick(x.id) then FT.PeekItem(x.id) end end,
+        clickHint = L["its card"],
         onEnter = function(row, x)
             if x.header then return end
             UI.TipItem(row, x.id)

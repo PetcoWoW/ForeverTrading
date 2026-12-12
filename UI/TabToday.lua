@@ -1339,7 +1339,8 @@ function T.BuildSimple(p, own)
 
     -- middle: tonight's moves as cards, and the days coming up
     local tonight = CreateFrame("Frame", nil, p)
-    tonight:SetPoint("TOPLEFT", row1, "BOTTOMLEFT", 0, -GAP)
+    -- (Update 132, Jay's pick C2) your moves at the bottom; "Right now" takes the middle
+    tonight:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", PAD, PAD + 16)
     tonight:SetPoint("RIGHT", -PAD, 0)
     tonight:SetHeight(rowsH[2])
     -- (Update 130, Y1) one panel: "Your next moves", the best one first and bigger, the others a line each
@@ -1377,8 +1378,8 @@ function T.BuildSimple(p, own)
 
     -- bottom: your bags and your raid night
     local row3 = CreateFrame("Frame", nil, p)
-    row3:SetPoint("TOPLEFT", tonight, "BOTTOMLEFT", 0, -GAP)
-    row3:SetPoint("BOTTOMRIGHT", -PAD, PAD + 16)
+    row3:SetPoint("TOPLEFT", row1, "BOTTOMLEFT", 0, -GAP)
+    row3:SetPoint("BOTTOMRIGHT", tonight, "TOPRIGHT", 0, GAP)
     -- (Update 128, Jay: "remove Sell from your bags... move Your auctions to where it was") your auctions take its place
     local raid = Tile(row3, L["Raid night"], "Interface\\Icons\\INV_Misc_Head_Dragon_01")
     raid.click = function()
@@ -1417,6 +1418,11 @@ function T.BuildSimple(p, own)
         local cw = math.floor((w - 3 * GAP) / 4)
         own:SetWidth(cw * 3 + GAP * 2)
         away:Hide()
+        if T.simpleC2 then -- (Update 132, C2) your money, the whole row
+            own:SetWidth(w)
+            T.coming2:Hide()
+            return
+        end
         local cg = T.coming2
         cg:ClearAllPoints()
         cg:SetPoint("TOPLEFT", row1, "TOPLEFT", (cw + GAP) * 3, 0)
@@ -1449,17 +1455,28 @@ function T.BuildSimple(p, own)
     -- (Update 114) the news, two thirds; your bags, a third. Raid night lives on its own tab (Jay: "not everyone raids
     -- at the same time")
     raid:Hide()
-    UI.OnSize(row3, function(self, w, h)
-        local third = math.floor((w - 2 * GAP) / 3)
-        news:ClearAllPoints()
-        news:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-        news:SetSize(third * 2 + GAP, h)
-        auc:ClearAllPoints()
-        auc:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
-        auc:SetSize(w - (third + GAP) * 2, h)
-        auc:Show()
-        T.newsRoom = h
-    end)
+    -- (Update 132, Jay's pick C2: "Today feels like too much info") the middle is "Right now" (Extra\UI19.lua): the
+    -- moving group's chart, the groups, and the news in its right column. Your auctions and Coming up leave Today
+    -- (what's listed is in your money; the calendar has its own tab)
+    if T.BuildRightNow then
+        T.BuildRightNow(row3)
+        news:SetParent(T.rightNow)
+        news:SetFrameLevel(T.rightNow:GetFrameLevel() + 2)
+        auc:Hide()
+        T.simpleC2 = true
+    else
+        UI.OnSize(row3, function(self, w, h)
+            local third = math.floor((w - 2 * GAP) / 3)
+            news:ClearAllPoints()
+            news:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+            news:SetSize(third * 2 + GAP, h)
+            auc:ClearAllPoints()
+            auc:SetPoint("TOPLEFT", self, "TOPLEFT", (third + GAP) * 2, 0)
+            auc:SetSize(w - (third + GAP) * 2, h)
+            auc:Show()
+            T.newsRoom = h
+        end)
+    end
 
     -- (Update 130, Jay's pick H1) what your money is made of: gold, items and what's listed as three numbers, each
     -- with its colour, over one bar split the same way - the right half of the card
@@ -1894,6 +1911,7 @@ end
 
 local function FillNews()
     local t = T.newsTile
+    if T.PlaceNews then T.PlaceNews(T.newsOpen ~= nil) end
     local rows = T.NewsRows(7)
     t.moves:SetText("")
     FillRows(t, {}, 3)
@@ -2114,8 +2132,9 @@ function T.FillSimple()
     if FT.Trust and FT.Trust.Shown then
         for _, x in ipairs(moves) do if not x.case then FT.Trust.Shown(x) end end
     end
-    FillComing2()
+    if not T.simpleC2 then FillComing2() end
     FillNews()
+    if T.FillRightNow then T.FillRightNow() end
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
     -- (Update 128) how fresh the prices are is said once, in the window's corner: not again here
     T.tonight.floor:SetText(floorLine or "")

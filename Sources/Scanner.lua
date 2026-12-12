@@ -1040,11 +1040,11 @@ function S.SnipeAsk(id, pressed)
     return true
 end
 -- (Update 129) an area's sweep: the cheapest price of up to 100 items in one search (the browse list's answer)
-function S.SweepAsk(keys, pressed)
+function S.SweepAsk(keys, pressed, kind)
     if not (FT.ahOpen and Modern() and AH.SearchForItemKeys and keys and keys[1]) or not SnipeFree() then return false end
     if S.mode or live.waiting or not CanAsk() or not S.Room("snipe") then return false end
     if not Ask(AH.SearchForItemKeys, keys, Cheapest()) then return false end
-    sweep.waiting, sweep.sentAt, sweep.pressed, sweep.n = true, GetTime(), pressed, #keys
+    sweep.waiting, sweep.sentAt, sweep.pressed, sweep.n, sweep.kind = true, GetTime(), pressed, #keys, kind
     return true
 end
 function S.SnipeBusy() return not SnipeFree() end
@@ -1057,7 +1057,8 @@ local function TakeSweep(added)
     local sum, now = S.NewSummary(), time()
     S.AddBrowse(sum, rows)
     for id, e in pairs(sum.items) do FT.Hist.Observe(id, e.p, e.q, nil, now, "search") end
-    if FT.Snipe and FT.Snipe.OnSweep then FT.Snipe.OnSweep(rows) end
+    -- (Update 132) a group's sweep is for the prices only: the sniper's area doesn't hear it
+    if sweep.kind ~= "group" and FT.Snipe and FT.Snipe.OnSweep then FT.Snipe.OnSweep(rows) end
     return true
 end
 local function ToSnipe(id, item, n, whole, stackable)

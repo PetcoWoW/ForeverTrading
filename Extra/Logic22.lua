@@ -294,9 +294,39 @@ function SN.Gap()
     return used < (S and S.BUDGET or 90) / 3 and SN.GAP or SN.STEADY
 end
 
+-- (Update 132, Jay okayed: "one group sweep added to the player's own press in Wolf's windows") a group on the move
+-- (falling or listings piling up) is read whole, one search for up to 100 of its items, on one of your own presses
+-- here - never on the timer, at most once a minute. Its prices go into Wolf's and out to every Wolf on the server,
+-- so the crash line and Today's chart are minutes fresh where it matters. Wolf never searches on its own for it.
+local GROUP_EVERY = 60
+local groupAt = 0
+local function GroupSweep(pressed)
+    if not pressed or GetTime() - groupAt < GROUP_EVERY then return false end
+    local E, S, F = FT.Engine, FT.Scanner, FT.Feed
+    if not (E and E.Movers and S and S.KeyFor and F and F.ReadIDs) then return false end
+    local m = E.Movers(1)[1]
+    if not (m and (m.state == "falling" or m.state == "watching")) then return false end
+    local keys = {}
+    for id in pairs(F.ReadIDs()) do
+        if E.Group(id) == m.key then
+            local k = S.KeyFor(id)
+            if k then keys[#keys + 1] = k end
+            if #keys >= 100 then break end
+        end
+    end
+    if #keys < 5 then return false end
+    if S.SweepAsk(keys, pressed, "group") then
+        groupAt = GetTime()
+        return true
+    end
+    return false
+end
+SN.GroupSweep = GroupSweep
+
 -- the next search: a dip's listings first, then the area's next hundred; or the one item
 local function Send(pressed)
     local S = FT.Scanner
+    if GroupSweep(pressed) then return true end
     if SN.area then
         local dip = NextDip()
         if dip then

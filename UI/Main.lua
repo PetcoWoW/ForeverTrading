@@ -138,6 +138,32 @@ local function PageHook(name, page, hook, ...)
     if not fn then return false end
     local ok, err = pcall(fn, page, ...)
     if not ok then FT.Error(err) end
+    -- (Update 132, Midas's lesson) a page that breaks says so on itself, in a small card at its foot - what broke, in
+    -- a line - and everything else keeps working; the card goes the next time the page draws cleanly
+    if hook == "Refresh" or (type(hook) == "table" and hook[#hook] == "Refresh") or hook == "OnShow" or hook == "Build" then
+        local card = page.errCard
+        if not ok then
+            if not card then
+                card = CreateFrame("Frame", nil, page)
+                card:SetPoint("BOTTOMLEFT", 12, 12)
+                card:SetPoint("BOTTOMRIGHT", -12, 12)
+                card:SetHeight(UI.RowH(40))
+                card:SetFrameLevel(page:GetFrameLevel() + 30)
+                UI.Fill(card, "bg2", 0.97, nil, 4)
+                UI.Border(card, "down", 0.6, nil, 4)
+                card.text = UI.Text(card, 11, "text")
+                card.text:SetPoint("LEFT", 12, 0)
+                card.text:SetPoint("RIGHT", -12, 0)
+                if card.text.SetWordWrap then card.text:SetWordWrap(false) end
+                page.errCard = card
+            end
+            local line = tostring(err or "?"):gsub("^[^:]*%.lua:%d+: ", ""):sub(1, 140)
+            card.text:SetText(FT.C("down", L["Part of this page broke"]) .. FT.C("dim", "  ·  ") .. line .. FT.C("dim", "  ·  " .. L["the rest of Wolf works; /wolf debug tells more"]))
+            card:Show()
+        elseif card then
+            card:Hide()
+        end
+    end
     return true
 end
 

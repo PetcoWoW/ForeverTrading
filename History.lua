@@ -546,6 +546,7 @@ function H.Observe(id, p, q, n, t, source, sl)
     DayLook(id, p, q, n, t, feed)
     if not feed and H.Tracked(id) then Look(id, p, q, n, t, sl) end -- (Blizzard's prices aren't kept look by look)
     if source ~= "live" then H.MarkChanged(nil, id) end
+    if FT.Net and FT.Net.Seen then FT.Net.Seen(id, p, t, source) end -- (Update 132) passed on to the server's Wolfs
     if not SAYS_ITSELF[source] then
         lastSource = source
         FT.Debounce("pricesChanged", 1.0, SayChanged)

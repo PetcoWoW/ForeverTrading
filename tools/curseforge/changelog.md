@@ -1,3 +1,17 @@
+**Wolf - Update 132: the market, live**
+
+- Every Wolf on your server shares prices through one hidden channel (nothing shows in chat): what anyone sees at the
+  auction house reaches everyone within a minute.
+- Crashes caught live: when Wolfs see a whole group falling, Wolf stops calling buys in it at once and says so in one
+  chat line.
+- Today: your money, then Right now - the moving group's chart (gold line, 1D / 1W / 1M, hover), the groups beside it
+  and the news under them - then your moves.
+- News from Wowhead every 10 minutes, tied to the groups it moves.
+- Make gold: plain words (Falling, Watch, Settled, Steady, Buy); Markets to watch shows more; Levelers lists everything
+  again; Crafts that pay is on the Craft tab.
+- Raid & PvP: a click on a consumable opens its card again. Alt-click an item: its price card in your chat box.
+- Your money counts vendor goods at what a vendor pays and listings by how likely they sell.
+
 **Wolf - Update 131: calls you can trust**
 
 - A new engine behind every call: simple rules tested on four weeks of real prices from every US Forever auction house.

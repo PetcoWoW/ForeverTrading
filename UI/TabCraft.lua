@@ -83,6 +83,22 @@ local function Rows()
         valueOf = function(x) return get(x.e) end
     end
     UI.SortRows(out, valueOf, state.desc, function(x) return x.r.key end)
+    -- (Update 132, Jay: "Crafts that pay could just go to Craft") a cooldown ready on any character of yours comes
+    -- first, marked READY: what Make gold's Crafts that pay led with is here now
+    local ready = {}
+    for _, c in ipairs(FT.Craft.ReadyCooldowns and FT.Craft.ReadyCooldowns() or {}) do
+        local id = c.recipe and c.recipe.output
+        if id then ready[id] = c.who or true end
+    end
+    if next(ready) then
+        local top, rest = {}, {}
+        for _, x in ipairs(out) do
+            x.ready = ready[x.r.output]
+            if x.ready then top[#top + 1] = x else rest[#rest + 1] = x end
+        end
+        for _, x in ipairs(rest) do top[#top + 1] = x end
+        out = top
+    end
     return out
 end
 
@@ -286,7 +302,7 @@ local function DrawRecipe(row, x)
     local r, e, cells = x.r, x.e, row.cells
     cells.name.icon:SetItem(r.output)
     local qty = r.outputQty > 1 and FT.C("dim", (" x%g"):format(r.outputQty)) or ""
-    cells.name.text:SetText(FT.ItemText(r.output, 34) .. qty)
+    cells.name.text:SetText((x.ready and FT.C("purple", L["READY"] .. "  ") or "") .. FT.ItemText(r.output, 34) .. qty)
     local unknown = FT.C("dim", "?")
     cells.cost:SetText(e.complete and FT.Money(e.cost, "short") or unknown)
     if e.revenue then

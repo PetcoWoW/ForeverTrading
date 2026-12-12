@@ -107,8 +107,8 @@ function T.Build(p)
             row.ch:SetText(R.Change(m.ch7))
             row.chip:SetMove(x.move)
         end,
-        onClick = function(x) if x.id and not UI.ItemClick(x.id) then T.ShowCard(x.id) end end,
-        clickHint = L["its details on the right"],
+        onClick = function(x) if x.id and not UI.ItemClick(x.id) then FT.PeekItem(x.id) end end, -- (Update 132, Jay) the web card
+        clickHint = L["its card"],
         onEnter = function(row, x)
             if x.notListed then return end
             UI.TipItem(row, x.id)

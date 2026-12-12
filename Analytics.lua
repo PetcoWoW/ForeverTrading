@@ -1501,10 +1501,13 @@ local VERDICT = {
     ["GATHER"] = "FARM", ["FARM IT"] = "FARM", ["FILL IT"] = "FARM",
     ["HOLD FOR RAID"] = "HOLD", ["HODL"] = "HOLD", ["DIAMOND HANDS"] = "HOLD",
     ["SELL DOWN"] = "SELL", ["KEEP"] = "HOLD",
+    -- (Update 132, Jay: "get rid of Keep, Pass and Not yet" on Markets to watch and Levelers) what the market is doing,
+    -- said plainly: its own words and colours, never turned into Keep / Overpriced / Not yet
+    FALLING = "FALLING", WATCHING = "WATCHING", SETTLED = "SETTLED", STEADY = "STEADY", SNIPE = "BUY",
 }
 FT.VERDICTS = { "BUY", "SELL", "HOLD", "WAIT", "CRAFT", "FARM", "PASS" }
 FT.VERDICT_COLOR = { MAIL = "orange", BUY = "blue", SELL = "up", HOLD = "accent", WAIT = "dim", CRAFT = "purple", FARM = "orange", PASS = "down", NODATA = "dim",
-    STOCK = "teal", GATHER = "orange" }
+    STOCK = "teal", GATHER = "orange", FALLING = "down", WATCHING = "orange", SETTLED = "up", STEADY = "dim" }
 
 -- (Update 73) a signal, said to you: about investing when you don't hold it (BUY, WAIT, PASS), about selling when
 -- you do (SELL, HOLD). HOLD on something you don't have means "not yet": WAIT; SELL on it means it's high: PASS;
@@ -1585,12 +1588,14 @@ function FT.VerbWord(v)
     if v == "PASS" then return L["OVERPRICED"] end
     if v == "WAIT" then return "" end
     if v == "NONE" then return "" end
+    if v == "WATCHING" then return L["WATCH"] end
     return L[v]
 end
 
 -- (Update 85, Jay) every list in the same order, so the eye finds the doing first: BUY, SELL, CRAFT, HOLD, then
 -- OVERPRICED; (85.4) what has no call (WAIT) comes off the list
-local TAG_RANK = { BUY = 1, SELL = 2, STOCK = 3, CRAFT = 3, FARM = 3, GATHER = 3, MAIL = 3, HOLD = 4, PASS = 5, WAIT = 9 }
+local TAG_RANK = { BUY = 1, SELL = 2, STOCK = 3, CRAFT = 3, FARM = 3, GATHER = 3, MAIL = 3, HOLD = 4, FALLING = 4, WATCHING = 4, SETTLED = 4,
+    PASS = 5, STEADY = 5, WAIT = 9 }
 -- the verdict a badge shows for a row (as UI.Badge works it out: said to you, a card's label by what it means)
 function FT.TagOf(kind, label, id)
     if id then

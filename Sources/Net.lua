@@ -173,15 +173,34 @@ local function Push(...)
     while #queue > QUEUE_MAX do table.remove(queue, 1) end
 end
 
+-- (Update 132, Midas's lesson) every send is checked: one the game refused or throttled goes back to the front of the
+-- queue and the pump waits, 2 seconds, then 4, 8 and at most 16, until one goes through again - so a busy channel
+-- never shows the game's "messages limited" error and nothing is lost to it
+local pause = { until_ = 0, wait = 0 }
+N.pause = pause
+local function Sent(ok, res)
+    if not ok or res == false then return false end
+    local success = Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0
+    return not (type(res) == "number" and res ~= success)
+end
 local function Pump()
     if #queue == 0 or Fighting() or Held() or not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+    if GetTime() < pause.until_ then return end
     local m = table.remove(queue, 1)
     -- (a channel left since it was queued: the guild instead)
     if m[1] == "CHANNEL" and not N.ChanID() then
         if IsInGuild and IsInGuild() then m[1], m[3] = "GUILD", nil else return end
     end
-    pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], m[1], m[3])
+    if Sent(pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], m[1], m[3])) then
+        pause.wait = 0
+        return
+    end
+    m.tries = (m.tries or 0) + 1
+    if m.tries <= 4 then table.insert(queue, 1, m) end
+    pause.wait = math.min(16, math.max(2, pause.wait * 2))
+    pause.until_ = GetTime() + pause.wait
 end
+N.Pump = Pump
 
 -- what's in the queue (for the Settings line and the tests)
 function N.Queued() return #queue end
@@ -280,6 +299,109 @@ local function OnLive(sender, side, tWire, payload)
         N.lastLive = { from = Short(sender), n = took, t = t }
         FT.Debounce("netLive", 2, function() FT.Fire("FT_PRICES_CHANGED", "peer") end)
     end
+end
+
+-- (Update 132, Midas's lesson: what the auction house shows you is a price) every price you see at the auction
+-- house - your own searches, Wolf's, another addon's - goes to the other Wolfs on the server too: gathered, then
+-- said at most once every LIVE_EVERY seconds, LIVE_BATCH prices a message, only when it moved CHANGED or more
+-- since we last said it (or wasn't said for half an hour). With a hundred Wolfs searching, everyone's prices are
+-- minutes old, and nobody scans more for it.
+local LIVE_EVERY, LIVE_BATCH, LIVE_SAY_AGAIN = 30, 10, 1800
+local seen, seenN = {}, 0
+local saidAt = {}
+local LIVE_SOURCES = { search = true, live = true, mine = true, snipe = true, auctionator = true }
+function N.Seen(id, p, t, source)
+    if not (LIVE_SOURCES[source] and id and p and p > 0) then return end
+    if not seen[id] then seenN = seenN + 1 end
+    seen[id] = { p = p, t = t or time() }
+end
+function N.SendSeen()
+    if seenN == 0 or not On() or #Channels() == 0 then return 0 end
+    local sent = SentDB()
+    local list = {}
+    for id, x in pairs(seen) do
+        local was = sent[id]
+        if not was or math.abs(x.p - was) > was * CHANGED or time() - (saidAt[id] or 0) > LIVE_SAY_AGAIN then
+            list[#list + 1] = { id = id, p = x.p, t = x.t }
+        end
+    end
+    wipe(seen); seenN = 0
+    if #list == 0 then return 0 end
+    table.sort(list, function(a, b) return a.t > b.t end)
+    local n = 0
+    for i = 1, #list, LIVE_BATCH do
+        local parts = {}
+        local tNew = 0
+        for k = i, math.min(#list, i + LIVE_BATCH - 1) do
+            local r = list[k]
+            parts[#parts + 1] = Enc(r.id) .. "," .. Enc(r.p)
+            sent[r.id], saidAt[r.id] = r.p, time()
+            if r.t > tNew then tNew = r.t end
+            n = n + 1
+        end
+        Push("L", PROTO, FT.houseKey or "?", Enc(Wire(tNew)), table.concat(parts, ";"))
+        if n >= LIVE_BATCH * 3 then break end -- (the rest waits for the next round)
+    end
+    return n
+end
+
+-- (Update 132) W: the news. A story the news watcher found (Wowhead, every 10 minutes) reaches a Wolf with its hourly
+-- price file; that Wolf passes it on - its headline, day and the groups it touches - so Wolfs without the hourly file
+-- (CurseForge's) see it too. Once a story per session; stories heard are kept 7 days, 30 at most. The full story (its
+-- link) comes with the next price file.
+local NEWS_KEEP, NEWS_MAX = 7 * 86400, 30
+local told = {}
+function N.SendNews()
+    if not On() or #Channels() == 0 or not (FT.Intel and FT.Intel.Entries) then return 0 end
+    local n, today = 0, FT.Day()
+    for _, e in ipairs(FT.Intel.Entries()) do
+        local day = FT.Intel.DayOf and FT.Intel.DayOf(e.seen)
+        if e.from == "feed" and e.src == "wowhead" and day and day >= today - 1 and not told[e.id] and type(e.id) == "string" and #e.id <= 40 then
+            told[e.id] = true
+            local groups = {}
+            for _, g in ipairs(type(e.groups) == "table" and e.groups or {}) do if tonumber(g) then groups[#groups + 1] = Enc(g) end end
+            local title = tostring(e.title or e.text or ""):gsub("[\t\n]", " "):sub(1, 140)
+            Push("W", PROTO, e.id, e.seen or "", table.concat(groups, ","), title)
+            n = n + 1
+            if n >= 5 then break end
+        end
+    end
+    return n
+end
+local function OnNews(sender, id, seen, groupsText, title)
+    if type(id) ~= "string" or not id:match("^[a-z0-9][a-z0-9-]*$") or #id > 40 then return end
+    if type(title) ~= "string" or title == "" or type(seen) ~= "string" or not seen:match("^%d%d%d%d%-%d%d%-%d%d$") then return end
+    FT.db.netNews = FT.db.netNews or {}
+    local store = FT.db.netNews
+    if store[id] then return end
+    local groups = {}
+    for g in tostring(groupsText or ""):gmatch("[^,]+") do local v = Dec(g) if v then groups[#groups + 1] = v end end
+    store[id] = { id = id, kind = "rule", src = "wowhead", seen = seen, text = title:sub(1, 140), groups = groups, scope = "all", strength = 2, heard = time() }
+    told[id] = true -- (heard: not said again by us)
+    local list = {}
+    for k, e in pairs(store) do
+        if time() - (e.heard or 0) > NEWS_KEEP then store[k] = nil else list[#list + 1] = e end
+    end
+    if #list > NEWS_MAX then
+        table.sort(list, function(a, b) return (a.heard or 0) < (b.heard or 0) end)
+        for i = 1, #list - NEWS_MAX do store[list[i].id] = nil end
+    end
+    if FT.Intel and FT.Intel.Changed then FT.Debounce("netNews", 3, FT.Intel.Changed) end
+end
+function N.NewsEntries()
+    local out = {}
+    for _, e in pairs(FT.db and FT.db.netNews or {}) do out[#out + 1] = e end
+    return out
+end
+FT.On("FT_INTEL_CHANGED", function() FT.Debounce("netNewsSend", 30, function() pcall(N.SendNews) end) end)
+
+-- the Wolfs heard on the server this last hour (Today's "N Wolfs on your server"), you counted
+local heard = {}
+function N.Heard(sender) if sender then heard[Short(sender)] = time() end end
+function N.WolfsHere()
+    local n, now = 1, time()
+    for k, t in pairs(heard) do if now - t <= 3600 then n = n + 1 else heard[k] = nil end end
+    return n
 end
 
 -- our own scan done: say what changed (a few seconds after, the market list first)
@@ -532,6 +654,7 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     local kind, proto, a, b, c, d, e = strsplit("\t", text)
     if proto ~= PROTO then return end
     if FT.Share and FT.Share.Met then FT.Share.Met(sender) end
+    N.Heard(sender)
     local ver = text:match("\t(v%d+%.%d+)$")
     if ver and FT.Ver and FT.Ver.Heard then FT.Ver.Heard(ver) end
     if kind == "L" then OnLive(sender, a, b, c)
@@ -541,6 +664,7 @@ FT.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     elseif kind == "G" then OnDeal(sender, a, b, c, d)
     elseif kind == "V" then OnVendor(sender, a, b, c, d, e, select(8, strsplit("\t", text)))
     elseif kind == "U" then N.OnUsage(sender, a, b)
+    elseif kind == "W" then OnNews(sender, a, b, c, d)
     end
 end)
 
@@ -652,7 +776,9 @@ end)
 
 FT.On("FT_READY", function()
     FT.Ticker(SEND_EVERY, Pump)
+    FT.Ticker(LIVE_EVERY, function() if not Fighting() and not Held() then N.SendSeen() end end)
     C_Timer.After(90, function() N.SendFarm(false); N.SendObjects(false) end)
     C_Timer.After(120, function() pcall(N.SendUsage) end)
+    C_Timer.After(150, function() pcall(N.SendNews) end)
     FT.Ticker(FARM_EVERY, function() N.SendFarm(false); N.SendObjects(false) end)
 end)

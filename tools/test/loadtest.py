@@ -261,7 +261,10 @@ step("wolfs den", function()
     WolfDen = { RECIPE_DB = { [1] = { 1, 2, 3 } } }
     FT.TakeDen()
     assert(FT.RECIPE_DB == own, "Wolf's own recipes stay")
+    -- (Update 132: the companion puts the Den beside the full Wolf) the Den's copy is let go, not held twice
+    assert(WolfDen.RECIPE_DB == nil, "the Den's copy of the recipes is let go")
     FT.RECIPE_DB = nil
+    WolfDen = { RECIPE_DB = { [1] = { 1, 2, 3 } } }
     FT.TakeDen()
     assert(FT.RECIPE_DB and FT.RECIPE_DB[1], "no recipes of its own: the Den's")
   end)
@@ -275,8 +278,8 @@ step("trust record", function()
   local TT = FT.Tabs.today
   FT.Show("today")
   assert(TT.simple and TT.away and TT.tonight, "the simple Today")
-  -- (Update 114) what sold shows only when something did; Coming up always
-  assert(TT.tonight:IsShown() and TT.coming2:IsShown(), "tonight and coming up show")
+  -- (Update 114) what sold shows only when something did; (Update 132, Jay's C2) your moves and "Right now", no Coming up
+  assert(TT.tonight:IsShown() and TT.rightNow and TT.rightNow:IsShown() and not TT.coming2:IsShown(), "your moves and Right now show")
   assert(TT.away:IsShown() == (TT.away.has == true), "while you were away: only when something happened")
   assert(not TT.top:IsShown() and not TT.bottom:IsShown(), "the old middle and bags are hidden")
   local moves = TT.Tonight()
@@ -3473,7 +3476,8 @@ step("the brain's new links", function()
   local other = g.items[1] == 7069 and g.items[2] or g.items[1]
   local realMove, realRate, realFeed = W.Move3, FT.Feed.Rate, FT.FEED.web
   W.Move3 = function(i) if i == other then return 0.3 end return 0 end
-  FT.Feed.Rate = function() return { perDay = 100 } end
+  -- (a whole rate: whatever else asks for one meanwhile - the crate list rebuilding after 5 minutes - reads it too)
+  FT.Feed.Rate = function() return { perDay = 100, sold = 700, hours = 168 } end
   FT.FEED.web = { types = { farmrush = { w = 0.5, ex = 0.03 } } }
   W.Forget()
   local sig = W.Signal(7069)
@@ -3811,7 +3815,7 @@ step("make gold lanes", function()
     for id in pairs(ids) do reads[id].p24, reads[id].l24 = 0.88, 1.4 end
     F.House().t = F.House().t + 1
     w = T.WatchLaneRows()
-    assert(w[1] and w[1].title and w[1].title:find("falling", 1, true) and w[1].signal == "AVOID", "a falling group leads")
+    assert(w[1] and w[1].title and w[1].title:find("falling", 1, true) and w[1].signal == "FALLING", "a falling group leads")
     for _, x in ipairs(w) do assert(x.signal ~= "BUY", "no buys in a falling group") end
     -- the lanes draw
     FT.ShowSub("make", "levelmats"); mock.run(0.3)
@@ -3820,10 +3824,127 @@ step("make gold lanes", function()
   F.Read, F.ReadIDs, FT.Price = saveRead, saveIDs, savePrice
   F.House().t = (F.House().t or 0) + 1
   E.Forget()
-  T.investLane = "crafts"
+  T.investLane = "watch"
   assert(ok, err)
 end)
 
+
+-- (Update 132) the server's Wolfs live: checked sends that wait and retry, prices you see passed on, a group falling
+-- from live prices before the robot's next read, Today's Right now, the plain market words, the honest worth, the
+-- price card
+step("update 132", function()
+  local N, E, F, H = FT.Net, FT.Engine, FT.Feed, FT.Hist
+  -- a throttled send goes back to the front and the pump waits
+  local real = C_ChatInfo.SendAddonMessage
+  local tries = 0
+  C_ChatInfo.SendAddonMessage = function() tries = tries + 1 return 3 end
+  local keepChan = N.ChanID
+  N.ChanID = function() return 5 end
+  local was = N.Queued()
+  N.Seen(13444, 5000, time(), "search")
+  local n = N.SendSeen()
+  if n > 0 then
+    N.pause.until_ = 0
+    N.Pump()
+    assert(tries == 1 and N.Queued() >= 1 and N.pause.until_ > GetTime(), "a refused send waits and stays queued")
+    N.Pump()
+    assert(tries == 1, "and isn't tried again before its wait")
+  end
+  assert(n > 0, "the price you saw goes to the server's Wolfs")
+  C_ChatInfo.SendAddonMessage = real
+  N.ChanID = keepChan
+  N.pause.until_, N.pause.wait = 0, 0
+  for i = N.Queued(), was + 1, -1 do N.Pump() end
+  assert(N.WolfsHere() >= 1, "you count")
+  -- a group falling now: five items seen by Wolfs 10% under their last 24 hours
+  local saveIDs, saveRead, saveLows, saveLatest, saveHourly = F.ReadIDs, F.Read, F.HourLowsInto, H.Latest, F.Hourly
+  -- (six herbs of the test's own, as the game would name their group)
+  local ids, one = {}, 9990001
+  for k = 0, 5 do ids[9990001 + k] = true end
+  local api = C_Item and C_Item.GetItemInfoInstant and C_Item or _G
+  local keyName = (C_Item and C_Item.GetItemInfoInstant) and "GetItemInfoInstant" or "GetItemInfoInstant"
+  local keepInfo = api[keyName]
+  api[keyName] = function(id, ...)
+    if ids[id] then return id, "Tradeskill", "Herb", "", 134187, 7, 9 end
+    return keepInfo(id, ...)
+  end
+  local g = E.Group(one)
+  api[keyName] = keepInfo
+  assert(g, "a group with five read items in the test's prices")
+  local ok, err = pcall(function()
+    F.ReadIDs = function() return ids end
+    F.Read = function(id) return ids[id] and { usual = 1000, vwap = 1000, swing = 0.2, thru = 0.7, salesx = 1, p24 = 1, l24 = 1 } or nil end
+    F.HourLowsInto = function(id, a, b) for k = #a, 1, -1 do a[k] = nil end for k = 1, 24 do a[k] = 1000 end return true end
+    F.Hourly = function(id)
+      local hrs = {}
+      for k = 1, 48 do hrs[k] = { t = time() - (48 - k) * 3600, p = k > 40 and 850 or 1000, n = 5 } end
+      return { hours = hrs, tod = {} }
+    end
+    H.Latest = function(id) return ids[id] and { p = 880, t = time() - 60, source = "peer" } or saveLatest(id) end
+    F.House().t = time() - 1800
+    E.LiveCheck()
+    local s = E.GroupState(one)
+    assert(s and s.state == "falling" and s.liveFall, "falling now, from what Wolfs see")
+    local c = E.Call(one)
+    assert(c and c.verdict == "WAIT" and c.tag == "group_falling", "no buys in it")
+    local m = E.Movers(3)
+    assert(m[1] and m[1].key == g and m[1].state == "falling", "Right now leads with it")
+    local sr = E.Series(g, "1D")
+    assert(sr and sr.n >= 48 and sr.values[sr.n] and sr.values[sr.n] < 0.95, "its line, ending at now")
+    print("update 132: live group " .. tostring(s.name) .. " " .. string.format("%.2f", s.live.p))
+    -- Today's Right now draws it
+    FT.Show("today")
+    local TT = FT.Tabs.today
+    TT.Refresh()
+    if TT.rightNow and TT.rightNow:IsVisible() then
+      TT.FillRightNow()
+      assert(TT.rightNow.hero.chart.pts and #TT.rightNow.hero.chart.pts >= 2, "the hero chart has its line")
+      assert(TT.rightNow.side.rows[1]:IsShown(), "the group is listed")
+      for _, r in ipairs({ "1W", "1M" }) do TT.heroRange = r; TT.FillRightNow() end
+      TT.heroRange = nil
+    end
+  end)
+  F.ReadIDs, F.Read, F.HourLowsInto, H.Latest, F.Hourly = saveIDs, saveRead, saveLows, saveLatest, saveHourly
+  F.House().t = (F.House().t or 0) + 1
+  E.LiveCheck(); E.Forget()
+  assert(ok, err)
+  -- the plain words: never Keep, Overpriced or a blank on Markets to watch and Levelers
+  local T = FT.Tabs.signals
+  for _, lane in ipairs({ T.WatchLaneRows(), T.LevelMatRows() }) do
+    for _, x in ipairs(lane) do
+      local v = FT.Verdict(FT.ForYou(x.signal, x.id))
+      assert(v ~= "PASS" and v ~= "HOLD" and v ~= "WAIT", "no Keep / Pass / Not yet: " .. tostring(x.signal))
+    end
+  end
+  assert(FT.SignalText("FALLING") ~= "" and FT.SignalText("WATCHING") == FT.L["WATCH"], "the words")
+  -- your money: a vendor's item counts at what a vendor pays
+  local P = FT.Port
+  local vid
+  for id in pairs(FT.VENDOR_GOODS or {}) do vid = id break end
+  if vid and P.UnitValue then
+    local keepStats = FT.An.Stats
+    FT.An.Stats = function(id) if id == vid then return { price = 50000 } end return keepStats(id) end
+    local v = P.UnitValue(vid)
+    FT.An.Stats = keepStats
+    assert(v == (FT.VendorSell(vid) or 0), "a vendor's goods: what a vendor pays (" .. tostring(v) .. ")")
+  end
+  -- the price card: words only, for you to send
+  local text = FT.PriceCardText(13444)
+  assert(text and text:find("Wolf:", 1, true), "the price card: " .. tostring(text))
+  -- the parts check says nothing when all is in step
+  assert(type(FT.PartsCheck()) == "table", "the parts check")
+  -- a story another Wolf passed on: kept, in the news, with its group
+  local today = date("%Y-%m-%d", time())
+  mock.fire("CHAT_MSG_ADDON", "WOLFNET1", "W\t1\twh-999\t" .. today .. "\t" .. FT.Hist.Enc(709) .. "\tFlask recipes need fewer herbs", "CHANNEL", "Kev-Doomhowl")
+  mock.run(4)
+  local found
+  assert(FT.db.netNews and FT.db.netNews["wh-999"], "the story is kept")
+  FT.Intel.Changed()
+  for _, e in ipairs(FT.Intel.Entries()) do if e.id == "wh-999" then found = e end end
+  assert(found and found.groups and found.groups[1] == 709 and found.from == "net", "a story passed on is in the news, with its group")
+  FT.db.netNews = nil; FT.Intel.Changed()
+  print("update 132: queued " .. N.Queued() .. ", card " .. text)
+end)
 
 -- (95.12, from Goonberg Terminal) disenchant odds learned from your own disenchants: watched from the cast to the
 -- loot lines, kept per table row, blended in (the table counts as 20 disenchants)
@@ -8848,14 +8969,17 @@ step("v0.51", function()
       local d0 = date("*t", time()); d0.hour, d0.min, d0.sec = 0, 0, 0
       local midnight = time(d0)
       FT.SRC_EVENTS = { { midnight - 86400, 7 * 24, "faire", "Darkmoon Faire", "Elwynn" }, { midnight + 86400 + 15 * 3600, 4, "holiday", "Test Day", "" } }
-      TT.coming2.nDays = 4
-      TT.FillSimple()
-      local whats = {}
-      for i = 1, 4 do whats[i] = TT.coming2.days[i].what:GetText() or "" end
-      local faires = 0
-      for _, w in ipairs(whats) do if w:find("Faire", 1, true) then faires = faires + 1 end end
-      assert(faires == 0, "the Faire is not on every day: " .. table.concat(whats, " | "))
-      assert(TT.coming2.note:GetText():find("Darkmoon Faire", 1, true), "the week-long event said once, under the days")
+      -- (Update 132, Jay's C2: Coming up left Today) its tile is checked when it's there
+      if not TT.simpleC2 then
+        TT.coming2.nDays = 4
+        TT.FillSimple()
+        local whats = {}
+        for i = 1, 4 do whats[i] = TT.coming2.days[i].what:GetText() or "" end
+        local faires = 0
+        for _, w in ipairs(whats) do if w:find("Faire", 1, true) then faires = faires + 1 end end
+        assert(faires == 0, "the Faire is not on every day: " .. table.concat(whats, " | "))
+        assert(TT.coming2.note:GetText():find("Darkmoon Faire", 1, true), "the week-long event said once, under the days")
+      end
       FT.SRC_EVENTS = keepEv
       TT.FillSimple()
     end
@@ -9716,8 +9840,8 @@ step("today on an alt", function()
   if T.simple then
     -- (Update 109) one simple Today for every character: your money, while you were away, what I'd do tonight
     local ok, err = pcall(function()
-      -- (Update 128) what sold while you were away is a line in your money; your auctions at the bottom
-      assert(T.own:IsShown() and T.auctions:IsShown() and T.tonight:IsShown() and not T.top:IsShown(), "the same simple Today on an alt")
+      -- (Update 128) what sold while you were away is a line in your money; (Update 132, C2) "Right now" in the middle
+      assert(T.own:IsShown() and T.rightNow and T.rightNow:IsShown() and T.tonight:IsShown() and not T.top:IsShown(), "the same simple Today on an alt")
       assert(T.assets and T.assets.cols[1].value:GetText(), "where your money is: gold, items, on the auction house")
       assert(T.record == nil and T.bagsTile == nil, "no My calls last week, no Sell from your bags")
     end)
