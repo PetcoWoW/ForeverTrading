@@ -940,7 +940,6 @@ function C.Fill(id)
             holdText = holdText .. FT.C("dim", "  " .. L["paid"] .. " ") .. Money(avg) .. (up and FT.C(up >= 0 and "up" or "down", " " .. FT.Pct(up)) or "")
         end
     end
-    local ol = FT.Outlook and FT.Outlook.For(id)
     local usual = (call and call.brain and call.brain.market and call.brain.market.normal) or s.avg
     local cells = {
         { L["Now"], s.price and Money(s.price) or FT.C("dim", L["no price yet"]) },
@@ -948,7 +947,6 @@ function C.Fill(id)
         { L["Sells a day"], (perDay and perDay > 0) and FT.Num(math.floor(perDay + 0.5)) or FT.C("dim", "—") },
         { L["Listed"], s.listed and FT.Num(s.listed) or FT.C("dim", "—") },
         { L["You hold"], holdText },
-        { L["This week"], (ol and ol.low and ol.high) and (FT.Outlook.P(ol.low) .. FT.C("dim", " " .. L["to"] .. " ") .. FT.Outlook.P(ol.high)) or FT.C("dim", "—") },
     }
     for i, c in ipairs(cells) do
         f.cells[i].k:SetText(c[1])

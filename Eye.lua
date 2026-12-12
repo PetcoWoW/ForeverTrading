@@ -18,10 +18,14 @@ local CRAFT = { Alchemy = true, Blacksmithing = true, Enchanting = true, Enginee
     Tailoring = true, Jewelcrafting = true, Inscription = true, Cooking = true }
 -- the kinds of what you gather, by the game's own item classes (Trade Goods 7: 9 herb, 7 metal & stone,
 -- 6 leather, 5 cloth, 10 elemental; Gems 3)
+-- (Update 131, Jay's audit: Arcanite Bar was called ore) Metal & Stone (7, 7) holds bars too, and bars are smelted or
+-- transmuted, not gathered: only the ores and stones a node gives are ore
+local MINED = { [2770] = true, [2771] = true, [2772] = true, [2775] = true, [2776] = true, [3858] = true, [7911] = true,
+    [10620] = true, [11370] = true, [2835] = true, [2836] = true, [2838] = true, [7912] = true, [12365] = true }
 local function KindOf(id, cls, sub)
     if not cls then cls, sub = FT.ItemClass(id) end
     if cls == 7 then
-        if sub == 9 then return "herb" elseif sub == 7 then return "ore" elseif sub == 6 then return "leather"
+        if sub == 9 then return "herb" elseif sub == 7 then return MINED[id] and "ore" or nil elseif sub == 6 then return "leather"
         elseif sub == 5 then return "cloth" elseif sub == 10 then return "elemental" end
     elseif cls == 3 then
         return "gem"
@@ -280,103 +284,78 @@ end
 ---------------------------------------------------------------------------
 local MIN_GOLD = 50000        -- 5g: smaller isn't worth a card
 local CHAT_GOLD = 200000      -- 20g: smaller isn't worth a line in chat
-local FLIP_MIN = 100000       -- a flip worth 10g at least
 
 local function Link(id)
     local _, _, _, _, link = FT.Item(id)
     return link or FT.ItemText(id)
 end
 
--- how many you could sell in a couple of days without crashing it: what sells, a fair share
-local function Sellable(id, have)
-    local rate = FT.Sales.Rate(id)
-    local perDay = rate and rate.perDay
-    if not perDay or perDay <= 0 then return have end
-    return math.max(1, math.min(have, math.ceil(perDay * 2 * 0.5)))
-end
+-- (Update 131) the moves come from the engine's calls (Extra\Logic21.lua), not guesses: what you hold that's
+-- falling for a reason, the buys the study backs (a lone cheap listing, a clean dip), the crafts your materials cover.
+-- The old pickers (sell high, sliding, the watchlist window, gathering, the raids ahead) are archived in
+-- tools/archive/update-131/Eye.lua: the gathering one called Arcanite Bars ore and a 40-an-hour farm.
 
--- what you hold: sell high, sliding, a big move today
--- (Update 82) waiting on a recipe nobody has found: its fall isn't news to act on (Extra\Logic14.lua)
-local function Waiting(id)
-    local b = FT.Bets and FT.Bets.For(id)
-    return b and b.score >= 0.04 or false
-end
-
+-- what you hold that the engine says is falling for a reason (a trap, or its whole group falling): said first
 local function FromHoldings(out, p)
+    local Eng = FT.Engine
+    if not Eng then return end
     for _, h in ipairs(FT.Port.Rows()) do
-        local s, qty = h.stats, h.qty
-        local avg = s.avg
         if h.value >= MIN_GOLD then
-            if (h.signal == "SELL" or h.signal == "TRIM") and (h.strength or 0) >= 2 then
-                local n = h.signal == "TRIM" and math.max(1, math.floor(qty / 2)) or Sellable(h.id, qty)
-                local gain = avg and avg > 0 and (s.price - avg) * n or h.value * (s.dev or 0.1)
+            local c = Eng.Call(h.id)
+            if c and (c.tag == "trap" or c.tag == "group_falling") then
                 out[#out + 1] = {
-                    id = h.id, kind = "SELL", label = L["SELL NOW"], gold = math.max(gain, 0),
-                    text = string.format(L["Sell %s of your %s %s at %s"], Thousand(n), Thousand(qty), Link(h.id),
-                        FT.Money(s.sale or s.price, "short")),
-                    why = h.reason,
-                    value = "+" .. FT.Money(math.floor(math.max(gain, 0)), "short"),
-                }
-            -- (Update 74) the one call: a panic dump of yours is a hold, not "dropping, sell"
-            elseif s.ch7 and s.ch7 <= -0.15 and (s.falling or (s.ch1 or 0) < 0) and FT.Verdict(h.signal) ~= "HOLD" and not Waiting(h.id) then
-                local loss = h.value * math.min(-s.ch7, 0.3)
-                out[#out + 1] = {
-                    id = h.id, kind = "SLIDING", label = L["DROPPING"], gold = loss * 0.6,
-                    text = string.format(L["Your %s %s: %s this week and still falling"], Thousand(qty), Link(h.id),
-                        FT.Pct(s.ch7)),
-                    why = L["Selling now keeps what it's worth today; another week like this one costs about"] .. " "
-                        .. FT.Money(math.floor(loss), "short") .. ".",
+                    id = h.id, kind = "FALLING", label = L["FALLING"], gold = h.value * 0.3, warn = true, sure = "likely",
+                    text = string.format(L["Your %s %s: %s"], Thousand(h.qty), Link(h.id), c.plain),
+                    why = c.where and (c.where .. ".") or nil,
                     value = FT.Money(math.floor(h.value), "short"),
-                }
-            elseif s.ch1 and math.abs(s.ch1) >= 0.15 and h.value * math.abs(s.ch1) >= CHAT_GOLD and not (s.ch1 < 0 and Waiting(h.id)) then
-                local moved = h.value - h.value / (1 + s.ch1)
-                local up = s.ch1 > 0
-                out[#out + 1] = {
-                    id = h.id, kind = up and "UP" or "DOWN", label = up and L["UP TODAY"] or L["DOWN TODAY"],
-                    gold = math.abs(moved) * 0.4,
-                    text = string.format(L["Your %s %s: %s today"], Thousand(qty), Link(h.id), FT.Pct(s.ch1)),
-                    why = (h.reason and h.reason ~= "") and (L["The call"] .. ": " .. h.reason) or nil,
-                    value = (up and "+" or "-") .. FT.Money(math.floor(math.abs(moved)), "short"),
                 }
             end
         end
     end
 end
 
--- your watchlist: a buy window
-local function FromWatch(out, p)
-    for id in pairs(FT.db.watch or {}) do
-        local s = FT.An.Stats(id)
-        -- (Update 74) the one call decides: a buy window only when the item's call is a buy (as on its page)
-        if s.price and s.avg and s.avg > 0 and s.price <= s.avg * 0.85 and FT.An.BuySignal(s) == "BUY" then
-            local rate = FT.Sales.Rate(id)
-            if rate and (rate.perDay or 0) >= 1 then
-                local n = math.min(math.ceil(rate.perDay), 20)
-                -- (Update 109) never past the floor: as many as the gold above it buys
-                if p and p.spend then n = math.min(n, math.floor(p.spend / s.price)) end
+-- the buys the study backs, sized to what sells and to your gold over its floor. Only items the robot reads (they
+-- sell 10 a day or more); a quick look at the robot's numbers first, so the call is asked only of the candidates
+local function FromCalls(out, p)
+    local Eng, F = FT.Engine, FT.Feed
+    if not (Eng and F and F.ReadIDs) then return end
+    local spend = p and p.spend or (FT.Spendable and FT.Spendable()) or 0
+    for id in pairs(F.ReadIDs()) do
+        local r = F.Read(id)
+        local now = r and FT.Price(id)
+        if r and now and (now <= r.usual * 0.8 or (r.vwap and r.vwap <= r.usual * 0.85)) then
+            local c = Eng.Call(id)
+            if c and c.verdict == "BUY" and c.market then
+                local rate = FT.Sales.Rate(id)
+                local perDay = rate and rate.perDay or 0
+                local n = math.min(math.ceil(perDay * 0.2 * 3), math.floor(spend / math.max(now, 1)))
                 if n >= 1 then
-                out[#out + 1] = {
-                    id = id, kind = "WATCH", label = L["BUY WINDOW"], gold = (s.avg - s.price) * n,
-                    text = string.format(L["%s, on your watchlist, is %s under usual"], Link(id), FT.Pct(s.price / s.avg - 1)),
-                    why = string.format(L["%s now against %s usually; it sells about %s a day."],
-                        FT.Money(s.price, "short"), FT.Money(math.floor(s.avg), "short"), Thousand(rate.perDay)),
-                    value = FT.Money(s.price, "short"), cost = s.price * n,
-                }
+                    local room = (r.usual - now) * n * (1 - FT.Cut())
+                    local snipe = c.tag == "snipe"
+                    out[#out + 1] = {
+                        id = id, kind = snipe and "SNIPE" or "BUY", label = snipe and L["SNIPE"] or L["BUY"], gold = room * 0.5,
+                        sure = snipe and "sure" or "likely", cost = now * n,
+                        text = string.format(L["Buy %s %s at %s"], Thousand(n), Link(id), FT.Money(now, "short")),
+                        why = (c.where and (c.where .. ": ") or "") .. c.plain .. ". " .. string.format(L["It sells about %s a day."], Thousand(perDay)),
+                        value = FT.Money(now, "short"),
+                    }
                 end
             end
         end
     end
 end
 
--- what your own characters can make from what you hold (crafters, and miners smelting their own ore)
+-- what your own characters can make from what you hold. A material with a cooldown (Mooncloth, Arcanite, salt) isn't
+-- here: its ready cooldown is its own move (Best.Rows), one at a time, on the character who has it. And only a
+-- character who knows it: no "one of your characters"
 local function FromCrafts(out, p)
     local list = FT.Craft.ProfitCrafts and FT.Craft.ProfitCrafts()
     if not list then return end
     local held = FT.Port.Holdings()
     for _, c in ipairs(list) do
-        if c.known and c.mode == "sell" and (c.perDay or 0) >= 1 then
-            local r = c.recipe
-            -- crafts your materials cover: every material that isn't sold by vendors, from what you hold
+        local r = c.recipe
+        local who = r and FT.Craft.KnownByText(r) or ""
+        if c.known and c.mode == "sell" and (c.perDay or 0) >= 1 and who ~= "" and not (FT.Craft.TimerOf and FT.Craft.TimerOf(c.id)) then
             local can, mine = math.huge, nil
             for _, rg in ipairs(r.reagents or {}) do
                 if rg.itemID and not FT.VendorOnly(rg.itemID) then
@@ -388,121 +367,15 @@ local function FromCrafts(out, p)
             if can ~= math.huge and can >= 1 and mine then
                 local n = math.min(can, math.max(1, math.floor((c.perDay or 1) * 2 / (r.outputQty or 1))))
                 local gain = c.profit * n
-                local who = FT.Craft.KnownByText(r)
-                if who == "" then who = L["One of your characters"] end
                 out[#out + 1] = {
-                    id = c.id, kind = "CRAFT", label = L["CRAFT IT"], gold = gain, from = mine.id,
-                    text = string.format(L["Your %s make %s %s: +%s over selling them"], Link(mine.id), Thousand(n * (r.outputQty or 1)),
-                        Link(c.id), FT.Money(math.floor(gain), "short")),
-                    why = string.format(L["%s knows it. Profit %s a craft; it sells about %s a day."], who,
+                    id = c.id, kind = "CRAFT", label = L["CRAFT IT"], gold = gain, from = mine.id, who = who, sure = "likely",
+                    text = string.format(L["Make %s %s from your %s"], Thousand(n * (r.outputQty or 1)), Link(c.id), Link(mine.id)),
+                    why = string.format(L["%s knows it. %s more than selling the materials, a craft; it sells about %s a day."], who,
                         FT.Money(math.floor(c.profit), "short"), Thousand(c.perDay)),
                     value = "+" .. FT.Money(math.floor(gain), "short"),
                 }
             end
         end
-    end
-end
-
--- gatherers: the best thing to gather for the professions you have (and that you already gather, first)
-local function FromGathering(out, p)
-    if not p.isGatherer then return end
-    local yours = FT.Tabs and FT.Tabs.signals and FT.Tabs.signals.FarmYours
-    if not yours then return end
-    local looted = E.Looted(14)
-    local best
-    for _, r in ipairs(FT.Market.Rows() or {}) do
-        -- the market row knows its class already (no lookup for 7,000 items)
-        local k = r.price and not r.gone and KindOf(r.id, r.cls, r.sub)
-        if k and p.kinds[k] then
-            local rate = FT.Sales.Rate(r.id)
-            local perDay = rate and rate.perDay or 0
-            if perDay >= 20 then
-                local v = yours(r.price, perDay) * (looted[r.id] and 1.5 or 1)
-                if not best or v > best.v then best = { r = r, v = v, perDay = perDay, k = k, did = looted[r.id] } end
-            end
-        end
-    end
-    if best then
-        out[#out + 1] = {
-            id = best.r.id, kind = "FARM", label = L["GATHER"], gold = best.v * 0.5,
-            text = string.format(L["Best %s to gather now: %s, %s each, %s sell a day"], L[KIND_WORD[best.k] or best.k],
-                Link(best.r.id), FT.Money(best.r.price, "short"), Thousand(best.perDay)),
-            why = (best.did and string.format(L["You gathered %s of it in two weeks. "], Thousand(best.did)) or "")
-                .. string.format(L["Selling a share of each day's sales, about %s a day."], FT.Money(math.floor(best.v / (best.did and 1.5 or 1)), "short")),
-            value = FT.Money(best.r.price, "short"),
-        }
-    end
-end
-
--- traders: the best flip your gold covers
-local function FromDeals(out, p)
-    if not p.isTrader then return end
-    local best
-    for _, d in ipairs(FT.Deals.List() or {}) do
-        if d.kind == "RESELL" and (d.profit or 0) >= FLIP_MIN and (d.cost or 0) <= (p.spend or p.gold) then
-            if not best or d.profit > best.profit then best = d end
-        end
-    end
-    if best then
-        out[#out + 1] = {
-            id = best.id, kind = "FLIP", label = L["FLIP IT"], gold = best.profit,
-            text = string.format(L["Buy %s %s for %s, sell for +%s"], Thousand(best.qty or 1), Link(best.id),
-                FT.Money(math.floor(best.cost or 0), "short"), FT.Money(math.floor(best.profit), "short")),
-            why = string.format(L["Your gold covers it. You flipped %d items in two weeks."], p.flips),
-            value = "+" .. FT.Money(math.floor(best.profit), "short"), cost = best.cost,
-        }
-    end
-end
-
--- the raids ahead (FT.Futures): a gatherer holding a key material - hold it, or sell it in raid week; a crafter
--- who knows a recipe on the raid list - the best of those to craft
-local function FromFutures(out, p)
-    local Fu = FT.Futures
-    if not (Fu and FT.FUTURES) then return end
-    local days = Fu.Days()
-    if p.isGatherer then
-        local best
-        for _, x in ipairs(Fu.Materials(10)) do
-            local price = x.market.price
-            if x.held >= 20 and price and (x.move == "HOLD" or x.move == "SELL") then
-                local value = price * x.held
-                if not best or value > best.value then best = { x = x, value = value } end
-            end
-        end
-        if best then
-            local x = best.x
-            local sell = x.move == "SELL"
-            out[#out + 1] = {
-                id = x.id, kind = sell and "RAIDSELL" or "RAIDHOLD", label = sell and L["SELL FOR RAID"] or L["HOLD FOR RAID"],
-                gold = best.value * (sell and 0.3 or 0.15),
-                text = sell and string.format(L["Raid week: sell your %s %s, it goes into %d raid consumables"], Thousand(x.held), Link(x.id), #x.into)
-                    or string.format(L["Hold your %s %s: it goes into %d raid consumables, the raids open in %s days"], Thousand(x.held),
-                        Link(x.id), #x.into, days and tostring(days) or "?"),
-                why = string.format(L["%s this week. Consumables and their herbs usually climb toward raid night."], FT.Pct(x.market.ch7 or 0)),
-                value = FT.Money(math.floor(best.value), "short"),
-            }
-        end
-    end
-    local bestCraft
-    for _, c in ipairs(Fu.Consumables()) do
-        if c.move == "CRAFT" and c.recipe and next(c.recipe.knownBy or {}) then
-            local e = FT.Craft.Eval(c.recipe)
-            local profit = e and e.revenue and e.cost and (e.revenue - e.cost) or 0
-            local n = math.min((c.market.perDay or 0) * 0.2, 20)
-            if profit > 0 and n >= 1 and (not bestCraft or profit * n > bestCraft.gain) then
-                bestCraft = { c = c, gain = profit * n, profit = profit }
-            end
-        end
-    end
-    if bestCraft then
-        local c = bestCraft.c
-        out[#out + 1] = {
-            id = c.id, kind = "RAIDCRAFT", label = L["CRAFT FOR RAID"], gold = bestCraft.gain,
-            text = string.format(L["#%d on the raid list: craft %s, +%s a craft"], c.rank, Link(c.id), FT.Money(math.floor(bestCraft.profit), "short")),
-            why = string.format(L["%s knows it. Used by %s; it sells about %s a day."], FT.Craft.KnownByText(c.recipe), c.c.roles,
-                Thousand(c.market.perDay or 0)),
-            value = "+" .. FT.Money(math.floor(bestCraft.gain), "short"),
-        }
     end
 end
 
@@ -526,35 +399,22 @@ end
 function E.MovesNow(n)
     local p = E.Profile()
     local out = {}
-    for _, f in ipairs({ FromHoldings, FromWatch, FromCrafts, FromGathering, FromDeals, FromFutures }) do
+    for _, f in ipairs({ FromHoldings, FromCalls, FromCrafts }) do
         local ok, err = pcall(f, out, p)
         if not ok then FT.Debug("eye:", err) end
     end
-    table.sort(out, function(a, b) return a.gold > b.gold end)
-    -- the raids ahead: one raid move always makes the top three (holding herbs is worth less gold today than a
-    -- sale, but it's the move that matters before raid week)
-    local raid
-    for _, m in ipairs(out) do
-        if m.kind:find("^RAID") and m.gold >= MIN_GOLD then raid = m break end
-    end
+    -- what you hold that's falling first (protect what you have), then the most gold
+    table.sort(out, function(a, b)
+        if (a.warn or false) ~= (b.warn or false) then return a.warn or false end
+        return a.gold > b.gold
+    end)
     local kept, seen = {}, {}
     for _, m in ipairs(out) do
         local key = m.from or m.id
-        if m.gold >= MIN_GOLD and not seen[key] and not seen[m.id] then
+        if (m.warn or m.gold >= MIN_GOLD) and not seen[key] and not seen[m.id] then
             seen[key], seen[m.id] = true, true
             kept[#kept + 1] = m
             if n and #kept >= n then break end
-        end
-    end
-    if raid and n and n >= 3 then
-        local has = false
-        for _, m in ipairs(kept) do if m == raid then has = true end end
-        if not has then
-            -- in the last place (another move for the same item goes)
-            for i = #kept, 1, -1 do
-                if kept[i].id == raid.id or (kept[i].from and kept[i].from == raid.id) then table.remove(kept, i) end
-            end
-            if #kept >= n then kept[n] = raid else kept[#kept + 1] = raid end
         end
     end
     return kept

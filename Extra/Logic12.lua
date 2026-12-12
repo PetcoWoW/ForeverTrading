@@ -602,8 +602,8 @@ FT.On("FT_PRICES_CHANGED", function() shiftAt = nil end)
 -- (Update 115, Jay: "When they click make gold, they want to make gold... they instantly need suggestions on how to
 -- make gold, what to purchase, what to hold on to, where they can go") Best right now: every way to make gold Wolf
 -- can see this minute, in one list, ranked by the gold it should bring - each one doable now (a listing that's there,
--- a cooldown that's ready, a craft this character knows), never a price to wait for. How sure each is comes from the
--- brain's pathways together (Best.Score, Update 117): the user sees the call and why.
+-- a cooldown that's ready, a craft this character knows), never a price to wait for. (Update 131) How sure each is: by what it
+-- is (below), not a score.
 ---------------------------------------------------------------------------
 local Best = {}
 FT.Best = Best
@@ -625,155 +625,31 @@ local Money = function(c) return FT.Money(math.floor(c or 0), "short") end
 -- Summed as odds: each adds or takes away, so one surprise can't flip everything, and every new thing Wolf learns is
 -- one more pathway, not a new rule over the others.
 ---------------------------------------------------------------------------
-local START = { READY = 0.95, BAGS = 0.9, SELL = 0.72, CRAFT = 0.7, FLIP = 0.6, FARM = 0.65, HOLD = 0.5, BUY = 0.5, KEEP = 0.55 }
-local BUYING = { FLIP = true, HOLD = true, BUY = true }
-local function Odds(p) p = math.min(0.97, math.max(0.03, p)) return math.log(p / (1 - p)) end
-local function Clamp(v, a) return math.max(-a, math.min(a, v)) end
-local RAID_SUPPLY
-local function RaidSupply(id)
-    if not RAID_SUPPLY then
-        RAID_SUPPLY = {}
-        for _, c in ipairs(FT.FUTURES and FT.FUTURES.consumables or {}) do RAID_SUPPLY[c.id] = true end
-    end
-    return RAID_SUPPLY[id]
-end
+-- (Update 131) no odds layer: Best.Score summed the Outlook, the item's call, the raid phase and Wolf's record into a
+-- probability, and its ranking (gold x odds) is how an Arcanite "farm" led Today (Jay's audit). Archived in
+-- tools/archive/update-131/Extra/Logic12.lua, with Hold (buy now, sell by a date) and Keep (the Outlook rising).
+-- Each move says how sure it is by what it is: a ready cooldown and your bags are sure, a lone cheap listing is sure
+-- (94% in the study), a clean dip and a craft that pays are likely; what you hold that's falling leads.
+local SURE = { READY = "sure", CRAFT = "likely", SELL = "sure", BUY = "likely", WARN = "likely" }
+local WEIGHT = { sure = 1, likely = 0.8 } -- (ranking: a sure gold counts in full, a likely one at 80%)
 
-function Best.Score(x)
-    local z = Odds(START[x.kind] or 0.5)
-    local why = {}
-    local function Push(dz, text)
-        if dz and math.abs(dz) >= 0.05 then
-            z = z + dz
-            if text then why[#why + 1] = { dz = dz, text = text } end
-        end
-    end
-    local id = x.id
-    local buying = BUYING[x.kind]
-    -- (a keep is judged like a buy - it should rise - but there's no new gold at risk)
-    local rising = buying or x.kind == "KEEP"
-    if id then
-        -- the outlook: the brain's week ahead for this item
-        local o = FT.Outlook and FT.Outlook.For(id)
-        if o and o.move then
-            local dir = (rising or x.kind == "CRAFT" or x.kind == "READY") and 1 or -1
-            local dz = Clamp(dir * o.move * 6, 1.2)
-            local reason = o.why and o.why[1]
-            Push(dz, reason and ((dz > 0 and "" or (L["but"] .. " ")) .. reason) or nil)
-        end
-        -- its own call
-        local c = FT.Call and FT.Call(id)
-        local v = c and FT.Verdict(c.kind)
-        if v then
-            if rising then
-                if v == "BUY" or v == "HOLD" then Push(0.35, v == "HOLD" and L["its call is HOLD"] or L["its call is BUY"])
-                elseif v == "PASS" or v == "SELL" then Push(-0.6, x.kind == "KEEP" and L["but its call says sell"] or L["but its call says it's overpriced"]) end
-            elseif x.kind == "SELL" then
-                if v == "SELL" then Push(0.35, L["its call is SELL"]) elseif v == "HOLD" then Push(-0.35, L["but its call says hold"]) end
-            end
-        end
-        -- the raid weeks
-        local ph = Cal.Phase()
-        if ph and RaidSupply(id) then
-            if (ph.key == "launch" or ph.key == "burn") and (x.kind == "SELL" or x.kind == "CRAFT") then Push(0.4, L["raiders are buying it this week"])
-            elseif (ph.key == "launch" or ph.key == "burn") and rising then Push(-0.4, L["but raid stock is coming out now"])
-            elseif ph.key == "runup" and rising then Push(0.3, L["raiders stock it before the opening"]) end
-        end
-    end
-    -- Wolf's own record on your house, by how many calls it has
-    local rec = FT.Trust and FT.Trust.Record and FT.Trust.Record(14)
-    local bk = rec and rec.byKind and rec.byKind[buying and "BUY" or (x.kind == "SELL" and "SELL") or ""]
-    if bk and bk.n > 0 then
-        local w = bk.n / (bk.n + 15)
-        local dz = w * (Odds(bk.right / bk.n) - Odds(0.6))
-        Push(dz, string.format(L["Wolf's %s calls here: %d of %d right"], buying and L["buy"] or L["sell"], bk.right, bk.n))
-    end
-    local p = 1 / (1 + math.exp(-z))
-    table.sort(why, function(a, b) return math.abs(a.dz) > math.abs(b.dz) end)
-    local reasons = {}
-    for k = 1, math.min(2, #why) do reasons[k] = why[k].text end
-    -- what it's worth: the gold if it works, less what a buy loses when it doesn't (about half its gain)
-    local g = x.gold or 0
-    local score = buying and g * (p - (1 - p) * 0.5) or g * p
-    return p, score, reasons
-end
-
-function Best.Word(p)
-    if p >= 0.85 then return "sure" elseif p >= 0.65 then return "likely" elseif p >= 0.45 then return "maybe" end
-    return "risky"
-end
-
--- what Wolf would hold: items with a reason to rise soon (the news, a recipe change, the raids), whose outlook beats
--- the cut, bought now at today's price and sold by a date
-local ENCHANT_MATS = { 10940, 11083, 11137, 11176, 16204, 10938, 10939, 10998, 11082, 11134, 11135, 11174, 11175, 16202, 16203,
-    10978, 11084, 11138, 11139, 11177, 11178, 14343, 14344, 20725 }
-local function HoldCandidates()
-    local ids, why = {}, {}
-    local function Add(id, reason, untilDay)
-        if type(id) == "number" and not ids[id] then ids[id] = { reason = reason, untilDay = untilDay } end
-    end
-    if FT.Intel and FT.Intel.On("intel") then
-        local DATED = { rule = true, coming = true, discovery = true, meta = true }
-        for _, e in ipairs(FT.Intel.Entries()) do
-            -- (a recipe nobody has found yet is a bet, not a dated reason: off Hold)
-            if e.lean == "up" and DATED[e.kind or ""] then
-                for _, id in ipairs(e.items or {}) do Add(id, e.title or (FT.Tabs.today and FT.Tabs.today.Headline and FT.Tabs.today.Headline(e)) or e.text, e.untilDay) end
-            end
-        end
-    end
-    for _, c in ipairs(FT.FUTURES and FT.FUTURES.consumables or {}) do Add(c.id, nil) end
-    for _, id in ipairs(ENCHANT_MATS) do Add(id, nil) end
-    return ids, why
-end
-
-function Best.Holds(budget)
-    local out = {}
-    local cut = FT.Cut()
-    -- (the market's own drift is no reason: in the lab, holding through a rising week still lost after the cut and the
-    -- sellers' undercuts. What counts is how far the item's outlook beats the market's - 5% with news behind it, 8%
-    -- without)
-    local tide = FT.Outlook and FT.Outlook.Tide and FT.Outlook.Tide() or 0
-    for id, c in pairs(HoldCandidates()) do
-        local o = FT.Outlook and FT.Outlook.For(id)
-        local price = FT.Price(id)
-        local rate = FT.Sales.Rate(id)
-        local perDay = rate and rate.perDay or 0
-        local edge = o and (o.move or 0) - math.max(0, tide) or 0
-        if o and price and price > 0 and perDay >= 2 and edge >= (c.reason and 0.05 or 0.08) and (not FT.Tradeable or FT.Tradeable(id)) then
-            local net = (1 + edge) * (1 - cut) - 1
-            local qty = math.min(math.floor(perDay * 2), math.floor(budget * GOLD_SHARE / price), MAX_MAKE)
-            local gain = net * price * qty
-            if net >= 0.03 and qty >= 1 and gain >= 5000 then
-                local untilDay = c.untilDay and FT.Intel and FT.Intel.DayOf(c.untilDay)
-                local sellBy = untilDay and math.min(untilDay, FT.Day() + 7) or FT.Day() + 5
-                out[#out + 1] = { kind = "HOLD", id = id, qty = qty, each = price, gold = gain,
-                    title = string.format(L["Buy up to %d %s at %s, sell by %s"], qty, FT.ItemText(id, 24), Money(price), date("%a", (sellBy - FT.Day()) * 86400 + time())),
-                    why = (c.reason and (c.reason .. ". ") or "") .. ((o.why and o.why[1]) or ""),
-                    mins = 5, days = sellBy - FT.Day() }
-            end
-        end
-    end
-    table.sort(out, function(a, b) return a.gold > b.gold end)
-    for i = #out, 6, -1 do out[i] = nil end
-    return out
-end
-
--- every way, ranked: { kind, id, title, why, gold (copper), sure, mins, click }
 function Best.Rows(filter)
     local out = {}
-    local budget = (FT.Spendable and FT.Spendable()) or (GetMoney and GetMoney()) or 0
     local me = FT.Tabs.today and FT.Tabs.today.MyName and FT.Tabs.today.MyName()
     local function Add(x)
-        if filter and x.kind ~= filter and not (filter == "HOLD" and x.kind == "KEEP") then return end
+        if filter and x.kind ~= filter then return end
+        x.sure = x.sure or SURE[x.kind] or "likely"
+        x.score = (x.gold or 0) * (WEIGHT[x.sure] or 0.6)
         out[#out + 1] = x
     end
-    -- cooldowns ready, on any character
+    -- cooldowns ready, on any character (the one way a cooldown craft is a move: ready, on who has it)
     for _, x in ipairs(FT.Craft and FT.Craft.ReadyCooldowns and FT.Craft.ReadyCooldowns() or {}) do
         Add({ kind = "READY", id = x.recipe.output, gold = x.profit, mins = 2,
             title = string.format(L["%s on %s"], L[x.name] or x.name, x.who),
             why = string.format(L["Your cooldown is ready: make it and sell it for about %s more than its materials."], Money(x.profit)) })
     end
-    -- crafts: this character's best two (Jay: "there's a lot of craft suggestions... why are we leaning towards
-    -- craft"); the rest, and other characters', are one line pointing to the Craft tab
+    -- crafts that pay (the lab: a raid consumable 15%+ over its materials after the cut): this character's best two;
+    -- the rest, and other characters', one line pointing to the Craft tab
     local mineN, more, moreGold = 0, 0, 0
     for _, c in ipairs(Cases.Crafts() or {}) do
         local mine = not me or (c.recipe and c.recipe.knownBy and c.recipe.knownBy[me])
@@ -791,85 +667,37 @@ function Best.Rows(filter)
             why = L["The Craft tab has them all, by character."],
             click = function() FT.SelectTab("craft"); if FT.Tabs.craft and FT.Tabs.craft.SetView then FT.Tabs.craft.SetView("recipes") end end })
     end
-    -- selling raid stock in its week
-    for _, c in ipairs(Cases.Sells() or {}) do
-        Add({ kind = "SELL", id = c.id, gold = c.gold, mins = 5, case = c,
-            title = string.format(L["Sell %s of your %s %s at %s"], FT.Num(c.qty), FT.Num(c.held), FT.ItemText(c.id, 22), Money(c.each)),
-            why = c.why })
-    end
     -- what's in your bags that pays more at the auction house
     local bags, total = {}, 0
     if FT.Tabs.today and FT.Tabs.today.BagRows then bags, total = FT.Tabs.today.BagRows() end
     if #bags > 0 and total >= 5000 then
-        Add({ kind = "SELL", start = "BAGS", gold = total * (1 - FT.Cut()), mins = 5,
+        Add({ kind = "SELL", gold = total * (1 - FT.Cut()), mins = 5,
             title = string.format(#bags == 1 and L["Sell %d item from your bags"] or L["Sell %d items from your bags"], #bags),
             why = L["Worth more at the auction house than a vendor. Post them at the lowest price."],
             click = function() FT.ShowSub("you", "portfolio"); local P = FT.Tabs.portfolio if P and P.SetView then P.SetView("sell") end end })
     end
-    -- (Update 117) the Eye's moves (Eye.lua: your holdings, your watchlist, your crafts and gathering, the deals, the
-    -- raids ahead): the brain's personal ones, scored like the rest
+    -- the engine's moves (Eye.lua): what you hold that's falling, the buys the study backs, your crafts
     local have = {}
     for _, x in ipairs(out) do if x.id then have[x.id .. (x.kind or "")] = true end end
-    local EYE = { SELL = "SELL", SLIDING = "SELL", WATCH = "BUY", FLIP = "FLIP", FARM = "FARM", CRAFT = "CRAFT", RAIDCRAFT = "CRAFT" }
+    local EYE = { FALLING = "WARN", BUY = "BUY", SNIPE = "BUY", CRAFT = "CRAFT" }
     local okEye, moves = pcall(FT.Eye and FT.Eye.Moves or function() return {} end, 12)
     for _, m in ipairs(okEye and moves or {}) do
         local kind = EYE[m.kind or ""]
-        if kind and m.id and not have[m.id .. kind] and (m.gold or 0) > 0 then
-            local isCraft = kind == "CRAFT"
-            local mine = not isCraft or not m.who or m.who == me
+        if kind and m.id and not have[m.id .. kind] then
+            local mine = kind ~= "CRAFT" or not m.who or not me or m.who:find(me, 1, true)
             if mine then
                 have[m.id .. kind] = true
-                Add({ kind = kind, id = m.id, gold = m.gold, mins = kind == "FARM" and 60 or 5, title = m.text, why = m.why })
+                Add({ kind = kind, id = m.id, gold = m.gold, mins = 5, title = m.text, why = m.why, sure = m.sure, warn = m.warn })
             end
         end
     end
-    -- holds
-    for _, h in ipairs(Best.Holds(budget)) do Add(h) end
-    -- (Update 117, Jay: "some people, they panic. They don't see the price going up. They'll just sell. So maybe you tell
-    -- them to hold what they have") what you already own that's still climbing: keep it - with how far it's come
-    if not filter or filter == "KEEP" or filter == "HOLD" then
-        local cut = FT.Cut()
-        for id, h in pairs(FT.Port and FT.Port.Holdings and FT.Port.Holdings() or {}) do
-            local price = FT.Price(id)
-            local o = price and FT.Outlook and FT.Outlook.For(id)
-            if o and (o.move or 0) >= 0.05 and price * (h.total or 0) >= 10000 and (not FT.Tradeable or FT.Tradeable(id)) then
-                local pos = FT.Position and FT.Position(id, h.total)
-                local since = pos and pos.pct
-                Add({ kind = "KEEP", id = id, gold = h.total * price * o.move * (1 - cut), mins = 0,
-                    title = (since and since >= 0.2) and string.format(L["Keep your %s %s: %+d%% since you got it, still climbing"], FT.Num(h.total), FT.ItemText(id, 22), math.floor(since * 100 + 0.5))
-                        or string.format(L["Keep your %s %s: still climbing"], FT.Num(h.total), FT.ItemText(id, 22)),
-                    why = (o.why and o.why[1]) or nil })
-            end
-        end
-    end
-    -- every one scored by the brain's pathways; the long shots off the list; the most gold-for-the-risk first, the
-    -- pointers (to the auction house, to the Craft tab) after the doable ones
-    local kept = {}
-    for _, x in ipairs(out) do
-        local saveKind = x.kind
-        if x.start then x.kind = x.start end
-        local p, score, reasons = Best.Score(x)
-        x.kind = saveKind
-        x.p, x.score, x.reasons, x.sure = p, score, reasons, Best.Word(p)
-        if x.pointer or (p >= 0.4 and score > 0) then kept[#kept + 1] = x end
-    end
-    -- one call per item you own: keep it or sell it, whichever the brain scores higher
-    local bestFor = {}
-    for _, x in ipairs(kept) do
-        if x.id and (x.kind == "KEEP" or x.kind == "SELL") then
-            local b = bestFor[x.id]
-            if not b or x.score > b.score then bestFor[x.id] = x end
-        end
-    end
-    for i = #kept, 1, -1 do
-        local x = kept[i]
-        if x.id and (x.kind == "KEEP" or x.kind == "SELL") and bestFor[x.id] ~= x then table.remove(kept, i) end
-    end
-    table.sort(kept, function(a, b)
+    -- what you hold that's falling first; the pointers last; then the most gold
+    table.sort(out, function(a, b)
+        if (a.warn or false) ~= (b.warn or false) then return a.warn or false end
         if (a.pointer or false) ~= (b.pointer or false) then return not a.pointer end
         return a.score > b.score
     end)
-    return kept
+    return out
 end
 
 -- (Update 116, Jay: "this week's market up top... completely cut off... too much text") one short line: the phase,

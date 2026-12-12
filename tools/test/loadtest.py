@@ -2849,9 +2849,7 @@ step("intel", function()
   -- the bets and the Outlook's hold
   for _, id in ipairs({ 248821, 248823, 11382 }) do
     local b = FT.Bets.For(id)
-    local o = FT.Outlook.For(id)
-    print(string.format("intel: bet on %d: %s  ·  %s", id, b and string.format("score %.2f, keep %d", b.score, b.cap) or "none",
-      o and FT.Outlook.Line(o) or "no outlook"))
+    print(string.format("intel: bet on %d: %s", id, b and string.format("score %.2f, keep %d", b.score, b.cap) or "none"))
   end
   assert(type(FT.Bets.Buys(4)) == "table", "the bets' buys")
   I.Note(); I.Grade()
@@ -2957,33 +2955,8 @@ step("crates", function()
 end)
 -- (Update 78) Wolf's window beside the auction house while you're there, back in place after
 -- (Update 80) Raid crafts: every recipe that takes Malleable Essence, their materials, the brain, the page, the Buy list
--- (Update 81) the Outlook, the turn-ins and writs, the sell-down plan
-step("outlook, turn-ins, sell-down", function()
-  local O = FT.Outlook
-  local t = O.Tide()
-  assert(type(t) == "number" and t > -0.5 and t < 0.5, "the tide: " .. tostring(t))
-  local n, leaned = 0, 0
-  for _, id in ipairs({ 13465, 13512, 14047, 248825, 11370, 13444, 12360, 13463 }) do
-    local c = O.For(id)
-    if c then
-      n = n + 1
-      assert(c.lean == "up" or c.lean == "down" or c.lean == "flat", "a lean")
-      assert(c.low <= c.move and c.move <= c.high, "the move in its range")
-      assert(O.Line(c), "a line")
-      if c.lean ~= "flat" then leaned = leaned + 1 end
-    end
-  end
-  assert(n >= 3, "outlooks: " .. n)
-  print("outlook: " .. n .. " items, " .. leaned .. " leaning, tide " .. O.P(t))
-  -- its record: graded 5-9 days later
-  local b = FT.db.outlook
-  assert(b and b.pending, "the outlook's book")
-  local id = next(b.pending)
-  if id then
-    b.pending[id].d = FT.Day() - 6
-    O.Grade()
-    assert(not b.pending[id] or not FT.Price(id), "graded")
-  end
+-- (Update 81) the turn-ins and writs, the sell-down plan (Update 131: the Outlook went)
+step("turn-ins, sell-down", function()
   -- turn-ins and writs
   assert(FT.TurnIns.For(11370) and FT.TurnIns.For(11370)[1].per == 10, "Dark Iron Ore: 10 a turn-in")
   assert(FT.TurnIns.WritItem(264121) == 13513, "the writ for Flask of Chromatic Resistance")
@@ -3556,22 +3529,6 @@ step("connectivity", function()
     Look("item")
     C.Hide()
   end
-  -- (Update 88) the brain's week on the cards: every drop leaning 12% down, laid out (nothing cut, nothing over)
-  do
-    local realFor, realTide = FT.Outlook.For, FT.Outlook.Tide
-    FT.Outlook.For = function(i) return { move = -0.12, lean = "down" } end
-    FT.Outlook.Tide = function() return 0 end
-    K.Open("spot", sp.n)
-    Look("spot, the brain's week")
-    assert((f.who.fitText or ""):find("-12%", 1, true), "the brain's week on the spot card: " .. tostring(f.who.fitText))
-    local d = FT.Drops.DungeonsNow("full")[1]
-    if d then K.Open("dungeon", d.name); Look("dungeon, the brain's week") end
-    K.Open("prof", "Alchemy"); Look("Alchemy, the brain's week")
-    local x = { x = spots[1], h = 1 }
-    assert(K.WeekOf(spots[1].parts) < 0, "a spot whose drops fall: its week is down")
-    FT.Outlook.For, FT.Outlook.Tide = realFor, realTide
-    C.Hide()
-  end
   -- names in sentences: links where the game lets text be clicked, tags where it doesn't
   local linked = K.Linkify("Farm " .. sp.n .. " today", { { "spot", sp.n, sp.n } })
   assert(linked:find("|Hwolf:spot:" .. sp.n .. "|h", 1, true), "a name made a link: " .. linked)
@@ -3782,66 +3739,6 @@ step("item asks", function()
   mock.run(25, 0.5)
 end)
 
--- (95.9, the forecast lab) the Outlook's measured signals: the vendor floor, the craft cost, supply, the last 12
--- hours; and Settings' switch puts it all back as it was (Coming up's calls too)
-step("outlook signals", function()
-  local O = FT.Outlook
-  local realSell, realCost, realPress, realH = FT.VendorSell, O.CraftCost, FT.Sales.Pressure, O.Hours12
-  local function run(price, sell, cost, press, h12)
-    FT.VendorSell = function() return sell end
-    O.CraftCost = function() return cost end
-    FT.Sales.Pressure = function() return press, press and FT.Day() end -- (Update 128: today's, yours or the robot's)
-    O.Hours12 = function() return h12 end
-    local c = { move = -0.05, low = -0.25, high = 0.02, why = {} }
-    O.Anchors(4242, price, c)
-    assert(c.low <= c.move and c.move <= c.high, "the move in its range")
-    return c
-  end
-  -- under the vendor floor: up, nothing below today's price
-  local c = run(90, 100, nil, nil, nil)
-  assert(c.move >= 0.09 and c.low >= 0 and c.why[1]:find("vendor"), "under the floor: " .. tostring(c.move))
-  -- near it: the downside capped
-  c = run(120, 100, nil, nil, nil)
-  assert(c.low >= -0.15 and c.nearFloor, "near the floor: " .. tostring(c.low))
-  -- three times its craft cost: pulled down; under it: up
-  c = run(30000, 1, 10000, nil, nil)
-  assert(c.move < -0.05 and c.craft == 10000, "over the craft cost: " .. tostring(c.move))
-  c = run(5000, 1, 10000, nil, nil)
-  assert(c.move > -0.05, "under the craft cost: " .. tostring(c.move))
-  -- supply
-  c = run(30000, 1, nil, "down", nil)
-  assert(c.move < -0.09 and c.press == "down", "oversupplied: " .. tostring(c.move))
-  c = run(30000, 1, nil, "up", nil)
-  assert(c.move > -0.02 and c.press == "up", "selling out: " .. tostring(c.move))
-  -- the chart: a 25% jump in 12 hours
-  c = run(30000, 1, nil, nil, 0.25)
-  assert(c.spiking == 0.25 and c.why[1]:find("12 hours"), "spiking")
-  -- the switch: off, nothing changes
-  FT.S.outlookAnchors = false
-  c = run(90, 100, 10000, "down", 0.25)
-  assert(c.move == -0.05 and #c.why == 0 and not c.spiking, "off: the Outlook as before")
-  FT.S.outlookAnchors = true
-  FT.VendorSell, O.CraftCost, FT.Sales.Pressure, O.Hours12 = realSell, realCost, realPress, realH
-  -- the real thing: Hours12 and CraftCost on the test's market don't break
-  for _, id in ipairs({ 13465, 13512, 14047, 12360, 13444 }) do
-    O.Hours12(id)
-    O.CraftCost(id)
-  end
-  -- Coming up's calls: the Outlook's while the switch is on, the rule's when off
-  local id
-  for _, x in ipairs({ 13465, 13512, 14047, 248825, 11370, 13444, 12360, 13463 }) do
-    if O.For(x) then id = x break end
-  end
-  assert(id, "an item with an outlook")
-  local on = FT.Ahead.CallNow(id)
-  assert(on and on.outlook and FT.Ahead.SureLine(on):find("%%"), "the call is the Outlook's")
-  FT.S.outlookAnchors = false
-  local off = FT.Ahead.CallNow(id)
-  assert(not (off and off.outlook), "off: the rule's call")
-  if off then assert(FT.Ahead.SureLine(off):find("weeks"), "the rule's how-sure line") end
-  FT.S.outlookAnchors = true
-  print("outlook signals: " .. O.Line(O.For(id)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-end)
 
 -- (95.11) Invest > Hold: items near their vendor floor, the oversupplied left out, the lane drawn
 step("invest hold", function()
@@ -4191,45 +4088,6 @@ step("feed days go after 28", function()
   assert(has(b, oldDay), "yours stays")
 end)
 
--- (95.13) the farm anchor: in the shadows until its record earns it a place in the Outlook
-step("farm anchor in the shadows", function()
-  local O = FT.Outlook
-  local D, W, Fa = FT.Drops, FT.Where, FT.Farm
-  local realBest, realGet, realHour, realKills, realRaw, realZone = D.BestSpot, W.Get, D.MobHour, D.KillsAnHour, Fa.IsRaw, Fa.ZoneFor
-  local realSoon = D.BestSpotSoon
-  local was = FT.db.outlook and FT.db.outlook.farm
-  local id = 4306
-  local ok, e = pcall(function()
-    -- the best farm pays 20g an hour; its mob pays 40g an hour and drops 10 an hour: farming it pays too much
-    -- (your loot log left out: the steps before this one farmed)
-    D.BestSpot = function() return { steady = 200000 } end
-    D.BestSpotSoon = D.BestSpot -- (95.14: the Outlook asks for it without waiting)
-    W.Get = function(i) if i == id then return { drops = { { who = { id = 1 }, chance = 1000 } } } end return realGet(i) end
-    D.MobHour = function() return 400000 end
-    D.KillsAnHour = function() return 100 end
-    Fa.IsRaw = function(i) return i == id or realRaw(i) end
-    Fa.ZoneFor = function() return nil end
-    FT.S.outlookAnchors = true
-    local fp = O.FarmPrice(id, 30000)
-    assert(fp and fp < 30000, "pays more than the best farm: its farm price is under today's: " .. tostring(fp))
-    if FT.db.outlook then FT.db.outlook.farm = nil end
-    local c = { move = 0, low = -0.1, high = 0.1, why = {} }
-    O.Anchors(id, 30000, c)
-    local b = FT.db.outlook and FT.db.outlook.farm
-    assert(b and b.pending[id] and b.pending[id].l == "down", "the call written down")
-    assert(c.move == 0 and not c.farm, "in the shadows: the Outlook unchanged")
-    -- a record that earned it: 30 calls, 20 right
-    b.rec.down = { r = 20, n = 30 }
-    c = { move = 0, low = -0.1, high = 0.1, why = {} }
-    O.Anchors(id, 30000, c)
-    assert(c.move < 0 and c.farm, "earned: the Outlook leans down")
-  end)
-  -- (always put back: a fake mob left in place breaks every step after this one)
-  if FT.db.outlook then FT.db.outlook.farm = was end
-  D.BestSpot, W.Get, D.MobHour, D.KillsAnHour, Fa.IsRaw, Fa.ZoneFor = realBest, realGet, realHour, realKills, realRaw, realZone
-  D.BestSpotSoon = realSoon
-  assert(ok, e)
-end)
 
 -- (Update 85) a buy's size is the market's: a character with little gold still sees the buy ("buy what you can afford")
 step("buy size", function()
@@ -8828,42 +8686,19 @@ step("v0.51", function()
       assert(TT.tonight.alt:GetText():find("Someone Else", 1, true), "the alt's craft as one line")
       CR.ReadyCooldowns, FT.Cases.Crafts = keepReady, keepCases
     end
-    -- (Update 115) Make gold's Best right now: a ready cooldown first and sure; a hold needs an outlook that beats the
-    -- market's by enough to pay the cut; Hold is the holds alone; Everyone has no kit
+    -- (Update 115, 131) Make gold's Best right now: a ready cooldown first and sure; every row says how sure (by what
+    -- it is: no odds)
     do
-      local CR, O = FT.Craft, FT.Outlook
-      local keepReady, keepFor, keepTide = CR.ReadyCooldowns, O.For, O.Tide
+      local CR = FT.Craft
+      local keepReady = CR.ReadyCooldowns
       CR.ReadyCooldowns = function() return { { who = "Aggrend", name = "Mooncloth", recipe = { output = 14342 }, profit = 61000, days = 4, at = time() - 50000 } } end
       local rows = FT.Best.Rows()
-      assert(rows[1] and rows[1].kind == "READY" and rows[1].p >= 0.75, "Best right now: the ready cooldown first, near sure (" .. tostring(rows[1] and rows[1].p) .. ")")
-      -- (Update 117) every row is scored by the brain: a chance, a score, and its reasons
-      for _, x in ipairs(rows) do assert(x.p and x.score and x.reasons and x.sure, "a row scored by the brain") end
-      O.Tide = function() return 0.10 end
-      O.For = function(id) return { move = 0.12, why = { "test" } } end
-      for _, h in ipairs(FT.Best.Holds(1e9)) do error("a hold riding the market's own rise: " .. tostring(h.title)) end
-      O.For = function(id) return { move = 0.30, why = { "test" } } end
-      local holds = FT.Best.Holds(1e9)
-      for _, h in ipairs(holds) do assert(h.gold > 0 and h.qty >= 1 and h.days and h.days > 0, "a hold has a gain, a size and a sell-by day") end
-      for _, x in ipairs(FT.Best.Rows("HOLD")) do assert(x.kind == "HOLD" or x.kind == "KEEP", "Hold shows the holds (and keeps) alone") end
+      assert(rows[1] and rows[1].kind == "READY" and rows[1].sure == "sure", "Best right now: the ready cooldown first, sure")
+      for _, x in ipairs(rows) do assert(x.sure and x.score, "every row says how sure") end
       assert(type(FT.Best.Mood()) == "string", "the market's read")
-      CR.ReadyCooldowns, O.For, O.Tide = keepReady, keepFor, keepTide
+      CR.ReadyCooldowns = keepReady
       local kit = FT.Futures.Kit("all", "all")
       assert(#kit == 0, "Everyone: no kit, the whole list")
-      -- (Update 118) Invest again: Levelers, Futures and Hold; Hold is items only (the brain's holds and keeps, then the
-      -- vendor floor), never a craft or a line without an item
-      FT.ShowSub("make", "levelmats")
-      local S = FT.Tabs.signals
-      for _, lane in ipairs({ "level", "hold" }) do
-        S.investLane = lane; S.RefreshMats()
-        for _, x in ipairs(S.matsView.list.items or {}) do
-          if not x.divider then
-            assert(x.id, "Invest " .. lane .. ": every row an item")
-            assert(not x.best or x.best.kind == "HOLD" or x.best.kind == "KEEP", "Invest " .. lane .. ": no " .. tostring(x.best and x.best.kind))
-            assert(not tostring(x.reason or ""):find("buy under", 1, true), "Invest " .. lane .. ": no buy-under price")
-          end
-        end
-      end
-      S.investLane = "level"
       -- crafts: two of this character's at most, the rest one line
       local keepCrafts = FT.Cases.Crafts
       local me = FT.Tabs.today.MyName()
@@ -8879,19 +8714,6 @@ step("v0.51", function()
       assert(crafts == 2 and pointer == 1, "Best right now: two crafts and one line for the rest (" .. crafts .. ", " .. pointer .. ")")
       FT.Cases.Crafts = keepCrafts
       assert(#FT.Best.MoodShort() < 120, "the market's line is short")
-      -- (Update 117) what you hold that's still climbing: KEEP IT (one call per item: keep or sell, the higher)
-      do
-        local keepFor, keepHold = FT.Outlook.For, FT.Port.Holdings
-        FT.Port.Holdings = function() return { [13931] = { id = 13931, total = 40, chars = {} } } end
-        FT.Outlook.For = function(id) return { move = id == 13931 and 0.25 or 0, why = { "raiders are buying it" } } end
-        local keep
-        for _, x in ipairs(FT.Best.Rows()) do if x.kind == "KEEP" and x.id == 13931 then keep = x end end
-        assert(keep and keep.title:find("Keep your", 1, true) and keep.gold > 0, "a riser you hold: KEEP IT")
-        local both = 0
-        for _, x in ipairs(FT.Best.Rows()) do if x.id == 13931 and (x.kind == "KEEP" or x.kind == "SELL") then both = both + 1 end end
-        assert(both <= 1, "one call per item you hold")
-        FT.Outlook.For, FT.Port.Holdings = keepFor, keepHold
-      end
       -- (Update 117) a cooldown starts when you craft it: "You create: Mooncloth" and its 4 days run from now
       do
         local C = FT.Craft

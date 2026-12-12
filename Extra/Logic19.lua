@@ -376,7 +376,7 @@ K.WEEK_MIN = 0.04
 function K.Week(id)
     local o = id and FT.Outlook and FT.Outlook.For and FT.Outlook.For(id)
     -- (shown only when it leans apart from the whole market: on a young server most things slide together)
-    local tide = FT.Outlook.Tide and FT.Outlook.Tide() or 0
+    local tide = FT.Outlook and FT.Outlook.Tide and FT.Outlook.Tide() or 0
     if not (o and o.move) or math.abs(o.move - (tide or 0)) < K.WEEK_MIN then return nil, o end
     return o.move, o
 end

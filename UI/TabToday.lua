@@ -2044,7 +2044,7 @@ T.FillNews = FillNews
 -- as Make gold's Best right now (FT.Best), this character's, the top three - one brain, so the two pages agree
 local CARD = { READY = { "CRAFT", "READY", "Make it" }, CRAFT = { "CRAFT", "CRAFT IT", "Make it" }, SELL = { "SELL", "SELL", "Sell it" },
     FLIP = { "BUY", "FLIP IT", "Show me" }, HOLD = { "BUY", "HOLD", "Show me" }, BUY = { "BUY", "BUY", "Show me" }, FARM = { "FARM", "FARM", "Show me" },
-    KEEP = { "HOLD", "KEEP IT", "Show me" } }
+    KEEP = { "HOLD", "KEEP IT", "Show me" }, WARN = { "SELL", "FALLING", "Show me" } }
 function T.BestMoves(n)
     local out = {}
     for _, x in ipairs(FT.Best and FT.Best.Rows() or {}) do
