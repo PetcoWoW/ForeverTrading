@@ -114,23 +114,28 @@ function P.Gold()
     return total
 end
 
--- (Update 82, the audit) the one call on something you hold, wherever it shows (Today, Holdings, the Sell view):
--- the brain's, or a sell-down when it's a pile (strength 1: a slice a day, never "sell it all now")
+-- (Update 82, the audit; Update 131, Jay's audit: "what are we doing here?") the one call on something you hold,
+-- wherever it shows (Today, Holdings, the Sell view). Three systems used to tag a row on their own (the brain's holder
+-- call, the old rulebook's sell, the Wolf's-buy exit with its "sell from" price); now one, in this order: a vendor pays
+-- more; falling for a reason (the engine); a pile too big to sell at once; a buy the engine backs; else nothing.
 -- -> signal, strength, reason, label
 function P.HeldCall(id, s, total)
     -- (Update 84) the auction house is the wrong place for it (gray, a vendor's goods, quest, conjured): no call
     if FT.Tradeable and not FT.Tradeable(id) then return nil, 0, nil, nil end
-    -- (Update 83) Wolf's own buy: its exit (Extra\UI9.lua)
-    local ex, exS, exR, exL
-    if FT.Trust then ex, exS, exR, exL = FT.Trust.Exit(id) end
-    if ex then return ex, exS, exR, exL end
-    local signal, strength, reason = FT.An.SellSignal(s)
+    local price = s and s.price
+    local vendor = FT.SellPriceKnown and FT.SellPriceKnown(id) or 0
+    if price and vendor > 0 and vendor >= price * (1 - FT.Cut()) then
+        return "VENDOR", 2, L["A vendor pays more than the auction house after its cut"], nil
+    end
+    local c = FT.Engine and FT.Engine.Call(id)
+    if c and (c.trap or (c.tag or ""):find("^group_")) then return "WATCH", 2, c.plain, L["FALLING"] end
     total = total or P.Count(id)
-    local pile = signal ~= "VENDOR" and FT.SellDown and FT.SellDown.Pile(id, total, s.price)
+    local pile = price and FT.SellDown and FT.SellDown.Pile(id, total, price)
     if pile then
         return "SELL", 1, string.format(L["Sell a few a day for about %d days: all at once would drop the price"], math.min(30, math.ceil(pile.days))), L["SELL DOWN"]
     end
-    return signal, strength, reason, nil
+    if c and c.verdict == "BUY" then return "BUY", 1, c.plain, L["ADD MORE"] end
+    return "OWN", 0, c and c.market and c.plain or nil, nil
 end
 
 -- What's held that has a price, the most valuable first: { id, qty, price, value, ch7, stats, signal, strength,

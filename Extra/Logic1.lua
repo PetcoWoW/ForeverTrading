@@ -41,7 +41,7 @@ local function Sum(list, perHour, parts)
                 end
                 local v = each * sold + (vendor or 0) * rest
                 steady = steady + v
-                parts[#parts + 1] = { id = id, n = n, v = v, capped = rest > 0.5 }
+                parts[#parts + 1] = { id = id, n = n, v = v, capped = rest > 0.5, per = x[2] }
             end
         end
     end

@@ -4134,8 +4134,7 @@ step("trust", function()
   assert(b and b.qty == 40, "a buy after a BUY call is Wolf's")
   local sig, _, why = T.Exit(id)
   assert(sig == "SELL" and why:find("Take the profit", 1, true), "up 50%+ on what was paid: take the profit (" .. tostring(why) .. ")")
-  local held = FT.Port.HeldCall(id, FT.An.Stats(id), 40)
-  assert(held == "SELL", "the held call takes the exit")
+  -- (Update 131) the held call is the engine's alone: Wolf's-buy exits don't tag a Holdings row any more
   FT.Journal.Add("S", id, 40, 40 * math.floor(p), 0, time() - 3600)
   FT.Fire("FT_JOURNAL_CHANGED")
   mock.run(2, 0.5)
@@ -8773,16 +8772,26 @@ step("v0.51", function()
       local open = TT.newsTile.open
       assert(open and open:IsShown() and open.e.id == "t-news", "a click opens the story in place")
       assert(open.note:GetText() == "A test story." and open.copy:IsShown(), "what it said, and its link to copy")
-      open.close:GetScript("OnClick")(open.close)
-      assert(not open:IsShown() and lead:IsShown(), "Close folds it back")
+      -- (Update 131) inside the tile: its bottom no lower than the tile's, and the way back at its top
+      assert(open:GetBottom() >= TT.newsTile:GetBottom() - 1, "the open story stays inside its tile")
+      assert(open.back:GetTop() >= open.head:GetBottom(), "the way back sits at the top")
+      for _, r in ipairs(TT.newsTile.stories or {}) do assert(not r:IsShown(), "an open story has the tile to itself") end
+      open.back:GetScript("OnClick")(open.back)
+      assert(not open:IsShown() and lead:IsShown(), "< All news folds it back")
       -- a second story: one line under the lead, its moves as pills or "No price move yet"
       table.insert(FT.FEED.intel.entries, { id = "t-news2", kind = "rule", lean = "up", strength = 1, src = "blizzard",
         text = "Another story.", items = { 99999999 }, seen = date("%Y-%m-%d", time()), scope = "all" })
       FT.Intel.Changed()
       TT.FillNews()
+      -- (Update 131) a line of its own when the tile has room for it, else counted ("1 more this week"); never past
+      -- the tile's foot
       local st = TT.newsTile.stories and TT.newsTile.stories[1]
-      assert(st and st:IsShown() and st.head:GetText() ~= "", "the other story: a line of its own")
-      assert(st.quiet:GetText() ~= "" or st.pills[1]:IsShown(), "its moves as pills, or none yet")
+      if st and st:IsShown() then
+        assert(st.head:GetText() ~= "" and (st.quiet:GetText() ~= "" or st.pills[1]:IsShown()), "the other story: a line, its moves as pills or none yet")
+        assert(st:GetBottom() >= TT.newsTile:GetBottom() - 1, "inside the tile")
+      else
+        assert((TT.newsTile.go:GetText() or ""):find("more this week", 1, true), "no room: counted under the lead")
+      end
       FT.FEED.intel = { v = 1, entries = {} }
       FT.Intel.Changed()
       TT.FillNews()
@@ -9275,7 +9284,7 @@ step("spots for one character", function()
   local savedProfs = c.profs
   c.profs = { Tailoring = 150 }
   FT.Me.SetFarmFor(FT.charKey)
-  local rows, hidden, _, low = FT.Tabs.signals.SpotRows()
+  local rows, hidden, _, low, cheap = FT.Tabs.signals.SpotRows()
   for _, x in ipairs(rows) do
     local need = x.spotInfo.spot.needs and x.spotInfo.spot.needs:match("^(%a+)")
     assert(not (x.spotInfo.spot.kind == "nodes" and need), "no node loop without its profession: " .. x.spotInfo.spot.n)
@@ -9283,7 +9292,9 @@ step("spots for one character", function()
   assert(hidden > 0, "the ones left out are counted")
   FT.Tabs.signals.ShowAllSpots(true)
   local all = FT.Tabs.signals.SpotRows()
-  assert(#all == #rows + hidden + low, "shown on a click: " .. #all .. " vs " .. #rows .. "+" .. hidden .. "+" .. low)
+  assert(#all == #rows + hidden + low + cheap, "shown on a click: " .. #all .. " vs " .. #rows .. "+" .. hidden .. "+" .. low .. "+" .. cheap)
+  -- (Update 131) nothing under the character's floor an hour unless asked for
+  for _, x in ipairs(rows) do assert((x.sortV or 0) >= 5000 or not x.fit, "no copper farms: " .. tostring(x.sortV)) end
   FT.Tabs.signals.ShowAllSpots(false)
   -- (Update 73.1) Dane's Gollum: no professions at all is known too - every profession loop left out
   c.profs = {}
@@ -9319,10 +9330,14 @@ step("spots for one character", function()
   c.level = savedLevel
   FT.ShowSub("make", "farm"); FT.Tabs.signals.SetFarmMode("spots"); mock.run(1)
   c.profs = { Mining = 300 }
-  local mine = FT.Tabs.signals.SpotRows()
+  -- (Update 131) a miner's ore loops are there; one paying under the floor (the test's ores have no price: 0 an
+  -- hour) only on "show all"
+  FT.Tabs.signals.ShowAllSpots(true)
   local hasNodes = false
-  for _, x in ipairs(mine) do if x.spotInfo.spot.kind == "nodes" and (x.spotInfo.spot.needs or ""):find("Mining") then hasNodes = true end end
+  for _, x in ipairs(FT.Tabs.signals.SpotRows()) do if x.spotInfo.spot.kind == "nodes" and (x.spotInfo.spot.needs or ""):find("Mining") then hasNodes = true end end
+  FT.Tabs.signals.ShowAllSpots(false)
   assert(hasNodes, "a miner sees the ore loops")
+  for _, x in ipairs(FT.Tabs.signals.SpotRows()) do assert((x.sortV or 0) > 0 or not x.fit, "no loop at 0 an hour by default") end
   c.profs = savedProfs
   FT.Me.SetFarmFor(saved)
 end)

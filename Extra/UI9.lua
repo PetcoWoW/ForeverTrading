@@ -114,17 +114,16 @@ function T.Exit(id)
     end
     if gain <= CUT and not buying then
         local holdFor = call and (call.tag == "recipewait" or call.tag == "webup")
-        local ol = FT.Outlook and FT.Outlook.For(id)
         local web = FT.Web and FT.Web.Signal(id)
-        if not holdFor and not (ol and ol.lean == "up") and not (web and web.score >= 0.1) then
+        if not holdFor and not (web and web.score >= 0.1) then
             return "SELL", 2, string.format(L["Cut it: %s on what you paid, and the reason to hold it has passed"], P(gain)), L["SELL"]
         end
     end
     if b.age >= STALE_DAYS and math.abs(gain) < STALE and not buying then
         return "SELL", 1, string.format(L["Free the gold: it hasn't moved in %d days"], math.floor(b.age)), L["SELL"]
     end
-    local target = b.unit * (1 + TAKE) / Cut()
-    return "HOLD", 2, string.format(L["Wolf's buy: %s so far, sell from %s"], P(gain), FT.Money(math.floor(target), "short")), nil
+    -- (Update 131: no price targets) how it's doing, not a price to sell at
+    return "HOLD", 2, string.format(L["Wolf's buy: %s so far"], P(gain)), nil
 end
 
 ---------------------------------------------------------------------------

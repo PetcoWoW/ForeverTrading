@@ -817,6 +817,7 @@ end
 -- Something that sells under 20 a day is rare (a gem, a rare drop): no one farms three of those a day, so it
 -- ranks after the ones you can go and gather.
 local FARM_SHARE, FARM_MAX, FARM_COMMON = 0.2, 40, 20
+local FARM_DAY_MIN = 50000 -- (Update 131) 5g
 local function FarmYours(price, perDay)
     return price * math.min((perDay or 0) * FARM_SHARE, FARM_MAX)
 end
@@ -833,6 +834,8 @@ local function FarmEntry(r)
     if not (kind and (farmKind == "all" or farmKind == kind) and not r.gone) then return nil end
     local rate = FT.Sales.Rate(r.id)
     local perDay = rate and rate.perDay or 0
+    -- (Update 131, Jay's audit: skinning for 77 copper) a farm a day's selling share pays under 5g for isn't one
+    if FarmYours(r.price, perDay) < FARM_DAY_MIN then return nil end
     -- (95.14) its words are written once it's among the 80 kept (FarmSort): for every item they were ~50 MB of
     -- throwaway text at each login
     return { id = r.id, sortV = FarmRank(r.price, perDay), yours = FarmYours(r.price, perDay), price = r.price, perDay = perDay,
@@ -1327,6 +1330,12 @@ local KIND_LABEL = { Skinning = "SKINNING", Herbalism = "HERBS", Mining = "MININ
 local spotsAll = false
 function T.ShowAllSpots(v) spotsAll = v and true or false end
 -- (Update 73.1) Show: every spot, or one kind (Dane: "the good mob grinding farms for my level")
+-- (Update 131) under this an hour isn't worth the trip: 5g at 55 and up, 2g from 40, 50s under that (a low character's
+-- farms pay less, and they're still its best)
+local function FarmMin()
+    local lv = (FT.Me and FT.Me.FarmLevel and FT.Me.FarmLevel()) or (UnitLevel and UnitLevel("player")) or 60
+    return lv >= 55 and 50000 or lv >= 40 and 20000 or 5000
+end
 local LOW_LEVELS = 10 -- a picked character: spots more than ten levels under it are left out (one click shows them)
 local function SpotKind() return FT.db and FT.db.ui and FT.db.ui.spotKind or "all" end
 function T.SetSpotKind(v)
@@ -1340,7 +1349,8 @@ end
 local function SpotRows()
     local q = (T.search or ""):lower()
     local out = {}
-    local hidden, hiddenNeeds, low = 0, {}, 0
+    local hidden, hiddenNeeds, low, cheap = 0, {}, 0, 0
+    local floor = FarmMin()
     local _, picked = FT.Me.FarmProfs()
     local lv = picked and FT.Me.FarmLevel()
     local kind = SpotKind()
@@ -1363,7 +1373,20 @@ local function SpotRows()
         local names = {}
         for i = 1, math.min(3, #x.parts) do names[#names + 1] = FT.Name(x.parts[i].id) or "?" end
         local hay = (sp.n .. " " .. sp.zone .. " " .. table.concat(names, " ")):lower()
-        if q == "" or hay:find(q, 1, true) then
+        -- (Update 131, Jay's audit: "no drop rate... doesn't trust the numbers") the top item says how often it drops
+        -- and how many an hour that makes
+        local top = x.parts[1]
+        if top and names[1] then
+            local odds = (sp.kind == "mobs" and top.per and top.per > 0 and top.per < 1) and string.format(L["1 in %s kills"], FT.Num(math.floor(1 / top.per + 0.5))) or nil
+            local n = top.n and top.n >= 1 and string.format(L["%s an hour"], FT.Num(math.floor(top.n + 0.5))) or nil
+            local say = {}
+            if odds then say[#say + 1] = odds end
+            if n then say[#say + 1] = n end
+            if #say > 0 then names[1] = names[1] .. " (" .. table.concat(say, ", ") .. ")" end
+        end
+        -- (Update 131: copper an hour isn't a farm) under the floor an hour (FarmMin), left out unless "show all"
+        if not missing and hour < floor and not spotsAll then cheap = cheap + 1; missing = "skip" end
+        if missing ~= "skip" and (q == "" or hay:find(q, 1, true)) then
             local bits = { L[sp.zone] or sp.zone, string.format(L["level %s"], sp.lv) .. (sp.elite and (" " .. L["elite"]) or "") }
             if #names > 0 then bits[#bits + 1] = table.concat(names, ", ") end
             local need = sp.needs and sp.needs:match("^(%a+)")
@@ -1393,7 +1416,7 @@ local function SpotRows()
     local needs = {}
     for n in pairs(hiddenNeeds) do needs[#needs + 1] = L[n] or n end
     table.sort(needs)
-    return out, hidden, table.concat(needs, L[" or "]), low
+    return out, hidden, table.concat(needs, L[" or "]), low, cheap
 end
 T.SpotRows = SpotRows
 
@@ -1493,7 +1516,7 @@ function T.RefreshFarm()
     f.count:SetText("")
     if f.more and farmMode ~= "spots" then f.more:Hide() end
     if farmMode == "spots" then
-        local rows, hidden, needs, low = SpotRows()
+        local rows, hidden, needs, low, cheap = SpotRows()
         f.hint:SetText(L["Open-world farms, by what an hour pays today - with and without professions. Hover one: what it's made of."])
         -- (Update 70) the ones left out for the picked character, and a click to see them anyway
         if not f.more then
@@ -1508,6 +1531,7 @@ function T.RefreshFarm()
         local bits = {}
         if hidden > 0 then bits[#bits + 1] = string.format(L["%d need %s"], hidden, needs) end
         if low > 0 then bits[#bits + 1] = string.format(L["%d for lower levels"], low) end
+        if cheap > 0 then bits[#bits + 1] = string.format(L["%d paying under %s an hour"], cheap, FT.Money(FarmMin(), "short")) end
         local moreText = (#bits > 0 and (table.concat(bits, " · ") .. L[": show them"]))
             or (spotsAll and select(2, FT.Me.FarmProfs()) and L["Show only what this character can farm"]) or nil
         f.more:ClearAllPoints()

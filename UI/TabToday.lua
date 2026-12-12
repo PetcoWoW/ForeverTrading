@@ -1837,14 +1837,19 @@ local function OpenBlock(t)
     local b = CreateFrame("Frame", nil, t)
     b.bg = UI.Fill(b, "bg2")
     b.edge = UI.Border(b, "line")
+    -- (Update 131, Jay's audit: "breaks through... hard to close") the way back is first, top left, and the story fills
+    -- the tile instead of growing out of it
+    b.back = UI.Button(b, L["< All news"], 10, 20, "ghost", function() T.newsOpen = nil; T.FillNews() end)
+    if b.back.FitText then b.back:FitText(12) end
+    b.back:SetPoint("TOPLEFT", 8, -8)
     b.when = UI.Text(b, 11, "dim", "RIGHT")
     b.when:SetPoint("TOPRIGHT", -12, -12)
     b.head = UI.Text(b, 15, "text")
-    b.head:SetPoint("TOPLEFT", 12, -10)
+    b.head:SetPoint("LEFT", b.back, "RIGHT", 10, 0)
     b.head:SetPoint("RIGHT", b.when, "LEFT", -12, 0)
     if b.head.SetWordWrap then b.head:SetWordWrap(false) end
     b.note = UI.Text(b, 12, "muted")
-    b.note:SetPoint("TOPLEFT", b.head, "BOTTOMLEFT", 0, -6)
+    b.note:SetPoint("TOPLEFT", b, "TOPLEFT", 12, -36)
     b.note:SetPoint("RIGHT", -12, 0)
     b.note:SetJustifyV("TOP")
     if b.note.SetWordWrap then b.note:SetWordWrap(true) end
@@ -1883,9 +1888,6 @@ local function OpenBlock(t)
     end)
     if b.copy.FitText then b.copy:FitText(12) end
     b.copy:SetPoint("BOTTOMLEFT", 12, 8)
-    b.close = UI.Button(b, L["Close"], 10, 20, "ghost", function() T.newsOpen = nil; T.FillNews() end)
-    if b.close.FitText then b.close:FitText(12) end
-    b.close:SetPoint("BOTTOMRIGHT", -12, 8)
     t.open = b
     return b
 end
@@ -1925,7 +1927,9 @@ local function FillNews()
         for k, x in ipairs(order) do if StoryKey(x.e) == T.newsOpen then open = k break end end
         if not open then T.newsOpen = nil end
     end
-    local room = (T.newsRoom and T.newsRoom >= UI.RowH(120) and T.newsRoom or UI.RowH(220)) - 32 - 24
+    -- (Update 131) the room the tile really has: nothing drawn past its foot (the more there are, "N more this week")
+    local tileH = t:GetHeight() or 0
+    local room = ((tileH > 0 and tileH) or (T.newsRoom and T.newsRoom >= UI.RowH(120) and T.newsRoom) or UI.RowH(220)) - 32 - 24
     local y = -32
     local W = -12
     local shown = 0
@@ -1936,7 +1940,11 @@ local function FillNews()
         UI.FitBits(b.head, T.Headline(x.e))
         b.when:SetText(When(x))
         b.note:SetText(x.e.text or "")
-        local n = math.min(OPEN_ROWS, #x.moved)
+        -- the whole tile below its title is the story's: as many item rows as fit
+        local th = t:GetHeight() or 0
+        local h = math.max(UI.RowH(60), (th > 0 and th or (room + 56)) - 32 - 12)
+        local fit = math.floor((h - 36 - 32 - 8 - 34) / UI.RowH(24))
+        local n = math.max(0, math.min(OPEN_ROWS, #x.moved, fit))
         for i, r in ipairs(b.rows) do
             local m = x.moved[i]
             if m and i <= n then
@@ -1961,14 +1969,13 @@ local function FillNews()
         b.none:SetPoint("TOPLEFT", b.note, "BOTTOMLEFT", 0, -8)
         b.none:SetText(n == 0 and L["Nothing on the market has moved from it yet."] or "")
         b.copy:SetShown(x.e.url ~= nil)
-        local h = 10 + 18 + 6 + 32 + 8 + math.max(1, n) * UI.RowH(24) + 34
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", t, "TOPLEFT", 12, y)
         b:SetPoint("RIGHT", t, "RIGHT", W, 0)
         b:SetHeight(h)
         b:Show()
         y = y - h - 8
-        room = room - h - 8
+        room = 0 -- (an open story has the tile to itself; "< All news" brings the list back)
         shown = 1
     else
         local x = order[1]
