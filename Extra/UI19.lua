@@ -96,11 +96,6 @@ function T.BuildRightNow(parent)
     hero.legend = UI.Text(hero, 10, "dim")
     hero.legend:SetPoint("BOTTOMLEFT", 0, 2)
     hero.legend:SetText(FT.C("accent", "—") .. " " .. L["the group against its usual"] .. "    " .. FT.C("purple", "- -") .. " " .. L["usual"] .. "    " .. FT.C("blue", "▮") .. " " .. L["sold"])
-    -- the story that moves this group, when there is one: one line under the chart, in place of the legend
-    hero.news = UI.Text(hero, 11, "text")
-    hero.news:SetPoint("BOTTOMLEFT", 0, 2)
-    hero.news:SetPoint("RIGHT", 0, 0)
-    if hero.news.SetWordWrap then hero.news:SetWordWrap(false) end
     hero.empty = UI.Text(hero, 12, "muted", "CENTER")
     hero.empty:SetPoint("CENTER", hero.chart.canvas, "CENTER")
     hero.empty:SetText(L["The group lines come with the next price file."])
@@ -134,7 +129,35 @@ function T.BuildRightNow(parent)
         r:SetScript("OnLeave", function(self) if self.key ~= T.heroKey then UI.SetTexColor(self.bg, "bg2", 0) end end)
         side.rows[i] = r
     end
-    side.newsTop, side.fit = 18 + ROWS * 32 + 6, ROWS
+    side.fit = ROWS
+    -- the news card (C2): the story that moves the charted group (else this week's newest that moves prices) - NEWS,
+    -- its headline, where and when; under it what it means. A click: its source link to copy
+    local card = CreateFrame("Button", nil, side)
+    side.news = card
+    UI.Fill(card, "bg2", 1, nil, 6)
+    UI.Border(card, "line", 1, nil, 6)
+    card.tag = CreateFrame("Frame", nil, card)
+    card.tag:SetSize(44, 16)
+    card.tag.bg = UI.RoundTex(card.tag, "BACKGROUND", "accent", 0.18)
+    card.tag.bg:SetAllPoints()
+    card.tag.text = UI.Text(card.tag, 10, "accent", "CENTER")
+    card.tag.text:SetPoint("CENTER")
+    card.tag.text:SetText(L["NEWS"])
+    card.tag:SetPoint("TOPLEFT", 10, -9)
+    card.head = UI.Text(card, 12, "text")
+    card.head:SetPoint("TOPLEFT", card.tag, "TOPRIGHT", 8, 1)
+    card.head:SetPoint("RIGHT", -10, 0)
+    card.head:SetJustifyV("TOP")
+    if card.head.SetWordWrap then card.head:SetWordWrap(true) end
+    if card.head.SetMaxLines then card.head:SetMaxLines(2) end
+    card.means = UI.Text(card, 11, "muted")
+    card.means:SetPoint("BOTTOMLEFT", 10, 8)
+    card.means:SetPoint("RIGHT", -10, 0)
+    if card.means.SetWordWrap then card.means:SetWordWrap(false) end
+    card:SetScript("OnClick", function(self)
+        local e = self.e
+        if e and e.url and FT.ShowLink then FT.ShowLink(T.Headline and T.Headline(e) or e.text or "", e.text or "", e.url) end
+    end)
 
     UI.OnSize(box, function(self, w, h)
         local heroW = math.floor((w - 48) * 0.60)
@@ -144,42 +167,23 @@ function T.BuildRightNow(parent)
         side:ClearAllPoints()
         side:SetPoint("TOPLEFT", hero, "TOPRIGHT", 16, 0)
         side:SetPoint("BOTTOMRIGHT", -16, 12)
-        -- as many groups as leave the news its room (a short window: one group, the news under it)
+        -- three groups, then the news card under them (a short window: fewer groups, the card stays)
         local sideH = math.max(0, h - 44 - 12)
-        side.fit = math.max(1, math.min(ROWS, math.floor((sideH - 18 - UI.RowH(110)) / 32)))
-        side.newsTop = 18 + side.fit * 32 + 6
+        local cardH = UI.RowH(64)
+        side.fit = math.max(1, math.min(ROWS, math.floor((sideH - 18 - cardH - 8) / 32)))
         for i, r in ipairs(side.rows) do
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -(18 + (i - 1) * 32))
             r:SetPoint("RIGHT", side, "RIGHT", 0, 0)
         end
-        T.PlaceNews(T.newsOpen ~= nil)
+        side.news:ClearAllPoints()
+        side.news:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -(18 + side.fit * 32 + 8))
+        side.news:SetPoint("RIGHT", side, "RIGHT", 0, 0)
+        side.news:SetHeight(cardH)
         FT.Debounce("todayRightNow", 0.05, function() if T.FillRightNow then T.FillRightNow() end end)
     end)
     T.rightNow = box
     return box
-end
-
--- the news: in the right column under the groups; a story opened takes the whole panel (Jay's E2: it opens in
--- place, the way back at its top), and goes back when it's closed
-function T.PlaceNews(open)
-    local t, box = T.newsTile, T.rightNow
-    if not (t and box) then return end
-    local side = box.side
-    t:ClearAllPoints()
-    if open then
-        t:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -30)
-        t:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, 10)
-        t:SetFrameLevel(box:GetFrameLevel() + 20)
-        T.newsRoom = math.max(40, (box:GetHeight() or 0) - 40)
-    else
-        t:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -side.newsTop)
-        t:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", 0, 0)
-        t:SetFrameLevel(box:GetFrameLevel() + 2)
-        T.newsRoom = math.max(40, (side:GetHeight() or 0) - side.newsTop)
-    end
-    local th = t:GetHeight() or 0
-    if th > 0 then T.newsRoom = th end
 end
 
 -- the newest price anyone saw (yours, a Wolf's, the feed's)
@@ -228,11 +232,13 @@ function T.FillRightNow()
         hero.chip:Set(pick.state)
         hero.chip:Show()
         hero.name:SetText(pick.name or "")
-        local say = Pct(pick.change)
-        if pick.live and pick.state == "falling" then say = string.format(L["%s  ·  Wolfs saw it %s"], say, FT.Ago(pick.live.t)) end
-        hero.change:SetText(say)
-        UI.SetTextColor(hero.change, ChangeColor(pick.state, pick.change))
         local s = E.Series(pick.key, range)
+        -- (Update 132.1: the header said -14%, the line ended at -7%) one number, the line's own: how far it moved
+        -- over its last day, then where the fall began
+        local d1 = E.Series(pick.key, "1D")
+        local ch = (d1 and d1.day) or pick.change
+        hero.change:SetText(Pct(ch) .. " " .. L["today"])
+        UI.SetTextColor(hero.change, ChangeColor(pick.state, ch))
         local ok = s and s.n and s.n >= 2
         if ok then
             local any = 0
@@ -255,24 +261,35 @@ function T.FillRightNow()
         hero.chart:Clear()
         hero.empty:Show()
     end
-    -- the news that touches the charted group (the watcher's groups), newest first
-    local story
-    if pick and T.NewsRows then
-        for _, x in ipairs(T.NewsRows(7)) do
-            for _, gk in ipairs(type(x.e.groups) == "table" and x.e.groups or {}) do
-                if gk == pick.key then story = x break end
-            end
-            if story then break end
+    -- the news card: the story that touches the charted group (the watcher's groups), else the newest this week
+    local story, first
+    for _, x in ipairs(T.NewsRows and T.NewsRows(7) or {}) do
+        first = first or x
+        for _, gk in ipairs(type(x.e.groups) == "table" and x.e.groups or {}) do
+            if pick and gk == pick.key then story = x break end
         end
+        if story then break end
     end
-    if story then
-        UI.FitBits(hero.news, FT.C("accent", L["NEWS"]) .. "  " .. (T.Headline and T.Headline(story.e) or story.e.text or "")
-            .. FT.C("dim", "  ·  " .. ((FT.Intel.Source(story.e.src) or {}).name or "")))
+    local card = box.side.news
+    local x = story or first
+    card.e = x and x.e or nil
+    if x then
+        local src = FT.Intel and FT.Intel.Source(x.e.src)
+        local ago = x.seen == FT.Day() and L["today"] or x.seen == FT.Day() - 1 and L["yesterday"] or string.format(L["%d days ago"], FT.Day() - x.seen)
+        card.head:SetText((T.Headline and T.Headline(x.e) or x.e.text or "") .. FT.C("dim", "  ·  " .. ((src and src.name) or "") .. ", " .. ago))
+        if story and pick and pick.state == "falling" then
+            card.means:SetText(FT.C("down", L["Not a dip: a new price."]) .. " " .. L["Crashes like this grind for a day or two."])
+        elseif story and pick then
+            card.means:SetText(string.format(L["It touches %s."], pick.name or "?"))
+        else
+            card.means:SetText(FT.C("dim", L["Click for its source."]))
+        end
+        card:Show()
     else
-        hero.news:SetText("")
+        card.head:SetText(FT.C("dim", L["No news that moves prices this week."]))
+        card.means:SetText("")
+        card:Show()
     end
-    hero.legend:SetShown(story == nil)
-    hero.news:SetShown(story ~= nil)
     -- the groups
     for i, r in ipairs(box.side.rows) do
         local m = i <= (box.side.fit or ROWS) and movers[i] or nil
@@ -280,9 +297,10 @@ function T.FillRightNow()
         if m then
             r.chip:Set(m.state)
             r.name:SetText(m.name or "")
-            r.pct:SetText(Pct(m.change))
-            UI.SetTextColor(r.pct, ChangeColor(m.state, m.change))
             local s = E.Series(m.key, "1D")
+            local ch = (s and s.day) or m.change
+            r.pct:SetText(Pct(ch))
+            UI.SetTextColor(r.pct, ChangeColor(m.state, ch))
             if s then r.spark:SetData({ values = s.values, n = s.n }) else r.spark:Clear() end
             UI.SetTexColor(r.bg, "bg2", m.key == T.heroKey and 1 or 0)
             r:Show()
@@ -295,4 +313,54 @@ end
 
 for _, ev in ipairs({ "FT_GROUPS_CHANGED", "FT_NET_CHANNEL", "FT_PRICES_CHANGED" }) do
     FT.On(ev, function() FT.Debounce("todayRightNow", 2, function() if T.FillRightNow then T.FillRightNow() end end) end)
+end
+
+
+---------------------------------------------------------------------------
+-- (Update 132.1) C2's money line: YOUR MONEY over the total, then the day's change, then gold / items / listed - one
+-- slim card. The old card's parts are hidden; the card itself stays (the page's "is Today showing" checks read it).
+---------------------------------------------------------------------------
+function T.BuildMoneyLine(own)
+    for _, child in ipairs({ own:GetChildren() }) do child:Hide() end
+    for _, r in ipairs({ own:GetRegions() }) do
+        if r.GetObjectType and (r:GetObjectType() == "FontString" or (r ~= own.bg and r:GetDrawLayer() == "ARTWORK")) then r:Hide() end
+    end
+    local m = CreateFrame("Frame", nil, own)
+    m:SetAllPoints()
+    m.label = UI.Text(m, 11, "muted")
+    m.label:SetPoint("TOPLEFT", 18, -12)
+    m.label:SetText(L["YOUR MONEY"])
+    m.worth = UI.Text(m, 24, "text")
+    m.worth:SetPoint("TOPLEFT", m.label, "BOTTOMLEFT", 0, -4)
+    m.change = UI.Text(m, 14, "down")
+    m.change:SetPoint("BOTTOMLEFT", m.worth, "RIGHT", 18, 1)
+    m.parts = UI.Text(m, 12, "dim")
+    m.parts:SetPoint("TOPLEFT", m.worth, "RIGHT", 18, -1)
+    m.parts:SetPoint("RIGHT", -18, 0)
+    if m.parts.SetWordWrap then m.parts:SetWordWrap(false) end
+    own.line = m
+    T.moneyLine = m
+end
+
+function T.FillMoneyLine()
+    local m = T.moneyLine
+    if not m then return end
+    local P = FT.Port
+    local worth = P.Worth()
+    m.worth:SetText(FT.Money(math.floor(worth), "gold"))
+    local lastMove, dayMove = P.WorthMoves()
+    local today = dayMove or lastMove
+    if today and today ~= 0 then
+        m.change:SetText((today > 0 and "+" or "-") .. FT.Money(math.floor(math.abs(today)), "gold") .. " " .. L["today"])
+        UI.SetTextColor(m.change, today > 0 and "up" or "down")
+    else
+        m.change:SetText(L["no change today"])
+        UI.SetTextColor(m.change, "dim")
+    end
+    local gold = P.Gold and P.Gold() or 0
+    local listed = P.ListedWorth and P.ListedWorth() or 0
+    local items = math.max(0, worth - gold - listed)
+    UI.FitBits(m.parts, string.format(L["gold %s  ·  items %s  ·  listed %s"], FT.Money(math.floor(gold), "short"),
+        FT.Money(math.floor(items), "short"), FT.Money(math.floor(listed), "short")))
+    return worth
 end

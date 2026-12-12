@@ -141,11 +141,17 @@ local function LiveStates(force)
         local x = FT.Hist.Latest(id)
         if x and not x.gone and x.p and x.source ~= "feed" and x.t > feedT and now - x.t <= LIVE_FRESH then
             local g = Group(id)
-            if g and F.HourLowsInto(id, lowsA, lowsB) and #lowsA >= 12 then
+            -- (Update 132.1, Jay's chat: "Book", "Staves" falling) materials and consumables only: gear and recipes
+            -- list a few odd pieces each and their lows jump around
+            local cls = g and math.floor(g / 100)
+            if g and (cls == 0 or cls == 7) and F.HourLowsInto(id, lowsA, lowsB) and #lowsA >= 12 then
+                local lastHour = lowsA[#lowsA]
                 wipe(liveBuf)
                 for i = 1, #lowsA do liveBuf[i] = lowsA[i] end
                 local base = Med(liveBuf)
-                if base and base > 0 then
+                -- and under the robot's own last hour too: a price that's only night-time cheap (its last hour was
+                -- low as well) isn't a fall that started now
+                if base and base > 0 and lastHour and x.p <= lastHour * 0.97 then
                     local a = acc[g]
                     if not a then a = { r = {}, t = 0 }; acc[g] = a end
                     a.r[#a.r + 1] = x.p / base
@@ -446,21 +452,33 @@ function E.Series(g, range)
         values[n], times[n], sold[n] = lv.p, lv.t, nil
     end
     -- where it turned: the last point at its level before the fall (a falling group only)
+    -- (Update 132.1: the highest point marked a spike, not the fall) the last point still at the group's level -
+    -- the median of the line's first half - after which it stays under it
     local s = Merged()[g]
     local turn
     if s and s.state == "falling" then
-        local top
-        for i = 1, n do if values[i] and (not top or values[i] >= top) then top = values[i]; turn = i end end
+        local half = {}
+        for i = 1, math.floor(n / 2) do if values[i] then half[#half + 1] = values[i] end end
+        local level = #half >= 3 and Med(half) or nil
+        if level then
+            for i = n - 1, 1, -1 do
+                if values[i] and values[i] >= level - 0.01 then turn = i break end
+            end
+        end
         if turn and turn >= n - 1 then turn = nil end
     end
-    c = { values = values, sold = sold, times = times, n = n, turn = turn, range = range, state = s and s.state, name = s and s.name or groupOf[g] }
+    -- the change over the range's last day (1D: 24 hours back; 1W / 1M: the day before)
+    local back = range == "1D" and 24 or 1
+    local last, prev
+    for i = n, 1, -1 do if values[i] then last = last or { i = i, v = values[i] } end end
+    if last then for i = last.i - back, 1, -1 do if values[i] then prev = values[i] break end end end
+    c = { values = values, sold = sold, times = times, n = n, turn = turn, range = range, state = s and s.state, name = s and s.name or groupOf[g],
+        day = (last and prev and prev > 0) and (last.v / prev - 1) or nil, level = last and (last.v - 1) or nil }
     series[key] = c
     return c
 end
 
--- a price came in: the live states again (at most once a minute); a group that starts falling now says so in chat,
--- once in six hours (no sound, no window - a chat line), and every call is worked out again
-local told = {}
+-- a price came in: the live states again (at most once a minute), and every call is worked out again
 local function LiveCheck()
     local before = liveSig
     LiveStates(true)
@@ -470,16 +488,7 @@ local function LiveCheck()
     liveSig = table.concat(parts, ",")
     if liveSig == before then return end
     wipe(cache)
-    for g, l in pairs(live) do
-        local s = Merged()[g]
-        if s and s.liveFall and (not told[g] or time() - told[g] > 6 * 3600) then
-            told[g] = time()
-            if FT.S and FT.S.chatGroups ~= false then
-                FT.Tell(string.format(L["%s are falling across the server: %d%% under their last day, seen by Wolfs just now. Wolf holds its buy calls on them until they settle."],
-                    s.name or "?", math.floor((1 - l.p) * 100 + 0.5)))
-            end
-        end
-    end
+    -- (Jay, Dec 12: "I don't really want chat spam at all") no chat line: Today's Right now shows it
     FT.Fire("FT_GROUPS_CHANGED")
 end
 local liveDirty = false

@@ -5,7 +5,7 @@
 --     channel you last spoke in: the one-click answer to a guildmate's "price check?". Nothing is ever sent for you.
 --   Shift-click an item link in chat (while you aren't typing) opens its card in Wolf.
 --   Wolf Data (beside Wolf, from the same download) from another version, or Wolf's Den's prices days old, or Wolf
---     updated while the game ran: one chat line says so, once a session.
+--     updated while the game ran: FT.PartsCheck() says so when asked (no chat line: Jay wants none).
 -- Settings > Interface turns the clicks off (FT.S.altCard, FT.S.shiftCard).
 local _, FT = ...
 local L = FT.L
@@ -104,9 +104,4 @@ function FT.PartsCheck()
     return out
 end
 
-FT.On("FT_READY", function()
-    C_Timer.After(20, function()
-        local ok, lines = pcall(FT.PartsCheck)
-        if ok then for _, line in ipairs(lines) do FT.Tell(line) end end
-    end)
-end)
+-- (Jay, Dec 12: no chat lines) the check is kept for /wolf debug and Settings; nothing is said in chat

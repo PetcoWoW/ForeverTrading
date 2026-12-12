@@ -223,8 +223,6 @@ local SETTINGS = {
         tip = "Alt-click an item in your bags, a chat link or the auction house: its price card (now, usual, the week's low, how fast it sells) goes in your chat box for you to send." },
     shiftCard = { "check", "Shift-click a chat link: its card",
         tip = "Shift-click an item link in chat while you aren't typing: its card opens in Wolf." },
-    chatGroups = { "check", "A group crashing: one line in chat",
-        tip = "When Wolfs on your server see a whole group (herbs, ore, cloth...) start falling, one chat line says so, at most once in six hours a group. No sound, no window." },
     netDeals = { "check", "Their deals in chat", tip = "A watchlist deal another Wolf user found: one line in chat (6 an hour at most)." },
     -- (Update 69) which pages get used, counted with no names: helps decide what Wolf keeps and what it folds away
     shareUsage = { "check", "Share which pages I use",
@@ -470,7 +468,7 @@ local SECTIONS = {
     { "Prices", "left", rows = { "cheapestWay" } },
     { "Alerts", "left", basic = true, rows = { "eyeChat", "sessionPanel", "autoSession", "autoLoad",
         { "meme", tip = "TO THE MOON and RUG PULL names on the Terminal, WHALE ALERT when one seller holds most of an item, APE IN on the strongest buys." },
-        "watchLive", "watchMaterials", "farmTips", "undercutAlert", "chatGroups" } },
+        "watchLive", "watchMaterials", "farmTips", "undercutAlert" } },
     { "Signals", "right", rows = { "minProfit", "minMargin", "sellAbove", "buyBelow", "avgDays", "holdTrends", "outlookAnchors",
         "spikeGuard", "spikeAbove", "fallBelow", "floodAbove", "dealBelow", "dealMin" } },
     { "Exchange", "right", rows = { "sharePrices", "netRealm", "netDeals", "shareUsage", AskRow } },

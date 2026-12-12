@@ -8,8 +8,8 @@
   Exchange can keep it to your guild and group. Every message is checked: one the game holds back waits and goes
   again, never lost.
 - **Crashes caught live.** When Wolfs see five or more items of a group (herbs, ore, cloth...) sitting 8%+ under
-  their last day, the group turns Falling at once - an hour sooner than the price robot's read - Wolf stops calling
-  buys in it, and one chat line says so (once in six hours a group; no sound, no window).
+  their last day, the group turns Falling at once - an hour sooner than the price robot's read - and Wolf stops calling
+  buys in it. Today's Right now shows it; nothing is said in chat.
 - **Today, simpler and live (your pick, C2).** Your money across the top; **Right now**: the moving group's chart -
   a smooth gold line with a soft glow, what sold under it, its usual as a dashed line, where the fall began, 1D / 1W /
   1M and a read-out on hover - with every moving group beside it (a tap charts it), how many Wolfs are on your server
@@ -28,9 +28,13 @@
 - **Clicks:** Alt-click an item (bags, chat links, the auction house): its price card in your chat box, for you to
   send. Shift-click an item link in chat: its card in Wolf. Settings > General turns them off.
 - **Snipe:** one press of yours a minute also reads the whole group that's moving, for the live crash line.
-- **Steadier:** a page that breaks says so in a small card at its foot and the rest of Wolf works; Wolf says in chat
-  when Wolf Data, Wolf's Den or Wolf itself is out of step. The companion puts Wolf's Den in beside Wolf.
+- **Steadier:** a page that breaks says so in a small card at its foot and the rest of Wolf works. The companion puts
+  Wolf's Den in beside Wolf.
 - Charts drawn the way Midas draws them (Rebo's Midas, MIT: its smooth line, credited in media/).
+- **Fixed the same night:** Today is C2 as drawn - the money line, Right now (chart, groups, one news card), your two
+  moves - with no old tiles; no chat lines from Update 132 (the crash line and the parts check are gone); the live
+  crash check reads materials and consumables only, and not night-time lows; a falling holding says what it's worth,
+  not a "+".
 
 ## Update 131 - Calls you can trust
 

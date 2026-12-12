@@ -283,7 +283,8 @@ function UI.GlowChart(parent, opts)
         if d.usual and not compact then
             local pr, pg, pb = UI.RGBA("purple")
             Dashed(self, left, Y(d.usual), left + pw, Y(d.usual), 1, pr, pg, pb, 0.85)
-            Text(self, W - 2, Y(d.usual), FT.L["usual"], "RIGHT", "purple", 10)
+            -- (Update 132.1) its word at the left end, above the line: the right end has the newest value
+            Text(self, left + 4, Y(d.usual) + 7, FT.L["usual"], "LEFT", "purple", 10)
         end
         -- the line: solid runs through seen points, a faint dash over a gap
         local pts, run = {}, {}
@@ -316,9 +317,11 @@ function UI.GlowChart(parent, opts)
             if not compact and d.fmt then Text(self, last.x + 8, last.y, d.fmt(last.v), "LEFT", GOLD, 11) end
         end
         if not compact then
-            if d.fmt then
-                Text(self, W - 2, bottom + ph - 4, d.fmt(hi), "RIGHT", "dim", 10)
-                Text(self, W - 2, bottom + 4, d.fmt(lo), "RIGHT", "dim", 10)
+            -- the top and bottom of the scale, unless the newest value's label sits there (a short chart: none)
+            if d.fmt and ph >= 90 then
+                local ly = last and last.y or -100
+                if math.abs((bottom + ph - 4) - ly) > 14 then Text(self, W - 2, bottom + ph - 4, d.fmt(hi), "RIGHT", "dim", 10) end
+                if math.abs((bottom + 4) - ly) > 14 then Text(self, W - 2, bottom + 4, d.fmt(lo), "RIGHT", "dim", 10) end
             end
             -- the time along the bottom: first, middle, last
             if d.times and d.timeFmt then

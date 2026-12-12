@@ -291,7 +291,6 @@ FT.DEFAULTS = {
     shareSend = true,       -- give our fresh scan to guild and group members who ask
     shareAsk = true,        -- (Update 109) under Share prices: ask by itself when the market's prices are an hour old
     sharePrices = true,     -- (Update 109) the one switch: the network - our scans out, others' in, guild, group and beyond
-    chatGroups = true,      -- (Update 132) a group that starts falling across the server: one chat line
     altCard = true,         -- (Update 132) Alt-click an item: its price card in your chat box
     shiftCard = true,       -- (Update 132) Shift-click a chat item link: its card in Wolf
     netRealm = true,        -- (Update 132) the server's hidden Wolf channel: every Wolf user on the server and side

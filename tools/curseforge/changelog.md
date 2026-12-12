@@ -2,8 +2,7 @@
 
 - Every Wolf on your server shares prices through one hidden channel (nothing shows in chat): what anyone sees at the
   auction house reaches everyone within a minute.
-- Crashes caught live: when Wolfs see a whole group falling, Wolf stops calling buys in it at once and says so in one
-  chat line.
+- Crashes caught live: when Wolfs see a whole group falling, Wolf stops calling buys in it at once (no chat lines).
 - Today: your money, then Right now - the moving group's chart (gold line, 1D / 1W / 1M, hover), the groups beside it
   and the news under them - then your moves.
 - News from Wowhead every 10 minutes, tied to the groups it moves.

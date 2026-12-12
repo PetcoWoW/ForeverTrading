@@ -3901,6 +3901,11 @@ step("update 132", function()
       assert(TT.rightNow.hero.chart.pts and #TT.rightNow.hero.chart.pts >= 2, "the hero chart has its line")
       assert(TT.rightNow.side.rows[1]:IsShown(), "the group is listed")
       for _, r in ipairs({ "1W", "1M" }) do TT.heroRange = r; TT.FillRightNow() end
+      -- (Update 132.1, Jay: "all these old tiles the mock-up didn't have") C2 as drawn: the money line, Right now,
+      -- two moves - no old tiles
+      assert(TT.moneyLine and TT.moneyLine:IsVisible() and TT.moneyLine.worth:GetText() ~= "", "the money line")
+      assert(not TT.newsTile:IsShown() and not TT.auctions:IsShown() and not TT.coming2:IsShown(), "no old tiles")
+      assert(not TT.tonight.alt:IsShown() and not TT.tonight.cards[3]:IsShown(), "two moves, no alt line")
       TT.heroRange = nil
     end
   end)
@@ -8923,44 +8928,62 @@ step("v0.51", function()
       -- (Update 130, M1) one story: it leads - its headline, where it's from, its moves (or that there are none yet)
       -- (other news this week - the recipe changes above - may lead: it's the story that moved prices most; ours is
       -- the lead or a line under it)
-      local lead = TT.newsTile.lead
-      assert(lead and lead:IsShown() and lead.head:GetText() ~= "", "the news tile leads with a story")
-      assert(lead.cells[1]:IsShown() or lead.none:GetText() ~= "", "what it moved, or that nothing has yet")
-      local ours = lead.e and lead.e.id == "t-news" and lead or nil
-      for _, r in ipairs(TT.newsTile.stories or {}) do if r:IsShown() and r.e and r.e.id == "t-news" then ours = r end end
-      -- (its headline, cut to the room the tile has at this window size)
-      assert(ours and ours.head:GetText():find("^A test"), "this week's story is on the tile")
-      assert(ours.when:GetText():find("Wowhead", 1, true), "where it's from")
-      assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
-      -- (E2) a click opens it in place: what it said, its source to copy; Close folds it back
-      ours:GetScript("OnClick")(ours)
-      local open = TT.newsTile.open
-      assert(open and open:IsShown() and open.e.id == "t-news", "a click opens the story in place")
-      assert(open.note:GetText() == "A test story." and open.copy:IsShown(), "what it said, and its link to copy")
-      -- (Update 131) inside the tile: its bottom no lower than the tile's, and the way back at its top
-      assert(open:GetBottom() >= TT.newsTile:GetBottom() - 1, "the open story stays inside its tile")
-      assert(open.back:GetTop() >= open.head:GetBottom(), "the way back sits at the top")
-      for _, r in ipairs(TT.newsTile.stories or {}) do assert(not r:IsShown(), "an open story has the tile to itself") end
-      open.back:GetScript("OnClick")(open.back)
-      assert(not open:IsShown() and lead:IsShown(), "< All news folds it back")
-      -- a second story: one line under the lead, its moves as pills or "No price move yet"
-      table.insert(FT.FEED.intel.entries, { id = "t-news2", kind = "rule", lean = "up", strength = 1, src = "blizzard",
-        text = "Another story.", items = { 99999999 }, seen = date("%Y-%m-%d", time()), scope = "all" })
-      FT.Intel.Changed()
-      TT.FillNews()
-      -- (Update 131) a line of its own when the tile has room for it, else counted ("1 more this week"); never past
-      -- the tile's foot
-      local st = TT.newsTile.stories and TT.newsTile.stories[1]
-      if st and st:IsShown() then
-        assert(st.head:GetText() ~= "" and (st.quiet:GetText() ~= "" or st.pills[1]:IsShown()), "the other story: a line, its moves as pills or none yet")
-        assert(st:GetBottom() >= TT.newsTile:GetBottom() - 1, "inside the tile")
+      -- (Update 132.1, Jay's C2 as drawn) Today's news is Right now's one card: the story, where it's from, what it
+      -- means; a click: its source to copy
+      if TT.simpleC2 then
+        FT.Show("today"); TT.Refresh(); TT.FillRightNow()
+        local card = TT.rightNow.side.news
+        assert(card:IsShown() and card.head:GetText():find("A test", 1, true) and card.head:GetText():find("Wowhead", 1, true), "the news card: the story and where it's from")
+        assert(not TT.newsTile:IsShown(), "no old news tile")
+        local shown
+        local keepLink = FT.ShowLink
+        FT.ShowLink = function(_, _, url) shown = url end
+        card:GetScript("OnClick")(card)
+        FT.ShowLink = keepLink
+        assert(shown == "https://www.wowhead.com/x", "a click: its source")
       else
-        assert((TT.newsTile.go:GetText() or ""):find("more this week", 1, true), "no room: counted under the lead")
+        -- (Update 132.1, C2: the news sits in Right now's column, a line a story - no lead block)
+        local c2 = false
+        local lead = c2 and TT.newsTile.stories and TT.newsTile.stories[1] or TT.newsTile.lead
+        assert(lead and lead:IsShown() and lead.head:GetText() ~= "", "the news tile leads with a story")
+        assert(c2 or lead.cells[1]:IsShown() or lead.none:GetText() ~= "", "what it moved, or that nothing has yet")
+        local ours = (not c2 and lead.e and lead.e.id == "t-news") and lead or nil
+        for _, r in ipairs(TT.newsTile.stories or {}) do if r:IsShown() and r.e and r.e.id == "t-news" then ours = r end end
+        -- (its headline, cut to the room the tile has at this window size)
+        assert(ours and ours.head:GetText():find("^A test"), "this week's story is on the tile")
+        assert(ours.when:GetText():find("Wowhead", 1, true), "where it's from")
+        assert(not TT.newsTile.note:IsShown(), "no paragraph of text")
+        -- (E2) a click opens it in place: what it said, its source to copy; Close folds it back
+        ours:GetScript("OnClick")(ours)
+        local open = TT.newsTile.open
+        assert(open and open:IsShown() and open.e.id == "t-news", "a click opens the story in place")
+        assert(open.note:GetText() == "A test story." and open.copy:IsShown(), "what it said, and its link to copy")
+        -- (Update 131) inside the tile: its bottom no lower than the tile's, and the way back at its top
+        assert(open:GetBottom() >= TT.newsTile:GetBottom() - 1, "the open story stays inside its tile")
+        assert(open.back:GetTop() >= open.head:GetBottom(), "the way back sits at the top")
+        for _, r in ipairs(TT.newsTile.stories or {}) do assert(not r:IsShown(), "an open story has the tile to itself") end
+        if c2 then assert(open:GetBottom() >= TT.rightNow:GetBottom() - 1, "an open story takes Right now, inside it") end
+        open.back:GetScript("OnClick")(open.back)
+        assert(not open:IsShown() and lead:IsShown(), "< All news folds it back")
+        -- a second story: one line under the lead, its moves as pills or "No price move yet"
+        table.insert(FT.FEED.intel.entries, { id = "t-news2", kind = "rule", lean = "up", strength = 1, src = "blizzard",
+          text = "Another story.", items = { 99999999 }, seen = date("%Y-%m-%d", time()), scope = "all" })
+        FT.Intel.Changed()
+        TT.FillNews()
+        -- (Update 131) a line of its own when the tile has room for it, else counted ("1 more this week"); never past
+        -- the tile's foot
+        local st = TT.newsTile.stories and TT.newsTile.stories[1]
+        if st and st:IsShown() then
+          assert(st.head:GetText() ~= "" and (c2 or st.quiet:GetText() ~= "" or st.pills[1]:IsShown()), "the other story: a line, its moves as pills or none yet")
+          assert(st:GetBottom() >= TT.newsTile:GetBottom() - 1, "inside the tile")
+        else
+          assert((TT.newsTile.go:GetText() or ""):find("more this week", 1, true), "no room: counted under the lead")
+        end
+        FT.FEED.intel = { v = 1, entries = {} }
+        FT.Intel.Changed()
+        TT.FillNews()
+        assert(TT.newsTile.note:GetText():find("No hotfix"), "a quiet week says so")
       end
-      FT.FEED.intel = { v = 1, entries = {} }
-      FT.Intel.Changed()
-      TT.FillNews()
-      assert(TT.newsTile.note:GetText():find("No hotfix"), "a quiet week says so")
       FT.FEED.intel = keepIntel
       FT.Intel.Changed()
       -- (Update 116) Coming up: a week-long event (the Faire) is said once, not on every day; a one-day event (the raids

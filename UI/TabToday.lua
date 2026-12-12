@@ -1225,7 +1225,7 @@ local function MoveRow(parent, lead)
         if x.id then self.icon:SetItem(x.id) elseif x.icon then self.icon:SetIcon(x.icon) end
         self.icon:SetShown(x.id ~= nil or x.icon ~= nil)
         local name = x.name or (x.id and FT.ItemText(x.id, 30)) or ""
-        UI.FitBits(self.name, self.lead and (name .. "   " .. FT.C("accent", L["BEST NOW"])) or name)
+        UI.FitBits(self.name, (self.lead and not x.warn) and (name .. "   " .. FT.C("accent", L["BEST NOW"])) or name)
         local why = Sentence((x.case and x.case.why) or x.what or x.tip or "")
         -- (what to do, unless it's the name again; then why)
         local price = x.price
@@ -1305,7 +1305,11 @@ local function ComingTile(parent)
 end
 
 function T.BuildSimple(p, own)
-    local rowsH = { UI.RowH(124), UI.RowH(214) }
+    -- (Update 132.1, Jay: "looks like a mess") with Right now in the middle: a shorter money card and two moves, so the
+    -- chart has room on a normal-sized window
+    local c2 = T.BuildRightNow ~= nil
+    local rowsH = c2 and { UI.RowH(70), UI.RowH(176) } or { UI.RowH(124), UI.RowH(214) }
+    T.moveCount = c2 and 2 or 3
     -- top: your money, two columns wide (the strip, as it was), then two tiles
     local row1 = CreateFrame("Frame", nil, p)
     row1:SetPoint("TOPLEFT", PAD, -PAD)
@@ -1437,7 +1441,7 @@ function T.BuildSimple(p, own)
         -- the lead row, then the other two filling what's left
         local leadH = UI.RowH(66)
         local top = 28
-        local rest = math.floor((ch - top - leadH - 8 - 6) / 2)
+        local rest = math.floor((ch - top - leadH - 8 - 6) / math.max(1, (T.moveCount or 3) - 1))
         for i, c in ipairs(self.cards) do
             c:ClearAllPoints()
             if i == 1 then
@@ -1459,11 +1463,16 @@ function T.BuildSimple(p, own)
     -- moving group's chart, the groups, and the news in its right column. Your auctions and Coming up leave Today
     -- (what's listed is in your money; the calendar has its own tab)
     if T.BuildRightNow then
+        -- (Update 132.1, Jay: "refer to the mock-up I signed off on... all these old tiles the mock-up didn't have")
+        -- C2 as drawn: the money line, Right now (its own news card), your two moves - nothing else
         T.BuildRightNow(row3)
-        news:SetParent(T.rightNow)
-        news:SetFrameLevel(T.rightNow:GetFrameLevel() + 2)
+        news:Hide()
         auc:Hide()
+        tonight.alt:Hide()
+        tonight.floor:Hide()
+        box.label:SetText(L["YOUR MOVES"])
         T.simpleC2 = true
+        if T.BuildMoneyLine then T.BuildMoneyLine(own) end
     else
         UI.OnSize(row3, function(self, w, h)
             local third = math.floor((w - 2 * GAP) / 3)
@@ -1911,7 +1920,7 @@ end
 
 local function FillNews()
     local t = T.newsTile
-    if T.PlaceNews then T.PlaceNews(T.newsOpen ~= nil) end
+    if T.simpleC2 then return end -- (C2: Right now's news card says it)
     local rows = T.NewsRows(7)
     t.moves:SetText("")
     FillRows(t, {}, 3)
@@ -1947,7 +1956,7 @@ local function FillNews()
     end
     -- (Update 131) the room the tile really has: nothing drawn past its foot (the more there are, "N more this week")
     local tileH = t:GetHeight() or 0
-    local room = ((tileH > 0 and tileH) or (T.newsRoom and T.newsRoom >= UI.RowH(120) and T.newsRoom) or UI.RowH(220)) - 32 - 24
+    local room = ((tileH > 0 and tileH) or (T.newsRoom and T.newsRoom >= UI.RowH(120) and T.newsRoom) or UI.RowH(220)) - 32 - (T.simpleC2 and 14 or 24)
     local y = -32
     local W = -12
     local shown = 0
@@ -1995,6 +2004,9 @@ local function FillNews()
         y = y - h - 8
         room = 0 -- (an open story has the tile to itself; "< All news" brings the list back)
         shown = 1
+    elseif T.simpleC2 then
+        -- (Update 132.1) in Right now's column: a line a story, no lead block (its moves didn't fit the column)
+        if t.lead then t.lead:Hide() end
     else
         local x = order[1]
         local b = LeadBlock(t)
@@ -2025,8 +2037,9 @@ local function FillNews()
     -- the rest, a line each, as many as fit
     local per = UI.RowH(36) + 6
     local slot = 0
+    local skip = open or ((T.simpleC2 and not open) and 0) or 1
     for k, x in ipairs(order) do
-        if k ~= (open or 1) then
+        if k ~= skip then
             if room < per then break end
             slot = slot + 1
             local r = StoryRow(t, slot)
@@ -2036,7 +2049,7 @@ local function FillNews()
             r:SetPoint("RIGHT", t, "RIGHT", W, 0)
             local pills = 0
             for p = 1, 2 do
-                local pill, m = r.pills[p], x.moved[p]
+                local pill, m = r.pills[p], not T.simpleC2 and x.moved[p] or nil
                 if m then
                     pill.text:SetText((FT.Name(m.id) or ("#" .. m.id)) .. "  " .. Pct(m.ch))
                     pill:SetWidth(math.floor((pill.text:GetStringWidth() or 60) + 18))
@@ -2046,7 +2059,7 @@ local function FillNews()
                     pill:Hide()
                 end
             end
-            r.quiet:SetText(pills == 0 and L["No price move yet"] or "")
+            r.quiet:SetText((pills == 0 and not T.simpleC2) and L["No price move yet"] or "")
             local right = pills == 0 and r.quiet or r.pills[pills]
             r.head:ClearAllPoints()
             r.head:SetPoint("TOPLEFT", 0, -2)
@@ -2081,7 +2094,9 @@ function T.BestMoves(n)
                 name = (x.kind == "READY" or not item) and x.title or item,
                 price = (x.kind == "READY" or not item) and nil or x.title,
                 what = (x.reasons and x.reasons[1]) and table.concat(x.reasons, ". ") or x.why,
-                gold = "+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short"), go = L[c[3]], mins = x.mins,
+                -- (Update 132.1) a warning about what you hold says what it's worth now, not a "+" like a gain
+                gold = x.kind == "WARN" and (FT.C("muted", L["worth"] .. " ") .. FT.C("text", FT.Money(math.floor(x.shown or x.gold or 0), "short")))
+                    or ("+" .. FT.Money(math.floor(x.shown or x.gold or 0), "short")), warn = x.kind == "WARN" or nil, go = L[c[3]], mins = x.mins,
                 sure = L[x.sure or "maybe"],
                 click = x.click or (x.case and x.case.recipe and FT.Make and FT.Make.Open and function() FT.Make.Open(x.case.recipe) end) or nil }
         end
@@ -2118,7 +2133,7 @@ function T.FillSimple()
     T.tonight.alt:SetText(a and string.format(L["On %s: make %d %s (+%s)  ·  switch to them to see their moves"], a.who or "?", a.make,
         FT.ItemText(a.id, 22), FT.Money(math.floor(a.gold), "short")) or "")
     for i, c in ipairs(T.tonight.cards) do
-        local x = moves[i]
+        local x = i <= (T.moveCount or 3) and moves[i] or nil
         if x then c:Fill(x); c:Show() else c:Hide() end
     end
     local quiet = #moves == 0
@@ -2132,8 +2147,7 @@ function T.FillSimple()
     if FT.Trust and FT.Trust.Shown then
         for _, x in ipairs(moves) do if not x.case then FT.Trust.Shown(x) end end
     end
-    if not T.simpleC2 then FillComing2() end
-    FillNews()
+    if not T.simpleC2 then FillComing2(); FillNews() end
     if T.FillRightNow then T.FillRightNow() end
     local floorLine = FT.Trust and FT.Trust.FloorLine and FT.Trust.FloorLine()
     -- (Update 128) how fresh the prices are is said once, in the window's corner: not again here
@@ -2789,6 +2803,8 @@ function T.TickTo(worth)
 end
 
 function T.FillMoney()
+    -- (Update 132.1, C2) the money line shows it; the old card's parts (hidden) keep their numbers too
+    if T.simpleC2 and T.FillMoneyLine then T.FillMoneyLine() end
     T.label:SetText(L["Your money"])
     T.purse:SetTexture(ICONS.purse)
     for _, f in ipairs({ T.tile, T.goal, T.comingBtn, T.marketBtn }) do f:Hide() end
