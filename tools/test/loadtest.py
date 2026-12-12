@@ -118,6 +118,62 @@ local function oldEngine(name, fn)
 end
 collectgarbage("collect")
 print(string.format("memory after login: %d KB (the test's world included)", collectgarbage("count")))
+-- (Update 131) the engine: the price study's rule table (Extra\Logic21.lua), on reads put in by hand
+step("the engine: the study's rule table", function()
+  local F, E = FT.Feed, FT.Engine
+  local saveRead, saveIDs, savePrice, saveDaily = F.Read, F.ReadIDs, FT.Price, FT.Hist.Daily
+  local reads, live, ids = {}, {}, {}
+  local function R(id, t) reads[id] = t; ids[id] = true end
+  -- (ids not divisible by 5: the mock's herbs - one group)
+  R(990001, { usual = 1000, vwap = 800, swing = 0.2, thru = 0.7, salesx = 1 })      -- a clean dip
+  R(990002, { usual = 1000, vwap = 700, swing = 0.2, thru = 0.2, salesx = 0.3 })    -- unsold, buyers quiet: a trap
+  R(990003, { usual = 1000, vwap = 800, swing = 0.2, thru = 0.2, salesx = 1 })      -- one flag: risky
+  R(990004, { usual = 1000, vwap = 1000, swing = 0.2, thru = 0.7, salesx = 1 })     -- nothing to do
+  R(990006, { usual = 1000, vwap = 1000, swing = 0.2, thru = 0.7, salesx = 1 })     -- a lone cheap listing
+  for k = 7, 14 do if k % 5 ~= 0 then R(990000 + k, { usual = 1000, vwap = 1000, swing = 0.2, thru = 0.7, salesx = 1 }) end end
+  live[990006] = 500
+  F.Read = function(id) return reads[id] end
+  F.ReadIDs = function() return ids end
+  FT.Price = function(id) return live[id] or (reads[id] and reads[id].vwap), time() - 60, "mine", 10 end
+  FT.Hist.Daily = function(id)
+    local out = {}
+    for d = 1, 7 do out[#out + 1] = { day = FT.Day() - d, l = 900 } end
+    return out
+  end
+  local ok, err = pcall(function()
+    E.Forget()
+    local function V(id) local c = E.Call(id); return c.verdict .. ":" .. c.tag end
+    assert(V(990001) == "BUY:dip", "a clean dip is a buy: " .. V(990001))
+    assert(V(990002) == "WAIT:trap", "two flags: a trap: " .. V(990002))
+    assert(E.Call(990002).plain:find("aren't selling") and E.Call(990002).plain:find("quiet"), "the trap says its flags: " .. E.Call(990002).plain)
+    assert(V(990003) == "WAIT:risky", "one flag: risky: " .. V(990003))
+    assert(V(990004) == "HOLD:fair", "at its usual: nothing to do: " .. V(990004))
+    assert(V(990006) == "BUY:snipe", "a lone cheap listing: a snipe: " .. V(990006))
+    -- the pages' kinds: a trap is AVOID to who hasn't got it, WATCH to who has
+    local s = { id = 990002, price = 700 }
+    assert(FT.An.Call(s, 0).kind == "AVOID" and FT.An.Call(s, 5).kind == "WATCH", "a trap's kinds")
+    assert(FT.An.Call({ id = 990001, price = 800 }, 0).kind == "BUY", "a dip's kind")
+    -- the whole group falls: every herb waits, the snipe too
+    for id in pairs(ids) do reads[id].p24, reads[id].l24, reads[id].p6, reads[id].fell = 0.88, 1.4, 0.95, 0.88 end
+    FT.Feed.House().t = (FT.Feed.House().t or 0) + 1
+    assert(V(990001) == "WAIT:group_falling" and V(990006) == "WAIT:group_falling", "a falling group: no buys: " .. V(990001))
+    assert(E.Alerts()[1] and E.Alerts()[1].state == "falling", "Today's alert has it")
+    -- settled: flat 6 hours, listings eased - calls reopen
+    for id in pairs(ids) do reads[id].p24, reads[id].l24, reads[id].p6 = 0.99, 1.05, 1.0 end
+    FT.Feed.House().t = FT.Feed.House().t + 1
+    assert(V(990001) == "BUY:dip", "settled: the dip is a buy again: " .. V(990001))
+    assert(E.GroupState(990001).state == "settling", "the group is settling")
+    -- every changed call is logged
+    local n = 0
+    for _, x in ipairs(FT.db.callLog or {}) do if x[2] == 990001 then n = n + 1 end end
+    assert(n >= 3, "the call log has the dip's changes: " .. n)
+  end)
+  F.Read, F.ReadIDs, FT.Price, FT.Hist.Daily = saveRead, saveIDs, savePrice, saveDaily
+  FT.Feed.House().t = (FT.Feed.House().t or 0) + 1
+  E.Forget()
+  assert(ok, err)
+end)
+
 step("slash", function() SlashCmdList["WOLFOFBOOTYBAY"]("") end)
 mock.run(1)
 for _, tab in ipairs({ "today", "market", "make", "you", "signals", "radar", "pvp", "calc", "portfolio", "sessions", "sell", "settings", "craft" }) do
@@ -2819,102 +2875,6 @@ step("one call", function()
     local sig, _, _, label = FT.Port.HeldCall(r.id, r.stats, r.qty)
     assert(sig == r.signal and label == r.label, "one held call: " .. r.id)
   end
-end)
--- (Update 128, calls that follow the price) a new price for one item works out that item's call again (not the day's
--- frozen one), and leaves every other call as it was; a BUY at today's price never repeats the price in its words; a
--- call doesn't flip on small moves; an open list holds its rows still between re-sorts; an old price says its age
-step("calls follow the price", function()
-  local B, H = FT.Brain, FT.Hist
-  -- the band: a dip stays a dip until it's back within 5%, a spike stays until it's under 8% over
-  local seq = { { -0.12, "dip" }, { -0.07, "dip" }, { -0.04, "normal" }, { 0.16, "spike" }, { 0.10, "spike" }, { 0.05, "normal" }, { -0.07, "normal" } }
-  for i, x in ipairs(seq) do
-    local got = B.StateOf("test-band", x[1])
-    assert(got == x[2], ("the band, step %d: %+.2f should be %s, was %s"):format(i, x[1], x[2], got))
-  end
-  -- two items with calls: one gets a new price, the other doesn't
-  local a, b
-  for _, id in ipairs(B.Candidates()) do
-    local c = B.Call(id, FT.An.Stats(id))
-    local s = FT.An.Stats(id)
-    if c and c.market and s and s.price and s.listed then
-      if not a then a = id elseif not b then b = id break end
-    end
-  end
-  assert(a and b, "two items with calls")
-  H.TakeChanged("brain") -- (start from nothing changed)
-  local before, other = B.Call(a, FT.An.Stats(a)), B.Call(b, FT.An.Stats(b))
-  local cheap = math.max(1, math.floor(before.market.normal * 0.6))
-  local la = H.Latest(a)
-  H.Observe(a, cheap, 50, 5, math.max(time(), (la and la.t or 0) + 60), "mine")
-  FT.Fire("FT_PRICES_CHANGED", "mine")
-  local after = B.Call(a, FT.An.Stats(a))
-  assert(after ~= before, "a new price: the call is worked out again")
-  assert(after.market.now == cheap, "the new call is on the new price: " .. tostring(after.market.now) .. " vs " .. cheap)
-  assert(after.market.state == "dip", "40% under normal is a dip: " .. tostring(after.market.state))
-  assert(B.Call(b, FT.An.Stats(b)) == other, "an item whose price didn't change keeps its call")
-  -- no price copied into the words when buying at today's price
-  local n = 0
-  for _, id in ipairs(B.Candidates()) do
-    local c = B.Call(id, FT.An.Stats(id))
-    if c and (c.verdict == "BUY" or c.verdict == "SELL") and c.where then
-      n = n + 1
-      assert(not c.say:find(FT.L["under"] .. " " .. FT.Money(c.market.now, "short"), 1, true), "a BUY at today's price says where it sits, not the price: " .. c.say)
-      assert(c.say:find(c.where, 1, true), "it says where the price sits: " .. c.say)
-    end
-  end
-  print("calls at today's price, said against normal: " .. n)
-  -- an old price says its age
-  local old = time() - 3 * 3600
-  H.Observe(b, other.market.now, 50, 5, old + 1, "mine") -- (older than its newest look: not taken)
-  local s = FT.An.Stats(b)
-  local c = B.Call(b, s)
-  if c and c.t and time() - c.t >= 3600 then assert(c.say:find(FT.L["price seen %s"]:format(FT.Ago(c.t)), 1, true), "an old price says its age: " .. c.say) end
-  -- an open list holds still between re-sorts; a row whose call changed moves
-  local rows = { { id = 1, signal = "BUY" }, { id = 2, signal = "BUY" }, { id = 3, signal = "STOCK" } }
-  FT.Steady("test-list", rows)
-  local again = FT.Steady("test-list", { { id = 2, signal = "BUY" }, { id = 1, signal = "BUY" }, { id = 3, signal = "STOCK" } })
-  assert(again[1].id == 1 and again[2].id == 2, "rows hold their places between re-sorts")
-  local moved = FT.Steady("test-list", { { id = 3, signal = "BUY" }, { id = 1, signal = "BUY" }, { id = 2, signal = "BUY" } })
-  assert(moved[1].id == 3, "a row whose call changed goes where its new call puts it")
-end)
--- (Update 128, scans feed the picture) the hours after the hourly file, from scans: they slide the brain's 24-hour
--- typical without a /reload; and the selling-out flag says its day and lapses
-step("scans feed the picture", function()
-  local B, H, F = FT.Brain, FT.Hist, FT.Feed
-  -- (the test feed may have no hourly lines: one made-up item gets 24 hours at 1000 - a real one's prices, seen at
-  -- 3x for 12 hours ahead, would be wrong for every step after)
-  local id = 999128
-  local realH = F.HourLowsInto
-  F.HourLowsInto = function(x, a, b, ...)
-    if x ~= id then return realH(x, a, b, ...) end
-    for k = #a, 1, -1 do a[k] = nil end
-    for k = #b, 1, -1 do b[k] = nil end
-    for k = 1, 24 do a[k] = 1000; b[k] = 1000 end
-    return true
-  end
-  B.ForgetItem(id)
-  local t24 = B.Typical(id)
-  assert(t24 == 1000, "the file's typical: " .. tostring(t24))
-  local ft = F.Time() or time()
-  local base = math.max(ft, time() - 3600 * 6)
-  local la = H.Latest(id)
-  local start = math.max(base, (la and la.t or 0)) + 60
-  for k = 0, 11 do H.Observe(id, math.floor(t24 * 3), 50, 5, start + k * 3600, "mine"); FT.Fire("FT_PRICES_CHANGED", "mine") end
-  local after = B.Typical(id)
-  print(("scans feed the picture: typical %d before, %d after 12 hours seen at 3x"):format(t24, after))
-  assert(after > t24, "12 hours seen at three times the price move the day's typical")
-  F.HourLowsInto = realH
-  B.ForgetItem(id)
-  -- selling out: today's from what Wolf saw, else the robot's day while it's yesterday; older lapses
-  local realP, realT = F.Pressure, F.Time
-  F.Pressure = function() return "up" end
-  F.Time = function() return time() end
-  local p, d = FT.Sales.Pressure(12345678)
-  assert(p == "up" and d == FT.Day() - 1, "the robot's day: yesterday")
-  assert(FT.Sales.PressureWhen(d) == FT.L["yesterday"], "said as yesterday")
-  F.Time = function() return time() - 4 * 86400 end
-  assert(FT.Sales.Pressure(12345678) == nil, "a flag from days ago has lapsed")
-  F.Pressure, F.Time = realP, realT
 end)
 -- (Update 82, the audit) the tags every list shares
 step("no tags", function()
@@ -9547,59 +9507,6 @@ step("spots for one character", function()
   assert(hasNodes, "a miner sees the ore loops")
   c.profs = savedProfs
   FT.Me.SetFarmFor(saved)
-end)
--- (Update 74) Wolf's brain: the rulebook from the auction-house study, one call everywhere
-oldEngine("the brain", function()
-  local An = FT.An
-  local function S(t)
-    -- (Update 76: gold-scale prices - a buy must make a gold back)
-    local s = { id = 999101, price = 80000, avg = 100000, fair = 100000, avgN = 10, dev = -0.2, ch7 = -0.2, listed = 100, span = 14,
-      sales = { hours = 72, perDay = 50, sold = 150 }, behavior = {} }
-    for k, v in pairs(t or {}) do s[k] = v end
-    return s
-  end
-  -- 2: a dump on a market that sells is the buy, and the page says so too (no "don't buy, it's dumped")
-  local s = S({ dumping = true })
-  local k = An.BuySignal(s)
-  assert(k == "BUY" and s.rule == "buydump", "a dump that sells: BUY (" .. tostring(k) .. " " .. tostring(s.rule) .. ")")
-  local c = An.Call(S({ dumping = true }), 0)
-  assert(c.kind == "BUY" and c.size and c.size >= 1, "the call agrees: BUY, with a size")
-  -- dumped but not cheap yet: wait
-  c = An.Call(S({ dumping = true, dev = -0.05, price = 95000, ch7 = -0.05 }), 0)
-  assert(FT.Verdict(c.kind) ~= "BUY", "dumped, not cheap yet: not a buy (" .. tostring(c.kind) .. ")")
-  -- 4 (Update 76): cheaper for weeks with lower lows: still a buy (Forever's prices say those dips come back), a
-  -- smaller one
-  s = S({ dumping = true, sinking = true })
-  k = An.BuySignal(s)
-  assert(k == "BUY" and s.rule == "buysupply", "sliding for weeks: a small buy (" .. tostring(k) .. " " .. tostring(s.rule) .. ")")
-  assert((An.BuySize(s)) <= math.max(1, (An.BuySize(S({ dumping = true })))), "half the size")
-  -- 76: a buy that can't make a gold back is FAIR
-  s = S({ price = 80, avg = 100, fair = 100 })
-  k = An.BuySignal(s)
-  assert(k == "FAIR" and s.rule == "small", "a copper flip: not worth the trip (" .. tostring(k) .. ")")
-  -- 76: every item has a price to get in at
-  assert(An.Entry(S({})) == math.floor(100000 * (1 - FT.S.buyBelow / 100)), "the entry price")
-  -- 5: the bagspace trap
-  s = S({ sales = { hours = 72, perDay = 1.5, sold = 5 }, listed = 50, ch7 = 0 })
-  k = An.BuySignal(s)
-  assert(k == "WATCH" and s.rule == "bagspace", "weeks of slow stock: WAIT (" .. tostring(s.rule) .. ")")
-  -- 10: yours, dumped on panic: hold; cheaper for weeks: no point waiting
-  s = S({ dumping = true })
-  k = An.SellSignal(s)
-  assert(k == "HOLD" and s.rule == "panic", "a panic dump of yours: HOLD (" .. tostring(s.rule) .. ")")
-  s = S({ sinking = true })
-  k = An.SellSignal(s)
-  assert(k == "FAIR" and s.rule == "supply", "more supply: no point waiting")
-  -- the scorecard grades the new rules
-  assert(An.Right("buydump", 100, 104) == true and An.Right("bagspace", 100, 100) == true and An.Right("panic", 100, 90) == false, "graded")
-  -- 6: a size never more than a slice of your gold
-  local q = An.BuySize(S({ price = 10000000 }))
-  assert(q and q * 10000000 <= math.max(GetMoney() * 0.15, 10000000), "sized to your gold")
-  -- one call: the tooltip, the item page and the badges read FT.Call
-  local id = FT.Market.Rows()[1].id
-  local call = FT.Call(id)
-  assert(call and call.kind, "FT.Call")
-  if FT.Port.Count(id) == 0 then assert(FT.Verdict(call.kind) ~= "HOLD" and FT.Verdict(call.kind) ~= "SELL", "said to you") end
 end)
 
 -- Update 75: the search filter, Raid & PvP, the item page, Enchanting, Farm

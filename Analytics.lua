@@ -872,56 +872,27 @@ end
 -- side; the other side rides in the hover. Health still guards a buy: a market pushed up by a few listings or one
 -- that hardly sells is no place to buy, whatever the brain's reasons.
 local RuleConfFor
-local function SureWord(c)
-    return (c >= 0.8 and "sure") or (c >= 0.5 and "likely") or "guess"
-end
 local BRAIN_SIZE = { small = 3, half = 2, full = 1 }
-local function BrainCall(s, own, b, health)
+-- (Update 131) the page's call is the engine's (Extra\Logic21.lua), said to who has it and who doesn't. The old guards
+-- (pumped, stagnant, a rule's record) and the rulebook's fallback are archived (tools/archive/update-131): the
+-- engine's flags are the guards now, tested.
+local CONF = { snipe = "sure", dip = "likely", trap = "likely", group_falling = "likely", group_watching = "guess", risky = "guess" }
+local function EngineCall(s, own, b)
     local notHeld, held = FT.Brain.Kinds(b)
-    local call = { rule = b.rule, brain = b }
-    local rconf = RuleConfFor and RuleConfFor(b.rule)
-    call.conf = rconf or (b.imp and SureWord(b.imp.conf or 0)) or "guess"
+    local call = { rule = b.rule, brain = b, conf = CONF[b.tag] or "guess" }
     call.detail = (#(b.why or {}) > 0) and table.concat(b.why, "\n") or nil
     if own and own > 0 then
         call.kind, call.strength = held, b.strength or 1
-        if b.verdict == "SELL" then call.text = b.say
-        elseif held == "OWN" then call.text = b.plain or ""
-        else call.text = b.have .. "  ·  " .. (b.plain or "") end
-        -- (85.5, Jay) what you hold, said first: how many, what you paid, how it's done, how long
+        call.text = (held == "OWN" and "" or (b.have .. "  ·  ")) .. (b.plain or "")
         local pos = FT.PositionText and s and s.id and FT.PositionText(s.id)
         if pos then call.position = pos; call.text = pos .. "  ·  " .. call.text end
-        call.other = L["Don't have it?"] .. " " .. (b.verdict == "BUY" and b.act and (b.none .. " " .. L["under"] .. " " .. FT.Money(b.act, "short")) or b.none)
+        call.other = L["Don't have it?"] .. " " .. b.none
     else
         call.kind, call.strength = notHeld, b.strength or 1
-        -- (85.4) OVERPRICED says the price to get in at
-        -- (Update 128) said against normal, not as a copy of a price the row already prints
-        if b.verdict == "SELL" then call.text = L["Don't buy"] .. "  ·  " .. (b.where or (b.plain or ""))
-            .. ((b.where and b.plain) and ("  ·  " .. b.plain) or "")
-        elseif b.entry or b.verdict == "HOLD" then call.text = b.none .. "  ·  " .. (b.plain or "")
-        else call.text = b.say end
+        call.text = b.say
         call.other = L["Have some?"] .. " " .. b.have
-        if call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
-            -- (85.4) pushed up: OVERPRICED; hardly sells: no call (it isn't overpriced, there's just nothing to do)
-            call.kind, call.strength, call.conf = health == "pumped" and "AVOID" or "WATCH", 2, "likely"
-            call.text = health == "pumped" and (L["Don't buy"] .. "  ·  " .. L["the price is being pushed up and may not hold"])
-                or L["Don't buy to resell: it hardly sells."]
-        end
     end
-    call.record = An.RecordText(b.rule)
-    -- (Update 83) a rule whose calls here have mostly been wrong stays quiet: no BUY or SELL on its word
-    local right, n = An.RuleRecord(b.rule)
-    if n and n >= 10 and right / n < 0.45 and (call.kind == "BUY" or call.kind == "SELL") then
-        call.kind, call.strength = (own and own > 0) and "OWN" or "WAIT", 1
-        call.text = ((own and own > 0) and L["Keep"] or L["Not now"]) .. "  ·  " .. string.format(L["this kind of call has been wrong here more than right (%s)"], call.record or "")
-        call.quiet = true
-    end
-    -- (Update 85.1) a holder's BUY ("add more") is guarded the same: not into a price being pushed up
-    if own and own > 0 and call.kind == "BUY" and (health == "pumped" or health == "stagnant") then
-        call.kind, call.strength = "OWN", 1 -- (85.5: nothing to do is no call - the position line says it)
-        call.text = (call.position and (call.position .. "  ·  ") or "")
-            .. (health == "pumped" and L["don't add: the price is being pushed up"] or L["don't add: it hardly sells"])
-    end
-    if call.kind == "BUY" or call.kind == "STOCK" then
+    if call.kind == "BUY" then
         local qty, days, capped = An.BuySize(s)
         if qty then
             local k = BRAIN_SIZE[b.size] or 1
@@ -929,46 +900,16 @@ local function BrainCall(s, own, b, health)
             call.size, call.sizeDays, call.afford = qty, days and days / k, capped or nil
         end
     end
-    call.entry = b.entry or b.act or An.Entry(s)
+    call.entry = b.act
     call.when = An.WhenText(s)
     return call
 end
 
 function An.Call(s, own)
-    local health = An.Health(s)
-    local b = FT.Brain and FT.S.brain ~= false and s and s.id and FT.Brain.Call(s.id, s)
-    if b and b.verdict ~= "SKIP" then return BrainCall(s, own, b, health) end
-    -- (Update 85.1) a vendor's goods: no call either way (it was the rulebook's, with a pump warning on vendor water)
-    if b and b.verdict == "SKIP" then return { kind = "NONE", strength = 0, text = b.say, rule = b.rule, brain = b } end
-    local sell, sStr, sWhy, sDetail = An.SellSignal(s)
-    local sConf, sRule = s.conf, s.rule
-    local buy, bStr, bWhy, bDetail = An.BuySignal(s)
-    local bConf, bRule = s.conf, s.rule
-    local guard
-    -- (Update 74) one call everywhere: a dump the buy rules call a buy (cheap enough, it sells, not more supply)
-    -- is the buy - the lists and this page say the same; dumped but not cheap yet: wait
-    if health == "pumped" then guard = L["Don't buy: the price is being pushed up and may not hold."]
-    elseif health == "dumping" and buy ~= "BUY" then guard = L["Being dumped, but not cheap yet: wait for it to settle."]
-    elseif health == "stagnant" then guard = L["Don't buy to resell: it hardly sells."] end
-    local call = {}
-    if own and own > 0 then
-        call.kind, call.strength, call.text, call.detail, call.conf, call.rule = sell, sStr, sWhy, sDetail, sConf, sRule
-        call.other = guard or ((buy == "BUY") and (L["Buying more"] .. ": " .. bWhy) or nil)
-    elseif guard then
-        call.kind, call.strength, call.text, call.conf = "AVOID", 2, guard, "likely"
-    else
-        call.kind, call.strength, call.text, call.detail, call.conf, call.rule = buy, bStr, bWhy, bDetail, bConf, bRule
-    end
-    call.record = call.rule and An.RecordText(call.rule) or nil
-    -- (Update 74) a buy says how many and when
-    if call.kind == "BUY" then
-        local capped
-        call.size, call.sizeDays, capped = An.BuySize(s)
-        call.afford = capped or nil
-    end
-    call.entry = An.Entry(s)
-    call.when = An.WhenText(s)
-    return call
+    local b = FT.Brain and s and s.id and FT.Brain.Call(s.id, s)
+    if not b then return { kind = (own and own > 0) and "OWN" or "FAIR", strength = 0, text = L["too few sales to judge"] } end
+    if b.verdict == "SKIP" then return { kind = "NONE", strength = 0, text = b.say, rule = b.rule, brain = b } end
+    return EngineCall(s, own, b)
 end
 
 -- (Update 74, the rulebook 6) a buy's size: a share of what sells a day for a few days, and no more than a slice of
@@ -1068,12 +1009,6 @@ RuleConf = function(rule)
     return (rate >= 0.65 and "sure") or (rate >= 0.45 and "likely") or "guess"
 end
 
--- "right 7 of 10" (its real calls; nil while there are fewer than 5)
-function An.RecordText(rule)
-    local _, _, r, n = An.RuleRecord(rule)
-    if not n or n < 5 then return nil end
-    return string.format(L["right %d of %d"], r, n)
-end
 
 -- was a call right? p: the price called at, later: the close 5-9 days on
 local SELL_RULES = { spike = true, crack = true, fade = true, high = true, hype = true }
@@ -1446,28 +1381,6 @@ function An.BuySignal(s)
     return kind, str, why, detail
 end
 
--- (Update 85.1) the rulebook's dip buys (Update 76: dumped under its usual, sliding for weeks, its cheapest day of
--- the week, nobody buying), for the brain to weigh: a dip is a BUY, and a reason alone buys only on one. rule,
--- reason, strength (nil: no dip buy). s is left as it was
-function An.DipBuy(s)
-    if not (s and s.id) then return nil end
-    local conf, rule = s.conf, s.rule
-    local kind, str, why = BuySignalCore(s)
-    local r = s.rule
-    s.conf, s.rule = conf, rule
-    if kind == "BUY" then return r, why, str end
-    return nil
-end
--- the rulebook's selling side: "SELL"/"TRIM" and its reason when it says sell (nil: it doesn't); s left as it was
-function An.RulebookSell(s)
-    if not (s and s.id) then return nil end
-    local conf, rule = s.conf, s.rule
-    local kind, _, why = An.SellSignal(s, true)
-    local r = s.rule
-    s.conf, s.rule = conf, rule
-    if kind == "SELL" or kind == "TRIM" then return kind, why, r end
-    return nil
-end
 
 -- (Update 76) the price to get in at: 15% (your buy-below setting) under last week's typical price. Every item has
 -- one, so a wait still says when to buy (nil: no typical price yet)

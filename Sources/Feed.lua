@@ -192,7 +192,7 @@ F.Decode = Decode
 -- Reading a house's feed: one pass over its text keeps each item's part (h.raw). That pass is ~15 ms for 7,000+
 -- items - done in the background a little each frame right after login (Warm), so nothing waits for it in one
 -- frame; whatever asks before it's done finishes the rest at once.
-local FIELDS = { "data", "sold", "hourly", "month", "press", "at" }
+local FIELDS = { "data", "sold", "hourly", "month", "press", "at", "rd" }
 -- (95.14, Jay: "on login Wolf takes up too much memory") each item's part is kept as where it starts in the feed's
 -- own text, not as a copy of it: the copies were ~5 MB a house on top of the text (the hourly lines alone ~3 MB).
 -- An item's part: F.Piece(text, where) (a string there - put in by hand, the tests - is the part itself)
@@ -202,7 +202,7 @@ local function Piece(text, at)
 end
 F.Piece = Piece
 local function NewRead(h)
-    return { h = h, field = 1, pos = 1, n = 0, raw = {}, sold = {}, hourly = {}, month = {}, press = {}, at = {} }
+    return { h = h, field = 1, pos = 1, n = 0, raw = {}, sold = {}, hourly = {}, month = {}, press = {}, at = {}, rd = {} }
 end
 
 -- read on until done (true) or the clock passes stopAt (false)
@@ -252,8 +252,8 @@ local function Finish(st)
     -- when asked for (F.SoldDays, F.Hourly)
     -- text: the feed's own texts the parts are read from (raw: id -> where its part starts in text.data)
     return { t = h.t, firstDay = h.firstDay, items = items, raw = raw, count = st.n, seen = seen, est = h.est, own = h.own,
-        text = { data = h.data, sold = h.sold, hourly = h.hourly, month = h.month, at = h.at },
-        soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst, monthRaw = st.month, pressRaw = st.press, atRaw = st.at }
+        text = { data = h.data, sold = h.sold, hourly = h.hourly, month = h.month, at = h.at, rd = h.rd },
+        soldRaw = st.sold, soldFirst = h.soldFirst, hourRaw = st.hourly, hourFirst = h.hourFirst, monthRaw = st.month, pressRaw = st.press, atRaw = st.at, rdRaw = st.rd }
 end
 
 local function Parse(h, st)
@@ -362,6 +362,34 @@ function F.Pressure(itemID, house)
     local v = h and h.pressRaw and h.pressRaw[itemID]
     if v == "d" then return "down" elseif v == "u" then return "up" end
     return nil
+end
+
+-- (Update 131) the robot's read of an item (tools/feed/build.mjs readHouse; the price study of Dec 11): { usual, swing,
+-- vwap, thru, salesx, p24, l24, p6, fell } - usual and vwap in copper, the rest as fractions (1 = its usual); a field
+-- the robot couldn't fill is nil. nil for an item it doesn't read (sells under 10 a day) or a feed from before.
+local READ_KEYS = { "usual", "swing", "vwap", "thru", "salesx", "p24", "l24", "p6", "fell" }
+function F.Read(itemID, house)
+    local h = F.House(house)
+    local at = h and h.rdRaw and h.rdRaw[itemID]
+    if not at then return nil end
+    local part = Piece(h.text.rd, at)
+    if not part then return nil end
+    local out, i = {}, 0
+    for v in (part .. ","):gmatch("([^,]*),") do
+        i = i + 1
+        local k = READ_KEYS[i]
+        if not k then break end
+        local n = v ~= "" and tonumber(v, 36) or nil
+        if n and i > 1 and k ~= "vwap" then n = n / 1000 end
+        out[k] = n
+    end
+    if not out.usual or out.usual <= 0 then return nil end
+    return out
+end
+-- every item the robot read, for walking a group (id -> true while iterating: pairs over the house's index)
+function F.ReadIDs(house)
+    local h = F.House(house)
+    return h and h.rdRaw or {}
 end
 
 -- (Update 109, "does it sell at that price?") the week's sales by price band (5% wide: a band's price is 1.05 ^ band),
